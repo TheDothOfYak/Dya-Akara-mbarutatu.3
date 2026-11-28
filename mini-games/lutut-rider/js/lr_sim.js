@@ -277,8 +277,8 @@
       const eff = run.grounded ? 1 : clamp(1 - Math.max(0, Math.sin(run.ang) - 0.3) / 0.6, 0.12, 1);
       const T = 7.2 * st.power / Math.pow(st.mass, 0.3) * eff;
       ax += Math.cos(run.ang) * T; ay += Math.sin(run.ang) * T + (run.grounded ? 0 : 2.4 * st.power * eff);
-      /* slow on the ground (stuck at a stone, or starting up a steep slope): a big beat lifts it off its feet */
-      if (run.grounded && Math.hypot(run.vx, run.vy) < 5 && run.leapCool <= 0 && run.t > 0.5) { run.vy += 7 * Math.sqrt(st.power); run.leapCool = 0.9; run.leapT = run.t; }
+      /* really stuck on the ground (against a stone, or a bank too steep to run up): a big beat hops it up */
+      if (run.grounded && run.stuckT > 0.6 && run.leapCool <= 0) { run.vy += 7 * Math.sqrt(st.power); run.leapCool = 0.9; run.stuckT = 0; run.leapT = run.t; }
     }
     /* warm air rising off the land */
     if (!tuck) {
@@ -294,6 +294,13 @@
 
     /* ---- pitch ---- */
     let torque = (beat ? 2.5 : tuck ? -4.2 : 0) * st.turn;
+    run.liftT = Math.max(0, (run.liftT || 0) - dt);
+    /* the stall guard: beating holds the nose at a safe climb instead of rearing up into a stall (tighter just after take-off) */
+    if (beat && !run.grounded && v > 0.4) {
+      const lim = run.liftT > 0 ? 0.26 : 0.34;
+      if (alpha > lim) torque -= 9 * (alpha - lim) * st.turn;
+      if (run.ang > 0.45) torque -= 11 * (run.ang - 0.45);          // and a steady climb, never a near-vertical one
+    }
     if (!run.grounded && v > 0.4) torque += -6.5 * alpha * clamp(v / 15, 0.2, 1.6) - 0.5;
     if (!run.grounded && v < 9 && Math.sin(run.ang) > 0) torque -= 5 * (1 - v / 9) * Math.sin(run.ang);      // stalled: the heavy head drops the nose
     run.av += torque * dt;
@@ -330,9 +337,17 @@
       run.grounded = true; run.air = 0;
       /* on the ground the body lies along the slope (nose up a touch while it beats to take off) */
       const back = Math.atan2(gh - land.h(run.x - 2.6 * r), 2.6 * r);      // lie along the land under the whole body, tail and all
-      const target = clamp(Math.min(slope, back), slope - 0.5, slope) + (beat ? 0.2 : 0);
+      const target = clamp(Math.min(slope, back), slope - 0.5, slope) + (beat ? 0.12 : 0);
       run.av = run.av * 0.6 + wrap(target - run.ang) * 9;
       if (run.over === 'thrown') run.av *= 0.5;
+      /* running with BEAT held: once it is going fast enough, one big beat lifts it clean off the ground */
+      run.vTake = 8.5 + 2.2 * st.mass;
+      if (beat && !run.over && vt > run.vTake && run.leapCool <= 0) {
+        run.vx += nx * 3.6; run.vy += ny * 3.6; run.y += 0.05;
+        run.ang = slope + 0.16; run.av = 0; run.liftT = 1.2; run.leapCool = 0.6;
+        event(run, 'takeoff', '', 0);
+      }
+      run.stuckT = beat && Math.abs(vt) < 1.5 ? (run.stuckT || 0) + dt : 0;
     } else { run.grounded = false; run.air += dt; }
 
     /* ---- the head and the tail against the land ---- */
@@ -436,6 +451,9 @@
       if (run.dist >= run.nextStone) { event(run, 'stone', Math.round(run.nextStone) + ' m', 0); run.nextStone += 250; }
       if (hungry && run.grounded && Math.hypot(run.vx, run.vy) < 1.2) { run.stallT += dt; if (run.stallT > 1.5) end(run, 'hungry'); }
       else run.stallT = 0;
+      /* out of meat and getting nowhere (rocking to and fro in a dip): that's the end too */
+      if (hungry && run.dist > (run.gainAt || 0) + 0.5) { run.gainAt = run.dist; run.noGainT = 0; }
+      else if (hungry) { run.noGainT = (run.noGainT || 0) + dt; if (run.noGainT > 6) end(run, 'hungry'); }
       if (run.x < -40) end(run, 'quit', 'You flew back to the roost.');
     }
     stepRider(run, dt);

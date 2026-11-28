@@ -173,6 +173,7 @@
         if (run.over === 'shattered') A.burst('shard', P.tail[0], P.tail[1], 30, { col: '#d8d0e8', speed: 10, size: 0.25, life: 1.6 });
         if (run.over === 'sank') A.burst('dot', run.x, run.y, 30, { col: '#8ab0d0', speed: 8, life: 1.2 });
         if (run.over === 'thrown') A.burst('dust', run.x, run.y - run.r, 14, { col: '#c8b89a', speed: 4, life: 1, g: 0 });
+      } else if (e.k === 'takeoff') { SND.beat(); SND.thud(3); view.shake = Math.max(view.shake, 0.25); A.burst('dust', run.x, run.y - run.r, 14, { col: '#d8c8a8', speed: 4, g: 0, life: 0.9, dir: Math.PI / 2, spread: 3 });
       } else if (e.k === 'stone') { A.pop(e.text, run.x + 6, run.y + 5, '#d8e8ff'); }
       else if (e.k === 'best') { SND.trick(); banner('New best!'); }
       else if (e.k === 'bonk') { SND.thud(4); view.shake = 0.3; }

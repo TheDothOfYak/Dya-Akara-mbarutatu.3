@@ -107,6 +107,30 @@ LR.STAGES.forEach(S => {
   check('beating while slow stalls it rather than climbing for ever', slowClimb < 8, 'vy ' + slowClimb.toFixed(1));
 }
 
+/* ---------- take-off ---------- */
+LR.KIND_ORDER.forEach(kind => {
+  const run = LR.makeRun({ stage: 'downs', kind });
+  let liftX = null, liftT = null, hopEarly = false, maxAlpha = 0, minV = 99, events = [];
+  for (let i = 0; i < 60 * 5; i++) {
+    LR.step(run, { beat: true });
+    if (!run.grounded && liftX == null) { liftX = run.x; liftT = run.t; if (run.x < 3) hopEarly = true; }
+    if (liftX != null && run.t > liftT + 0.3) { maxAlpha = Math.max(maxAlpha, LR.wrap(run.ang - Math.atan2(run.vy, run.vx))); minV = Math.min(minV, Math.hypot(run.vx, run.vy)); }
+  }
+  events = run.ev.map(e => e.k);
+  check(kind + ': holding BEAT runs along the ledge first (no hop on the spot)', !hopEarly && liftX > 3, 'lifted at x ' + (liftX || 0).toFixed(1));
+  check(kind + ': and takes off within 2.5 s', liftT != null && liftT < 2.5, 't ' + liftT);
+  check(kind + ': in one clean take-off', events.filter(k => k === 'takeoff').length === 1);
+  check(kind + ': then climbs without stalling', maxAlpha < 0.45 && minV > 8, 'alpha ' + maxAlpha.toFixed(2) + ', slowest ' + minV.toFixed(1) + ' m/s');
+  check(kind + ': and gains height', run.y - run.land.h(run.x) > 15 && !run.over);
+});
+{
+  /* stuck against a bank: the hop still comes */
+  const run = LR.makeRun({ stage: 'downs', kind: 'adult' });
+  run.x = 400; run.y = run.land.h(400) + run.r; run.vx = 0; run.vy = 0; run.grounded = true;
+  run.stuckT = 0.7; LR.step(run, { beat: true });
+  check('really stuck on the ground, a beat hops it up', run.vy > 3);
+}
+
 /* ---------- landings ---------- */
 {
   const r = drop({ x: calm, vx: 12, vy: -2 });
