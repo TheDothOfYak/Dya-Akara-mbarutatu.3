@@ -42,6 +42,22 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   on the software renderer). The mouth-to-tail length of the standing frame is the ride's Lútut length.
 - The earlier pixel look (`js/lr_art.js`, the 4 Brothers sprites in `img/fbw_lutut_*.png`) is kept but not loaded.
 
+## On phones
+- **Quality steps itself** (`tuneQuality` in `js/lr_main.js`): 2 = everything at 2× (computers), 1 = 1.5× with no
+  paper grain (where phones start), 0 = 1× with fewer clouds and plainer earth. Any device steps down when frames take
+  over 24 ms and back up when they're under 13.5 ms. The sky (with sun, moon, stars, light shafts), each cloud and the
+  vignette are painted once and reused, since phones run out of fill-rate long before they run out of code speed.
+- Riding goes full screen and sideways where the browser allows it (Android); held upright, a hint suggests turning
+  the phone. Tips sit clear of the thumbs, and the HUD sits on parchment so it reads on a bright sky. Phones buzz on
+  cracks, crashes and smashes (where they can).
+- The 3D taming is lighter on phones: 1.25× pixels, no antialiasing, 512 shadows, less grass and fewer trees.
+
+## Take-off
+- Holding BEAT on the ground runs the Lútut along; once it's going faster than `8.5 + 2.2 × mass` m/s, one big beat
+  lifts it clean off (nose up a touch, a 1.2 s guard window). While it beats, a stall guard holds the angle of attack
+  under 0.34 rad (0.26 just after take-off) and the nose under 0.45 rad, so holding BEAT is a steady climb, not a
+  stall. The standing hop is only for when it's really stuck (beating, under 1.5 m/s, for 0.6 s).
+
 ## Rules (all in `js/lr_sim.js`)
 - Lift = `0.06 × lift × CL(α) × v²`. CL rises with the angle of attack to a stall at 0.42 rad, then falls.
   Tucked wings give almost no lift and little drag.

@@ -77,9 +77,27 @@
     buy: () => { tone(880, 0.1, 'triangle', 0.05); setTimeout(() => tone(1320, 0.18, 'triangle', 0.05), 80); },
   };
 
+  /* a buzz in the hand, on phones that can */
+  function buzz(p) { try { if (D.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no */ } }
+
   /* ================= the screen ================= */
+  /* quality: phones start a step down (and never paint the paper grain); any device steps down by itself if it
+     can't keep up, and back up when it has room. 2 = everything at 2x, 1 = 1.5x, 0 = 1x and plainer */
+  const COARSE = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+  const QMAX = COARSE ? 1 : 2, QDPR = [1, 1.5, 2];
+  let Q = QMAX, qEma = 1 / 60, qT = 0, qGood = 0;
+  function setQuality(q) { Q = Math.max(0, Math.min(QMAX, q)); if (LR.art) LR.art.quality = Q; resize(); }
+  function tuneQuality(dt) {
+    if (!(dt > 0) || dt > 0.25) return;
+    qEma += (dt - qEma) * 0.05; qT += dt;
+    if (qT < 2) return;
+    qT = 0;
+    if (qEma > 0.024 && Q > 0) { setQuality(Q - 1); qGood = 0; }
+    else if (qEma < 0.0135 && Q < QMAX) { if ((qGood += 2) >= 8) { setQuality(Q + 1); qGood = 0; } }
+    else qGood = 0;
+  }
   function resize() {
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(QDPR[Q], window.devicePixelRatio || 1);
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -123,6 +141,10 @@
     A.fx = []; A.popText = []; tipI = 0; tipT = 0;
     keys.beat = keys.tuck = false;
     mode = 'ride';
+    /* on a phone: the whole screen, sideways, where the browser allows it (Android does; an iPhone keeps its bars) */
+    if (COARSE && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not here */ } }).catch(() => {});
+    }
     ui.classList.add('hidden'); $('results').classList.add('hidden'); $('pausebox').classList.add('hidden');
     $('hud').classList.remove('hidden'); $('pedals').classList.remove('hidden');
     document.body.classList.add('riding');
@@ -161,15 +183,15 @@
         A.burst(/Byrd/.test(e.text) ? 'feather' : 'dot', P.head[0], P.head[1], 10, { col: /Byrd/.test(e.text) ? '#e0d8e8' : '#a83a3a', speed: 3, g: 0.2, life: 0.7 });
         A.pop('+' + e.teeth + ' 🦷  ' + e.text, P.head[0], P.head[1] + 2, '#ffd0c0');
       } else if (e.k === 'smash') {
-        SND.smash(); view.shake = 0.6;
+        SND.smash(); view.shake = 0.6; buzz(25);
         A.burst('shard', P.head[0] + 1, P.head[1], 18, { col: '#8a8272', speed: 9, dir: 0.4, spread: 2.2, size: 0.3, life: 1.4 });
         A.pop(e.text + ' +' + e.teeth + ' 🦷', P.head[0], P.head[1] + 3, '#ffe2a0');
       } else if (e.k === 'crack') {
-        SND.crack(); view.shake = 0.8;
+        SND.crack(); view.shake = 0.8; buzz([40, 30, 40]);
         A.burst('shard', P.tail[0], P.tail[1], 10, { col: '#e8e0ff', speed: 5, size: 0.15, life: 0.8 });
         A.pop(e.text, P.tail[0], P.tail[1] + 3, '#ff9a8a'); flash('#hTail');
       } else if (e.k === 'end') {
-        SND.end(); view.shake = 1;
+        SND.end(); view.shake = 1; buzz(120);
         if (run.over === 'shattered') A.burst('shard', P.tail[0], P.tail[1], 30, { col: '#d8d0e8', speed: 10, size: 0.25, life: 1.6 });
         if (run.over === 'sank') A.burst('dot', run.x, run.y, 30, { col: '#8ab0d0', speed: 8, life: 1.2 });
         if (run.over === 'thrown') A.burst('dust', run.x, run.y - run.r, 14, { col: '#c8b89a', speed: 4, life: 1, g: 0 });
@@ -381,6 +403,7 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
     if (mode === 'tame') return;          // the 3D scene draws itself
+    tuneQuality(dt);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (mode === 'ride' || mode === 'results') {
       if (!paused) {
@@ -412,9 +435,10 @@
     if (!D.kinds[D.pick]) D.pick = 'young';
     if (!D.stages[D.stage]) D.stage = 'downs';
     setLook('storybook');
+    setQuality(Q);
     if (D.rides > 0) for (const k in D.kinds) if (D.tamed[k] == null) D.tamed[k] = true;     // saves from before the taming: what you already rode is tame
     newDemo(); roost();
     requestAnimationFrame(frame);
   });
-  LR.main = { auto: false, autoTame: false, tame, get D() { return D; }, get run() { return run; }, startRide, toRoost };
+  LR.main = { auto: false, autoTame: false, tame, get quality() { return Q; }, setQuality, get D() { return D; }, get run() { return run; }, startRide, toRoost };
 })();

@@ -123,12 +123,19 @@
 
   /* ================= sky ================= */
   const clouds = Array.from({ length: 8 }, (_, i) => ({ u: i * 380 + LR.hash(9, i) * 200, h: 0.08 + LR.hash(11, i) * 0.3, s: 0.6 + LR.hash(13, i) * 1.1, k: i }));
-  function sky(g, v, P, t) {
-    const { W, H } = v;
+  /* ---- what doesn't change, painted once and reused (phones are short of fill-rate, not of code speed) ---- */
+  const CACHE = {};
+  const offscreen = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  /* the sky itself: gradient, sun or moon, stars, light shafts; at half size, which a soft sky doesn't mind */
+  function skyLayer(W, H, P, id) {
+    const key = id + ':' + W + 'x' + H;
+    if (CACHE.sky && CACHE.sky.key === key) return CACHE.sky.c;
+    const q = 0.5, c = offscreen(W * q, H * q), g = c.getContext('2d');
+    g.scale(q, q);
     g.fillStyle = lin(g, 0, 0, 0, H, [[0, P.sky[0]], [0.55, P.sky[1]], [1, P.sky[2]]]); g.fillRect(0, 0, W, H);
     if (P.night) {
       g.fillStyle = '#fff';
-      for (let i = 0; i < 110; i++) { const x = ((LR.hash(5, i) * W * 1.4 - v.cx * 0.3) % W + W) % W, y = LR.hash(7, i) * H * 0.7, r = 0.6 + LR.hash(3, i) * 1.4; g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2 + i); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+      for (let i = 0; i < 110; i++) { const x = LR.hash(5, i) * W, y = LR.hash(7, i) * H * 0.7, r = 0.8 + LR.hash(3, i) * 1.6; g.globalAlpha = 0.45 + 0.55 * LR.hash(11, i); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
       g.globalAlpha = 1;
       const mx = W * 0.78, my = H * 0.2, mr = H * 0.05;
       glow(g, mx, my, mr * 4, '#c8d0ff', 0.25); ball(g, mx, my, mr, mr, '#fbfbff', '#dfe3f6', '#aab0d0');
@@ -136,18 +143,51 @@
     } else {
       const sx = W * 0.78, sy = H * (P.gold ? 0.34 : 0.2), sr = H * 0.045;
       glow(g, sx, sy, sr * 7, P.gold ? '#ffcf8a' : '#fff4c8', 0.55 * (P.sun || 1)); ell(g, sx, sy, sr, sr, P.gold ? '#fff0c0' : '#fffbe6');
-      /* light shafts slanting down */
-      g.save(); g.globalAlpha = 0.07 * (P.sun || 1); g.fillStyle = '#fffbe0';
-      for (let i = 0; i < 4; i++) { const x = W * (0.15 + i * 0.22) - (v.cx * 0.6) % 60; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.07, 0); g.lineTo(x - W * 0.12, H); g.lineTo(x - W * 0.2, H); g.closePath(); g.fill(); }
-      g.restore();
+      g.globalAlpha = 0.07 * (P.sun || 1); g.fillStyle = '#fffbe0';
+      for (let i = 0; i < 4; i++) { const x = W * (0.15 + i * 0.22); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.07, 0); g.lineTo(x - W * 0.12, H); g.lineTo(x - W * 0.2, H); g.closePath(); g.fill(); }
+      g.globalAlpha = 1;
     }
-    /* soft clouds made of glows */
-    for (const c of clouds) {
-      const span = W + 700, x = ((c.u - v.cx * v.k * 0.03 - t * 7) % span + span) % span - 350, y = H * c.h, s = c.s * H * 0.07;
-      for (let i = 0; i < 7; i++) { const ox = (LR.hash(c.k, i) - 0.5) * s * 4.4, oy = (LR.hash(c.k + 50, i) - 0.3) * s * 0.7, r = s * (0.8 + LR.hash(c.k + 90, i)); glow(g, x + ox, y + oy, r * 1.3, P.night ? '#8a8ab8' : '#ffffff', P.night ? 0.18 : 0.8); }
-      for (let i = 0; i < 4; i++) glow(g, x + (LR.hash(c.k + 7, i) - 0.5) * s * 3.6, y + s * 0.45, s * 1.1, P.night ? '#2a2a50' : '#9fb4d8', 0.25);
+    CACHE.sky = { key, c };
+    return c;
+  }
+  /* one cloud, painted once into its own little picture */
+  function cloudSprite(c, s, night) {
+    const key = c.k + ':' + Math.round(s) + ':' + (night ? 1 : 0);
+    CACHE.clouds = CACHE.clouds || new Map();
+    let spr = CACHE.clouds.get(key);
+    if (spr) return spr;
+    const w = s * 7.5, h = s * 4, cv = offscreen(w, h), g = cv.getContext('2d'), x = w / 2, y = h * 0.45;
+    for (let i = 0; i < 7; i++) { const ox = (LR.hash(c.k, i) - 0.5) * s * 4.4, oy = (LR.hash(c.k + 50, i) - 0.3) * s * 0.7, r = s * (0.8 + LR.hash(c.k + 90, i)); glow(g, x + ox, y + oy, r * 1.3, night ? '#8a8ab8' : '#ffffff', night ? 0.18 : 0.8); }
+    for (let i = 0; i < 4; i++) glow(g, x + (LR.hash(c.k + 7, i) - 0.5) * s * 3.6, y + s * 0.45, s * 1.1, night ? '#2a2a50' : '#9fb4d8', 0.25);
+    spr = { cv, ox: x, oy: y };
+    if (CACHE.clouds.size > 40) CACHE.clouds.clear();
+    CACHE.clouds.set(key, spr);
+    return spr;
+  }
+  function sky(g, v, P, t, id) {
+    const { W, H } = v;
+    g.drawImage(skyLayer(W, H, P, id), 0, 0, W, H);
+    const n = A.quality >= 1 ? clouds.length : 5;
+    for (let i = 0; i < n; i++) {
+      const c = clouds[i], span = W + 700, x = ((c.u - v.cx * v.k * 0.03 - t * 7) % span + span) % span - 350, y = H * c.h, s = c.s * H * 0.07;
+      const spr = cloudSprite(c, s, P.night);
+      g.drawImage(spr.cv, x - spr.ox, y - spr.oy);
     }
   }
+  /* the soft dark edge round the picture */
+  function vignette(W, H, night) {
+    const key = W + 'x' + H + ':' + (night ? 1 : 0);
+    if (CACHE.vig && CACHE.vig.key === key) return CACHE.vig.c;
+    const q = 0.5, c = offscreen(W * q, H * q), g = c.getContext('2d'); g.scale(q, q);
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(30,20,40,0)'); vg.addColorStop(1, 'rgba(30,20,40,' + (night ? 0.45 : 0.22) + ')');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    CACHE.vig = { key, c };
+    return c;
+  }
+  /* 2: everything (computers); 1: no paper grain (phones); 0: fewer clouds, plainer earth (a slow phone) */
+  A.quality = 2;
+
   /* far hills: soft rounded layers, with pale pom trees on the nearer ones */
   function hills(g, v, P, i, par, base, amp, seed, poms) {
     const { W, H } = v, col = P.hills[i], shift = v.cx * 18 * par, lift = clamp((v.cy - 20) * 18 * par * 0.12, -H * 0.1, H * 0.1);
@@ -179,6 +219,7 @@
     /* painted strata, inked pebbles, roots, all fixed to the land */
     const a = Math.floor(x0 / 4), b = Math.ceil(x1 / 4);
     for (let i = a; i <= b; i++) {
+      if (A.quality < 1 && i % 2) continue;
       const h1 = LR.hash(31, i), h2 = LR.hash(37, i), h3 = LR.hash(41, i), wx = i * 4 + h1 * 4, top = land.h(wx);
       ell(g, X(v, wx), Y(v, top - 2.5 - h2 * 18), k * (1.2 + h3 * 2.4), k * (0.25 + h1 * 0.35), h3 < 0.5 ? 'rgba(255,214,160,.10)' : 'rgba(30,14,10,.16)', (h2 - 0.5) * 0.3);
       if (h2 < 0.32) {
@@ -214,7 +255,7 @@
     for (let pass = 0; pass < 2; pass++) {
       g.strokeStyle = pass ? P.grass[2] : P.grass[1]; g.lineWidth = Math.max(1, k * (pass ? 0.1 : 0.15)); g.lineCap = 'round'; g.beginPath();
       for (let i = Math.floor(x0 / 0.65); i <= Math.ceil(x1 / 0.65); i++) {
-        if ((i & 1) !== pass) continue;
+        if ((i & 1) !== pass || (A.quality < 1 && i % 4 > 1)) continue;
         const wx = i * 0.65 + LR.hash(17, i) * 0.45; if (land.cutAt(wx)) continue;
         const x = X(v, wx), y = Y(v, land.h(wx)) + k * 0.12, h = k * (0.55 + LR.hash(19, i) * 0.65), sw = (Math.sin(t * 1.6 - wx * 0.22) * 0.6 + wind) * k * 0.3;
         g.moveTo(x - k * 0.2, y); g.quadraticCurveTo(x - k * 0.15 + sw * 0.4, y - h * 0.6, x - k * 0.25 + sw, y - h * 0.8);
@@ -611,21 +652,30 @@
   }
 
   /* ================= one frame ================= */
+  /* timing, for tuning (A.prof = {} turns it on): how long each part of a frame takes */
+  let _mt = 0;
+  A.mark = name => { const n = performance.now(); if (_mt && name !== 'sky') A.prof[name] = (A.prof[name] || 0) + n - _mt; _mt = n; };
   A.frame = function (ctx, view, run, t, dt, anim) {
     const v = view, S = run.stage, P = PAL[S.id] || PAL.downs, k = v.k;
     stepFx(dt, run.land);
     v.sx = v.shake ? (Math.random() - 0.5) * v.shake * 14 : 0; v.sy = v.shake ? (Math.random() - 0.5) * v.shake * 14 : 0;
     const g = ctx;
-    sky(g, v, P, t);
+    if (A.prof) A.mark('sky');
+    sky(g, v, P, t, S.id);
     hills(g, v, P, 0, 0.06, 0.66, 0.3, S.seed + 101, false);
     hills(g, v, P, 1, 0.16, 0.76, 0.24, S.seed + 202, true);
     hills(g, v, P, 2, 0.32, 0.88, 0.18, S.seed + 303, true);
+    if (A.prof) A.mark('hills');
     thermals(g, v, run, t);
     const x0 = v.cx - v.W * 0.5 / k - 30, x1 = v.cx + v.W * 0.5 / k + 30, segs = run.land.segsIn(x0, x1);
+    if (A.prof) A.mark('thermals');
     for (const sg of segs) for (const o of sg.trees) tree(g, v, o, P, t);
+    if (A.prof) A.mark('trees');
     ground(g, v, run, P, t);
+    if (A.prof) A.mark('ground');
     pools(g, v, run, t);
     roost(g, v, run.land);
+    if (A.prof) A.mark('pools+roost');
     markers(g, v, run);
     for (const sg of segs) for (const o of sg.rocks) stone(g, v, o, P);
     const tc = TCOL[LR.toothValue(run.dist)];
@@ -633,6 +683,7 @@
     for (const sg of segs) for (const p of sg.prey) prey(g, v, p, t);
 
     /* the Lútut and its Eikar */
+    if (A.prof) A.mark('stones+teeth+prey');
     const o = pose(run, anim, dt), r = run.r * k;
     if (!modelLutut(g, run, anim, X(v, run.x), Y(v, run.y), k, t, dt)) {
     g.save(); g.translate(X(v, run.x), Y(v, run.y)); g.rotate(-run.ang);
@@ -652,7 +703,9 @@
       aagac(g, X(v, R.hat.x), Y(v, R.hat.y), 0.32 * k);
     }
 
+    if (A.prof) A.mark('lutut');
     blades(g, v, run, P, t);
+    if (A.prof) A.mark('blades');
     /* soft specks */
     for (const p of A.fx) {
       const a = 1 - p.age / p.life, x = X(v, p.x), y = Y(v, p.y), s = Math.max(1.5, p.size * k);
@@ -672,11 +725,11 @@
       g.lineWidth = 5; g.strokeStyle = 'rgba(40,26,20,.75)'; g.lineJoin = 'round'; g.strokeText(p.text, x, y); g.fillStyle = p.col; g.fillText(p.text, x, y);
     }
     g.globalAlpha = 1;
+    if (A.prof) A.mark('fx+text');
     /* paper grain, and a soft dark edge */
-    g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16; g.fillStyle = g.createPattern(grainTile(), 'repeat'); g.fillRect(0, 0, v.W, v.H); g.restore();
-    const vg = g.createRadialGradient(v.W / 2, v.H / 2, Math.min(v.W, v.H) * 0.45, v.W / 2, v.H / 2, Math.max(v.W, v.H) * 0.78);
-    vg.addColorStop(0, 'rgba(30,20,40,0)'); vg.addColorStop(1, 'rgba(30,20,40,' + (P.night ? 0.45 : 0.22) + ')');
-    g.fillStyle = vg; g.fillRect(0, 0, v.W, v.H);
+    if (A.quality >= 2) { g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16; g.fillStyle = CACHE.grainPat || (CACHE.grainPat = g.createPattern(grainTile(), 'repeat')); g.fillRect(0, 0, v.W, v.H); g.restore(); }
+    g.drawImage(vignette(v.W, v.H, P.night), 0, 0, v.W, v.H);
+    if (A.prof) A.mark('grain+edge');
     return o;
   };
 

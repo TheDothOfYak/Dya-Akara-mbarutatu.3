@@ -21,6 +21,8 @@ import { loadLutut, buildLututActor, LUTUT } from '../../../rpg/js/lutut3d.js';
 import { buildEikar, poseArm } from '../../../rpg/js/actors.js';
 
 const TAU = Math.PI * 2;
+/* phones: a lighter scene (less grass and trees, smaller shadows, fewer pixels) */
+const PHONE = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
@@ -67,8 +69,8 @@ function buildWorld(scene) {
 
   /* grass tufts */
   const tuft = new THREE.ConeGeometry(0.07, 0.32, 3); tuft.translate(0, 0.16, 0);
-  const tufts = new THREE.InstancedMesh(tuft, new THREE.MeshLambertMaterial({ color: 0x86b852 }), 2600), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  for (let i = 0; i < 2600; i++) {
+  const tufts = new THREE.InstancedMesh(tuft, new THREE.MeshLambertMaterial({ color: 0x86b852 }), PHONE ? 1100 : 2600), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  for (let i = 0; i < (PHONE ? 1100 : 2600); i++) {
     const a = rnd() * TAU, r = 4 + Math.sqrt(rnd()) * 150, x = Math.cos(a) * r, z = Math.sin(a) * r;
     q.setFromAxisAngle(new THREE.Vector3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), rnd() * 0.4); s.setScalar(0.6 + rnd() * 1.1);
     m.compose(p.set(x, groundH(x, z), z), q, s); tufts.setMatrixAt(i, m);
@@ -84,7 +86,7 @@ function buildWorld(scene) {
     st.castShadow = true; scene.add(st);
   }
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a3e26 }), leafMat = new THREE.MeshLambertMaterial({ color: 0x3e6a30 }), leaf2 = new THREE.MeshLambertMaterial({ color: 0x4e7e3a });
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < (PHONE ? 34 : 60); i++) {
     const a = rnd() * TAU, r = 70 + rnd() * 160, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 7 + rnd() * 9, y0 = groundH(x, z);
     const tree = new THREE.Group(); tree.position.set(x, y0, z);
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, h, 7), trunkMat); tr.position.y = h / 2; tr.castShadow = true; tree.add(tr);
@@ -105,7 +107,7 @@ function buildWorld(scene) {
   scene.add(new THREE.HemisphereLight(0xb8d0ff, 0xc0804e, 1.25));
   const rim = new THREE.DirectionalLight(0x9ab8ff, 0.55); rim.position.set(60, 40, -80); scene.add(rim);
   const dl = new THREE.DirectionalLight(0xffd4a0, 2.7); dl.position.set(-60, 50, -80);
-  dl.castShadow = true; dl.shadow.mapSize.set(1024, 1024); dl.shadow.bias = -0.0008; dl.shadow.normalBias = 0.06; const sc = dl.shadow.camera; sc.left = sc.bottom = -45; sc.right = sc.top = 45; sc.near = 1; sc.far = 260;
+  dl.castShadow = true; dl.shadow.mapSize.set(PHONE ? 512 : 1024, PHONE ? 512 : 1024); dl.shadow.bias = -0.0008; dl.shadow.normalBias = 0.06; const sc = dl.shadow.camera; sc.left = sc.bottom = -45; sc.right = sc.top = 45; sc.near = 1; sc.far = 260;
   scene.add(dl); scene.add(dl.target);
   scene.fog = new THREE.Fog(0xe8c090, 90, 420);
   return { dl, dome };
@@ -146,9 +148,9 @@ export async function runTame(opts = {}) {
   /* ---------- the renderer ---------- */
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: U.cv, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas: U.cv, antialias: !PHONE, powerPreference: 'high-performance' });
   } catch (e) { host.classList.add('hidden'); return { result: 'skipped', why: 'no 3D in this browser' }; }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(PHONE ? 1.25 : 2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
