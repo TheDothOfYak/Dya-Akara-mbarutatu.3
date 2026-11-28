@@ -913,7 +913,7 @@
     ctx.restore();
     // the eyes keep their soft glow (bloomed with the rest of the glowing things)
     const eye = '#ffd040';
-    gl.save(); gl.translate(l.x, l.y); gl.rotate(ang); FX.orb(gl, W * 0.26, -9, 9, eye, 0.55); FX.orb(gl, W * 0.26, 9, 9, eye, 0.55); gl.restore();
+    gl.save(); gl.translate(l.x, l.y); gl.rotate(ang); FX.orb(gl, W * 0.223, -H * 0.058, 7, eye, 0.45); FX.orb(gl, W * 0.223, H * 0.058, 7, eye, 0.45);   // where the eyes are in the frames gl.restore();
     if (screech) {
       for (let k = 0; k < 3; k++) {
         const rr = ((1.1 - l.t) * 420 + k * 130) % 440;
