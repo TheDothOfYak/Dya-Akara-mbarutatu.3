@@ -892,7 +892,37 @@
   }
 
   A.drawLutut = drawLutut;   /* the Rokarvac (rokarvac.html) shows it too */
+  /* the Lútut, seen from above: frames rendered from its model (img/lutut/), facing right, turned to its heading.
+     Until they have loaded, the old painted Lutut stands in. */
+  const LUT = (() => {
+    const names = ['fly0', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'glide', 'dive0', 'dive1', 'screech'], im = {};
+    const base = (document.currentScript && document.currentScript.src) ? new URL('../img/lutut/', document.currentScript.src).href : 'img/lutut/';   // works from any page that loads this file
+    if (typeof Image !== 'undefined') names.forEach(n => { const i = new Image(); i.src = base + n + '.png'; im[n] = i; });
+    return { im, ready: () => names.every(n => im[n] && im[n].complete && im[n].naturalWidth > 0) };
+  })();
   function drawLutut(ctx, gl, l, now) {
+    if (!LUT.ready()) return drawLututOld(ctx, gl, l, now);
+    const ang = Math.atan2(l.vy, l.vx) || 0, diving = l.state === 'dive', screech = l.state === 'screech';
+    if (diving) { const tg = ctx.createLinearGradient(0, 0, -260, 0); tg.addColorStop(0, 'rgba(60,40,60,.35)'); tg.addColorStop(1, 'rgba(60,40,60,0)'); ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(ang); ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(30, -20); ctx.lineTo(-260, -60); ctx.lineTo(-260, 60); ctx.lineTo(30, 20); ctx.fill(); ctx.restore(); }
+    // the wingbeat: six frames round the same beat the old Lutut flapped at
+    const ph = ((now * 5 + (l.ph || 0)) / TAU % 1 + 1) % 1;
+    const name = screech ? 'screech' : diving ? (l.t > 1.0 ? 'dive0' : 'dive1') : 'fly' + Math.floor(ph * 6);
+    const img = LUT.im[name], W = 250, H = W * img.naturalHeight / img.naturalWidth;
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(ang);
+    ctx.drawImage(img, -W * 0.58, -H / 2, W, H);
+    ctx.restore();
+    // the eyes keep their soft glow (bloomed with the rest of the glowing things)
+    const eye = '#ffd040';
+    gl.save(); gl.translate(l.x, l.y); gl.rotate(ang); FX.orb(gl, W * 0.26, -9, 9, eye, 0.55); FX.orb(gl, W * 0.26, 9, 9, eye, 0.55); gl.restore();
+    if (screech) {
+      for (let k = 0; k < 3; k++) {
+        const rr = ((1.1 - l.t) * 420 + k * 130) % 440;
+        ctx.strokeStyle = 'rgba(255,120,130,' + Math.max(0, 0.65 - rr / 680) + ')'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(l.x, l.y, rr, 0, TAU); ctx.stroke();
+      }
+    }
+  }
+  function drawLututOld(ctx, gl, l, now) {
     const ang = Math.atan2(l.vy, l.vx) || 0, diving = l.state === 'dive', flap = diving ? 0.15 : Math.sin(now * 5 + l.ph) * 0.5;
     ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(ang);
     if (diving) { const tg = ctx.createLinearGradient(0, 0, -260, 0); tg.addColorStop(0, 'rgba(60,40,60,.35)'); tg.addColorStop(1, 'rgba(60,40,60,0)'); ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(30, -20); ctx.lineTo(-260, 0); ctx.lineTo(30, 20); ctx.fill(); }
