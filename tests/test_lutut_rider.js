@@ -138,15 +138,15 @@ LR.KIND_ORDER.forEach(kind => {
   const g = from('adult'), m0 = g.hunger;
   for (let i = 0; i < 60 * 8; i++) LR.step(g, {});
   check('gliding costs no meat', g.hunger === m0);
-  check('a glide carries it a long way', g.x - 500 > 100 && !g.grounded, (g.x - 500).toFixed(0) + ' m in 8 s');
+  check('a glide carries it along', g.x - 500 > 80 && !g.grounded, (g.x - 500).toFixed(0) + ' m in 8 s');
   /* a real glide: from the leap off the cliff, hands off, it settles on a shallow path with the nose near level */
   LR.KIND_ORDER.forEach(kind => {
     const r = LR.makeRun({ stage: 'downs', kind });
     let worstPath = 0, worstNose = 0;
     while (!r.grounded && r.t < 30) { LR.step(r, {}); if (r.t > 3) { worstPath = Math.min(worstPath, Math.atan2(r.vy, r.vx)); worstNose = Math.min(worstNose, r.ang); } }
-    check(kind + ': the glide path is shallow (no steeper than 12°)', worstPath > -12 / 57.3, (worstPath * 57.3).toFixed(1) + '°');
-    check(kind + ': and the nose stays near level while it glides', worstNose > -6 / 57.3, (worstNose * 57.3).toFixed(1) + '°');
-    check(kind + ': it glides a long way off the cliff', r.x > 200, r.x.toFixed(0) + ' m');
+    check(kind + ': the glide settles on a steady path (no steeper than 22°)', worstPath > -22 / 57.3, (worstPath * 57.3).toFixed(1) + '°');
+    check(kind + ': and the nose stays near level while it glides', worstNose > -9 / 57.3, (worstNose * 57.3).toFixed(1) + '°');
+    check(kind + ': drifting gets it off the cliff, but not far: height is precious', r.x > 80 && r.x < 260, r.x.toFixed(0) + ' m');
   });
   const b = from('adult');
   for (let i = 0; i < 60; i++) LR.step(b, { beat: true });
@@ -173,9 +173,22 @@ check('and more further out, up to 5 a second', LR.airRate(2000) > 2 && LR.airRa
 {
   const r = LR.makeRun({ stage: 'downs', kind: 'young' });
   while (!r.grounded && r.t < 10) LR.step(r, {});
-  check('ten seconds gliding off the cliff pays about ten teeth', r.tally.airTeeth >= 9 && r.tally.airTeeth <= 11 && r.teeth >= r.tally.airTeeth, r.tally.airTeeth + ' teeth');
+  check('drifting off the cliff pays something for the time in the air', r.tally.airTeeth >= 3 && r.teeth >= r.tally.airTeeth, r.tally.airTeeth + ' teeth');
+  const style = (hag, v) => { const q = LR.makeRun({ stage: 'downs' }); Object.assign(q, { x: 500, y: q.land.h(500) + q.r + hag, vx: v, vy: 0 }); return LR.airStyle(q); };
+  check('drifting high and slow pays about a third', Math.abs(style(40, 12) - 0.35) < 0.01);
+  check('flying low over the land pays in full', style(3, 12) === 1);
+  check('flying fast pays in full', style(40, 24) === 1);
   const R = LR.finish(r);
   check('the pay shows the time in the air', R.air === r.tally.airTeeth && R.airTime > 9);
+}
+
+/* ---------- no farming ---------- */
+{
+  /* a Lútut whirling on the spot (wedged in the ground) mustn't count loops */
+  const r = LR.makeRun({ stage: 'downs', kind: 'old' });
+  Object.assign(r, { x: 600, y: r.land.h(600) + r.r + 0.5, vx: 2, vy: 0, grounded: false, air: 0.5 });
+  for (let i = 0; i < 600; i++) { r.av = 40; LR.step(r, {}); }
+  check('spinning on the spot pays no loops', r.tally.loops === 0 && Math.abs(r.av) <= 7.01);
 }
 
 /* ---------- growth ---------- */

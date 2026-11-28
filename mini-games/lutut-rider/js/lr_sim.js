@@ -45,6 +45,9 @@
     return lerp(hash(seed, i), hash(seed, i + 1), u) * 2 - 1;
   }
   LR.noise = noise; LR.hash = hash;
+  /* the drag of the body and wings: it sets how fast a plain glide sinks (about 4.5 m forward for each metre down),
+     so height is precious: you keep it by diving and swooping, warm air, and wingbeats (which cost meat) */
+  LR.CD0 = 0.0125;
 
   /* every ride starts high on a cliff (the roost on its top, or a cave in the mountainside) and leaps off the lip */
   LR.EDGE = 0;                 // the lip of the cliff
@@ -301,7 +304,7 @@
       const kL = 0.06 * st.lift / Math.pow(st.mass, 0.15);
       const L = clamp(kL * CL * v * v, -40, swoop ? 34 : 40);      // a swoop rounds out smoothly, not in one wrench
       ax += -ayr / v * L; ay += axr / v * L;
-      const cd = (tuck ? 0.0016 : (0.0032 + 0.0045 * CL * CL) * st.drag) * (swoop ? 0.2 : 1);   // a swoop keeps the dive's speed
+      const cd = tuck ? 0.0016 : swoop ? (0.0032 + 0.0045 * CL * CL) * st.drag * 0.2 : (LR.CD0 + 0.0045 * CL * CL) * st.drag;   // a swoop slips through the air; a plain glide doesn't   // a swoop keeps the dive's speed
       const D = cd * v * v;
       ax -= axr / v * D; ay -= ayr / v * D;
     }
@@ -340,8 +343,8 @@
     const gam = Math.atan2(run.vy, run.vx), kLn = 0.06 * st.lift / Math.pow(st.mass, 0.15);
     /* a real glide: trimmed to its best gliding angle of attack, it settles to its own gliding speed and a shallow
        path (about 7°) - nose near level, not down. Too fast or too steep, the nose comes up a little; too slow, down */
-    const CLg = 0.65, aG = (CLg - 0.3) / 2.8, vG = Math.sqrt(g / (kLn * CLg));
-    const gG = -Math.atan(((0.0032 + 0.0045 * CLg * CLg) * st.drag) / (kLn * CLg));
+    const CLg = 0.85, aG = (CLg - 0.3) / 2.8, vG = Math.sqrt(g / (kLn * CLg));
+    const gG = -Math.atan(((LR.CD0 + 0.0045 * CLg * CLg) * st.drag) / (kLn * CLg));
     const aHold = clamp(aG + 0.03 * (vG - v) + 0.6 * (gG - gam), -0.1, 0.32);
     const trim = tuck ? 0 : swoop ? (gam < -0.08 ? 0.34 : gam < 0.42 ? aHold + 0.14 : aHold) : aHold;
     if (!run.grounded && v > 0.4) torque += -6.5 * (alpha - trim) * clamp(v / 15, 0.2, 1.6);
@@ -353,11 +356,15 @@
     /* every second in the air pays: 1 tooth a second to start with, rising with the distance bonus to 5 a second */
     if (!run.grounded && !run.over) {
       run.tally.airTime += dt;
-      run.airAcc += dt * LR.airRate(run.dist);
+      run.airAcc += dt * LR.airRate(run.dist) * LR.airStyle(run);
       if (run.airAcc >= 1) { const n = Math.floor(run.airAcc); run.airAcc -= n; run.teeth += n; run.tally.airTeeth += n; }
     }
+    run.av = clamp(run.av, -7, 7);            // it can't whirl round (a head wedged in the ground used to spin it)
+    run.loopT = (run.loopT || 0) + dt;
+    if (run.grounded) run.loopT = 0;
+    if (Math.abs(run.rot) >= TAU && (run.loopT < 1 || Math.hypot(run.vx, run.vy) < 8 || run.over)) run.rot -= Math.sign(run.rot) * TAU;   // no pay for a tumble
     if (Math.abs(run.rot) >= TAU) {
-      run.rot -= Math.sign(run.rot) * TAU; run.tally.loops++;
+      run.rot -= Math.sign(run.rot) * TAU; run.tally.loops++; run.loopT = 0;
       event(run, 'loop', run.rot > 0 || run.av > 0 ? 'Loop!' : 'Forward roll!', 50 * mult(run));
     }
 
@@ -547,6 +554,12 @@
     }
   }
 
+  /* how well it's flying, for the air pay: low over the land or fast pays in full; drifting high and slow, a third */
+  LR.airStyle = run => {
+    const hag = run.y - run.land.h(run.x) - run.r, v = Math.hypot(run.vx, run.vy);
+    const low = clamp((22 - hag) / 16, 0, 1), fast = clamp((v - 15) / 8, 0, 1);
+    return 0.35 + 0.65 * Math.max(low, fast);
+  };
   LR.airRate = d => clamp(Math.pow(1.6, Math.max(0, d) / 1000), 1, 5);     // teeth per second in the air
   LR.distPay = d => Math.round(400 * (Math.exp(Math.max(0, d) / 2000) - 1));
   /* the pay for a ride: what it picked up and did, plus the distance */
