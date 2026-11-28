@@ -513,7 +513,18 @@
     ctx.fillStyle = '#3a0e0a'; ctx.beginPath(); ctx.moveTo(-13 * S_, 4 * S_); ctx.lineTo(-15 * S_, 2 * S_); ctx.lineTo(-11 * S_, 2.5 * S_); ctx.fill();
     if (o.pose === 'chaos') { ctx.strokeStyle = rgba('#ff5a6a', 0.7); ctx.lineWidth = 1 * S_; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, (12 + i * 5) * S_, t * 3 + i, t * 3 + i + 1.4); ctx.stroke(); } }
   };
+  /* the Lútut, as drawn from the creator's sculpt (js/engine/looks/lutut.js): side on, all mouth, horns,
+     glowing eyes, bat wings, the spiked tail; with Skaar's dark outline. Falls back to the old drawing. */
   CREATURE.lutut = function (ctx, S_, t, o) {
+    if (!window.FLAKE_LUTUT2D) return lututOld(ctx, S_, t, o);
+    const hov = Math.sin(t * 1.8) * 3 * S_;
+    if (!o.noShadow) { contact(ctx, -4 * S_, 0, 26 * S_, 6 * S_, 0.38); }
+    ctx.save(); ctx.translate(4 * S_, -30 * S_ + hov);
+    const state = o.pose === 'attack' ? 'attack' : o.moving ? 'walk' : o.dead ? 'death' : 'idle';
+    window.FLAKE_LUTUT2D(ctx, { r: 17 * S_, ink: Math.max(0.6, 0.9 * S_) }, t, state);
+    ctx.restore();
+  };
+  function lututOld(ctx, S_, t, o) {
     /* vast flying predator patterned like carved stone, jaws for meat */
     const hov = Math.sin(t * 1.8) * 4 * S_;
     if (!o.noShadow) { contact(ctx, 0, 0, 24 * S_, 6 * S_, 0.38); }
