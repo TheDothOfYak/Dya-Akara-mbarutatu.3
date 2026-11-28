@@ -50,14 +50,15 @@
     const u = Object.assign({ wings: 0, gullet: 0, tail: 0, saddle: 0 }, up || {});
     return {
       kind, scale: K.scale, mass: K.mass, turn: K.turn, drag: K.drag,
-      power: K.power * (1 + 0.065 * u.wings),
-      lift: K.lift * (1 + 0.022 * u.wings),
-      gullet: Math.round(K.gullet * (1 + 0.09 * u.gullet)),
-      suck: (2.4 + 1.2 * K.scale) * (1 + 0.07 * u.gullet),
-      beatCost: 5.0 * K.mass * (1 - 0.035 * u.gullet),
+      /* every level multiplies (it compounds), so the top levels count for the most */
+      power: K.power * Math.pow(1.07, u.wings),
+      lift: K.lift * Math.pow(1.022, u.wings),
+      gullet: Math.round(K.gullet * Math.pow(1.1, u.gullet)),
+      suck: (2.4 + 1.2 * K.scale) * Math.pow(1.06, u.gullet),
+      beatCost: 5.0 * K.mass * Math.pow(0.96, u.gullet),
       cracks: K.cracks + (u.tail >= 3) + (u.tail >= 6) + (u.tail >= 9),
-      tailHit: 7.5 * (1 + 0.08 * u.tail),          // a knock (m/s into the ground) the tail shrugs off
-      hardHit: 14 * (1 + 0.06 * u.saddle),         // a landing this hard throws the rider
+      tailHit: 7.5 * Math.pow(1.08, u.tail),          // a knock (m/s into the ground) the tail shrugs off
+      hardHit: 14 * Math.pow(1.06, u.saddle),         // a landing this hard throws the rider
       grip: 1.15 + 0.06 * u.saddle,                // how far off the slope (rad) the Lútut can land and keep its rider
       smashV: 13 / K.smash,                        // head-first at this speed breaks a standing stone
     };
@@ -129,6 +130,7 @@
     { id: 'air', name: 'Sky-held', desc: 'Stay in the air 12 s in one go.', teeth: 300, test: (S) => S.airMax >= 12 },
     { id: 'loop', name: 'Over the top', desc: 'Fly a full loop.', teeth: 500, test: (S) => S.loops >= 1 },
     { id: 'skim', name: 'Grass-cutter', desc: 'Skim the ground at speed for 5 s in one go.', teeth: 300, test: (S) => S.skimMax >= 5 },
+    { id: 'swoop', name: 'Swooper', desc: 'Dive and swoop back up 25 times in all.', teeth: 400, test: (S) => (S.swoops || 0) >= 25 },
     { id: 'km', name: 'Long road', desc: 'Ride 10 km in all.', teeth: 800, test: (S) => S.dist >= 10000 },
     { id: 'whole', name: 'Unbroken', desc: 'Ride 2000 m without a single tail crack.', teeth: 1500, test: (S, R) => R && R.dist >= 2000 && R.cracks === 0 },
   ];

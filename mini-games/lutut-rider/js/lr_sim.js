@@ -183,7 +183,9 @@
     };
     return run;
   };
-  const mult = run => 1 + run.dist / 1500;
+  /* bonuses grow the further out you are: ×1.6 every kilometre (it compounds) */
+  const mult = run => Math.pow(1.6, run.dist / 1000);
+  LR.mult = d => Math.pow(1.6, d / 1000);
   function event(run, k, text, teeth) {
     teeth = Math.round(teeth || 0);
     if (teeth) { run.teeth += teeth; run.tally.tricks += k === 'prey' || k === 'tooth' ? 0 : teeth; }
@@ -252,9 +254,29 @@
     const beat = !!inp.beat && !hungry && run.numb <= 0 && !run.over;
     const tuck = !!inp.tuck && !beat && !run.over;
     run.beating = beat; run.tucking = tuck;
-    run.hunger = Math.max(0, run.hunger - dt * (1.6 * Math.sqrt(st.mass) + (beat ? st.beatCost : 0)));
+    /* meat is only spent on wingbeats: gliding, diving and coasting along cost nothing */
+    run.hunger = Math.max(0, run.hunger - dt * (beat ? st.beatCost : 0));
     run.leapCool = Math.max(0, (run.leapCool || 0) - dt);
     run.wingT += dt * (beat ? 1 : 0);
+
+    /* ---- the swoop: a real dive, then letting go, pulls up with the dive's speed kept ---- */
+    if (tuck && !run.grounded) { run.diveT = (run.diveT || 0) + dt; }
+    else {
+      const vNow = Math.hypot(run.vx, run.vy);
+      if ((run.diveT || 0) > 0.35 && vNow > 16 && !run.grounded && !run.over) { run.swoopT = 5; run.swoopLow = run.y; run.swoopV = vNow; run.swoopPaid = false; }
+      run.diveT = 0;
+    }
+    if (run.swoopT > 0) {
+      run.swoopT -= dt;
+      if (tuck || run.grounded || Math.hypot(run.vx, run.vy) < 14) run.swoopT = 0;
+      run.swoopLow = Math.min(run.swoopLow, run.y);
+      const gain = run.y - run.swoopLow;
+      if (!run.swoopPaid && gain > 6 && (run.vy < 0.5 || run.swoopT <= 0)) {
+        run.swoopPaid = true; run.tally.swoops = (run.tally.swoops || 0) + 1;
+        event(run, 'swoop', 'Swoop! +' + Math.round(gain) + ' m', (6 + gain * 1.5) * mult(run));
+      }
+    }
+    const swoop = run.swoopT > 0;
 
     /* ---- forces ---- */
     const wind = land.wind(run.x, run.t);
@@ -266,9 +288,9 @@
       const a = clamp(alpha, -1.4, 1.4);
       const CL = Math.abs(alpha) > 1.4 ? 0.1 * Math.sign(alpha) : liftCoef(a, tuck);
       const kL = 0.06 * st.lift / Math.pow(st.mass, 0.15);
-      const L = clamp(kL * CL * v * v, -40, 40);
+      const L = clamp(kL * CL * v * v, -40, swoop ? 34 : 40);      // a swoop rounds out smoothly, not in one wrench
       ax += -ayr / v * L; ay += axr / v * L;
-      const cd = tuck ? 0.0016 : (0.0032 + 0.0045 * CL * CL) * st.drag;
+      const cd = (tuck ? 0.0016 : (0.0032 + 0.0045 * CL * CL) * st.drag) * (swoop ? 0.2 : 1);   // a swoop keeps the dive's speed
       const D = cd * v * v;
       ax -= axr / v * D; ay -= ayr / v * D;
     }
@@ -301,7 +323,13 @@
       if (alpha > lim) torque -= 9 * (alpha - lim) * st.turn;
       if (run.ang > 0.45) torque -= 11 * (run.ang - 0.45);          // and a steady climb, never a near-vertical one
     }
-    if (!run.grounded && v > 0.4) torque += -6.5 * alpha * clamp(v / 15, 0.2, 1.6) - 0.5;
+    /* left alone it trims itself into a glide (a gentle angle of attack); in a swoop it holds a little more, to climb */
+    /* the angle of attack that holds it up and no more: so speed from a dive is kept as fast, level flight
+       instead of zooming up into a stall */
+    const gam = Math.atan2(run.vy, run.vx), kLn = 0.06 * st.lift / Math.pow(st.mass, 0.15);
+    const aHold = clamp((g * Math.cos(gam) / (kLn * Math.max(v * v, 25)) - 0.3) / 2.8, -0.1, 0.12);
+    const trim = tuck ? 0 : swoop ? (gam < -0.08 ? 0.34 : gam < 0.42 ? aHold + 0.14 : aHold) : aHold;
+    if (!run.grounded && v > 0.4) torque += -6.5 * (alpha - trim) * clamp(v / 15, 0.2, 1.6);
     if (!run.grounded && v < 9 && Math.sin(run.ang) > 0) torque -= 5 * (1 - v / 9) * Math.sin(run.ang);      // stalled: the heavy head drops the nose
     run.av += torque * dt;
     run.av *= Math.exp(-2.6 * dt);
@@ -495,9 +523,11 @@
     }
   }
 
+  LR.distPay = d => Math.round(400 * (Math.exp(Math.max(0, d) / 2000) - 1));
   /* the pay for a ride: what it picked up and did, plus the distance */
   LR.finish = function (run) {
-    const distPay = Math.round(run.dist * 0.25);
+    /* the pay for distance grows exponentially: ~260 at 1 km, ~690 at 2 km, ~1,400 at 3 km, ~7,600 at 6 km */
+    const distPay = LR.distPay(run.dist);
     return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, prey: run.teeth - run.tally.teethPicked - run.tally.tricks,
       total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit' };
   };

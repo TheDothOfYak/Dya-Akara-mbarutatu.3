@@ -131,6 +131,41 @@ LR.KIND_ORDER.forEach(kind => {
   check('really stuck on the ground, a beat hops it up', run.vy > 3);
 }
 
+/* ---------- meat, gliding and the swoop ---------- */
+{
+  const from = (kind) => { const run = LR.makeRun({ stage: 'downs', kind }); Object.assign(run, { x: 500, y: run.land.h(500) + 60, vx: 15, vy: 0, ang: 0.05, grounded: false, air: 1, dist: 500, nextStone: 1e9 }); return run; };
+  const g = from('adult'), m0 = g.hunger;
+  for (let i = 0; i < 60 * 8; i++) LR.step(g, {});
+  check('gliding costs no meat', g.hunger === m0);
+  check('a glide carries it a long way', g.x - 500 > 120 && !g.grounded, (g.x - 500).toFixed(0) + ' m in 8 s');
+  const b = from('adult');
+  for (let i = 0; i < 60; i++) LR.step(b, { beat: true });
+  check('beating costs meat', b.hunger < m0 - 3);
+  const s = from('adult');
+  let low = 1e9, high = -1e9, released = false;
+  for (let i = 0; i < 60 * 12 && !s.grounded; i++) {
+    const tuck = s.t < 2;
+    LR.step(s, { tuck });
+    if (!tuck) { released = true; low = Math.min(low, s.y); }
+    if (released && s.t < 8) high = Math.max(high, s.y - 0);
+  }
+  check('a dive, then letting go, swoops back up', s.ev.some(e => e.k === 'swoop') && s.tally.swoops >= 1);
+  check('the swoop climbs back a good height', s.ev.filter(e => e.k === 'swoop').length && (s.ev.find(e => e.k === 'swoop').text.match(/\+(\d+)/) || [0, 0])[1] >= 25);
+  check('the swoop pays teeth', s.ev.find(e => e.k === 'swoop').teeth > 0);
+  /* and after a dive it holds its speed as fast, level flight rather than zooming into a stall */
+  let stalled = false; const f = from('adult'); for (let i = 0; i < 60 * 10; i++) { LR.step(f, { tuck: f.t < 1.5 }); if (f.t > 3 && Math.hypot(f.vx, f.vy) < 8) stalled = true; }
+  check('after a dive it does not zoom up into a stall', !stalled);
+}
+
+/* ---------- growth ---------- */
+check('distance pay grows faster than the distance', LR.distPay(2000) > 2.4 * LR.distPay(1000) && LR.distPay(4000) > 2.4 * LR.distPay(2000));
+check('bonuses compound the further out you are', LR.mult(2000) / LR.mult(1000) > 1.5 && Math.abs(LR.mult(2000) / LR.mult(1000) - LR.mult(3000) / LR.mult(2000)) < 1e-9);
+{
+  const p = l => LR.stats('young', { wings: l }).power, gl = l => LR.stats('young', { gullet: l }).gullet;
+  check('upgrades compound: each level multiplies', Math.abs(p(10) / p(5) - p(5) / p(0)) < 1e-9 && p(10) - p(5) > p(5) - p(0));
+  check('a full gullet is over twice the size', gl(10) > 2 * gl(0));
+}
+
 /* ---------- landings ---------- */
 {
   const r = drop({ x: calm, vx: 12, vy: -2 });
@@ -254,7 +289,7 @@ LR.STAGES.forEach(S => LR.KIND_ORDER.forEach(k => {
   check('upgrades carry you further', up.dist > plain.dist, plain.dist.toFixed(0) + ' → ' + up.dist.toFixed(0));
 }
 {
-  const S = { runs: 1, eatenAll: 30, eaten: { byrd: 21, shellback: 5 }, smashed: 20, clean: 30, airMax: 13, loops: 1, skimMax: 6, dist: 12000 };
+  const S = { runs: 1, eatenAll: 30, eaten: { byrd: 21, shellback: 5 }, smashed: 20, clean: 30, airMax: 13, loops: 1, skimMax: 6, dist: 12000, swoops: 30 };
   check('every feat can be earned', LR.FEATS.every(f => f.test(S, { eaten: 16, dist: 2100, cracks: 0 })));
   check('no feat comes for nothing', LR.FEATS.every(f => !f.test({ runs: 0, eatenAll: 0, eaten: {}, smashed: 0, clean: 0, airMax: 0, loops: 0, skimMax: 0, dist: 0 }, { eaten: 0, dist: 0, cracks: 1 })));
 }

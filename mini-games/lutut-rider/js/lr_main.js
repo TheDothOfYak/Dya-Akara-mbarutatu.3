@@ -168,7 +168,7 @@
   const TIPS = [
     { text: 'Hold <b>BEAT</b> (→ or D) to run down the ledge and take off', done: r => r.x > 30 },
     { text: 'Let go to <b>glide</b>. Beating costs meat from the gullet', done: r => r.t > 9 },
-    { text: 'Hold <b>TUCK</b> (← or A) to fold the wings and dive for speed', done: r => r.t > 15 },
+    { text: 'Hold <b>TUCK</b> (← or A) to dive, then let go: it <b>swoops</b> back up with the speed', done: r => (r.tally.swoops || 0) > 0 || r.t > 22 },
     { text: 'Fly into prey to suck it in. Meat is what keeps you flying', done: r => r.eaten > 0 || r.t > 24 },
     { text: 'Land along the slope. Nose up and the tail strikes first and cracks', done: r => r.t > 32 },
   ];
@@ -266,7 +266,7 @@
     /* the tally of every ride */
     S.runs++; S.dist += R.dist; S.eatenAll += R.eaten;
     for (const k in run.tally.eaten) S.eaten[k] = (S.eaten[k] || 0) + run.tally.eaten[k];
-    S.smashed += run.tally.smashed; S.clean += run.tally.clean; S.loops += run.tally.loops;
+    S.smashed += run.tally.smashed; S.swoops = (S.swoops || 0) + (run.tally.swoops || 0); S.clean += run.tally.clean; S.loops += run.tally.loops;
     S.airMax = Math.max(S.airMax, run.tally.airMax); S.skimMax = Math.max(S.skimMax, run.tally.skimMax);
     const feats = [];
     for (const f of LR.FEATS) if (!D.feats[f.id] && f.test(S, R)) { D.feats[f.id] = Date.now(); feats.push(f); lines.push(['Feat: ' + f.name, f.teeth]); total += f.teeth; }
@@ -367,7 +367,8 @@
         '<h3>Two pedals</h3><p><b>BEAT</b> (<kbd>→</kbd> <kbd>D</kbd> <kbd>Space</kbd>, or the right pedal): a wingbeat. It pushes you on and lifts the nose. On the ground it runs, and from standing it leaps. Every beat costs meat.</p>' +
         '<p><b>TUCK</b> (<kbd>←</kbd> <kbd>A</kbd>, or the left pedal): fold the wings. The nose drops and it dives, which is how you get speed back. On the ground it digs its claws in to brake.</p>' +
         '<p>Neither: it <b>glides</b>, and gliding is free. A Lútut is a stone with wings: it only holds the air while it moves. Too steep a nose and it stalls.</p>' +
-        '<h3>Meat is your fuel</h3><p>The gullet empties as you fly and faster when you beat. Lútut eat meat and nothing else: fly into Rock Hoppers, Albali Byrds, Shellbacks and Mud Eels to suck them in. A Byrd\'s horns sting, and the wings go numb for a moment. A Shellback is heavy: you have to be going fast. Empty, you can only glide, and the ride ends when you stop.</p>' +
+        '<h3>Dive, then swoop</h3><p>Tuck into a dive to build speed, then let go: the Lútut swoops back up, keeping that speed with hardly any drag, rounds out and glides on fast. A good swoop climbs back nearly all the height and pays teeth.</p>' +
+        '<h3>Meat is your fuel</h3><p>Only wingbeats use meat: gliding, diving and coasting are free. Lútut eat meat and nothing else: fly into Rock Hoppers, Albali Byrds, Shellbacks and Mud Eels to suck them in. A Byrd\'s horns sting, and the wings go numb for a moment. A Shellback is heavy: you have to be going fast. Empty, you can only glide, and the ride ends when you stop.</p>' +
         '<h3>Head of stone, tail of glass</h3><p>The round head is near unbreakable: hit a standing stone (or, on a big Lútut, a tree) head first and fast, and it breaks. The thin tail is not. Land with the nose up, or slap down too hard, or drag the tail through a stone, and it cracks. Too many cracks and it shatters.</p>' +
         '<p>Your Eikar is thrown off by a landing that is far too hard, or too far off the slope (on its back). In the marsh, stay out of the water: stone sinks. In the canyons, clear the chasms.</p>' +
         '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops. Every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals.</p>' +

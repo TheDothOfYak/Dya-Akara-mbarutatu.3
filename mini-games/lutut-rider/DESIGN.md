@@ -52,6 +52,23 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   cracks, crashes and smashes (where they can).
 - The 3D taming is lighter on phones: 1.25× pixels, no antialiasing, 512 shadows, less grass and fewer trees.
 
+## Gliding, diving and the swoop
+- **Meat is only spent on wingbeats.** Gliding, diving and coasting along cost nothing.
+- **Left alone it trims itself to glide**: the nose holds the angle of attack that gives just enough lift
+  (`aHold`, from its speed), so it glides about 9 m forward for every metre down, and extra speed is kept as fast,
+  level flight instead of zooming up into a stall.
+- **The swoop:** tuck into a dive for more than 0.35 s, get above 16 m/s, then let go: for up to 5 s (while over
+  14 m/s) drag drops to a fifth, the nose bites hard to round out (lift capped near 3.5 g so it isn't a wrench),
+  climbs gently while it's fast and levels into a glide. Climbing back more than 6 m pays "Swoop! +N m"
+  (6 + 1.5 per metre, × the distance bonus). A 2 s dive from 60 m up climbs back about 33 m. BEAT can help the pull-up
+  without spoiling the swoop; tucking again ends it. Feat: Swooper (25 swoops).
+
+## Growth (it compounds)
+- Upgrades multiply per level: wings ×1.07 power and ×1.022 lift, gullet ×1.1 size, ×1.06 reach and ×0.96 beat cost,
+  tail ×1.08 toughness, saddle ×1.06. Costs grow ×1.62 per level.
+- Trick and smash bonuses are × 1.6 per kilometre out. Distance pays `400 × (e^(d/2000) − 1)`: about 114 at 500 m,
+  260 at 1 km, 690 at 2 km, 1,400 at 3 km, 7,600 at 6 km.
+
 ## Take-off
 - Holding BEAT on the ground runs the Lútut along; once it's going faster than `8.5 + 2.2 × mass` m/s, one big beat
   lifts it clean off (nose up a touch, a 1.2 s guard window). While it beats, a stall guard holds the angle of attack
@@ -62,7 +79,7 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
 - Lift = `0.06 × lift × CL(α) × v²`. CL rises with the angle of attack to a stall at 0.42 rad, then falls.
   Tucked wings give almost no lift and little drag.
 - Pitch: BEAT +2.5, TUCK −4.2 (× turn), plus the air turning the nose to follow the flight, and the stall drop.
-- Meat: 1.6·√mass per second always, plus `beatCost` while beating.
+- Meat: `beatCost` per second while beating, nothing otherwise.
 - Landing (impact = speed into the ground, diff = body angle minus slope):
   thrown if |diff| > grip or impact > hardHit; a crack if nose-up (diff > 0.22) and impact > 0.55·tailHit,
   or level and impact > 1.3·tailHit; head-first landings never crack, they plough (lose speed).
@@ -71,7 +88,7 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
 - Ends: thrown, tail shattered, sank (marsh water), fell (chasm), hungry (empty and stopped 1.5 s).
 
 ## Progress
-- Teeth: pickups (1/5/25/100 by distance), prey, tricks × (1 + distance/1500), and 0.25 per metre.
+- Teeth: pickups (1/5/25/100 by distance), prey, tricks × 1.6 per km, and the distance pay above.
 - Lútut: Young (free), Grown (2,500), Old (9,000). Upgrades per Lútut: wing membrane, gullet, tempered
   tail, saddle and straps, 10 levels each, cost `upBase × 1.62^level`.
 - Regions: Beuhk Downs (free), The Road North (1,500), The Shard Canyons (6,000), Duskwater Marsh (15,000),
