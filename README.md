@@ -123,7 +123,7 @@ A flying game in **`mini-games/stryx-pilot/`**. You are a pilot Stryx, a flat st
 
 ## Lútut Rider (mini game)
 
-A distance game in **`mini-games/lutut-rider/`**. You are an Eikar on the back of a Lútut. Ride out from the roost over a long, rolling land as far as it will go, then spend the teeth you bring back on a better Lútut and go further. Design notes: `mini-games/lutut-rider/DESIGN.md`.
+A distance game in **`mini-games/lutut-rider/`**. You are an Eikar on the back of a Lútut. Leap off a high cliff (from the roost, or out of a cave in the mountainside) and ride out over a long, rolling land as far as it will go, then spend the teeth you bring back on a better Lútut and go further. Design notes: `mini-games/lutut-rider/DESIGN.md`.
 
 - **Two pedals:** **BEAT** (`→` `D` `Space`, or the right pedal) pushes you on and lifts the nose, runs on the ground and leaps from standing. Every beat costs meat. **TUCK** (`←` `A`, or the left pedal) folds the wings: the nose drops and you dive for speed, or brake on the ground. Let go of both and it glides, for free.
 - **A stone with wings:** a Lútut is heavy. It holds the air only while it moves, stalls if the nose is too high, and can't climb on its wings alone, so speed from diving is everything.

@@ -46,7 +46,10 @@
   }
   LR.noise = noise; LR.hash = hash;
 
-  LR.START_FLAT = 22;          // the roost ledge runs to here
+  /* every ride starts high on a cliff (the roost on its top, or a cave in the mountainside) and leaps off the lip */
+  LR.EDGE = 0;                 // the lip of the cliff
+  LR.FACE = 7;                 // how far out the cliff face slopes before the land below
+  LR.START_FLAT = LR.EDGE;     // (old name)
   LR.makeLand = function (stage) {
     const S = typeof stage === 'string' ? LR.stage(stage) : stage;
     const seed = S.seed;
@@ -66,7 +69,8 @@
     }
     land.base = base;
     /* the roost ledge you start on, high above the first slope */
-    const H0 = Math.max(base(0), base(40), base(70)) + 12;
+    let top = -1e9; for (let x = 0; x <= 140; x += 10) top = Math.max(top, base(x));
+    const H0 = top + (S.cliff || 35);           // the ledge, this high above the highest land just ahead
     land.H0 = H0;
 
     /* each 120 m stretch: its chasm or pool, and what stands and lives on it */
@@ -88,7 +92,7 @@
       }
       if (sg.cut) { sg.cut.b = sg.cut.a + sg.cut.w; sg.cut.rim = Math.min(base(sg.cut.a), base(sg.cut.b)) - (sg.cut.kind === 'pool' ? 0.6 : 0); }
       const inCut = x => sg.cut && x > sg.cut.a - 3 && x < sg.cut.b + 3;
-      const free = x => !inCut(x) && x > LR.START_FLAT + 60;
+      const free = x => !inCut(x) && x > LR.EDGE + 70;
       /* teeth, in a few shapes */
       if (r() < 0.8) {
         const shape = r(), cx = x0 + 15 + r() * (LR.SEG - 40), n = 6 + Math.floor(r() * 5);
@@ -141,9 +145,9 @@
     land.seg = seg;
 
     function h(x) {
-      if (x < LR.START_FLAT) return H0;
+      if (x < LR.EDGE) return H0;
       let y = base(x);
-      if (x < LR.START_FLAT + 55) y = lerp(H0, y, sstep(LR.START_FLAT, LR.START_FLAT + 55, x));     // the run-off slope from the roost
+      if (x < LR.EDGE + LR.FACE) y = lerp(H0, y, sstep(LR.EDGE, LR.EDGE + LR.FACE, x));     // the cliff face, near sheer
       const sg = seg(Math.floor(x / LR.SEG)), c = sg.cut;
       if (c && x > c.a - 4 && x < c.b + 4) {
         if (c.kind === 'chasm') {
@@ -175,15 +179,24 @@
     const run = {
       st, land, stage: land.stage, r, t: 0,
       x: 0, y: land.H0 + r, vx: 0, vy: 0, ang: 0, av: 0,
-      grounded: true, air: 0, rot: 0, hunger: st.gullet, cracks: 0, numb: 0,
+      grounded: true, air: 0, liftT: 0, rot: 0, hunger: st.gullet, cracks: 0, numb: 0,
       suckT: 0, beating: false, tucking: false, tailCool: 0, headCool: 0, stallT: 0, skimT: 0, wingT: 0,
       dist: 0, teeth: 0, eaten: 0, best: o.best || 0, passedBest: false, nextStone: 250,
-      tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0 },
+      tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0, airTime: 0, airTeeth: 0 },
+      airAcc: 0,
       ev: [], over: null, overT: 0, rider: null,
     };
+    if (o.ledge) { run.x = LR.EDGE - (o.ledge === true ? 14 : o.ledge); run.y = land.H0 + r; }     // stood back on the ledge, so many metres from the lip (for tests)
+    else {
+      /* the leap: out over the lip, already flying, a moment's guard against a stall */
+      Object.assign(run, { x: LR.EDGE - 0.5, y: land.H0 + r + 0.4, vx: 13, vy: 2, ang: 0.15, grounded: false, air: 0.3, liftT: 1.2 });
+      run.ev.push({ k: 'launch', text: '', teeth: 0, t: 0 });
+    }
     return run;
   };
-  const mult = run => 1 + run.dist / 1500;
+  /* bonuses grow the further out you are: ×1.6 every kilometre (it compounds) */
+  const mult = run => Math.pow(1.6, run.dist / 1000);
+  LR.mult = d => Math.pow(1.6, d / 1000);
   function event(run, k, text, teeth) {
     teeth = Math.round(teeth || 0);
     if (teeth) { run.teeth += teeth; run.tally.tricks += k === 'prey' || k === 'tooth' ? 0 : teeth; }
@@ -252,9 +265,29 @@
     const beat = !!inp.beat && !hungry && run.numb <= 0 && !run.over;
     const tuck = !!inp.tuck && !beat && !run.over;
     run.beating = beat; run.tucking = tuck;
-    run.hunger = Math.max(0, run.hunger - dt * (1.6 * Math.sqrt(st.mass) + (beat ? st.beatCost : 0)));
+    /* meat is only spent on wingbeats: gliding, diving and coasting along cost nothing */
+    run.hunger = Math.max(0, run.hunger - dt * (beat ? st.beatCost : 0));
     run.leapCool = Math.max(0, (run.leapCool || 0) - dt);
     run.wingT += dt * (beat ? 1 : 0);
+
+    /* ---- the swoop: a real dive, then letting go, pulls up with the dive's speed kept ---- */
+    if (tuck && !run.grounded) { run.diveT = (run.diveT || 0) + dt; }
+    else {
+      const vNow = Math.hypot(run.vx, run.vy);
+      if ((run.diveT || 0) > 0.35 && vNow > 16 && !run.grounded && !run.over) { run.swoopT = 5; run.swoopLow = run.y; run.swoopV = vNow; run.swoopPaid = false; }
+      run.diveT = 0;
+    }
+    if (run.swoopT > 0) {
+      run.swoopT -= dt;
+      if (tuck || run.grounded || Math.hypot(run.vx, run.vy) < 14) run.swoopT = 0;
+      run.swoopLow = Math.min(run.swoopLow, run.y);
+      const gain = run.y - run.swoopLow;
+      if (!run.swoopPaid && gain > 6 && (run.vy < 0.5 || run.swoopT <= 0)) {
+        run.swoopPaid = true; run.tally.swoops = (run.tally.swoops || 0) + 1;
+        event(run, 'swoop', 'Swoop! +' + Math.round(gain) + ' m', (6 + gain * 1.5) * mult(run));
+      }
+    }
+    const swoop = run.swoopT > 0;
 
     /* ---- forces ---- */
     const wind = land.wind(run.x, run.t);
@@ -266,9 +299,9 @@
       const a = clamp(alpha, -1.4, 1.4);
       const CL = Math.abs(alpha) > 1.4 ? 0.1 * Math.sign(alpha) : liftCoef(a, tuck);
       const kL = 0.06 * st.lift / Math.pow(st.mass, 0.15);
-      const L = clamp(kL * CL * v * v, -40, 40);
+      const L = clamp(kL * CL * v * v, -40, swoop ? 34 : 40);      // a swoop rounds out smoothly, not in one wrench
       ax += -ayr / v * L; ay += axr / v * L;
-      const cd = tuck ? 0.0016 : (0.0032 + 0.0045 * CL * CL) * st.drag;
+      const cd = (tuck ? 0.0016 : (0.0032 + 0.0045 * CL * CL) * st.drag) * (swoop ? 0.2 : 1);   // a swoop keeps the dive's speed
       const D = cd * v * v;
       ax -= axr / v * D; ay -= ayr / v * D;
     }
@@ -277,8 +310,8 @@
       const eff = run.grounded ? 1 : clamp(1 - Math.max(0, Math.sin(run.ang) - 0.3) / 0.6, 0.12, 1);
       const T = 7.2 * st.power / Math.pow(st.mass, 0.3) * eff;
       ax += Math.cos(run.ang) * T; ay += Math.sin(run.ang) * T + (run.grounded ? 0 : 2.4 * st.power * eff);
-      /* slow on the ground (stuck at a stone, or starting up a steep slope): a big beat lifts it off its feet */
-      if (run.grounded && Math.hypot(run.vx, run.vy) < 5 && run.leapCool <= 0 && run.t > 0.5) { run.vy += 7 * Math.sqrt(st.power); run.leapCool = 0.9; run.leapT = run.t; }
+      /* really stuck on the ground (against a stone, or a bank too steep to run up): a big beat hops it up */
+      if (run.grounded && run.stuckT > 0.6 && run.leapCool <= 0) { run.vy += 7 * Math.sqrt(st.power); run.leapCool = 0.9; run.stuckT = 0; run.leapT = run.t; }
     }
     /* warm air rising off the land */
     if (!tuck) {
@@ -294,12 +327,35 @@
 
     /* ---- pitch ---- */
     let torque = (beat ? 2.5 : tuck ? -4.2 : 0) * st.turn;
-    if (!run.grounded && v > 0.4) torque += -6.5 * alpha * clamp(v / 15, 0.2, 1.6) - 0.5;
+    run.liftT = Math.max(0, (run.liftT || 0) - dt);
+    /* the stall guard: beating holds the nose at a safe climb instead of rearing up into a stall (tighter just after take-off) */
+    if (beat && !run.grounded && v > 0.4) {
+      const lim = run.liftT > 0 ? 0.26 : 0.34;
+      if (alpha > lim) torque -= 9 * (alpha - lim) * st.turn;
+      if (run.ang > 0.45) torque -= 11 * (run.ang - 0.45);          // and a steady climb, never a near-vertical one
+    }
+    /* left alone it trims itself into a glide (a gentle angle of attack); in a swoop it holds a little more, to climb */
+    /* the angle of attack that holds it up and no more: so speed from a dive is kept as fast, level flight
+       instead of zooming up into a stall */
+    const gam = Math.atan2(run.vy, run.vx), kLn = 0.06 * st.lift / Math.pow(st.mass, 0.15);
+    /* a real glide: trimmed to its best gliding angle of attack, it settles to its own gliding speed and a shallow
+       path (about 7°) - nose near level, not down. Too fast or too steep, the nose comes up a little; too slow, down */
+    const CLg = 0.65, aG = (CLg - 0.3) / 2.8, vG = Math.sqrt(g / (kLn * CLg));
+    const gG = -Math.atan(((0.0032 + 0.0045 * CLg * CLg) * st.drag) / (kLn * CLg));
+    const aHold = clamp(aG + 0.03 * (vG - v) + 0.6 * (gG - gam), -0.1, 0.32);
+    const trim = tuck ? 0 : swoop ? (gam < -0.08 ? 0.34 : gam < 0.42 ? aHold + 0.14 : aHold) : aHold;
+    if (!run.grounded && v > 0.4) torque += -6.5 * (alpha - trim) * clamp(v / 15, 0.2, 1.6);
     if (!run.grounded && v < 9 && Math.sin(run.ang) > 0) torque -= 5 * (1 - v / 9) * Math.sin(run.ang);      // stalled: the heavy head drops the nose
     run.av += torque * dt;
     run.av *= Math.exp(-2.6 * dt);
     run.ang = wrap(run.ang + run.av * dt);
     if (!run.grounded) run.rot += run.av * dt;
+    /* every second in the air pays: 1 tooth a second to start with, rising with the distance bonus to 5 a second */
+    if (!run.grounded && !run.over) {
+      run.tally.airTime += dt;
+      run.airAcc += dt * LR.airRate(run.dist);
+      if (run.airAcc >= 1) { const n = Math.floor(run.airAcc); run.airAcc -= n; run.teeth += n; run.tally.airTeeth += n; }
+    }
     if (Math.abs(run.rot) >= TAU) {
       run.rot -= Math.sign(run.rot) * TAU; run.tally.loops++;
       event(run, 'loop', run.rot > 0 || run.av > 0 ? 'Loop!' : 'Forward roll!', 50 * mult(run));
@@ -313,11 +369,12 @@
     if (cut && cut.kind === 'pool' && run.y - r * 0.6 < cut.rim) { end(run, 'sank'); return run; }
     if (cut && cut.kind === 'chasm' && run.y < cut.rim - 16) { end(run, 'fell'); return run; }
     const rb = r * 1.0;
-    if (run.y < gh + rb / cs) {
+    const csC = Math.max(cs, 0.85);      // a steep face (a cliff, a chasm wall) mustn't read a near miss as a landing
+    if (run.y < gh + rb / csC) {
       const nx = -Math.sin(slope), ny = cs;
       const vn = run.vx * nx + run.vy * ny;
       if (!run.grounded && run.air > 0.12 && !run.over) landing(run, -vn, slope);
-      run.y = gh + rb / cs;
+      run.y = gh + rb / csC;
       if (vn < 0) { run.vx -= vn * nx; run.vy -= vn * ny; }
       /* along the ground: rolling, braking with the claws, or running */
       const tx = cs, ty = Math.sin(slope);
@@ -330,9 +387,17 @@
       run.grounded = true; run.air = 0;
       /* on the ground the body lies along the slope (nose up a touch while it beats to take off) */
       const back = Math.atan2(gh - land.h(run.x - 2.6 * r), 2.6 * r);      // lie along the land under the whole body, tail and all
-      const target = clamp(Math.min(slope, back), slope - 0.5, slope) + (beat ? 0.2 : 0);
+      const target = clamp(Math.min(slope, back), slope - 0.5, slope) + (beat ? 0.12 : 0);
       run.av = run.av * 0.6 + wrap(target - run.ang) * 9;
       if (run.over === 'thrown') run.av *= 0.5;
+      /* running with BEAT held: once it is going fast enough, one big beat lifts it clean off the ground */
+      run.vTake = 8.5 + 2.2 * st.mass;
+      if (beat && !run.over && vt > run.vTake && run.leapCool <= 0) {
+        run.vx += nx * 3.6; run.vy += ny * 3.6; run.y += 0.05;
+        run.ang = slope + 0.16; run.av = 0; run.liftT = 1.2; run.leapCool = 0.6;
+        event(run, 'takeoff', '', 0);
+      }
+      run.stuckT = beat && Math.abs(vt) < 1.5 ? (run.stuckT || 0) + dt : 0;
     } else { run.grounded = false; run.air += dt; }
 
     /* ---- the head and the tail against the land ---- */
@@ -434,8 +499,13 @@
       run.dist = Math.max(run.dist, run.x);
       if (run.best > 50 && !run.passedBest && run.dist > run.best) { run.passedBest = true; event(run, 'best', 'New best distance!', 0); }
       if (run.dist >= run.nextStone) { event(run, 'stone', Math.round(run.nextStone) + ' m', 0); run.nextStone += 250; }
-      if (hungry && run.grounded && Math.hypot(run.vx, run.vy) < 1.2) { run.stallT += dt; if (run.stallT > 1.5) end(run, 'hungry'); }
+      /* stopped on the ground without meat enough to run up and take off again (about 1.2 s of beating): that's it */
+      const spent = run.hunger < st.beatCost * 1.2;
+      if (spent && run.grounded && Math.hypot(run.vx, run.vy) < 1.2) { run.stallT += dt; if (run.stallT > 1.5) end(run, 'hungry'); }
       else run.stallT = 0;
+      /* out of meat and getting nowhere (rocking to and fro in a dip): that's the end too */
+      if (hungry && run.dist > (run.gainAt || 0) + 0.5) { run.gainAt = run.dist; run.noGainT = 0; }
+      else if (hungry) { run.noGainT = (run.noGainT || 0) + dt; if (run.noGainT > 6) end(run, 'hungry'); }
       if (run.x < -40) end(run, 'quit', 'You flew back to the roost.');
     }
     stepRider(run, dt);
@@ -477,10 +547,13 @@
     }
   }
 
+  LR.airRate = d => clamp(Math.pow(1.6, Math.max(0, d) / 1000), 1, 5);     // teeth per second in the air
+  LR.distPay = d => Math.round(400 * (Math.exp(Math.max(0, d) / 2000) - 1));
   /* the pay for a ride: what it picked up and did, plus the distance */
   LR.finish = function (run) {
-    const distPay = Math.round(run.dist * 0.25);
-    return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, prey: run.teeth - run.tally.teethPicked - run.tally.tricks,
+    /* the pay for distance grows exponentially: ~260 at 1 km, ~690 at 2 km, ~1,400 at 3 km, ~7,600 at 6 km */
+    const distPay = LR.distPay(run.dist);
+    return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, air: run.tally.airTeeth, airTime: run.tally.airTime, prey: run.teeth - run.tally.teethPicked - run.tally.tricks - run.tally.airTeeth,
       total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit' };
   };
 

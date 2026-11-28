@@ -91,9 +91,16 @@
     const k = Math.min(Math.sqrt(W * H) * 0.92 / span, H / (hag * 1.15 + 9));
     const cx = run.x + clamp(run.vx, -10, 40) * 0.45 + W * 0.12 / k;
     const cy = lerp(run.y, gh, clamp(hag / (span * 0.9), 0, 0.5)) + span * 0.06;
-    const s = snap ? 1 : 1 - Math.exp(-dt * 4);
-    view.k = lerp(view.k, k, snap ? 1 : 1 - Math.exp(-dt * 1.6));
-    view.cx = lerp(view.cx, cx, s); view.cy = lerp(view.cy, cy, s);
+    /* the opening shot: the cliff (and its cave, or the roost) with the Lútut leaping off, then on to the usual follow */
+    const intro = run.t < 2.4 && run.x < LR.EDGE + 60 ? 1 - clamp((run.t - 0.9) / 1.5, 0, 1) : 0;
+    let tk = k, tcx = cx, tcy = cy;
+    if (intro > 0) {
+      const ik = Math.sqrt(W * H) * 0.92 / 30, w = intro * intro * (3 - 2 * intro);
+      tk = lerp(k, ik, w); tcx = lerp(cx, LR.EDGE + 3 + W * 0.1 / ik, w); tcy = lerp(cy, run.land.H0 + 2, w);
+    }
+    const s = snap ? 1 : 1 - Math.exp(-dt * (intro > 0 ? 7 : 4));
+    view.k = lerp(view.k, tk, snap ? 1 : 1 - Math.exp(-dt * (intro > 0 ? 6 : 1.6)));
+    view.cx = lerp(view.cx, tcx, s); view.cy = lerp(view.cy, tcy, s);
     view.shake = Math.max(0, view.shake - dt * 2.5);
   };
   const X = (v, x) => (x - v.cx) * v.k + v.W * 0.5 + v.sx;
@@ -123,12 +130,19 @@
 
   /* ================= sky ================= */
   const clouds = Array.from({ length: 8 }, (_, i) => ({ u: i * 380 + LR.hash(9, i) * 200, h: 0.08 + LR.hash(11, i) * 0.3, s: 0.6 + LR.hash(13, i) * 1.1, k: i }));
-  function sky(g, v, P, t) {
-    const { W, H } = v;
+  /* ---- what doesn't change, painted once and reused (phones are short of fill-rate, not of code speed) ---- */
+  const CACHE = {};
+  const offscreen = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  /* the sky itself: gradient, sun or moon, stars, light shafts; at half size, which a soft sky doesn't mind */
+  function skyLayer(W, H, P, id) {
+    const key = id + ':' + W + 'x' + H;
+    if (CACHE.sky && CACHE.sky.key === key) return CACHE.sky.c;
+    const q = 0.5, c = offscreen(W * q, H * q), g = c.getContext('2d');
+    g.scale(q, q);
     g.fillStyle = lin(g, 0, 0, 0, H, [[0, P.sky[0]], [0.55, P.sky[1]], [1, P.sky[2]]]); g.fillRect(0, 0, W, H);
     if (P.night) {
       g.fillStyle = '#fff';
-      for (let i = 0; i < 110; i++) { const x = ((LR.hash(5, i) * W * 1.4 - v.cx * 0.3) % W + W) % W, y = LR.hash(7, i) * H * 0.7, r = 0.6 + LR.hash(3, i) * 1.4; g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2 + i); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+      for (let i = 0; i < 110; i++) { const x = LR.hash(5, i) * W, y = LR.hash(7, i) * H * 0.7, r = 0.8 + LR.hash(3, i) * 1.6; g.globalAlpha = 0.45 + 0.55 * LR.hash(11, i); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
       g.globalAlpha = 1;
       const mx = W * 0.78, my = H * 0.2, mr = H * 0.05;
       glow(g, mx, my, mr * 4, '#c8d0ff', 0.25); ball(g, mx, my, mr, mr, '#fbfbff', '#dfe3f6', '#aab0d0');
@@ -136,18 +150,51 @@
     } else {
       const sx = W * 0.78, sy = H * (P.gold ? 0.34 : 0.2), sr = H * 0.045;
       glow(g, sx, sy, sr * 7, P.gold ? '#ffcf8a' : '#fff4c8', 0.55 * (P.sun || 1)); ell(g, sx, sy, sr, sr, P.gold ? '#fff0c0' : '#fffbe6');
-      /* light shafts slanting down */
-      g.save(); g.globalAlpha = 0.07 * (P.sun || 1); g.fillStyle = '#fffbe0';
-      for (let i = 0; i < 4; i++) { const x = W * (0.15 + i * 0.22) - (v.cx * 0.6) % 60; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.07, 0); g.lineTo(x - W * 0.12, H); g.lineTo(x - W * 0.2, H); g.closePath(); g.fill(); }
-      g.restore();
+      g.globalAlpha = 0.07 * (P.sun || 1); g.fillStyle = '#fffbe0';
+      for (let i = 0; i < 4; i++) { const x = W * (0.15 + i * 0.22); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + W * 0.07, 0); g.lineTo(x - W * 0.12, H); g.lineTo(x - W * 0.2, H); g.closePath(); g.fill(); }
+      g.globalAlpha = 1;
     }
-    /* soft clouds made of glows */
-    for (const c of clouds) {
-      const span = W + 700, x = ((c.u - v.cx * v.k * 0.03 - t * 7) % span + span) % span - 350, y = H * c.h, s = c.s * H * 0.07;
-      for (let i = 0; i < 7; i++) { const ox = (LR.hash(c.k, i) - 0.5) * s * 4.4, oy = (LR.hash(c.k + 50, i) - 0.3) * s * 0.7, r = s * (0.8 + LR.hash(c.k + 90, i)); glow(g, x + ox, y + oy, r * 1.3, P.night ? '#8a8ab8' : '#ffffff', P.night ? 0.18 : 0.8); }
-      for (let i = 0; i < 4; i++) glow(g, x + (LR.hash(c.k + 7, i) - 0.5) * s * 3.6, y + s * 0.45, s * 1.1, P.night ? '#2a2a50' : '#9fb4d8', 0.25);
+    CACHE.sky = { key, c };
+    return c;
+  }
+  /* one cloud, painted once into its own little picture */
+  function cloudSprite(c, s, night) {
+    const key = c.k + ':' + Math.round(s) + ':' + (night ? 1 : 0);
+    CACHE.clouds = CACHE.clouds || new Map();
+    let spr = CACHE.clouds.get(key);
+    if (spr) return spr;
+    const w = s * 7.5, h = s * 4, cv = offscreen(w, h), g = cv.getContext('2d'), x = w / 2, y = h * 0.45;
+    for (let i = 0; i < 7; i++) { const ox = (LR.hash(c.k, i) - 0.5) * s * 4.4, oy = (LR.hash(c.k + 50, i) - 0.3) * s * 0.7, r = s * (0.8 + LR.hash(c.k + 90, i)); glow(g, x + ox, y + oy, r * 1.3, night ? '#8a8ab8' : '#ffffff', night ? 0.18 : 0.8); }
+    for (let i = 0; i < 4; i++) glow(g, x + (LR.hash(c.k + 7, i) - 0.5) * s * 3.6, y + s * 0.45, s * 1.1, night ? '#2a2a50' : '#9fb4d8', 0.25);
+    spr = { cv, ox: x, oy: y };
+    if (CACHE.clouds.size > 40) CACHE.clouds.clear();
+    CACHE.clouds.set(key, spr);
+    return spr;
+  }
+  function sky(g, v, P, t, id) {
+    const { W, H } = v;
+    g.drawImage(skyLayer(W, H, P, id), 0, 0, W, H);
+    const n = A.quality >= 1 ? clouds.length : 5;
+    for (let i = 0; i < n; i++) {
+      const c = clouds[i], span = W + 700, x = ((c.u - v.cx * v.k * 0.03 - t * 7) % span + span) % span - 350, y = H * c.h, s = c.s * H * 0.07;
+      const spr = cloudSprite(c, s, P.night);
+      g.drawImage(spr.cv, x - spr.ox, y - spr.oy);
     }
   }
+  /* the soft dark edge round the picture */
+  function vignette(W, H, night) {
+    const key = W + 'x' + H + ':' + (night ? 1 : 0);
+    if (CACHE.vig && CACHE.vig.key === key) return CACHE.vig.c;
+    const q = 0.5, c = offscreen(W * q, H * q), g = c.getContext('2d'); g.scale(q, q);
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(30,20,40,0)'); vg.addColorStop(1, 'rgba(30,20,40,' + (night ? 0.45 : 0.22) + ')');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    CACHE.vig = { key, c };
+    return c;
+  }
+  /* 2: everything (computers); 1: no paper grain (phones); 0: fewer clouds, plainer earth (a slow phone) */
+  A.quality = 2;
+
   /* far hills: soft rounded layers, with pale pom trees on the nearer ones */
   function hills(g, v, P, i, par, base, amp, seed, poms) {
     const { W, H } = v, col = P.hills[i], shift = v.cx * 18 * par, lift = clamp((v.cy - 20) * 18 * par * 0.12, -H * 0.1, H * 0.1);
@@ -179,6 +226,7 @@
     /* painted strata, inked pebbles, roots, all fixed to the land */
     const a = Math.floor(x0 / 4), b = Math.ceil(x1 / 4);
     for (let i = a; i <= b; i++) {
+      if (A.quality < 1 && i % 2) continue;
       const h1 = LR.hash(31, i), h2 = LR.hash(37, i), h3 = LR.hash(41, i), wx = i * 4 + h1 * 4, top = land.h(wx);
       ell(g, X(v, wx), Y(v, top - 2.5 - h2 * 18), k * (1.2 + h3 * 2.4), k * (0.25 + h1 * 0.35), h3 < 0.5 ? 'rgba(255,214,160,.10)' : 'rgba(30,14,10,.16)', (h2 - 0.5) * 0.3);
       if (h2 < 0.32) {
@@ -199,12 +247,21 @@
       if (c.kind === 'chasm') { g.fillStyle = lin(g, 0, Y(v, c.rim - 2), 0, Y(v, c.rim - 30), [[0, 'rgba(14,8,12,0)'], [1, 'rgba(14,8,12,.95)']]); g.fillRect(X(v, c.a - 2.6), Y(v, c.rim - 2), (c.w + 5.2) * k, H); }
     }
     /* turf hanging over the earth, then the three-tone grass line */
-    const grassy = x => !land.cutAt(x);
+    const grassy = x => !land.cutAt(x) && Math.abs(land.slope(x)) < 0.9;
     for (let i = Math.floor(x0 / 0.8); i <= Math.ceil(x1 / 0.8); i++) {
       const wx = i * 0.8; if (!grassy(wx)) continue;
       ell(g, X(v, wx + LR.hash(3, i) * 0.2), Y(v, land.h(wx) - 0.45), k * 0.55, k * (0.45 + LR.hash(5, i) * 0.3), P.grass[3]);
     }
-    const run3 = (off, w, col) => { path(off); stroke(g, Math.max(1, w * k), col); };
+    /* the grass line, broken where the land is too steep for grass (a cliff face, a chasm wall) */
+    const run3 = (off, w, col) => {
+      g.beginPath(); let on = false;
+      for (let x = x0; x <= x1 + step; x += step) {
+        if (Math.abs(land.slope(x)) > 0.9) { on = false; continue; }
+        const px = X(v, x), py = Y(v, land.h(x) - off);
+        if (on) g.lineTo(px, py); else { g.moveTo(px, py); on = true; }
+      }
+      stroke(g, Math.max(1, w * k), col);
+    };
     run3(-0.2, 0.85, P.grass[0]); run3(-0.1, 0.58, P.grass[1]); run3(0.07, 0.22, P.grass[2]);
   }
   /* blades of grass in front of everything, swaying */
@@ -214,8 +271,8 @@
     for (let pass = 0; pass < 2; pass++) {
       g.strokeStyle = pass ? P.grass[2] : P.grass[1]; g.lineWidth = Math.max(1, k * (pass ? 0.1 : 0.15)); g.lineCap = 'round'; g.beginPath();
       for (let i = Math.floor(x0 / 0.65); i <= Math.ceil(x1 / 0.65); i++) {
-        if ((i & 1) !== pass) continue;
-        const wx = i * 0.65 + LR.hash(17, i) * 0.45; if (land.cutAt(wx)) continue;
+        if ((i & 1) !== pass || (A.quality < 1 && i % 4 > 1)) continue;
+        const wx = i * 0.65 + LR.hash(17, i) * 0.45; if (land.cutAt(wx) || Math.abs(land.slope(wx)) > 0.9) continue;
         const x = X(v, wx), y = Y(v, land.h(wx)) + k * 0.12, h = k * (0.55 + LR.hash(19, i) * 0.65), sw = (Math.sin(t * 1.6 - wx * 0.22) * 0.6 + wind) * k * 0.3;
         g.moveTo(x - k * 0.2, y); g.quadraticCurveTo(x - k * 0.15 + sw * 0.4, y - h * 0.6, x - k * 0.25 + sw, y - h * 0.8);
         g.moveTo(x, y); g.quadraticCurveTo(x + sw * 0.5, y - h * 0.7, x + k * 0.05 + sw * 1.2, y - h);
@@ -241,8 +298,68 @@
     }
   }
   /* the roost: a plump hollow stump with a thatch mop, round windows and door */
+  /* ================= the start: a cliff, and the roost on top or a cave in the mountainside ================= */
+  const ROCK = { downs: ['#d6cfc2', '#a59c90', '#6e665c'], road: ['#d0c6b4', '#9c907c', '#5e5446'], canyon: ['#e8b08a', '#b0704a', '#6a3a22'], marsh: ['#8a8480', '#5a5450', '#2e2a28'], ridge: ['#c4c8cc', '#8a8e94', '#4e5258'] };
+  function cliff(g, v, run, P) {
+    const land = run.land, k = v.k, E = LR.EDGE, F = LR.FACE, H0 = land.H0, S = run.stage, R = ROCK[S.id] || ROCK.downs;
+    if (X(v, E + F + 2) < -20 || X(v, E - 140) > v.W + 20) return;
+    const lw = Math.max(1.6, k * 0.16), x0 = Math.max(E - 140, v.cx - v.W * 0.5 / k - 4), foot = land.h(E + F + 1);
+    /* the rock of the cliff, from far back on the ledge out to the foot of the face */
+    const outline = () => { g.beginPath(); g.moveTo(X(v, x0), Y(v, H0)); for (let x = x0; x <= E + F + 1; x += Math.max(0.2, 3 / k)) g.lineTo(X(v, x), Y(v, land.h(x))); g.lineTo(X(v, E + F + 1), v.H + 20); g.lineTo(X(v, x0), v.H + 20); g.closePath(); };
+    outline(); g.fillStyle = lin(g, X(v, E - 30), 0, X(v, E + F), 0, [[0, R[1]], [0.75, R[1]], [1, R[2]]]); g.fill();
+    g.save(); outline(); g.clip();
+    /* strata, cracks and the odd boulder in the face */
+    for (let i = 1; i < 14; i++) {
+      const y = Y(v, H0 - i * 3.6 - (i % 2) * 0.8);
+      g.beginPath(); g.moveTo(X(v, x0), y); g.bezierCurveTo(X(v, E - 40), y + k * 0.5, X(v, E - 15), y - k * 0.6, X(v, E + F + 1), y + k * 0.3);
+      stroke(g, Math.max(1, k * 0.12), i % 2 ? 'rgba(58,42,34,.28)' : rgba(R[0], 0.45));
+    }
+    for (let i = 0; i < 9; i++) { const cx = E - 2 - LR.hash(21, i) * 30, cy = H0 - 4 - LR.hash(23, i) * 30; g.beginPath(); g.moveTo(X(v, cx), Y(v, cy)); g.lineTo(X(v, cx + 0.6), Y(v, cy - 1.6)); g.lineTo(X(v, cx - 0.2), Y(v, cy - 3)); stroke(g, Math.max(1, k * 0.09), 'rgba(40,28,22,.4)'); }
+    glow(g, X(v, E - 6), Y(v, H0 - 6), k * 14, '#ffffff', 0.12);
+    g.restore();
+    g.beginPath(); g.moveTo(X(v, E - 0.6), Y(v, H0)); for (let x = E; x <= E + F + 1; x += 0.25) g.lineTo(X(v, x), Y(v, land.h(x))); stroke(g, lw);
+    /* grass along the top of the ledge, to the lip */
+    if (S.start !== 'cave' || true) {
+      const top = off => { g.beginPath(); g.moveTo(X(v, x0), Y(v, H0 - off)); g.lineTo(X(v, E + 0.3), Y(v, H0 - off)); };
+      for (let x = Math.ceil(x0 / 0.8) * 0.8; x < E; x += 0.8) ell(g, X(v, x), Y(v, H0 - 0.45), k * 0.55, k * (0.45 + LR.hash(5, Math.round(x * 10)) * 0.3), P.grass[3]);
+      top(-0.2); stroke(g, Math.max(1, 0.85 * k), P.grass[0]); top(-0.1); stroke(g, Math.max(1, 0.58 * k), P.grass[1]); top(0.07); stroke(g, Math.max(1, 0.22 * k), P.grass[2]);
+    }
+    if (S.start === 'cave') cave(g, v, run, R, lw);
+  }
+  /* the mountainside over the ledge, and the cave the Lútut bursts out of */
+  function cave(g, v, run, R, lw) {
+    const k = v.k, E = LR.EDGE, H0 = run.land.H0;
+    const mx0 = E - 140, lipX = E + 1.2, mouthL = E - 15, mouthH = 9.5;
+    /* the rock: up from the ledge far behind, over the cave in an overhang, down to the lip of the mouth */
+    const mass = () => {
+      g.beginPath(); g.moveTo(X(v, mx0), Y(v, H0));
+      g.lineTo(X(v, mx0), Y(v, H0 + 34));
+      for (let x = mx0; x <= lipX; x += 4) g.lineTo(X(v, x), Y(v, H0 + 30 - Math.max(0, (x - (E - 40)) * 0.32) + LR.noise(41, x / 6) * 2.5));
+      g.lineTo(X(v, lipX), Y(v, H0 + mouthH + 2.5));
+      g.lineTo(X(v, E - 1), Y(v, H0 + mouthH));
+      g.quadraticCurveTo(X(v, (E + mouthL) / 2), Y(v, H0 + mouthH * 1.25), X(v, mouthL), Y(v, H0 + mouthH * 0.4));
+      g.lineTo(X(v, mouthL), Y(v, H0)); g.closePath();
+    };
+    mass(); g.fillStyle = lin(g, 0, Y(v, H0 + 34), 0, Y(v, H0), [[0, R[0]], [0.5, R[1]], [1, R[2]]]); g.fill();
+    g.save(); mass(); g.clip();
+    for (let i = 0; i < 7; i++) { const y = Y(v, H0 + 12 + i * 3.2); g.beginPath(); g.moveTo(X(v, mx0), y); g.bezierCurveTo(X(v, E - 60), y - k * 0.6, X(v, E - 25), y + k * 0.7, X(v, lipX), y - k * 0.2); stroke(g, Math.max(1, k * 0.12), i % 2 ? 'rgba(58,42,34,.25)' : rgba(R[0], 0.5)); }
+    glow(g, X(v, E - 30), Y(v, H0 + 28), k * 18, '#ffffff', 0.15);
+    g.restore();
+    mass(); stroke(g, lw);
+    /* the dark of the cave mouth, deepest at the back */
+    g.beginPath(); g.moveTo(X(v, mouthL), Y(v, H0)); g.lineTo(X(v, mouthL), Y(v, H0 + mouthH * 0.4));
+    g.quadraticCurveTo(X(v, (E + mouthL) / 2), Y(v, H0 + mouthH * 1.25), X(v, E - 1), Y(v, H0 + mouthH)); g.lineTo(X(v, E - 0.6), Y(v, H0)); g.closePath();
+    const dg = g.createRadialGradient(X(v, mouthL + 2), Y(v, H0 + 3), k, X(v, mouthL + 2), Y(v, H0 + 3), k * 16);
+    dg.addColorStop(0, '#0c0806'); dg.addColorStop(0.6, '#1e1612'); dg.addColorStop(1, '#3a2c24'); g.fillStyle = dg; g.fill(); stroke(g, lw);
+    /* rock teeth hanging over the mouth */
+    for (let i = 0; i < 6; i++) {
+      const u = (i + 0.5) / 6, x = lerp(mouthL + 1, E - 1.5, u), yTop = H0 + mouthH * (0.4 + 0.85 * Math.sin(u * Math.PI) * 0.75 + u * 0.35), len = 1 + LR.hash(31, i) * 1.6;
+      g.beginPath(); g.moveTo(X(v, x - 0.45), Y(v, yTop)); g.lineTo(X(v, x), Y(v, yTop - len)); g.lineTo(X(v, x + 0.45), Y(v, yTop)); g.closePath(); g.fillStyle = R[1]; g.fill(); stroke(g, Math.max(1, k * 0.1));
+    }
+  }
+
   function roost(g, v, land) {
-    const k = v.k, cx = X(v, -9), base = Y(v, land.H0);
+    const k = v.k, cx = X(v, LR.EDGE - 13), base = Y(v, land.H0);
     if (cx < -k * 12 || cx > v.W + k * 12) return;
     const w = k * 4.6, h = k * 5.2;
     g.beginPath(); g.moveTo(cx - w * 1.15, base); g.quadraticCurveTo(cx - w * 1.02, base - h * 0.5, cx - w * 0.92, base - h); g.lineTo(cx + w * 0.92, base - h); g.quadraticCurveTo(cx + w * 1.02, base - h * 0.5, cx + w * 1.15, base); g.closePath();
@@ -611,21 +728,31 @@
   }
 
   /* ================= one frame ================= */
+  /* timing, for tuning (A.prof = {} turns it on): how long each part of a frame takes */
+  let _mt = 0;
+  A.mark = name => { const n = performance.now(); if (_mt && name !== 'sky') A.prof[name] = (A.prof[name] || 0) + n - _mt; _mt = n; };
   A.frame = function (ctx, view, run, t, dt, anim) {
     const v = view, S = run.stage, P = PAL[S.id] || PAL.downs, k = v.k;
     stepFx(dt, run.land);
     v.sx = v.shake ? (Math.random() - 0.5) * v.shake * 14 : 0; v.sy = v.shake ? (Math.random() - 0.5) * v.shake * 14 : 0;
     const g = ctx;
-    sky(g, v, P, t);
+    if (A.prof) A.mark('sky');
+    sky(g, v, P, t, S.id);
     hills(g, v, P, 0, 0.06, 0.66, 0.3, S.seed + 101, false);
     hills(g, v, P, 1, 0.16, 0.76, 0.24, S.seed + 202, true);
     hills(g, v, P, 2, 0.32, 0.88, 0.18, S.seed + 303, true);
+    if (A.prof) A.mark('hills');
     thermals(g, v, run, t);
     const x0 = v.cx - v.W * 0.5 / k - 30, x1 = v.cx + v.W * 0.5 / k + 30, segs = run.land.segsIn(x0, x1);
+    if (A.prof) A.mark('thermals');
     for (const sg of segs) for (const o of sg.trees) tree(g, v, o, P, t);
+    if (A.prof) A.mark('trees');
     ground(g, v, run, P, t);
+    if (A.prof) A.mark('ground');
     pools(g, v, run, t);
-    roost(g, v, run.land);
+    cliff(g, v, run, P);
+    if (run.stage.start !== 'cave') roost(g, v, run.land);
+    if (A.prof) A.mark('pools+roost');
     markers(g, v, run);
     for (const sg of segs) for (const o of sg.rocks) stone(g, v, o, P);
     const tc = TCOL[LR.toothValue(run.dist)];
@@ -633,6 +760,7 @@
     for (const sg of segs) for (const p of sg.prey) prey(g, v, p, t);
 
     /* the Lútut and its Eikar */
+    if (A.prof) A.mark('stones+teeth+prey');
     const o = pose(run, anim, dt), r = run.r * k;
     if (!modelLutut(g, run, anim, X(v, run.x), Y(v, run.y), k, t, dt)) {
     g.save(); g.translate(X(v, run.x), Y(v, run.y)); g.rotate(-run.ang);
@@ -652,7 +780,9 @@
       aagac(g, X(v, R.hat.x), Y(v, R.hat.y), 0.32 * k);
     }
 
+    if (A.prof) A.mark('lutut');
     blades(g, v, run, P, t);
+    if (A.prof) A.mark('blades');
     /* soft specks */
     for (const p of A.fx) {
       const a = 1 - p.age / p.life, x = X(v, p.x), y = Y(v, p.y), s = Math.max(1.5, p.size * k);
@@ -672,11 +802,11 @@
       g.lineWidth = 5; g.strokeStyle = 'rgba(40,26,20,.75)'; g.lineJoin = 'round'; g.strokeText(p.text, x, y); g.fillStyle = p.col; g.fillText(p.text, x, y);
     }
     g.globalAlpha = 1;
+    if (A.prof) A.mark('fx+text');
     /* paper grain, and a soft dark edge */
-    g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16; g.fillStyle = g.createPattern(grainTile(), 'repeat'); g.fillRect(0, 0, v.W, v.H); g.restore();
-    const vg = g.createRadialGradient(v.W / 2, v.H / 2, Math.min(v.W, v.H) * 0.45, v.W / 2, v.H / 2, Math.max(v.W, v.H) * 0.78);
-    vg.addColorStop(0, 'rgba(30,20,40,0)'); vg.addColorStop(1, 'rgba(30,20,40,' + (P.night ? 0.45 : 0.22) + ')');
-    g.fillStyle = vg; g.fillRect(0, 0, v.W, v.H);
+    if (A.quality >= 2) { g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.16; g.fillStyle = CACHE.grainPat || (CACHE.grainPat = g.createPattern(grainTile(), 'repeat')); g.fillRect(0, 0, v.W, v.H); g.restore(); }
+    g.drawImage(vignette(v.W, v.H, P.night), 0, 0, v.W, v.H);
+    if (A.prof) A.mark('grain+edge');
     return o;
   };
 

@@ -42,11 +42,60 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   on the software renderer). The mouth-to-tail length of the standing frame is the ride's Lútut length.
 - The earlier pixel look (`js/lr_art.js`, the 4 Brothers sprites in `img/fbw_lutut_*.png`) is kept but not loaded.
 
+## On phones
+- **Quality steps itself** (`tuneQuality` in `js/lr_main.js`): 2 = everything at 2× (computers), 1 = 1.5× with no
+  paper grain (where phones start), 0 = 1× with fewer clouds and plainer earth. Any device steps down when frames take
+  over 24 ms and back up when they're under 13.5 ms. The sky (with sun, moon, stars, light shafts), each cloud and the
+  vignette are painted once and reused, since phones run out of fill-rate long before they run out of code speed.
+- Riding goes full screen and sideways where the browser allows it (Android); held upright, a hint suggests turning
+  the phone. Tips sit clear of the thumbs, and the HUD sits on parchment so it reads on a bright sky. Phones buzz on
+  cracks, crashes and smashes (where they can).
+- The 3D taming is lighter on phones: 1.25× pixels, no antialiasing, 512 shadows, less grass and fewer trees.
+
+## The start: off a cliff
+- Every ride starts high on a cliff (`cliff` in each region: 34 m in Beuhk Downs, 40 on the Road North, 55 in the
+  Shard Canyons, 30 in Duskwater Marsh, 60 on Storm Ridge, above the highest land just ahead). In the Downs and on the
+  Road the roost stands on the cliff top; in the Canyons, the Marsh and on the Ridge the ledge is the floor of a cave
+  mouth in the mountainside (`start: 'cave'`). The face is near sheer (`LR.FACE`, 7 m) and drawn in rock.
+- The ride begins with the leap: the Lútut is already out over the lip at 11 m/s, nose a touch up, with a short
+  stall guard, so you take over in the air straight away (glide, or dive off the cliff and swoop). The camera opens
+  on the cliff and the cave or roost, then eases into the usual follow.
+- The ground check can't mistake a steep face for a landing (`csC`). A ride ends when the Lútut has stopped on the
+  ground without the meat to run up and take off again.
+
+## Gliding, diving and the swoop
+- **Meat is only spent on wingbeats.** Gliding, diving and coasting along cost nothing.
+- **Left alone it glides like a real glider**: trimmed to its best gliding angle of attack (lift coefficient 0.65),
+  it settles to its own gliding speed (about 14 to 15 m/s) on a shallow path (about 6 to 7° down) with the nose near
+  level, a touch up. Too fast or too steep, the nose comes up a little; too slow, it drops a little
+  (`aHold = aG + 0.03 (vG − v) + 0.6 (γG − γ)`). About 8 m forward for each metre down.
+- **The swoop:** tuck into a dive for more than 0.35 s, get above 16 m/s, then let go: for up to 5 s (while over
+  14 m/s) drag drops to a fifth, the nose bites hard to round out (lift capped near 3.5 g so it isn't a wrench),
+  climbs gently while it's fast and levels into a glide. Climbing back more than 6 m pays "Swoop! +N m"
+  (6 + 1.5 per metre, × the distance bonus). A 2 s dive from 60 m up climbs back about 33 m. BEAT can help the pull-up
+  without spoiling the swoop; tucking again ends it. Feat: Swooper (25 swoops).
+
+## Teeth for time in the air
+- Every second in the air pays: 1 tooth a second at the start, × 1.6 per km out, up to 5 a second (from about
+  3.4 km). It shows on the HUD while you fly ("🦷 n/s") and as "Time in the air" in the pay at the end.
+
+## Growth (it compounds)
+- Upgrades multiply per level: wings ×1.07 power and ×1.022 lift, gullet ×1.1 size, ×1.06 reach and ×0.96 beat cost,
+  tail ×1.08 toughness, saddle ×1.06. Costs grow ×1.62 per level.
+- Trick and smash bonuses are × 1.6 per kilometre out. Distance pays `400 × (e^(d/2000) − 1)`: about 114 at 500 m,
+  260 at 1 km, 690 at 2 km, 1,400 at 3 km, 7,600 at 6 km.
+
+## Take-off
+- Holding BEAT on the ground runs the Lútut along; once it's going faster than `8.5 + 2.2 × mass` m/s, one big beat
+  lifts it clean off (nose up a touch, a 1.2 s guard window). While it beats, a stall guard holds the angle of attack
+  under 0.34 rad (0.26 just after take-off) and the nose under 0.45 rad, so holding BEAT is a steady climb, not a
+  stall. The standing hop is only for when it's really stuck (beating, under 1.5 m/s, for 0.6 s).
+
 ## Rules (all in `js/lr_sim.js`)
 - Lift = `0.06 × lift × CL(α) × v²`. CL rises with the angle of attack to a stall at 0.42 rad, then falls.
   Tucked wings give almost no lift and little drag.
 - Pitch: BEAT +2.5, TUCK −4.2 (× turn), plus the air turning the nose to follow the flight, and the stall drop.
-- Meat: 1.6·√mass per second always, plus `beatCost` while beating.
+- Meat: `beatCost` per second while beating, nothing otherwise.
 - Landing (impact = speed into the ground, diff = body angle minus slope):
   thrown if |diff| > grip or impact > hardHit; a crack if nose-up (diff > 0.22) and impact > 0.55·tailHit,
   or level and impact > 1.3·tailHit; head-first landings never crack, they plough (lose speed).
@@ -55,7 +104,7 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
 - Ends: thrown, tail shattered, sank (marsh water), fell (chasm), hungry (empty and stopped 1.5 s).
 
 ## Progress
-- Teeth: pickups (1/5/25/100 by distance), prey, tricks × (1 + distance/1500), and 0.25 per metre.
+- Teeth: pickups (1/5/25/100 by distance), prey, tricks × 1.6 per km, and the distance pay above.
 - Lútut: Young (free), Grown (2,500), Old (9,000). Upgrades per Lútut: wing membrane, gullet, tempered
   tail, saddle and straps, 10 levels each, cost `upBase × 1.62^level`.
 - Regions: Beuhk Downs (free), The Road North (1,500), The Shard Canyons (6,000), Duskwater Marsh (15,000),

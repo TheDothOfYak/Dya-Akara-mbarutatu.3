@@ -50,14 +50,15 @@
     const u = Object.assign({ wings: 0, gullet: 0, tail: 0, saddle: 0 }, up || {});
     return {
       kind, scale: K.scale, mass: K.mass, turn: K.turn, drag: K.drag,
-      power: K.power * (1 + 0.065 * u.wings),
-      lift: K.lift * (1 + 0.022 * u.wings),
-      gullet: Math.round(K.gullet * (1 + 0.09 * u.gullet)),
-      suck: (2.4 + 1.2 * K.scale) * (1 + 0.07 * u.gullet),
-      beatCost: 5.0 * K.mass * (1 - 0.035 * u.gullet),
+      /* every level multiplies (it compounds), so the top levels count for the most */
+      power: K.power * Math.pow(1.07, u.wings),
+      lift: K.lift * Math.pow(1.022, u.wings),
+      gullet: Math.round(K.gullet * Math.pow(1.1, u.gullet)),
+      suck: (2.4 + 1.2 * K.scale) * Math.pow(1.06, u.gullet),
+      beatCost: 5.0 * K.mass * Math.pow(0.96, u.gullet),
       cracks: K.cracks + (u.tail >= 3) + (u.tail >= 6) + (u.tail >= 9),
-      tailHit: 7.5 * (1 + 0.08 * u.tail),          // a knock (m/s into the ground) the tail shrugs off
-      hardHit: 14 * (1 + 0.06 * u.saddle),         // a landing this hard throws the rider
+      tailHit: 7.5 * Math.pow(1.08, u.tail),          // a knock (m/s into the ground) the tail shrugs off
+      hardHit: 14 * Math.pow(1.06, u.saddle),         // a landing this hard throws the rider
       grip: 1.15 + 0.06 * u.saddle,                // how far off the slope (rad) the Lútut can land and keep its rider
       smashV: 13 / K.smash,                        // head-first at this speed breaks a standing stone
     };
@@ -80,27 +81,27 @@
   LR.STAGES = [
     { id: 'downs', name: 'Beuhk Downs', cost: 0, seed: 1101,
       blurb: 'Soft green hills outside the roost. Hoppers in the grass, Byrds overhead.',
-      amp: 16, wave: 170, rough: 1.2, grow: 0.5, prey: { hopper: 6, byrd: 3, shellback: 1 }, meals: 1.25,
+      cliff: 34, amp: 16, wave: 170, rough: 1.2, grow: 0.5, prey: { hopper: 6, byrd: 3, shellback: 1 }, meals: 1.25,
       rocks: 0.55, trees: 0.25, thermals: 0.3, cliffs: 0, water: 0, wind: 0,
       sky: ['#6fb4e8', '#cfe8f6'], far: '#8fb0c8', mid: '#5f8a6a', ground: '#4f7a3a', soil: '#5a4430', grass: '#7cb04a' },
     { id: 'road', name: 'The Road North', cost: 1500, seed: 2207,
       blurb: 'Forest along the old road. Tall trees to break or dodge, warm air rising off the stones.',
-      amp: 24, wave: 150, rough: 1.6, grow: 0.6, prey: { hopper: 4, byrd: 4, shellback: 2 }, meals: 1.1,
+      cliff: 40, amp: 24, wave: 150, rough: 1.6, grow: 0.6, prey: { hopper: 4, byrd: 4, shellback: 2 }, meals: 1.1,
       rocks: 0.45, trees: 1.3, thermals: 0.55, cliffs: 0, water: 0, wind: 0,
       sky: ['#e8a868', '#f6dcb0'], far: '#b08a78', mid: '#4a6a48', ground: '#3e5e30', soil: '#4a3826', grass: '#6a9a3e' },
     { id: 'canyon', name: 'The Shard Canyons', cost: 6000, seed: 3313,
       blurb: 'Flat-topped mesas and sheer chasms. Miss a jump and you go down into the dark.',
-      amp: 22, wave: 130, rough: 0.6, grow: 0.7, prey: { hopper: 4, byrd: 5, shellback: 2 }, meals: 1.0,
+      cliff: 55, start: 'cave', amp: 22, wave: 130, rough: 0.6, grow: 0.7, prey: { hopper: 4, byrd: 5, shellback: 2 }, meals: 1.0,
       rocks: 0.7, trees: 0.1, thermals: 0.7, cliffs: 1, water: 0, wind: 0,
       sky: ['#d86a4a', '#f4c08a'], far: '#a65a48', mid: '#8a4a36', ground: '#a8603e', soil: '#6a3a26', grass: '#c88a58' },
     { id: 'marsh', name: 'Duskwater Marsh', cost: 15000, seed: 4421,
       blurb: 'Low ground and black pools at dusk. The Lútut is stone: if it goes in the water, it sinks.',
-      amp: 9, wave: 110, rough: 0.9, grow: 0.5, prey: { hopper: 2, byrd: 3, eel: 6, shellback: 1 }, meals: 1.0,
+      cliff: 30, start: 'cave', amp: 9, wave: 110, rough: 0.9, grow: 0.5, prey: { hopper: 2, byrd: 3, eel: 6, shellback: 1 }, meals: 1.0,
       rocks: 0.35, trees: 0.6, thermals: 0.25, cliffs: 0, water: 1, wind: 0, night: 0.55,
       sky: ['#2a2a54', '#8a6a8a'], far: '#3a3a5a', mid: '#2e3e3a', ground: '#2f4430', soil: '#2a241e', grass: '#4a6a3a' },
     { id: 'ridge', name: 'Storm Ridge', cost: 40000, seed: 5531,
       blurb: 'Huge peaks in a howling wind. Gusts push you back or fling you forward.',
-      amp: 48, wave: 230, rough: 2.2, grow: 0.8, prey: { hopper: 3, byrd: 5, shellback: 2 }, meals: 0.9,
+      cliff: 60, start: 'cave', amp: 48, wave: 230, rough: 2.2, grow: 0.8, prey: { hopper: 3, byrd: 5, shellback: 2 }, meals: 0.9,
       rocks: 0.6, trees: 0.2, thermals: 0.8, cliffs: 0, water: 0, wind: 7, night: 0.3,
       sky: ['#4a5a70', '#a8b0b8'], far: '#6a7280', mid: '#4a5258', ground: '#5a5e58', soil: '#3a3a36', grass: '#7a8a6a' },
   ];
@@ -129,6 +130,7 @@
     { id: 'air', name: 'Sky-held', desc: 'Stay in the air 12 s in one go.', teeth: 300, test: (S) => S.airMax >= 12 },
     { id: 'loop', name: 'Over the top', desc: 'Fly a full loop.', teeth: 500, test: (S) => S.loops >= 1 },
     { id: 'skim', name: 'Grass-cutter', desc: 'Skim the ground at speed for 5 s in one go.', teeth: 300, test: (S) => S.skimMax >= 5 },
+    { id: 'swoop', name: 'Swooper', desc: 'Dive and swoop back up 25 times in all.', teeth: 400, test: (S) => (S.swoops || 0) >= 25 },
     { id: 'km', name: 'Long road', desc: 'Ride 10 km in all.', teeth: 800, test: (S) => S.dist >= 10000 },
     { id: 'whole', name: 'Unbroken', desc: 'Ride 2000 m without a single tail crack.', teeth: 1500, test: (S, R) => R && R.dist >= 2000 && R.cracks === 0 },
   ];

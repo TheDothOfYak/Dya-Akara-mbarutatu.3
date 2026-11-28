@@ -77,9 +77,27 @@
     buy: () => { tone(880, 0.1, 'triangle', 0.05); setTimeout(() => tone(1320, 0.18, 'triangle', 0.05), 80); },
   };
 
+  /* a buzz in the hand, on phones that can */
+  function buzz(p) { try { if (D.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no */ } }
+
   /* ================= the screen ================= */
+  /* quality: phones start a step down (and never paint the paper grain); any device steps down by itself if it
+     can't keep up, and back up when it has room. 2 = everything at 2x, 1 = 1.5x, 0 = 1x and plainer */
+  const COARSE = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+  const QMAX = COARSE ? 1 : 2, QDPR = [1, 1.5, 2];
+  let Q = QMAX, qEma = 1 / 60, qT = 0, qGood = 0;
+  function setQuality(q) { Q = Math.max(0, Math.min(QMAX, q)); if (LR.art) LR.art.quality = Q; resize(); }
+  function tuneQuality(dt) {
+    if (!(dt > 0) || dt > 0.25) return;
+    qEma += (dt - qEma) * 0.05; qT += dt;
+    if (qT < 2) return;
+    qT = 0;
+    if (qEma > 0.024 && Q > 0) { setQuality(Q - 1); qGood = 0; }
+    else if (qEma < 0.0135 && Q < QMAX) { if ((qGood += 2) >= 8) { setQuality(Q + 1); qGood = 0; } }
+    else qGood = 0;
+  }
   function resize() {
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(QDPR[Q], window.devicePixelRatio || 1);
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -123,6 +141,10 @@
     A.fx = []; A.popText = []; tipI = 0; tipT = 0;
     keys.beat = keys.tuck = false;
     mode = 'ride';
+    /* on a phone: the whole screen, sideways, where the browser allows it (Android does; an iPhone keeps its bars) */
+    if (COARSE && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not here */ } }).catch(() => {});
+    }
     ui.classList.add('hidden'); $('results').classList.add('hidden'); $('pausebox').classList.add('hidden');
     $('hud').classList.remove('hidden'); $('pedals').classList.remove('hidden');
     document.body.classList.add('riding');
@@ -144,9 +166,9 @@
 
   /* the first rides teach the two pedals */
   const TIPS = [
-    { text: 'Hold <b>BEAT</b> (→ or D) to run down the ledge and take off', done: r => r.x > 30 },
-    { text: 'Let go to <b>glide</b>. Beating costs meat from the gullet', done: r => r.t > 9 },
-    { text: 'Hold <b>TUCK</b> (← or A) to fold the wings and dive for speed', done: r => r.t > 15 },
+    { text: 'Off the cliff! Let go to <b>glide</b>: it costs nothing', done: r => r.t > 5 },
+    { text: 'Hold <b>BEAT</b> (→ or D) to beat the wings. Each beat costs meat', done: r => r.t > 10 },
+    { text: 'Hold <b>TUCK</b> (← or A) to dive, then let go: it <b>swoops</b> back up with the speed', done: r => (r.tally.swoops || 0) > 0 || r.t > 22 },
     { text: 'Fly into prey to suck it in. Meat is what keeps you flying', done: r => r.eaten > 0 || r.t > 24 },
     { text: 'Land along the slope. Nose up and the tail strikes first and cracks', done: r => r.t > 32 },
   ];
@@ -161,18 +183,20 @@
         A.burst(/Byrd/.test(e.text) ? 'feather' : 'dot', P.head[0], P.head[1], 10, { col: /Byrd/.test(e.text) ? '#e0d8e8' : '#a83a3a', speed: 3, g: 0.2, life: 0.7 });
         A.pop('+' + e.teeth + ' 🦷  ' + e.text, P.head[0], P.head[1] + 2, '#ffd0c0');
       } else if (e.k === 'smash') {
-        SND.smash(); view.shake = 0.6;
+        SND.smash(); view.shake = 0.6; buzz(25);
         A.burst('shard', P.head[0] + 1, P.head[1], 18, { col: '#8a8272', speed: 9, dir: 0.4, spread: 2.2, size: 0.3, life: 1.4 });
         A.pop(e.text + ' +' + e.teeth + ' 🦷', P.head[0], P.head[1] + 3, '#ffe2a0');
       } else if (e.k === 'crack') {
-        SND.crack(); view.shake = 0.8;
+        SND.crack(); view.shake = 0.8; buzz([40, 30, 40]);
         A.burst('shard', P.tail[0], P.tail[1], 10, { col: '#e8e0ff', speed: 5, size: 0.15, life: 0.8 });
         A.pop(e.text, P.tail[0], P.tail[1] + 3, '#ff9a8a'); flash('#hTail');
       } else if (e.k === 'end') {
-        SND.end(); view.shake = 1;
+        SND.end(); view.shake = 1; buzz(120);
         if (run.over === 'shattered') A.burst('shard', P.tail[0], P.tail[1], 30, { col: '#d8d0e8', speed: 10, size: 0.25, life: 1.6 });
         if (run.over === 'sank') A.burst('dot', run.x, run.y, 30, { col: '#8ab0d0', speed: 8, life: 1.2 });
         if (run.over === 'thrown') A.burst('dust', run.x, run.y - run.r, 14, { col: '#c8b89a', speed: 4, life: 1, g: 0 });
+      } else if (e.k === 'launch') { view.shake = 0.35; A.burst('dust', run.x - 1, run.land.H0 + 0.3, 16, { col: '#d8c8a8', speed: 5, g: 0, life: 1, dir: Math.PI, spread: 2 });
+      } else if (e.k === 'takeoff') { SND.beat(); SND.thud(3); view.shake = Math.max(view.shake, 0.25); A.burst('dust', run.x, run.y - run.r, 14, { col: '#d8c8a8', speed: 4, g: 0, life: 0.9, dir: Math.PI / 2, spread: 3 });
       } else if (e.k === 'stone') { A.pop(e.text, run.x + 6, run.y + 5, '#d8e8ff'); }
       else if (e.k === 'best') { SND.trick(); banner('New best!'); }
       else if (e.k === 'bonk') { SND.thud(4); view.shake = 0.3; }
@@ -218,7 +242,7 @@
     $('hBest').textContent = best > 0 ? 'best ' + fmt(Math.max(best, run.dist)) + ' m' : LR.stage(D.stage).name;
     $('hTeeth').textContent = '🦷 ' + fmt(run.teeth);
     const sp = Math.hypot(run.vx, run.vy), hag = Math.max(0, run.y - run.land.h(run.x) - run.r);
-    $('hSpeed').textContent = Math.round(sp * 3.6) + ' km/h · ' + Math.round(hag) + ' m up' + (run.numb > 0 ? ' · stung!' : '');
+    $('hSpeed').textContent = Math.round(sp * 3.6) + ' km/h · ' + Math.round(hag) + ' m up' + (!run.grounded ? ' · 🦷 ' + (Math.round(LR.airRate(run.dist) * 10) / 10) + '/s' : '') + (run.numb > 0 ? ' · stung!' : '');
     const me = $('trackMe'); if (me) me.style.left = Math.min(100, run.dist / +$('track').dataset.top * 100) + '%';
     $('pBeat').classList.toggle('off', run.hunger <= 0 || run.numb > 0);
     if (!D.tipsDone && tipI < TIPS.length) {
@@ -232,7 +256,7 @@
   function finishRide() {
     resultsShown = true;
     const R = LR.finish(run), S = D.stats, sid = D.stage;
-    const lines = [['Teeth picked up', R.picked], ['Prey', R.prey], ['Tricks and smashes', R.tricks], ['Distance (' + fmt(R.dist) + ' m)', R.distPay]];
+    const lines = [['Teeth picked up', R.picked], ['Prey', R.prey], ['Tricks and smashes', R.tricks], ['Time in the air (' + Math.round(R.airTime) + ' s)', R.air], ['Distance (' + fmt(R.dist) + ' m)', R.distPay]];
     let total = R.total;
     const wasBest = D.best[sid] || 0, newBest = R.dist > wasBest;
     if (newBest) D.best[sid] = R.dist;
@@ -243,7 +267,7 @@
     /* the tally of every ride */
     S.runs++; S.dist += R.dist; S.eatenAll += R.eaten;
     for (const k in run.tally.eaten) S.eaten[k] = (S.eaten[k] || 0) + run.tally.eaten[k];
-    S.smashed += run.tally.smashed; S.clean += run.tally.clean; S.loops += run.tally.loops;
+    S.smashed += run.tally.smashed; S.swoops = (S.swoops || 0) + (run.tally.swoops || 0); S.clean += run.tally.clean; S.loops += run.tally.loops;
     S.airMax = Math.max(S.airMax, run.tally.airMax); S.skimMax = Math.max(S.skimMax, run.tally.skimMax);
     const feats = [];
     for (const f of LR.FEATS) if (!D.feats[f.id] && f.test(S, R)) { D.feats[f.id] = Date.now(); feats.push(f); lines.push(['Feat: ' + f.name, f.teeth]); total += f.teeth; }
@@ -344,10 +368,11 @@
         '<h3>Two pedals</h3><p><b>BEAT</b> (<kbd>→</kbd> <kbd>D</kbd> <kbd>Space</kbd>, or the right pedal): a wingbeat. It pushes you on and lifts the nose. On the ground it runs, and from standing it leaps. Every beat costs meat.</p>' +
         '<p><b>TUCK</b> (<kbd>←</kbd> <kbd>A</kbd>, or the left pedal): fold the wings. The nose drops and it dives, which is how you get speed back. On the ground it digs its claws in to brake.</p>' +
         '<p>Neither: it <b>glides</b>, and gliding is free. A Lútut is a stone with wings: it only holds the air while it moves. Too steep a nose and it stalls.</p>' +
-        '<h3>Meat is your fuel</h3><p>The gullet empties as you fly and faster when you beat. Lútut eat meat and nothing else: fly into Rock Hoppers, Albali Byrds, Shellbacks and Mud Eels to suck them in. A Byrd\'s horns sting, and the wings go numb for a moment. A Shellback is heavy: you have to be going fast. Empty, you can only glide, and the ride ends when you stop.</p>' +
+        '<h3>Dive, then swoop</h3><p>Tuck into a dive to build speed, then let go: the Lútut swoops back up, keeping that speed with hardly any drag, rounds out and glides on fast. A good swoop climbs back nearly all the height and pays teeth.</p>' +
+        '<h3>Meat is your fuel</h3><p>Only wingbeats use meat: gliding, diving and coasting are free. Lútut eat meat and nothing else: fly into Rock Hoppers, Albali Byrds, Shellbacks and Mud Eels to suck them in. A Byrd\'s horns sting, and the wings go numb for a moment. A Shellback is heavy: you have to be going fast. Empty, you can only glide, and the ride ends when you stop.</p>' +
         '<h3>Head of stone, tail of glass</h3><p>The round head is near unbreakable: hit a standing stone (or, on a big Lútut, a tree) head first and fast, and it breaks. The thin tail is not. Land with the nose up, or slap down too hard, or drag the tail through a stone, and it cracks. Too many cracks and it shatters.</p>' +
         '<p>Your Eikar is thrown off by a landing that is far too hard, or too far off the slope (on its back). In the marsh, stay out of the water: stone sinks. In the canyons, clear the chasms.</p>' +
-        '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops. Every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals.</p>' +
+        '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops, swoops. Every second in the air pays (1 tooth a second, rising to 5 a second the further out you are), and every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals.</p>' +
         '<h3>Taming</h3><p>Every Lútut starts wild. Raising a new one means taming it first, in 3D: creep up while it isn\'t looking, leap on, lean against its rolls and grab on through its screeches until its wildness runs out. Bigger ones fight harder.</p>' +
         (D.tamed[D.pick] ? '<div class="row"><button class="btn" data-tame="' + D.pick + '" type="button">🦇 Play the taming again</button></div>' : '') + '</div>';
     }
@@ -380,6 +405,7 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
     if (mode === 'tame') return;          // the 3D scene draws itself
+    tuneQuality(dt);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (mode === 'ride' || mode === 'results') {
       if (!paused) {
@@ -411,9 +437,10 @@
     if (!D.kinds[D.pick]) D.pick = 'young';
     if (!D.stages[D.stage]) D.stage = 'downs';
     setLook('storybook');
+    setQuality(Q);
     if (D.rides > 0) for (const k in D.kinds) if (D.tamed[k] == null) D.tamed[k] = true;     // saves from before the taming: what you already rode is tame
     newDemo(); roost();
     requestAnimationFrame(frame);
   });
-  LR.main = { auto: false, autoTame: false, tame, get D() { return D; }, get run() { return run; }, startRide, toRoost };
+  LR.main = { auto: false, autoTame: false, tame, get quality() { return Q; }, setQuality, get D() { return D; }, get run() { return run; }, startRide, toRoost };
 })();
