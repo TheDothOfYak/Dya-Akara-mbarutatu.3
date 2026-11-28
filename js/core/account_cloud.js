@@ -16,12 +16,12 @@
    Bans (dya_bans) ride the same lifecycle so a ban issued on one
    device is enforced the moment the player logs in anywhere else.
 
-   ⚠ Security note: this table uses the same OPEN row-level-security
-   policy as the rest of this repo's online tables (see schema.sql)
-   — anyone holding the site's public anon key can read or write any
-   row directly via Supabase's REST API. Fine for a friendly
-   deployment; not real per-account security. See schema.sql for the
-   stronger (Supabase Auth) alternative if that ever matters here.
+   Security: once supabase/security_2_lockdown.sql is applied, a row
+   can only be read or changed by its own account (the x-flake-*
+   headers from js/config.js) or by the Admin Panel. Signing in and
+   the "is this email taken?" check go through server-side functions
+   (AC.signIn, AC.emailTaken), so nobody can read another player's
+   email or password hash.
    ============================================================ */
 (function () {
   'use strict';
@@ -44,7 +44,7 @@
         'apikey': c.anonKey,
         'Authorization': 'Bearer ' + c.anonKey,
         'Content-Type': 'application/json',
-      }, prefer ? { 'Prefer': prefer } : {}),
+      }, prefer ? { 'Prefer': prefer } : {}, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
       body: body != null ? JSON.stringify(body) : undefined,
     }).then(async res => {
       if (res.status === 204) return null;
@@ -59,11 +59,27 @@
   }
 
   /* ================= ACCOUNTS ================= */
+  /* Admin Panel only (a player's own browser can't see other rows) */
   AC.fetchByEmail = async function (email) {
     if (!AC.configured()) return null;
     const rows = await rest('GET', 'dya_accounts?email=eq.' + encodeURIComponent(email) + '&select=*');
     AC.state.lastFetch = Date.now();
     return (rows && rows[0]) || null;
+  };
+
+  /* sign in on the server. null: no account with that email;
+     { wrong: true }: wrong password; otherwise the account row */
+  AC.signIn = async function (email, passHash) {
+    if (!AC.configured()) return null;
+    const res = await rest('POST', 'rpc/flake_sign_in', { p_email: email, p_pass_hash: passHash });
+    AC.state.lastFetch = Date.now();
+    if (!res) return null;
+    if (!res.ok || !res.row) return { wrong: true };
+    return res.row;
+  };
+  AC.emailTaken = async function (email) {
+    if (!AC.configured()) return false;
+    return !!(await rest('POST', 'rpc/flake_email_taken', { p_email: email }));
   };
 
   /* every cloud account this admin session can see — lets the Admin

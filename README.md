@@ -40,7 +40,7 @@ Every game in this repo, behind one home page and one account. Zero dependencies
 
 Then one button per game. Dya'Akara's is its original full panel (plus its own Announcements). Torcain's Run, the 4 Brothers Worlds, Little Dungeon, Punk Races, Stryx Pilot and Lútut Rider each have an **Overview**, **Players** (every save: view and edit it as JSON, reset it, ban the player), **Announcements** aimed at that game, and **Bans**; the 4 Brothers also keep their **Guide**. A reset leaves a marker the game honours, so the copy in the player's browser doesn't come back.
 
-**The admin password** is one password for every device, kept online as a slow salted hash (PBKDF2, in `dya_config` `admin_auth`). There is no built-in password any more. The first time `admin.html` opens after this change, it asks for the old admin password once and a new one (at least 8 characters). Change it any time under General → Admin Password. It guards the panel; it is not database security — the Supabase tables still accept writes from anyone holding the site's public key (see `supabase/schema.sql`).
+**The admin password** is one password for every device, kept online as a slow salted hash (PBKDF2, in `dya_config` `admin_auth`). There is no built-in password any more. The first time `admin.html` opens after this change, it asks for the old admin password once and a new one (at least 8 characters). Change it any time under General → Admin Password. The page never sees the stored hash: it fetches only the salt, and the database checks the result (`flake_admin_check`). A signed-in Admin Panel tab sends that hash with every request (`x-flake-admin`), and once `supabase/security_2_lockdown.sql` is applied that is the only way to change admin settings, bans or other players' data. See **Database security** below.
 
 ## How to Play
 
@@ -449,3 +449,29 @@ node tests/test_hunt_run.js       # The Hunt: hunter/form/ground data, element-f
 
 ---
 *Launch design complete. The Guild is watching. Cordially.*
+
+## Database security
+
+The site talks to Supabase with its public key, so the database itself decides who may do what
+(`supabase/security_1_functions.sql`, `supabase/security_2_lockdown.sql`):
+
+- Every request says who is asking (`js/config.js` `DYA_CONFIG.authHeaders`): the signed-in account's id
+  and password hash (`x-flake-account`, `x-flake-secret`), and inside a signed-in Admin Panel tab the
+  admin hash (`x-flake-admin`). The password itself is never sent.
+- **Accounts** (`dya_accounts`): only the account itself or the admin can read or change a row. Signing in
+  (`flake_sign_in`), the "email taken?" check and password changes (`flake_change_password`) are server-side
+  functions, so nobody can list emails or password hashes. A routine save can't change a password.
+- **`dya_config`** rows by key: players' saves (`rpg_save:`, `fbw*:`, `su:`, `su_rooms:`, `su_rec:`, `mini:`)
+  are private to their player; password-reset requests are admin-only; `admin_auth` can't be read; things
+  every player writes while playing (`mods`, Skaar Uverkhron rooms, fights, chat, shared maps) need a signed-in
+  account; everything else (home page, previews, bans, live broadcast, AI world, balance) only the admin can change.
+- **Bans** (`dya_bans`): anyone reads, only the admin writes. **Friends, messages, market, tournaments, season
+  queue**: anyone reads, only signed-in players write.
+- Tests: `tests/test_db_security.js` checks all of this against a throwaway local Postgres (skipped where
+  Postgres isn't installed); `tests/test_auth_headers.js` checks every database call sends the headers.
+
+Still open (next steps): password hashes are a fast 32-bit hash, so a stronger one (with a re-hash on sign-in)
+would be better; direct messages are readable by anyone who knows the player ids; any signed-in player can still
+rewrite the shared `mods` document and Skaar Uverkhron rooms, which would need server-side functions for each
+move to close fully.
+

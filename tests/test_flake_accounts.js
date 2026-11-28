@@ -59,6 +59,7 @@ function project(row, qs) {
   return o;
 }
 global.fetch = async function (url, opts) {
+  { const r = require("./fake_rpc")(db, url, opts); if (r) return r; }
   opts = opts || {};
   const m = url.match(/\/rest\/v1\/([a-z_]+)(\?(.*))?$/);
   const table = m[1], qs = m[3] || '';
@@ -257,7 +258,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   try { await F.admin.setup('anything', 'short', true); } catch (e) { threw = e.message; }
   check('the new one must be long enough', /at least/.test(threw || ''), threw);
   await F.admin.setup('my-old-custom', 'correct horse battery', true);   // a custom password this browser kept
-  const rec = await F.admin.fetch();
+  const rec = (db.dya_config.find(r => r.key === 'admin_auth') || {}).value;   // the page itself can only fetch the salt and iteration count now
   check('it is stored as a salted hash, not the password', rec && rec.salt && rec.hash && rec.iter >= 100000 && JSON.stringify(rec).indexOf('horse') < 0);
   check('the right password gets in', await F.admin.check('correct horse battery'));
   check('a wrong one does not', !(await F.admin.check('correct horse')));

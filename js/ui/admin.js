@@ -91,8 +91,13 @@
     F.admin.fetch().then(rec => {
       if (rec) {
         let ok = null; try { ok = sessionStorage.getItem(ADMIN_TAB_KEY); } catch (e) { /* ignore */ }
-        if (ok && ok === rec.hash) { enter(); return; }
-        signInForm(wrap, msg, rec);
+        if (!ok) { signInForm(wrap, msg, rec); return; }
+        /* the hash this tab kept must still be the admin password's */
+        return F.admin.checkHash(ok).then(good => {
+          if (good) { enter(); return; }
+          try { sessionStorage.removeItem(ADMIN_TAB_KEY); } catch (e) { /* ignore */ }
+          signInForm(wrap, msg, rec);
+        });
       } else setupForm(wrap, msg);
     }).catch(e => {
       msg.textContent = 'Could not reach the server: ' + e.message;
@@ -107,10 +112,10 @@
     const btn = U.el('button', { cls: 'btn primary mt', style: 'width:100%', text: 'Enter' });
     btn.onclick = async () => {
       btn.disabled = true; err.textContent = '';
-      const ok = await F.admin.check(pass.value).catch(() => false);
+      const hash = await F.admin.check(pass.value).catch(() => null);
       btn.disabled = false;
-      if (!ok) { err.textContent = 'Wrong password.'; return; }
-      try { sessionStorage.setItem(ADMIN_TAB_KEY, rec.hash); } catch (e) { /* ignore */ }
+      if (!hash) { err.textContent = 'Wrong password.'; return; }
+      try { sessionStorage.setItem(ADMIN_TAB_KEY, hash); } catch (e) { /* ignore */ }
       enter();
     };
     pass.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
@@ -918,7 +923,7 @@
       const btn = U.el('button', { cls: 'btn primary mt', text: 'Change password', onclick: async () => {
         if (next.value !== again.value) { alert('The two new passwords don’t match.'); return; }
         btn.disabled = true;
-        try { await F.admin.change(cur.value, next.value); const rec = await F.admin.fetch(); try { sessionStorage.setItem(ADMIN_TAB_KEY, rec.hash); } catch (e) { /* ignore */ } flashSaved(box, 'Changed.'); cur.value = next.value = again.value = ''; }
+        try { const hash = await F.admin.change(cur.value, next.value); try { sessionStorage.setItem(ADMIN_TAB_KEY, hash); } catch (e) { /* ignore */ } flashSaved(box, 'Changed.'); cur.value = next.value = again.value = ''; }
         catch (e) { alert(e.message); }
         btn.disabled = false;
       } });

@@ -77,7 +77,7 @@
     const c = cfg();
     return fetch(c.url + '/rest/v1/' + p, {
       method,
-      headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}),
+      headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
       body: body != null ? JSON.stringify(body) : undefined,
     }).then(async res => {
       if (res.status === 204) return null;

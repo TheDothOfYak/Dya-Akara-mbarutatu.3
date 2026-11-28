@@ -40,6 +40,7 @@ function parseFilters(qs) {
   return filters;
 }
 global.fetch = async function (url, opts) {
+  { const r = require("./fake_rpc")(db, url, opts); if (r) return r; }
   opts = opts || {};
   const m = url.match(/\/rest\/v1\/([a-z_]+)(\?(.*))?$/);
   if (!m) return { ok: false, status: 404, json: async () => ({ message: 'bad path' }) };
@@ -138,6 +139,7 @@ let G = DYAG.state;
   /* device B makes its own edit */
   G.me.level = 7;
   G.saveNow();
+  await DYAG.accountCloud.pushNow(G.me);   // the real network round-trip (sign-in no longer hands back the cloud's own object)
   check('device B\'s edit reaches the cloud', db.dya_accounts[0].data.level === 7);
 
   /* ---------- device A again: sees device B's change ---------- */
