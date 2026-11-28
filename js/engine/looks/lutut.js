@@ -16,8 +16,9 @@
    ============================================================ */
 (function () {
   'use strict';
-  const CL = DYA.charLooks;
-  if (!CL) return;
+  const CL = (window.DYA && DYA.charLooks) || null;   // without Dya'Akara's looks, it is still offered as FLAKE_LUTUT2D (Skaar uses it)
+  let INK = 0;   // >0: stroke a dark outline round each big shape, at this width (Skaar draws its creatures that way)
+  function ink(ctx) { if (INK) { ctx.lineWidth = INK; ctx.strokeStyle = 'rgba(16,10,6,0.78)'; ctx.lineJoin = 'round'; ctx.stroke(); } }
   const TAU = Math.PI * 2;
   const HIDE = '#2b2535', HIDE_LT = '#463d55', HIDE_DK = '#15111b', MEMB = '#241c28', MEMB_LT = '#3a2e40';
   const BONE = '#d8cfbe', BONE_DK = '#8f8574', GULLET = '#3a0c16', EYE = '#ffd040';
@@ -54,7 +55,7 @@
       ctx.quadraticCurveTo(mx + (wrist[0] - mx) * 0.28, my + (wrist[1] - my) * 0.28, b[0], b[1]);
     }
     { const a = tips[tips.length - 1]; ctx.quadraticCurveTo((a[0] + root[0]) / 2 + r * 0.12, (a[1] + root[1]) / 2 - r * 0.05, root[0], root[1]); }
-    ctx.closePath(); ctx.fill();
+    ctx.closePath(); ctx.fill(); ink(ctx);
     // a lighter sheen on the membrane near the arm
     ctx.fillStyle = near ? 'rgba(150,130,170,0.10)' : 'rgba(150,130,170,0.05)';
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(wrist[0], wrist[1]); ctx.lineTo(tips[0][0], tips[0][1]); ctx.lineTo(tips[1][0] * 0.6, tips[1][1] * 0.6); ctx.closePath(); ctx.fill();
@@ -123,7 +124,7 @@
       spikes(ctx, end[0] - ball * 0.6, end[1] + ball * 0.2, ball * 0.85, 11, ball * 0.45, t * 0.4, HIDE_DK);
       const bg = ctx.createRadialGradient(end[0] - ball, end[1] - ball * 0.2, ball * 0.2, end[0] - ball * 0.6, end[1] + ball * 0.2, ball * 1.1);
       bg.addColorStop(0, HIDE_LT); bg.addColorStop(1, HIDE_DK);
-      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(end[0] - ball * 0.6, end[1] + ball * 0.2, ball, 0, TAU); ctx.fill();
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(end[0] - ball * 0.6, end[1] + ball * 0.2, ball, 0, TAU); ctx.fill(); ink(ctx);
     }
 
     /* ---- far legs ---- */
@@ -151,7 +152,7 @@
     ctx.bezierCurveTo(B.x - B.rx * 0.7, B.y - B.ry * 0.95, B.x + B.rx * 0.55, B.y - B.ry * 1.12, B.x + B.rx, B.y - B.ry * 0.12);
     ctx.bezierCurveTo(B.x + B.rx * 1.06, B.y + B.ry * 0.45, B.x + B.rx * 0.6, B.y + B.ry * 1.02, B.x, B.y + B.ry * 0.98);
     ctx.bezierCurveTo(B.x - B.rx * 0.5, B.y + B.ry * 0.95, B.x - B.rx * 0.85, B.y + B.ry * 0.45, B.x - B.rx * 1.02, B.y + r * 0.02);
-    ctx.closePath(); ctx.fill();
+    ctx.closePath(); ctx.fill(); ink(ctx);
     // a faint rim of light along the back, so the near-black body holds on dark ground
     ctx.strokeStyle = 'rgba(200,180,230,0.32)'; ctx.lineWidth = Math.max(1, r * 0.04); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.ellipse(B.x - r * 0.02, B.y + r * 0.02, B.rx * 0.96, B.ry * 0.96, 0, Math.PI * 1.1, Math.PI * 1.78); ctx.stroke();
@@ -171,7 +172,7 @@
     {
       const mx = mouthX - r * 0.04, my = mouthY, mry = r * 0.52 * flare, mrx = r * 0.3 * flare;
       // the lip: a thick roll of hide round the opening
-      ctx.fillStyle = HIDE_LT; ctx.beginPath(); ctx.ellipse(mx, my, mrx * 1.28, mry * 1.12, -0.06, 0, TAU); ctx.fill();
+      ctx.fillStyle = HIDE_LT; ctx.beginPath(); ctx.ellipse(mx, my, mrx * 1.28, mry * 1.12, -0.06, 0, TAU); ctx.fill(); ink(ctx);
       ctx.fillStyle = HIDE_DK; ctx.beginPath(); ctx.ellipse(mx + r * 0.02, my, mrx * 1.1, mry * 1.03, -0.06, 0, TAU); ctx.fill();
       // the gullet: dark, red deep inside; lit when it screeches
       const deep = ctx.createRadialGradient(mx + mrx * 0.25, my, 0, mx, my, mry);
@@ -247,7 +248,15 @@
     }
     ctx.restore();
   }
-  function shade(hex, amt) { return CL.shade ? CL.shade(hex, amt) : hex; }
+  function shade(hex, amt) {
+    if (CL && CL.shade) return CL.shade(hex, amt);
+    const n = parseInt(hex.slice(1), 16), c = v => Math.max(0, Math.min(255, v + amt));
+    return '#' + ((c(n >> 16) << 16) | (c((n >> 8) & 255) << 8) | c(n & 255)).toString(16).padStart(6, '0');
+  }
+  /* the drawing on its own, for games without Dya'Akara's looks: draw(ctx, { r, ink }, t, state), centred on
+     the body, facing right. state: idle | walk | attack (suck) | special (screech) | dormant | death */
+  window.FLAKE_LUTUT2D = function (ctx, o, t, state) { INK = o.ink || 0; try { draw(ctx, o, t, state); } finally { INK = 0; } };
+  if (!CL) return;
 
   CL.register({ id: 'lututLook', name: 'The Lútut', desc: 'The Lútut drawn from its sculpt: side on, all mouth, horns, glowing eyes and a spiked tail.', species: ['lutut'], draw });
 })();

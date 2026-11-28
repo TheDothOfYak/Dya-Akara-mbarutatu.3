@@ -50,7 +50,7 @@ function script(src) {
 }
 async function scripts(list) { for (const s of list) await script(s); }
 const NEED = {
-  su: ['skaar-uverkhron/js/core.js', 'skaar-uverkhron/js/data.js', 'skaar-uverkhron/js/art.js'],
+  su: ['skaar-uverkhron/js/core.js', 'skaar-uverkhron/js/data.js', 'js/engine/looks/lutut.js', 'skaar-uverkhron/js/art.js'],   // Skaar draws the Lútut with the shared drawing
   sp: ['js/flake/canvas_fx.js', 'mini-games/stryx-pilot/js/sp_data.js', 'mini-games/stryx-pilot/js/sp_art.js'],
 };
 

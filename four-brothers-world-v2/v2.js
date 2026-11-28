@@ -477,7 +477,7 @@
   B.lutut = function (e, dt, sp) {
     const pc = pcOf(), c = ec(e); const d = RW.dist(pc.x, pc.y, c.x, c.y), see = !P.dead && d < 30 * TS;
     e.vy += 900 * dt; e.ls = e.ls || 'prowl'; e.lt = (e.lt || 0) - dt;
-    const front = (pc.x - c.x) * e.face > 0; const mouth = { x: c.x + e.face * 18, y: c.y - 2 };
+    const front = (pc.x - c.x) * e.face > 0; const mouth = { x: c.x + e.face * (window.FLAKE_LUTUT_PX ? 27 : 18), y: c.y - 2 };   // the new sprite's mouth sits further forward
     if (e.ls === 'prowl') {
       e.face = pc.x > c.x ? 1 : -1; e.vx = see && d > 90 ? e.face * sp.speed : RW.lerp(e.vx, 0, dt * 6);
       if (see && !front && d < 46 && e.lt <= 0) { e.ls = 'tail'; e.lt = 0.55; }
@@ -576,6 +576,8 @@
   const tankSprites = () => tankCache.s || (tankCache.s = [0, 1].map((fr) => { const b = mk(52, 30); tankBody(b.ctx, 2, 6, fr); A.outline(b, '#2a2438'); const h = mk(22, 12); tankHorn(h.ctx, 1, 6); A.outline(h, '#14121e'); return { body: [b, A.flip(b)], horn: [h, A.flip(h)] }; }));
 
   D.lutut = function () {
+    // the Lütut from its model (js/flake/lutut_pixels.js): two walking frames; the old drawing if that didn't load
+    if (window.FLAKE_LUTUT_PX) return ['walk0', 'walk1'].map((n) => window.FLAKE_LUTUT_PX.paint(n, mk));
     const frames = [];
     for (let f = 0; f < 2; f++) {
       const c = mk(52, 34), g = c.ctx; const body = '#7a6a8a', belly = '#a898b8', dark = '#4a3a5a';
