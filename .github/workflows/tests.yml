@@ -1,0 +1,33 @@
+# © 2026 Isaac Flake. All Rights Reserved.
+name: Tests
+
+# Runs the whole test suite on every push and pull request, so a broken
+# change shows a red X before it reaches main. In GitHub Settings → Rules,
+# mark "Tests / test" as a required check for main.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run tests
+        run: npm test
+      - name: Every file carries the copyright line
+        run: |
+          python3 tools/stamp_copyright.py
+          if ! git diff --quiet; then
+            echo "These files are missing the copyright line (run: python3 tools/stamp_copyright.py):" >&2
+            git diff --name-only >&2
+            exit 1
+          fi
