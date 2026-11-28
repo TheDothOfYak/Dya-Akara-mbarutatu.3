@@ -242,7 +242,7 @@
     $('hBest').textContent = best > 0 ? 'best ' + fmt(Math.max(best, run.dist)) + ' m' : LR.stage(D.stage).name;
     $('hTeeth').textContent = '🦷 ' + fmt(run.teeth);
     const sp = Math.hypot(run.vx, run.vy), hag = Math.max(0, run.y - run.land.h(run.x) - run.r);
-    $('hSpeed').textContent = Math.round(sp * 3.6) + ' km/h · ' + Math.round(hag) + ' m up' + (run.numb > 0 ? ' · stung!' : '');
+    $('hSpeed').textContent = Math.round(sp * 3.6) + ' km/h · ' + Math.round(hag) + ' m up' + (!run.grounded ? ' · 🦷 ' + (Math.round(LR.airRate(run.dist) * 10) / 10) + '/s' : '') + (run.numb > 0 ? ' · stung!' : '');
     const me = $('trackMe'); if (me) me.style.left = Math.min(100, run.dist / +$('track').dataset.top * 100) + '%';
     $('pBeat').classList.toggle('off', run.hunger <= 0 || run.numb > 0);
     if (!D.tipsDone && tipI < TIPS.length) {
@@ -256,7 +256,7 @@
   function finishRide() {
     resultsShown = true;
     const R = LR.finish(run), S = D.stats, sid = D.stage;
-    const lines = [['Teeth picked up', R.picked], ['Prey', R.prey], ['Tricks and smashes', R.tricks], ['Distance (' + fmt(R.dist) + ' m)', R.distPay]];
+    const lines = [['Teeth picked up', R.picked], ['Prey', R.prey], ['Tricks and smashes', R.tricks], ['Time in the air (' + Math.round(R.airTime) + ' s)', R.air], ['Distance (' + fmt(R.dist) + ' m)', R.distPay]];
     let total = R.total;
     const wasBest = D.best[sid] || 0, newBest = R.dist > wasBest;
     if (newBest) D.best[sid] = R.dist;
@@ -372,7 +372,7 @@
         '<h3>Meat is your fuel</h3><p>Only wingbeats use meat: gliding, diving and coasting are free. Lútut eat meat and nothing else: fly into Rock Hoppers, Albali Byrds, Shellbacks and Mud Eels to suck them in. A Byrd\'s horns sting, and the wings go numb for a moment. A Shellback is heavy: you have to be going fast. Empty, you can only glide, and the ride ends when you stop.</p>' +
         '<h3>Head of stone, tail of glass</h3><p>The round head is near unbreakable: hit a standing stone (or, on a big Lútut, a tree) head first and fast, and it breaks. The thin tail is not. Land with the nose up, or slap down too hard, or drag the tail through a stone, and it cracks. Too many cracks and it shatters.</p>' +
         '<p>Your Eikar is thrown off by a landing that is far too hard, or too far off the slope (on its back). In the marsh, stay out of the water: stone sinks. In the canyons, clear the chasms.</p>' +
-        '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops. Every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals.</p>' +
+        '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops, swoops. Every second in the air pays (1 tooth a second, rising to 5 a second the further out you are), and every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals.</p>' +
         '<h3>Taming</h3><p>Every Lútut starts wild. Raising a new one means taming it first, in 3D: creep up while it isn\'t looking, leap on, lean against its rolls and grab on through its screeches until its wildness runs out. Bigger ones fight harder.</p>' +
         (D.tamed[D.pick] ? '<div class="row"><button class="btn" data-tame="' + D.pick + '" type="button">🦇 Play the taming again</button></div>' : '') + '</div>';
     }

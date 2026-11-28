@@ -138,7 +138,16 @@ LR.KIND_ORDER.forEach(kind => {
   const g = from('adult'), m0 = g.hunger;
   for (let i = 0; i < 60 * 8; i++) LR.step(g, {});
   check('gliding costs no meat', g.hunger === m0);
-  check('a glide carries it a long way', g.x - 500 > 120 && !g.grounded, (g.x - 500).toFixed(0) + ' m in 8 s');
+  check('a glide carries it a long way', g.x - 500 > 100 && !g.grounded, (g.x - 500).toFixed(0) + ' m in 8 s');
+  /* a real glide: from the leap off the cliff, hands off, it settles on a shallow path with the nose near level */
+  LR.KIND_ORDER.forEach(kind => {
+    const r = LR.makeRun({ stage: 'downs', kind });
+    let worstPath = 0, worstNose = 0;
+    while (!r.grounded && r.t < 30) { LR.step(r, {}); if (r.t > 3) { worstPath = Math.min(worstPath, Math.atan2(r.vy, r.vx)); worstNose = Math.min(worstNose, r.ang); } }
+    check(kind + ': the glide path is shallow (no steeper than 12°)', worstPath > -12 / 57.3, (worstPath * 57.3).toFixed(1) + '°');
+    check(kind + ': and the nose stays near level while it glides', worstNose > -6 / 57.3, (worstNose * 57.3).toFixed(1) + '°');
+    check(kind + ': it glides a long way off the cliff', r.x > 200, r.x.toFixed(0) + ' m');
+  });
   const b = from('adult');
   for (let i = 0; i < 60; i++) LR.step(b, { beat: true });
   check('beating costs meat', b.hunger < m0 - 3);
@@ -156,6 +165,17 @@ LR.KIND_ORDER.forEach(kind => {
   /* and after a dive it holds its speed as fast, level flight rather than zooming into a stall */
   let stalled = false; const f = from('adult'); for (let i = 0; i < 60 * 10; i++) { LR.step(f, { tuck: f.t < 1.5 }); if (f.t > 3 && Math.hypot(f.vx, f.vy) < 8) stalled = true; }
   check('after a dive it does not zoom up into a stall', !stalled);
+}
+
+/* ---------- teeth for time in the air ---------- */
+check('time in the air pays 1 a second to start with', LR.airRate(0) === 1);
+check('and more further out, up to 5 a second', LR.airRate(2000) > 2 && LR.airRate(4000) === 5 && LR.airRate(20000) === 5);
+{
+  const r = LR.makeRun({ stage: 'downs', kind: 'young' });
+  while (!r.grounded && r.t < 10) LR.step(r, {});
+  check('ten seconds gliding off the cliff pays about ten teeth', r.tally.airTeeth >= 9 && r.tally.airTeeth <= 11 && r.teeth >= r.tally.airTeeth, r.tally.airTeeth + ' teeth');
+  const R = LR.finish(r);
+  check('the pay shows the time in the air', R.air === r.tally.airTeeth && R.airTime > 9);
 }
 
 /* ---------- growth ---------- */
@@ -283,7 +303,7 @@ LR.STAGES.forEach(S => LR.KIND_ORDER.forEach(k => {
   check(S.name + ', ' + k + ': a ride ends', !!run.over, 'still going at ' + run.dist.toFixed(0) + ' m');
   check(S.name + ', ' + k + ': and goes somewhere', run.dist > 100, run.dist.toFixed(0) + ' m');
   const R = LR.finish(run);
-  check(S.name + ', ' + k + ': the pay adds up', R.total === run.teeth + R.distPay && R.total >= 0 && R.picked + R.prey + R.tricks === run.teeth);
+  check(S.name + ', ' + k + ': the pay adds up', R.total === run.teeth + R.distPay && R.total >= 0 && R.picked + R.prey + R.tricks + R.air === run.teeth);
 }));
 {
   const plain = ride({ stage: 'downs', kind: 'young' }), up = ride({ stage: 'downs', kind: 'young', up: { wings: 10, gullet: 10, tail: 10, saddle: 10 } });

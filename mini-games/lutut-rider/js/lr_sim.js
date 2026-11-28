@@ -182,13 +182,14 @@
       grounded: true, air: 0, liftT: 0, rot: 0, hunger: st.gullet, cracks: 0, numb: 0,
       suckT: 0, beating: false, tucking: false, tailCool: 0, headCool: 0, stallT: 0, skimT: 0, wingT: 0,
       dist: 0, teeth: 0, eaten: 0, best: o.best || 0, passedBest: false, nextStone: 250,
-      tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0 },
+      tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0, airTime: 0, airTeeth: 0 },
+      airAcc: 0,
       ev: [], over: null, overT: 0, rider: null,
     };
     if (o.ledge) { run.x = LR.EDGE - (o.ledge === true ? 14 : o.ledge); run.y = land.H0 + r; }     // stood back on the ledge, so many metres from the lip (for tests)
     else {
       /* the leap: out over the lip, already flying, a moment's guard against a stall */
-      Object.assign(run, { x: LR.EDGE - 0.5, y: land.H0 + r + 0.4, vx: 11, vy: 3, ang: 0.18, grounded: false, air: 0.3, liftT: 1.2 });
+      Object.assign(run, { x: LR.EDGE - 0.5, y: land.H0 + r + 0.4, vx: 13, vy: 2, ang: 0.15, grounded: false, air: 0.3, liftT: 1.2 });
       run.ev.push({ k: 'launch', text: '', teeth: 0, t: 0 });
     }
     return run;
@@ -337,7 +338,11 @@
     /* the angle of attack that holds it up and no more: so speed from a dive is kept as fast, level flight
        instead of zooming up into a stall */
     const gam = Math.atan2(run.vy, run.vx), kLn = 0.06 * st.lift / Math.pow(st.mass, 0.15);
-    const aHold = clamp((g * Math.cos(gam) / (kLn * Math.max(v * v, 25)) - 0.3) / 2.8, -0.1, 0.12);
+    /* a real glide: trimmed to its best gliding angle of attack, it settles to its own gliding speed and a shallow
+       path (about 7°) - nose near level, not down. Too fast or too steep, the nose comes up a little; too slow, down */
+    const CLg = 0.65, aG = (CLg - 0.3) / 2.8, vG = Math.sqrt(g / (kLn * CLg));
+    const gG = -Math.atan(((0.0032 + 0.0045 * CLg * CLg) * st.drag) / (kLn * CLg));
+    const aHold = clamp(aG + 0.03 * (vG - v) + 0.6 * (gG - gam), -0.1, 0.32);
     const trim = tuck ? 0 : swoop ? (gam < -0.08 ? 0.34 : gam < 0.42 ? aHold + 0.14 : aHold) : aHold;
     if (!run.grounded && v > 0.4) torque += -6.5 * (alpha - trim) * clamp(v / 15, 0.2, 1.6);
     if (!run.grounded && v < 9 && Math.sin(run.ang) > 0) torque -= 5 * (1 - v / 9) * Math.sin(run.ang);      // stalled: the heavy head drops the nose
@@ -345,6 +350,12 @@
     run.av *= Math.exp(-2.6 * dt);
     run.ang = wrap(run.ang + run.av * dt);
     if (!run.grounded) run.rot += run.av * dt;
+    /* every second in the air pays: 1 tooth a second to start with, rising with the distance bonus to 5 a second */
+    if (!run.grounded && !run.over) {
+      run.tally.airTime += dt;
+      run.airAcc += dt * LR.airRate(run.dist);
+      if (run.airAcc >= 1) { const n = Math.floor(run.airAcc); run.airAcc -= n; run.teeth += n; run.tally.airTeeth += n; }
+    }
     if (Math.abs(run.rot) >= TAU) {
       run.rot -= Math.sign(run.rot) * TAU; run.tally.loops++;
       event(run, 'loop', run.rot > 0 || run.av > 0 ? 'Loop!' : 'Forward roll!', 50 * mult(run));
@@ -536,12 +547,13 @@
     }
   }
 
+  LR.airRate = d => clamp(Math.pow(1.6, Math.max(0, d) / 1000), 1, 5);     // teeth per second in the air
   LR.distPay = d => Math.round(400 * (Math.exp(Math.max(0, d) / 2000) - 1));
   /* the pay for a ride: what it picked up and did, plus the distance */
   LR.finish = function (run) {
     /* the pay for distance grows exponentially: ~260 at 1 km, ~690 at 2 km, ~1,400 at 3 km, ~7,600 at 6 km */
     const distPay = LR.distPay(run.dist);
-    return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, prey: run.teeth - run.tally.teethPicked - run.tally.tricks,
+    return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, air: run.tally.airTeeth, airTime: run.tally.airTime, prey: run.teeth - run.tally.teethPicked - run.tally.tricks - run.tally.airTeeth,
       total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit' };
   };
 
