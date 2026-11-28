@@ -599,9 +599,14 @@
               const w = U.el('div', {}, [U.el('h3', { cls: 'gold', text: 'Change password' }), U.el('div', { cls: 'mt' }), inp]);
               const m = UI.modal(w);
               w.appendChild(U.el('button', {
-                cls: 'btn primary mt', text: 'Save', onclick: () => {
+                cls: 'btn primary mt', text: 'Save', onclick: async () => {
                   if (inp.value.length < 4) return;
-                  me.passHash = String(U.hashStr('dya!' + inp.value + '!akara'));
+                  /* online, only the database can change a password (it checks the old one) */
+                  if (window.FLAKE && FLAKE.configured() && FLAKE.session()) {
+                    const r = await FLAKE.changePasswordSignedIn(inp.value);
+                    if (r.err) { UI.toast({ title: 'Password not changed', body: r.err, icon: '⚠' }); return; }
+                    me.passHash = r.passHash;
+                  } else me.passHash = String(U.hashStr('dya!' + inp.value + '!akara'));
                   G.save(); m.close(); UI.toast({ title: 'Password changed', icon: '🔐' });
                 },
               }));

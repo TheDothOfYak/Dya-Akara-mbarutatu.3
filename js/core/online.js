@@ -55,7 +55,7 @@
         'apikey': c.anonKey,
         'Authorization': 'Bearer ' + c.anonKey,
         'Content-Type': 'application/json',
-      }, prefer ? { 'Prefer': prefer } : {}),
+      }, prefer ? { 'Prefer': prefer } : {}, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
       body: body != null ? JSON.stringify(body) : undefined,
     }).then(async res => {
       if (res.status === 204) return null;

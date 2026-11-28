@@ -76,7 +76,7 @@
     try {
       const res = await fetch(c.url + '/rest/v1/dya_config?select=key&limit=1', {
         method: 'GET',
-        headers: { apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey },
+        headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey }, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
         signal: ctrl ? ctrl.signal : undefined,
         cache: 'no-store',
       });

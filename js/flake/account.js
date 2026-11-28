@@ -68,7 +68,7 @@
     if (!c) return Promise.reject(new Error('Online is not set up for this site.'));
     return fetch(c.url + '/rest/v1/' + path, {
       method,
-      headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}),
+      headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
       body: body != null ? JSON.stringify(body) : undefined,
     }).then(async res => {
       if (res.status === 204) return null;
@@ -78,6 +78,9 @@
     });
   }
   FLAKE.rest = rest;
+  /* a server-side function (supabase/security_1_functions.sql) */
+  function rpc(name, args) { return rest('POST', 'rpc/' + name, args || {}); }
+  FLAKE.rpc = rpc;
 
   /* the same password hash as js/core/state.js (FNV-1a over a salted string) */
   FLAKE.hashPass = function (p) {
@@ -116,13 +119,14 @@
     if (!cfg()) return { err: 'Online accounts are not set up for this site.' };
     email = String(email || '').trim().toLowerCase();
     if (!email) return { err: 'Enter your email.' };
-    let rows;
-    try { rows = await rest('GET', 'dya_accounts?email=eq.' + encodeURIComponent(email) + '&select=id,email,pass_hash,name:data->>displayName'); }
+    /* checked by the database: nobody can read another account's password hash */
+    let res;
+    try { res = await rpc('flake_sign_in', { p_email: email, p_pass_hash: FLAKE.hashPass(pass) }); }
     catch (e) { return { err: 'Could not reach the account service: ' + e.message }; }
-    const r = rows && rows[0];
-    if (!r) return { err: 'No account found with that email.' };
-    if (r.pass_hash !== FLAKE.hashPass(pass)) return { err: 'Incorrect password.' };
-    return { who: setSession({ id: r.id, email: r.email, name: r.name || r.email.split('@')[0], passHash: r.pass_hash }) };
+    if (!res) return { err: 'No account found with that email.' };
+    if (!res.ok || !res.row) return { err: 'Incorrect password.' };
+    const r = res.row, name = r.data && r.data.displayName;
+    return { who: setSession({ id: r.id, email: r.email, name: name || r.email.split('@')[0], passHash: r.pass_hash }) };
   };
 
   /* A new account starts as a bare row: email, password, display name.
@@ -138,8 +142,7 @@
     if (name.length < 2 || name.length > 20) return { err: 'Display name must be 2–20 characters.' };
     if (!nameOk(name)) return { err: 'That name is not permitted.' };
     try {
-      const rows = await rest('GET', 'dya_accounts?email=eq.' + encodeURIComponent(email) + '&select=id');
-      if (rows && rows.length) return { err: 'An account with that email already exists.' };
+      if (await rpc('flake_email_taken', { p_email: email })) return { err: 'An account with that email already exists.' };
     } catch (e) { return { err: 'Could not reach the account service: ' + e.message }; }
     const id = uid('acc'), passHash = FLAKE.hashPass(pass), now = Date.now();
     const data = { id, email, passHash, displayName: name, createdAt: now, lastLogin: now, savedAt: 0, ai: false, flakeNew: true };
@@ -311,12 +314,27 @@
     try { await patchAccount(o.row, { data: { displayName: n.name } }); } catch (e) { return { err: e.message }; }
     return { who: setSession(Object.assign({}, o.s, { name: n.name })) };
   };
+  /* the database changes the hash only when the old one matches (flake_change_password) */
+  async function setPassword(s, oldHash, next) {
+    const passHash = FLAKE.hashPass(next);
+    let ok;
+    try { ok = await rpc('flake_change_password', { p_id: s.id, p_old: oldHash, p_new: passHash }); }
+    catch (e) { return { err: 'Could not reach the account service: ' + e.message }; }
+    if (!ok) return { err: 'That password is not right.' };
+    return { who: setSession(Object.assign({}, s, { passHash })), passHash };
+  }
   FLAKE.changePassword = async function (current, next) {
     if (String(next || '').length < 4) return { err: 'The new password must be at least 4 characters.' };
-    const o = await ownRow(current); if (o.err) return o;
-    const passHash = FLAKE.hashPass(next);
-    try { await patchAccount(o.row, { passHash }); } catch (e) { return { err: e.message }; }
-    return { who: setSession(Object.assign({}, o.s, { passHash })) };
+    const s = FLAKE.session();
+    if (!s) return { err: 'Sign in first.' };
+    return setPassword(s, FLAKE.hashPass(current), next);
+  };
+  /* inside a game, where the player is already signed in on this browser */
+  FLAKE.changePasswordSignedIn = async function (next) {
+    if (String(next || '').length < 4) return { err: 'The new password must be at least 4 characters.' };
+    const s = FLAKE.session();
+    if (!s) return { err: 'Sign in first.' };
+    return setPassword(s, s.passHash, next);
   };
   /* everything every game keeps for an account, besides the account row */
   FLAKE.wipeGameData = async function (accId) {
@@ -324,6 +342,7 @@
     await Promise.all([
       rest('DELETE', 'dya_config?key=eq.' + encodeURIComponent('rpg_save:' + accId)),
       rest('DELETE', 'dya_config?key=like.' + encodeURIComponent('fbw:' + accId + ':*')),
+      rest('DELETE', 'dya_config?key=like.' + encodeURIComponent('fbw2:' + accId + ':*')),   // 4 Brothers V2
       rest('DELETE', 'dya_config?key=like.' + encodeURIComponent('fbw3:' + accId + ':*')),   // 4 Brothers V3
       rest('DELETE', 'dya_config?key=like.' + encodeURIComponent('su:' + accId + ':*')),
       rest('DELETE', 'dya_config?key=eq.' + encodeURIComponent('su_rooms:' + accId)),
@@ -349,8 +368,9 @@
   FLAKE.requestReset = async function (email, note) {
     email = String(email || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) return { err: 'Enter the email you signed up with.' };
+    /* a server-side function: only the admin can read the requests back */
     try {
-      await rest('POST', 'dya_config?on_conflict=key', { key: 'pwreset:' + email, value: { email, note: String(note || '').slice(0, 300), at: Date.now() }, updated_at: new Date().toISOString() }, 'resolution=merge-duplicates');
+      if (!(await rpc('flake_request_reset', { p_email: email, p_note: String(note || '').slice(0, 300) }))) return { err: 'Enter the email you signed up with.' };
     } catch (e) { return { err: 'Could not send the request: ' + e.message }; }
     return { ok: true };
   };
@@ -396,17 +416,26 @@
     const salt = hex(crypto.getRandomValues(new Uint8Array(16))), iter = 150000;
     return { salt, iter, hash: await pbkdf2(pass, salt, iter), at: Date.now() };
   }
+  /* The stored hash can't be read by anyone (supabase/security_2_lockdown.sql):
+     the page fetches only the salt and iteration count, works the hash out
+     from the typed password, and the database says whether it matches. A tab
+     that got in keeps that hash (sessionStorage 'flake-admin-ok') and sends it
+     as x-flake-admin (js/config.js), which is what lets it make admin changes. */
   FLAKE.admin = {
     MIN: 8,
-    /* the stored record, or null when the panel has not been set up yet */
+    /* { salt, iter } — or null when the panel has not been set up yet */
     async fetch() {
-      const rows = await rest('GET', 'dya_config?key=eq.' + ADMIN_KEY + '&select=value');
-      return (rows && rows[0] && rows[0].value) || null;
+      const p = await rpc('flake_admin_params');
+      return p && p.salt ? p : null;
     },
+    /* the hash for this password if it is the admin password, else null */
     async check(pass) {
       const a = await FLAKE.admin.fetch();
-      return !!(a && a.hash && (await pbkdf2(String(pass || ''), a.salt, a.iter)) === a.hash);
+      if (!a) return null;
+      const hash = await pbkdf2(String(pass || ''), a.salt, a.iter);
+      return (await FLAKE.admin.checkHash(hash)) ? hash : null;
     },
+    async checkHash(hash) { return !!hash && !!(await rpc('flake_admin_check', { p_hash: hash })); },
     /* first time only. oldOk: the browser's own check of a custom password it kept (state.js) */
     async setup(oldPass, next, oldOk) {
       if (await FLAKE.admin.fetch()) throw new Error('The admin password is already set. Sign in with it.');
@@ -416,10 +445,17 @@
       /* a plain insert: if someone else got there a moment ago, this fails rather than overwriting */
       await rest('POST', 'dya_config', { key: ADMIN_KEY, value: await makeAuth(next), updated_at: new Date().toISOString() });
     },
+    /* resolves with the new hash, for the tab to keep */
     async change(current, next) {
-      if (!(await FLAKE.admin.check(current))) throw new Error('The current password is not right.');
+      const cur = await FLAKE.admin.check(current);
+      if (!cur) throw new Error('The current password is not right.');
       if (String(next || '').length < FLAKE.admin.MIN) throw new Error('The new password must be at least ' + FLAKE.admin.MIN + ' characters.');
-      await rest('PATCH', 'dya_config?key=eq.' + ADMIN_KEY, { value: await makeAuth(next), updated_at: new Date().toISOString() });
+      try { sessionStorage.setItem('flake-admin-ok', cur); } catch (e) { /* ignore */ }
+      const rec = await makeAuth(next);
+      await rest('PATCH', 'dya_config?key=eq.' + ADMIN_KEY, { value: rec, updated_at: new Date().toISOString() });
+      if (!(await FLAKE.admin.checkHash(rec.hash))) throw new Error('The database did not accept the change.');
+      try { sessionStorage.setItem('flake-admin-ok', rec.hash); } catch (e) { /* ignore */ }
+      return rec.hash;
     },
   };
 

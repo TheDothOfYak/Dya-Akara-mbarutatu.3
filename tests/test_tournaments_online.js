@@ -42,6 +42,7 @@ function eqFilters(qs) {
   return filters;
 }
 global.fetch = async function (url, opts) {
+  { const r = require("./fake_rpc")(db, url, opts); if (r) return r; }
   opts = opts || {};
   const m = url.match(/\/rest\/v1\/([a-z_]+)(\?(.*))?$/);
   if (!m) return { ok: false, status: 404, json: async () => ({ message: 'bad path' }) };

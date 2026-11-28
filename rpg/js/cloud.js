@@ -14,7 +14,7 @@ async function rest(method, path, body, prefer, keepalive) {
   const c = cfg();
   const res = await fetch(c.url + '/rest/v1/' + path, {
     method, keepalive: !!keepalive,
-    headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}),
+    headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
     body: body != null ? JSON.stringify(body) : undefined,
   });
   if (res.status === 204 || res.status === 201 && !res.headers.get('content-length')) return null;

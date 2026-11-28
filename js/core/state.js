@@ -332,7 +332,7 @@
     const c = supaCfg();
     return fetch(c.url + '/rest/v1/' + path, {
       method,
-      headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}),
+      headers: Object.assign({ apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {}, window.DYA_CONFIG && window.DYA_CONFIG.authHeaders ? window.DYA_CONFIG.authHeaders() : {}),
       body: body != null ? JSON.stringify(body) : undefined,
     }).then(async res => {
       if (res.status === 204) return null;
@@ -773,6 +773,17 @@
     if (AC && AC.configured()) return null;
     return 'Dya’Akara is an online game — set up online play to sign in.';
   }
+  /* The database only lets an account touch its own row when the request
+     carries that account's id and hash (js/config.js authHeaders reads them
+     from the Flake Games session), so a sign-in made inside the game also
+     becomes this browser's Flake Games session. */
+  function adoptFlakeSession(acc) {
+    const F = typeof window !== 'undefined' && window.FLAKE;
+    if (!F || !F.setSession || !acc || acc.ai || !acc.passHash) return;
+    const s = F.session && F.session();
+    if (!s || s.id === acc.id || s.email === acc.email) F.setSession({ id: acc.id, email: acc.email, name: acc.displayName, passHash: acc.passHash });
+  }
+  G.adoptFlakeSession = adoptFlakeSession;
   G.createAccount = async function (email, pass, displayName) {
     const gate = requireCloudOrOffline(); if (gate) return { err: gate };
     if (!displayName || displayName.length < 2 || displayName.length > 20) return { err: 'Display name must be 2–20 characters.' };
@@ -781,10 +792,10 @@
     if (Object.values(G.world.accounts).some(a => !a.ai && a.email === email)) return { err: 'An account with that email already exists.' };
     const AC = DYA.accountCloud;
     if (AC && AC.configured()) {
-      let remote;
-      try { remote = await AC.fetchByEmail(email); }
+      let taken;
+      try { taken = await AC.emailTaken(email); }
       catch (e) { return { err: 'Could not reach the account service: ' + e.message }; }
-      if (remote) return { err: 'An account with that email already exists.' };
+      if (taken) return { err: 'An account with that email already exists.' };
     }
     const acc = baseAccount({ email, passHash: hashPass(pass), displayName });
     /* new player starting resources (design doc Part IX) */
@@ -797,6 +808,7 @@
     }
     G.world.accounts[acc.id] = acc;
     G.me = acc;
+    adoptFlakeSession(acc);
     G.save();
     if (DYA.sessionGuard) DYA.sessionGuard.claim(G.me); if (DYA.online) DYA.online.onAuthChange();
     return { acc };
@@ -835,12 +847,14 @@
     const AC = DYA.accountCloud;
     if (AC && AC.configured()) {
       let remote;
-      try { remote = await AC.fetchByEmail(email); }
+      try { remote = await AC.signIn(email, passHash); }   // checked by the database
       catch (e) { return { err: 'Could not reach the account service: ' + e.message }; }
+      if (remote && remote.wrong) return { err: 'Incorrect password.' };
       if (remote) {
         if (remote.pass_hash !== passHash) return { err: 'Incorrect password.' };
         const cloudAcc = G.completeAccount(remote.data);
         cloudAcc.id = remote.id; cloudAcc.email = email; cloudAcc.passHash = remote.pass_hash;
+        adoptFlakeSession(cloudAcc);   // before any push below: it carries this account's headers
         /* last-writer-wins reconciliation. If THIS device already holds a
            newer local copy of the same account than the cloud does, keep
            local and push it up — never let a lagging/stale cloud snapshot

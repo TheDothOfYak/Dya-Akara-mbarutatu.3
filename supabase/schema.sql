@@ -21,20 +21,13 @@
 --                                    friends, settings…) travels with
 --                                    their email+password to ANY
 --                                    device; bans enforce everywhere
--- with open row-level-security policies suitable for a friendly
--- private deployment.
---
--- ⚠ NOTE ON SECURITY: the policies below let ANYONE holding your
--- site's anon key (which is public — it ships in the deployed
--- site's source) read or write these tables directly via Supabase's
--- REST API, bypassing the game entirely. That includes dya_accounts:
--- a determined visitor could read or edit another player's gold,
--- token collection, or password hash by calling the API directly.
--- This matches the trust model of every other table in this file
--- (fine for a game played among friends) — it is NOT the same as
--- real per-account security. If that matters for your deployment,
--- the fix is switching to real Supabase Auth with a row-level policy
--- scoped to `auth.uid()`, which is a bigger change than this file.
+-- These tables start with open row-level-security policies. To lock
+-- them down (each player can only touch their own account and saves,
+-- only the admin can change admin settings), run, after this file:
+--   1. supabase/security_1_functions.sql
+--   2. supabase/security_2_lockdown.sql   (once the game code that sends
+--                                          the x-flake-* headers is live)
+-- Re-running this file afterwards does NOT undo the lock-down.
 -- ============================================================
 
 create extension if not exists pgcrypto;
@@ -237,17 +230,29 @@ drop policy if exists "dya trn players open"    on public.dya_tournament_players
 drop policy if exists "dya season queue open"   on public.dya_season_queue;
 drop policy if exists "dya messages open"       on public.dya_messages;
 
-create policy "dya players open"  on public.dya_players         for all using (true) with check (true);
-create policy "dya requests open" on public.dya_friend_requests for all using (true) with check (true);
-create policy "dya friends open"  on public.dya_friends         for all using (true) with check (true);
-create policy "dya listings open" on public.dya_listings        for all using (true) with check (true);
-create policy "dya config open"   on public.dya_config          for all using (true) with check (true);
-create policy "dya accounts open" on public.dya_accounts        for all using (true) with check (true);
-create policy "dya bans open"     on public.dya_bans            for all using (true) with check (true);
-create policy "dya tournaments open" on public.dya_tournaments        for all using (true) with check (true);
-create policy "dya trn players open" on public.dya_tournament_players for all using (true) with check (true);
-create policy "dya season queue open" on public.dya_season_queue       for all using (true) with check (true);
-create policy "dya messages open"    on public.dya_messages           for all using (true) with check (true);
+-- The open policies are only (re)made while the database has NOT been locked
+-- down yet: once supabase/security_2_lockdown.sql has run (its policies are
+-- named "flake …"), re-running this file leaves the locked policies alone.
+do $$
+declare p text[];
+begin
+  foreach p slice 1 in array array[
+    ['dya players open','dya_players'],
+    ['dya requests open','dya_friend_requests'],
+    ['dya friends open','dya_friends'],
+    ['dya listings open','dya_listings'],
+    ['dya config open','dya_config'],
+    ['dya accounts open','dya_accounts'],
+    ['dya bans open','dya_bans'],
+    ['dya tournaments open','dya_tournaments'],
+    ['dya trn players open','dya_tournament_players'],
+    ['dya season queue open','dya_season_queue'],
+    ['dya messages open','dya_messages']] loop
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = p[2] and policyname like 'flake %') then
+      execute format('create policy %I on public.%I for all using (true) with check (true)', p[1], p[2]);
+    end if;
+  end loop;
+end $$;
 
 -- helpful indexes for the polling queries
 create index if not exists dya_requests_to   on public.dya_friend_requests (to_id, status);

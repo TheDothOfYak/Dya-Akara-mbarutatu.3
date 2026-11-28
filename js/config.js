@@ -33,4 +33,25 @@
       window.DYA_CONFIG.supabase.anonKey = saved.anonKey;
     }
   } catch (e) { /* ignore malformed overrides */ }
+
+  /* Who is asking: the extra headers every database request sends, so the
+     database's rules (supabase/security_*.sql) can tell a player's own
+     save from someone else's and the admin from everyone else.
+       x-flake-account / x-flake-secret  the signed-in Flake Games account
+                                         (its id and password hash, from
+                                         js/flake/account.js's session)
+       x-flake-admin                     only inside a signed-in Admin Panel tab
+     The password itself is never sent. */
+  window.DYA_CONFIG.authHeaders = function () {
+    const h = {};
+    try {
+      const s = JSON.parse(localStorage.getItem('flake-session') || 'null');
+      if (s && s.id && s.passHash) { h['x-flake-account'] = String(s.id); h['x-flake-secret'] = String(s.passHash); }
+    } catch (e) { /* no storage: signed out */ }
+    try {
+      const a = sessionStorage.getItem('flake-admin-ok');
+      if (a) h['x-flake-admin'] = a;
+    } catch (e) { /* ignore */ }
+    return h;
+  };
 })();

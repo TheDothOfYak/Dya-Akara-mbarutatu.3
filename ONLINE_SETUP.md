@@ -42,6 +42,13 @@ your deployment.
 2. Open the file **`supabase/schema.sql`** from this repository, copy ALL of it, paste it
    into the query window, and press **Run**.
 3. You should see "Success. No rows returned". Done — the tables exist.
+4. **Lock the database down.** Do the same with **`supabase/security_1_functions.sql`**,
+   then with **`supabase/security_2_lockdown.sql`**. Without them, anyone holding the
+   site's public key could read every player's email and password hash and change any
+   save. With them, each player can only read and change their own account and saves,
+   and only a signed-in Admin Panel can change admin settings. (Re-running `schema.sql`
+   later keeps the lock-down. In an emergency, `supabase/security_undo.sql` puts the old
+   open rules back without touching any data.)
 
 ## Step 3 — Get your two magic values
 
