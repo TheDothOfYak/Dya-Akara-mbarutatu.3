@@ -65,19 +65,24 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
 
 ## Gliding, diving and the swoop
 - **Meat is only spent on wingbeats.** Gliding, diving and coasting along cost nothing.
-- **Left alone it glides like a real glider**: trimmed to its best gliding angle of attack (lift coefficient 0.65),
-  it settles to its own gliding speed (about 14 to 15 m/s) on a shallow path (about 6 to 7° down) with the nose near
-  level, a touch up. Too fast or too steep, the nose comes up a little; too slow, it drops a little
-  (`aHold = aG + 0.03 (vG − v) + 0.6 (γG − γ)`). About 8 m forward for each metre down.
+- **Left alone it glides like a real glider, but height is precious**: trimmed to its gliding angle of attack
+  (lift coefficient 0.85) it settles at about 13 m/s with the nose near level, on a path about 15 to 17° down
+  (`LR.CD0`, the drag of body and wings, sets this: about 3.5 m forward for each metre down). Hands off, the leap off
+  the cliff carries it 115 to 155 m in the Downs, on the Road and in the Marsh (further where the land falls away).
+  Height comes back from swoops, warm air and wingbeats (meat), so the rhythm is: dive down a slope, swoop over the
+  next rise, hunt to refuel.
 - **The swoop:** tuck into a dive for more than 0.35 s, get above 16 m/s, then let go: for up to 5 s (while over
-  14 m/s) drag drops to a fifth, the nose bites hard to round out (lift capped near 3.5 g so it isn't a wrench),
+  14 m/s) drag drops to a fifth of a clean wing's (so a swoop slips through the air where a plain glide doesn't), the nose bites hard to round out (lift capped near 3.5 g so it isn't a wrench),
   climbs gently while it's fast and levels into a glide. Climbing back more than 6 m pays "Swoop! +N m"
   (6 + 1.5 per metre, × the distance bonus). A 2 s dive from 60 m up climbs back about 33 m. BEAT can help the pull-up
   without spoiling the swoop; tucking again ends it. Feat: Swooper (25 swoops).
 
 ## Teeth for time in the air
 - Every second in the air pays: 1 tooth a second at the start, × 1.6 per km out, up to 5 a second (from about
-  3.4 km). It shows on the HUD while you fly ("🦷 n/s") and as "Time in the air" in the pay at the end.
+  3.4 km), in full when it flies low over the land (under about 6 m) or fast (over about 23 m/s), and about a third
+  when it just drifts high and slow (`LR.airStyle`).
+- Loops only pay when they're real (flying properly, at least a second apart); the spin rate is capped, so a Lútut
+  wedged against the ground can't whirl out free loops. It shows on the HUD while you fly ("🦷 n/s") and as "Time in the air" in the pay at the end.
 
 ## Growth (it compounds)
 - Upgrades multiply per level: wings ×1.07 power and ×1.022 lift, gullet ×1.1 size, ×1.06 reach and ×0.96 beat cost,
