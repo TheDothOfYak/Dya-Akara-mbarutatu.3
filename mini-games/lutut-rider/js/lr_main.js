@@ -166,8 +166,8 @@
 
   /* the first rides teach the two pedals */
   const TIPS = [
-    { text: 'Hold <b>BEAT</b> (→ or D) to run down the ledge and take off', done: r => r.x > 30 },
-    { text: 'Let go to <b>glide</b>. Beating costs meat from the gullet', done: r => r.t > 9 },
+    { text: 'Off the cliff! Let go to <b>glide</b>: it costs nothing', done: r => r.t > 5 },
+    { text: 'Hold <b>BEAT</b> (→ or D) to beat the wings. Each beat costs meat', done: r => r.t > 10 },
     { text: 'Hold <b>TUCK</b> (← or A) to dive, then let go: it <b>swoops</b> back up with the speed', done: r => (r.tally.swoops || 0) > 0 || r.t > 22 },
     { text: 'Fly into prey to suck it in. Meat is what keeps you flying', done: r => r.eaten > 0 || r.t > 24 },
     { text: 'Land along the slope. Nose up and the tail strikes first and cracks', done: r => r.t > 32 },
@@ -195,6 +195,7 @@
         if (run.over === 'shattered') A.burst('shard', P.tail[0], P.tail[1], 30, { col: '#d8d0e8', speed: 10, size: 0.25, life: 1.6 });
         if (run.over === 'sank') A.burst('dot', run.x, run.y, 30, { col: '#8ab0d0', speed: 8, life: 1.2 });
         if (run.over === 'thrown') A.burst('dust', run.x, run.y - run.r, 14, { col: '#c8b89a', speed: 4, life: 1, g: 0 });
+      } else if (e.k === 'launch') { view.shake = 0.35; A.burst('dust', run.x - 1, run.land.H0 + 0.3, 16, { col: '#d8c8a8', speed: 5, g: 0, life: 1, dir: Math.PI, spread: 2 });
       } else if (e.k === 'takeoff') { SND.beat(); SND.thud(3); view.shake = Math.max(view.shake, 0.25); A.burst('dust', run.x, run.y - run.r, 14, { col: '#d8c8a8', speed: 4, g: 0, life: 0.9, dir: Math.PI / 2, spread: 3 });
       } else if (e.k === 'stone') { A.pop(e.text, run.x + 6, run.y + 5, '#d8e8ff'); }
       else if (e.k === 'best') { SND.trick(); banner('New best!'); }

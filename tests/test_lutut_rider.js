@@ -12,7 +12,7 @@ let pass = 0, fail = 0;
 function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  ✗ ' + name + (extra ? ' — ' + extra : '')); } }
 const ride = (o, pilot, maxT) => {
   const run = LR.makeRun(o);
-  while (!(run.over && run.overT > 1) && run.t < (maxT || 300)) LR.step(run, pilot ? pilot(run) : LR.autopilot(run));
+  while (!(run.over && run.overT > 1) && run.t < (maxT || 1500)) LR.step(run, pilot ? pilot(run) : LR.autopilot(run));
   return run;
 };
 /* a run hung in the air over flat-enough land, for testing one landing */
@@ -54,7 +54,8 @@ LR.STAGES.forEach(S => {
   for (let x = -20; x < 3000; x += 3.7) { const h = a.h(x); if (h !== b.h(x)) same = false; if (!isFinite(h)) finite = false; }
   check(S.name + ': the land is the same every time', same);
   check(S.name + ': the land has no holes', finite);
-  check(S.name + ': you start on the flat roost ledge', a.h(0) === a.H0 && a.h(LR.START_FLAT - 1) === a.H0 && a.h(LR.START_FLAT + 60) < a.H0);
+  check(S.name + ': you start high on a cliff', a.h(LR.EDGE - 1) === a.H0 && a.h(LR.EDGE - 40) === a.H0 && a.H0 - a.h(LR.EDGE + LR.FACE + 1) > 25);
+  { const r = LR.makeRun({ stage: S.id }); check(S.name + ': the ride starts with the leap off the lip, already flying', !r.grounded && r.vx > 8 && r.ev.some(e => e.k === 'launch')); }
   const segs = a.segsIn(0, 3000);
   check(S.name + ': there is prey to hunt', segs.reduce((n, s) => n + s.prey.length, 0) > 10);
   check(S.name + ': there are teeth to pick up', segs.reduce((n, s) => n + s.teeth.length, 0) > 30);
@@ -70,12 +71,12 @@ LR.STAGES.forEach(S => {
 
 /* ---------- flying ---------- */
 {
-  const run = LR.makeRun({ stage: 'downs', kind: 'adult' });
+  const run = LR.makeRun({ stage: 'downs', kind: 'adult', ledge: 40 });
   for (let i = 0; i < 120; i++) LR.step(run, {});
-  check('a Lútut left alone stays on the ledge', run.grounded && Math.abs(run.x) < 0.5 && !run.over);
+  check('a Lútut left alone stays on the ledge', run.grounded && Math.abs(run.x + 40) < 0.5 && !run.over);
   const full = run.hunger;
   for (let i = 0; i < 300; i++) LR.step(run, { beat: true });
-  check('beating runs it along and takes it off', run.x > 20 && !run.over, 'x ' + run.x.toFixed(1));
+  check('beating runs it along and takes it off', run.x > -20 && !run.over, 'x ' + run.x.toFixed(1));
   check('beating costs meat', run.hunger < full - 10);
 }
 {
@@ -109,15 +110,15 @@ LR.STAGES.forEach(S => {
 
 /* ---------- take-off ---------- */
 LR.KIND_ORDER.forEach(kind => {
-  const run = LR.makeRun({ stage: 'downs', kind });
+  const run = LR.makeRun({ stage: 'downs', kind, ledge: 40 });
   let liftX = null, liftT = null, hopEarly = false, maxAlpha = 0, minV = 99, events = [];
   for (let i = 0; i < 60 * 5; i++) {
     LR.step(run, { beat: true });
-    if (!run.grounded && liftX == null) { liftX = run.x; liftT = run.t; if (run.x < 3) hopEarly = true; }
+    if (!run.grounded && liftX == null) { liftX = run.x; liftT = run.t; if (run.x < -37) hopEarly = true; }
     if (liftX != null && run.t > liftT + 0.3) { maxAlpha = Math.max(maxAlpha, LR.wrap(run.ang - Math.atan2(run.vy, run.vx))); minV = Math.min(minV, Math.hypot(run.vx, run.vy)); }
   }
   events = run.ev.map(e => e.k);
-  check(kind + ': holding BEAT runs along the ledge first (no hop on the spot)', !hopEarly && liftX > 3, 'lifted at x ' + (liftX || 0).toFixed(1));
+  check(kind + ': holding BEAT runs along the ledge first (no hop on the spot)', !hopEarly && liftX > -37 && liftX < LR.EDGE, 'lifted at x ' + (liftX || 0).toFixed(1));
   check(kind + ': and takes off within 2.5 s', liftT != null && liftT < 2.5, 't ' + liftT);
   check(kind + ': in one clean take-off', events.filter(k => k === 'takeoff').length === 1);
   check(kind + ': then climbs without stalling', maxAlpha < 0.45 && minV > 8, 'alpha ' + maxAlpha.toFixed(2) + ', slowest ' + minV.toFixed(1) + ' m/s');
@@ -270,7 +271,7 @@ check('bonuses compound the further out you are', LR.mult(2000) / LR.mult(1000) 
   check('down a chasm: the ride ends', run.over === 'fell');
 }
 {
-  const run = LR.makeRun({ stage: 'downs', kind: 'young' });
+  const run = LR.makeRun({ stage: 'downs', kind: 'young', ledge: 30 });
   run.hunger = 0;
   for (let i = 0; i < 400 && !run.over; i++) LR.step(run, { beat: true });
   check('out of meat and stopped: it lands to rest', run.over === 'hungry');

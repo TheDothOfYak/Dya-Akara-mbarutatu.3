@@ -46,7 +46,10 @@
   }
   LR.noise = noise; LR.hash = hash;
 
-  LR.START_FLAT = 22;          // the roost ledge runs to here
+  /* every ride starts high on a cliff (the roost on its top, or a cave in the mountainside) and leaps off the lip */
+  LR.EDGE = 0;                 // the lip of the cliff
+  LR.FACE = 7;                 // how far out the cliff face slopes before the land below
+  LR.START_FLAT = LR.EDGE;     // (old name)
   LR.makeLand = function (stage) {
     const S = typeof stage === 'string' ? LR.stage(stage) : stage;
     const seed = S.seed;
@@ -66,7 +69,8 @@
     }
     land.base = base;
     /* the roost ledge you start on, high above the first slope */
-    const H0 = Math.max(base(0), base(40), base(70)) + 12;
+    let top = -1e9; for (let x = 0; x <= 140; x += 10) top = Math.max(top, base(x));
+    const H0 = top + (S.cliff || 35);           // the ledge, this high above the highest land just ahead
     land.H0 = H0;
 
     /* each 120 m stretch: its chasm or pool, and what stands and lives on it */
@@ -88,7 +92,7 @@
       }
       if (sg.cut) { sg.cut.b = sg.cut.a + sg.cut.w; sg.cut.rim = Math.min(base(sg.cut.a), base(sg.cut.b)) - (sg.cut.kind === 'pool' ? 0.6 : 0); }
       const inCut = x => sg.cut && x > sg.cut.a - 3 && x < sg.cut.b + 3;
-      const free = x => !inCut(x) && x > LR.START_FLAT + 60;
+      const free = x => !inCut(x) && x > LR.EDGE + 70;
       /* teeth, in a few shapes */
       if (r() < 0.8) {
         const shape = r(), cx = x0 + 15 + r() * (LR.SEG - 40), n = 6 + Math.floor(r() * 5);
@@ -141,9 +145,9 @@
     land.seg = seg;
 
     function h(x) {
-      if (x < LR.START_FLAT) return H0;
+      if (x < LR.EDGE) return H0;
       let y = base(x);
-      if (x < LR.START_FLAT + 55) y = lerp(H0, y, sstep(LR.START_FLAT, LR.START_FLAT + 55, x));     // the run-off slope from the roost
+      if (x < LR.EDGE + LR.FACE) y = lerp(H0, y, sstep(LR.EDGE, LR.EDGE + LR.FACE, x));     // the cliff face, near sheer
       const sg = seg(Math.floor(x / LR.SEG)), c = sg.cut;
       if (c && x > c.a - 4 && x < c.b + 4) {
         if (c.kind === 'chasm') {
@@ -175,12 +179,18 @@
     const run = {
       st, land, stage: land.stage, r, t: 0,
       x: 0, y: land.H0 + r, vx: 0, vy: 0, ang: 0, av: 0,
-      grounded: true, air: 0, rot: 0, hunger: st.gullet, cracks: 0, numb: 0,
+      grounded: true, air: 0, liftT: 0, rot: 0, hunger: st.gullet, cracks: 0, numb: 0,
       suckT: 0, beating: false, tucking: false, tailCool: 0, headCool: 0, stallT: 0, skimT: 0, wingT: 0,
       dist: 0, teeth: 0, eaten: 0, best: o.best || 0, passedBest: false, nextStone: 250,
       tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0 },
       ev: [], over: null, overT: 0, rider: null,
     };
+    if (o.ledge) { run.x = LR.EDGE - (o.ledge === true ? 14 : o.ledge); run.y = land.H0 + r; }     // stood back on the ledge, so many metres from the lip (for tests)
+    else {
+      /* the leap: out over the lip, already flying, a moment's guard against a stall */
+      Object.assign(run, { x: LR.EDGE - 0.5, y: land.H0 + r + 0.4, vx: 11, vy: 3, ang: 0.18, grounded: false, air: 0.3, liftT: 1.2 });
+      run.ev.push({ k: 'launch', text: '', teeth: 0, t: 0 });
+    }
     return run;
   };
   /* bonuses grow the further out you are: ×1.6 every kilometre (it compounds) */
@@ -348,11 +358,12 @@
     if (cut && cut.kind === 'pool' && run.y - r * 0.6 < cut.rim) { end(run, 'sank'); return run; }
     if (cut && cut.kind === 'chasm' && run.y < cut.rim - 16) { end(run, 'fell'); return run; }
     const rb = r * 1.0;
-    if (run.y < gh + rb / cs) {
+    const csC = Math.max(cs, 0.85);      // a steep face (a cliff, a chasm wall) mustn't read a near miss as a landing
+    if (run.y < gh + rb / csC) {
       const nx = -Math.sin(slope), ny = cs;
       const vn = run.vx * nx + run.vy * ny;
       if (!run.grounded && run.air > 0.12 && !run.over) landing(run, -vn, slope);
-      run.y = gh + rb / cs;
+      run.y = gh + rb / csC;
       if (vn < 0) { run.vx -= vn * nx; run.vy -= vn * ny; }
       /* along the ground: rolling, braking with the claws, or running */
       const tx = cs, ty = Math.sin(slope);
@@ -477,7 +488,9 @@
       run.dist = Math.max(run.dist, run.x);
       if (run.best > 50 && !run.passedBest && run.dist > run.best) { run.passedBest = true; event(run, 'best', 'New best distance!', 0); }
       if (run.dist >= run.nextStone) { event(run, 'stone', Math.round(run.nextStone) + ' m', 0); run.nextStone += 250; }
-      if (hungry && run.grounded && Math.hypot(run.vx, run.vy) < 1.2) { run.stallT += dt; if (run.stallT > 1.5) end(run, 'hungry'); }
+      /* stopped on the ground without meat enough to run up and take off again (about 1.2 s of beating): that's it */
+      const spent = run.hunger < st.beatCost * 1.2;
+      if (spent && run.grounded && Math.hypot(run.vx, run.vy) < 1.2) { run.stallT += dt; if (run.stallT > 1.5) end(run, 'hungry'); }
       else run.stallT = 0;
       /* out of meat and getting nowhere (rocking to and fro in a dip): that's the end too */
       if (hungry && run.dist > (run.gainAt || 0) + 0.5) { run.gainAt = run.dist; run.noGainT = 0; }

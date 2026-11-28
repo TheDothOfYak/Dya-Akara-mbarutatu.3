@@ -52,6 +52,17 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   cracks, crashes and smashes (where they can).
 - The 3D taming is lighter on phones: 1.25× pixels, no antialiasing, 512 shadows, less grass and fewer trees.
 
+## The start: off a cliff
+- Every ride starts high on a cliff (`cliff` in each region: 34 m in Beuhk Downs, 40 on the Road North, 55 in the
+  Shard Canyons, 30 in Duskwater Marsh, 60 on Storm Ridge, above the highest land just ahead). In the Downs and on the
+  Road the roost stands on the cliff top; in the Canyons, the Marsh and on the Ridge the ledge is the floor of a cave
+  mouth in the mountainside (`start: 'cave'`). The face is near sheer (`LR.FACE`, 7 m) and drawn in rock.
+- The ride begins with the leap: the Lútut is already out over the lip at 11 m/s, nose a touch up, with a short
+  stall guard, so you take over in the air straight away (glide, or dive off the cliff and swoop). The camera opens
+  on the cliff and the cave or roost, then eases into the usual follow.
+- The ground check can't mistake a steep face for a landing (`csC`). A ride ends when the Lútut has stopped on the
+  ground without the meat to run up and take off again.
+
 ## Gliding, diving and the swoop
 - **Meat is only spent on wingbeats.** Gliding, diving and coasting along cost nothing.
 - **Left alone it trims itself to glide**: the nose holds the angle of attack that gives just enough lift

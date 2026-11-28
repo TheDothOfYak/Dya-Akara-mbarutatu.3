@@ -91,9 +91,16 @@
     const k = Math.min(Math.sqrt(W * H) * 0.92 / span, H / (hag * 1.15 + 9));
     const cx = run.x + clamp(run.vx, -10, 40) * 0.45 + W * 0.12 / k;
     const cy = lerp(run.y, gh, clamp(hag / (span * 0.9), 0, 0.5)) + span * 0.06;
-    const s = snap ? 1 : 1 - Math.exp(-dt * 4);
-    view.k = lerp(view.k, k, snap ? 1 : 1 - Math.exp(-dt * 1.6));
-    view.cx = lerp(view.cx, cx, s); view.cy = lerp(view.cy, cy, s);
+    /* the opening shot: the cliff (and its cave, or the roost) with the Lútut leaping off, then on to the usual follow */
+    const intro = run.t < 2.4 && run.x < LR.EDGE + 60 ? 1 - clamp((run.t - 0.9) / 1.5, 0, 1) : 0;
+    let tk = k, tcx = cx, tcy = cy;
+    if (intro > 0) {
+      const ik = Math.sqrt(W * H) * 0.92 / 30, w = intro * intro * (3 - 2 * intro);
+      tk = lerp(k, ik, w); tcx = lerp(cx, LR.EDGE + 3 + W * 0.1 / ik, w); tcy = lerp(cy, run.land.H0 + 2, w);
+    }
+    const s = snap ? 1 : 1 - Math.exp(-dt * (intro > 0 ? 7 : 4));
+    view.k = lerp(view.k, tk, snap ? 1 : 1 - Math.exp(-dt * (intro > 0 ? 6 : 1.6)));
+    view.cx = lerp(view.cx, tcx, s); view.cy = lerp(view.cy, tcy, s);
     view.shake = Math.max(0, view.shake - dt * 2.5);
   };
   const X = (v, x) => (x - v.cx) * v.k + v.W * 0.5 + v.sx;
@@ -240,12 +247,21 @@
       if (c.kind === 'chasm') { g.fillStyle = lin(g, 0, Y(v, c.rim - 2), 0, Y(v, c.rim - 30), [[0, 'rgba(14,8,12,0)'], [1, 'rgba(14,8,12,.95)']]); g.fillRect(X(v, c.a - 2.6), Y(v, c.rim - 2), (c.w + 5.2) * k, H); }
     }
     /* turf hanging over the earth, then the three-tone grass line */
-    const grassy = x => !land.cutAt(x);
+    const grassy = x => !land.cutAt(x) && Math.abs(land.slope(x)) < 0.9;
     for (let i = Math.floor(x0 / 0.8); i <= Math.ceil(x1 / 0.8); i++) {
       const wx = i * 0.8; if (!grassy(wx)) continue;
       ell(g, X(v, wx + LR.hash(3, i) * 0.2), Y(v, land.h(wx) - 0.45), k * 0.55, k * (0.45 + LR.hash(5, i) * 0.3), P.grass[3]);
     }
-    const run3 = (off, w, col) => { path(off); stroke(g, Math.max(1, w * k), col); };
+    /* the grass line, broken where the land is too steep for grass (a cliff face, a chasm wall) */
+    const run3 = (off, w, col) => {
+      g.beginPath(); let on = false;
+      for (let x = x0; x <= x1 + step; x += step) {
+        if (Math.abs(land.slope(x)) > 0.9) { on = false; continue; }
+        const px = X(v, x), py = Y(v, land.h(x) - off);
+        if (on) g.lineTo(px, py); else { g.moveTo(px, py); on = true; }
+      }
+      stroke(g, Math.max(1, w * k), col);
+    };
     run3(-0.2, 0.85, P.grass[0]); run3(-0.1, 0.58, P.grass[1]); run3(0.07, 0.22, P.grass[2]);
   }
   /* blades of grass in front of everything, swaying */
@@ -256,7 +272,7 @@
       g.strokeStyle = pass ? P.grass[2] : P.grass[1]; g.lineWidth = Math.max(1, k * (pass ? 0.1 : 0.15)); g.lineCap = 'round'; g.beginPath();
       for (let i = Math.floor(x0 / 0.65); i <= Math.ceil(x1 / 0.65); i++) {
         if ((i & 1) !== pass || (A.quality < 1 && i % 4 > 1)) continue;
-        const wx = i * 0.65 + LR.hash(17, i) * 0.45; if (land.cutAt(wx)) continue;
+        const wx = i * 0.65 + LR.hash(17, i) * 0.45; if (land.cutAt(wx) || Math.abs(land.slope(wx)) > 0.9) continue;
         const x = X(v, wx), y = Y(v, land.h(wx)) + k * 0.12, h = k * (0.55 + LR.hash(19, i) * 0.65), sw = (Math.sin(t * 1.6 - wx * 0.22) * 0.6 + wind) * k * 0.3;
         g.moveTo(x - k * 0.2, y); g.quadraticCurveTo(x - k * 0.15 + sw * 0.4, y - h * 0.6, x - k * 0.25 + sw, y - h * 0.8);
         g.moveTo(x, y); g.quadraticCurveTo(x + sw * 0.5, y - h * 0.7, x + k * 0.05 + sw * 1.2, y - h);
@@ -282,8 +298,68 @@
     }
   }
   /* the roost: a plump hollow stump with a thatch mop, round windows and door */
+  /* ================= the start: a cliff, and the roost on top or a cave in the mountainside ================= */
+  const ROCK = { downs: ['#d6cfc2', '#a59c90', '#6e665c'], road: ['#d0c6b4', '#9c907c', '#5e5446'], canyon: ['#e8b08a', '#b0704a', '#6a3a22'], marsh: ['#8a8480', '#5a5450', '#2e2a28'], ridge: ['#c4c8cc', '#8a8e94', '#4e5258'] };
+  function cliff(g, v, run, P) {
+    const land = run.land, k = v.k, E = LR.EDGE, F = LR.FACE, H0 = land.H0, S = run.stage, R = ROCK[S.id] || ROCK.downs;
+    if (X(v, E + F + 2) < -20 || X(v, E - 140) > v.W + 20) return;
+    const lw = Math.max(1.6, k * 0.16), x0 = Math.max(E - 140, v.cx - v.W * 0.5 / k - 4), foot = land.h(E + F + 1);
+    /* the rock of the cliff, from far back on the ledge out to the foot of the face */
+    const outline = () => { g.beginPath(); g.moveTo(X(v, x0), Y(v, H0)); for (let x = x0; x <= E + F + 1; x += Math.max(0.2, 3 / k)) g.lineTo(X(v, x), Y(v, land.h(x))); g.lineTo(X(v, E + F + 1), v.H + 20); g.lineTo(X(v, x0), v.H + 20); g.closePath(); };
+    outline(); g.fillStyle = lin(g, X(v, E - 30), 0, X(v, E + F), 0, [[0, R[1]], [0.75, R[1]], [1, R[2]]]); g.fill();
+    g.save(); outline(); g.clip();
+    /* strata, cracks and the odd boulder in the face */
+    for (let i = 1; i < 14; i++) {
+      const y = Y(v, H0 - i * 3.6 - (i % 2) * 0.8);
+      g.beginPath(); g.moveTo(X(v, x0), y); g.bezierCurveTo(X(v, E - 40), y + k * 0.5, X(v, E - 15), y - k * 0.6, X(v, E + F + 1), y + k * 0.3);
+      stroke(g, Math.max(1, k * 0.12), i % 2 ? 'rgba(58,42,34,.28)' : rgba(R[0], 0.45));
+    }
+    for (let i = 0; i < 9; i++) { const cx = E - 2 - LR.hash(21, i) * 30, cy = H0 - 4 - LR.hash(23, i) * 30; g.beginPath(); g.moveTo(X(v, cx), Y(v, cy)); g.lineTo(X(v, cx + 0.6), Y(v, cy - 1.6)); g.lineTo(X(v, cx - 0.2), Y(v, cy - 3)); stroke(g, Math.max(1, k * 0.09), 'rgba(40,28,22,.4)'); }
+    glow(g, X(v, E - 6), Y(v, H0 - 6), k * 14, '#ffffff', 0.12);
+    g.restore();
+    g.beginPath(); g.moveTo(X(v, E - 0.6), Y(v, H0)); for (let x = E; x <= E + F + 1; x += 0.25) g.lineTo(X(v, x), Y(v, land.h(x))); stroke(g, lw);
+    /* grass along the top of the ledge, to the lip */
+    if (S.start !== 'cave' || true) {
+      const top = off => { g.beginPath(); g.moveTo(X(v, x0), Y(v, H0 - off)); g.lineTo(X(v, E + 0.3), Y(v, H0 - off)); };
+      for (let x = Math.ceil(x0 / 0.8) * 0.8; x < E; x += 0.8) ell(g, X(v, x), Y(v, H0 - 0.45), k * 0.55, k * (0.45 + LR.hash(5, Math.round(x * 10)) * 0.3), P.grass[3]);
+      top(-0.2); stroke(g, Math.max(1, 0.85 * k), P.grass[0]); top(-0.1); stroke(g, Math.max(1, 0.58 * k), P.grass[1]); top(0.07); stroke(g, Math.max(1, 0.22 * k), P.grass[2]);
+    }
+    if (S.start === 'cave') cave(g, v, run, R, lw);
+  }
+  /* the mountainside over the ledge, and the cave the Lútut bursts out of */
+  function cave(g, v, run, R, lw) {
+    const k = v.k, E = LR.EDGE, H0 = run.land.H0;
+    const mx0 = E - 140, lipX = E + 1.2, mouthL = E - 15, mouthH = 9.5;
+    /* the rock: up from the ledge far behind, over the cave in an overhang, down to the lip of the mouth */
+    const mass = () => {
+      g.beginPath(); g.moveTo(X(v, mx0), Y(v, H0));
+      g.lineTo(X(v, mx0), Y(v, H0 + 34));
+      for (let x = mx0; x <= lipX; x += 4) g.lineTo(X(v, x), Y(v, H0 + 30 - Math.max(0, (x - (E - 40)) * 0.32) + LR.noise(41, x / 6) * 2.5));
+      g.lineTo(X(v, lipX), Y(v, H0 + mouthH + 2.5));
+      g.lineTo(X(v, E - 1), Y(v, H0 + mouthH));
+      g.quadraticCurveTo(X(v, (E + mouthL) / 2), Y(v, H0 + mouthH * 1.25), X(v, mouthL), Y(v, H0 + mouthH * 0.4));
+      g.lineTo(X(v, mouthL), Y(v, H0)); g.closePath();
+    };
+    mass(); g.fillStyle = lin(g, 0, Y(v, H0 + 34), 0, Y(v, H0), [[0, R[0]], [0.5, R[1]], [1, R[2]]]); g.fill();
+    g.save(); mass(); g.clip();
+    for (let i = 0; i < 7; i++) { const y = Y(v, H0 + 12 + i * 3.2); g.beginPath(); g.moveTo(X(v, mx0), y); g.bezierCurveTo(X(v, E - 60), y - k * 0.6, X(v, E - 25), y + k * 0.7, X(v, lipX), y - k * 0.2); stroke(g, Math.max(1, k * 0.12), i % 2 ? 'rgba(58,42,34,.25)' : rgba(R[0], 0.5)); }
+    glow(g, X(v, E - 30), Y(v, H0 + 28), k * 18, '#ffffff', 0.15);
+    g.restore();
+    mass(); stroke(g, lw);
+    /* the dark of the cave mouth, deepest at the back */
+    g.beginPath(); g.moveTo(X(v, mouthL), Y(v, H0)); g.lineTo(X(v, mouthL), Y(v, H0 + mouthH * 0.4));
+    g.quadraticCurveTo(X(v, (E + mouthL) / 2), Y(v, H0 + mouthH * 1.25), X(v, E - 1), Y(v, H0 + mouthH)); g.lineTo(X(v, E - 0.6), Y(v, H0)); g.closePath();
+    const dg = g.createRadialGradient(X(v, mouthL + 2), Y(v, H0 + 3), k, X(v, mouthL + 2), Y(v, H0 + 3), k * 16);
+    dg.addColorStop(0, '#0c0806'); dg.addColorStop(0.6, '#1e1612'); dg.addColorStop(1, '#3a2c24'); g.fillStyle = dg; g.fill(); stroke(g, lw);
+    /* rock teeth hanging over the mouth */
+    for (let i = 0; i < 6; i++) {
+      const u = (i + 0.5) / 6, x = lerp(mouthL + 1, E - 1.5, u), yTop = H0 + mouthH * (0.4 + 0.85 * Math.sin(u * Math.PI) * 0.75 + u * 0.35), len = 1 + LR.hash(31, i) * 1.6;
+      g.beginPath(); g.moveTo(X(v, x - 0.45), Y(v, yTop)); g.lineTo(X(v, x), Y(v, yTop - len)); g.lineTo(X(v, x + 0.45), Y(v, yTop)); g.closePath(); g.fillStyle = R[1]; g.fill(); stroke(g, Math.max(1, k * 0.1));
+    }
+  }
+
   function roost(g, v, land) {
-    const k = v.k, cx = X(v, -9), base = Y(v, land.H0);
+    const k = v.k, cx = X(v, LR.EDGE - 13), base = Y(v, land.H0);
     if (cx < -k * 12 || cx > v.W + k * 12) return;
     const w = k * 4.6, h = k * 5.2;
     g.beginPath(); g.moveTo(cx - w * 1.15, base); g.quadraticCurveTo(cx - w * 1.02, base - h * 0.5, cx - w * 0.92, base - h); g.lineTo(cx + w * 0.92, base - h); g.quadraticCurveTo(cx + w * 1.02, base - h * 0.5, cx + w * 1.15, base); g.closePath();
@@ -674,7 +750,8 @@
     ground(g, v, run, P, t);
     if (A.prof) A.mark('ground');
     pools(g, v, run, t);
-    roost(g, v, run.land);
+    cliff(g, v, run, P);
+    if (run.stage.start !== 'cave') roost(g, v, run.land);
     if (A.prof) A.mark('pools+roost');
     markers(g, v, run);
     for (const sg of segs) for (const o of sg.rocks) stone(g, v, o, P);
