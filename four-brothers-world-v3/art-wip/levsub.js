@@ -79,7 +79,8 @@ const { chromium } = require('playwright');
         g.fillStyle = '#0c0a12'; g.fillRect(0, FLOOR, W, H - FLOOR); g.fillStyle = '#16121c'; for (let x = 0; x < W; x += 6) g.fillRect(x, FLOOR + ((x * 7) % 5), 4, 2);
         const hidden = f >= T_BURST && f < T_OUT + 6, thrash = clamp((f - T_BURST) / 6) * (1 - clamp((f - T_OUT + 4) / 8));
         const pts = [[headX(f), 200]]; let x = pts[0][0], y = pts[0][1];
-        for (let i = 0; i < N; i++) { const ang = Math.PI + Math.sin(i * (0.16 + thrash * 0.06) - f * (0.18 + thrash * 0.32)) * (0.3 + thrash * 0.22); x += Math.cos(ang) * GAP; y += Math.sin(ang) * GAP; pts.push([x, y]); }
+        // (3.28) McKay: in the cloud it idles calmly: a slow, gentle sway, like it is resting while it changes
+        for (let i = 0; i < N; i++) { const ang = Math.PI + Math.sin(i * 0.16 - f * (0.18 - thrash * 0.1)) * (0.3 - thrash * 0.12) + Math.sin(f * 0.06) * 0.03 * thrash; x += Math.cos(ang) * GAP; y += Math.sin(ang) * GAP; pts.push([x, y]); }
         const angAt = (i) => Math.atan2(pts[i][1] - pts[i + 1][1], pts[i][0] - pts[i + 1][0]);
         const BL = window.__bl || (window.__bl = document.createElement('canvas')); BL.width = W; BL.height = H; const bg = BL.getContext('2d'); bg.imageSmoothingEnabled = false;
         const drawRot = (img, x, y, ang, ax, ay, s, alpha) => { bg.save(); bg.globalAlpha = alpha; bg.translate(x, y); bg.rotate(ang); bg.scale(PX * SC * s, PX * SC * s); bg.drawImage(img, -ax, -ay); bg.restore(); };
@@ -100,11 +101,11 @@ const { chromium } = require('playwright');
         if (f >= T_BURST && f < T_OUT - 10 && rr() < (f < T_HIDE + 4 ? 3 : 0.8) * dt) for (let k = 0; k < (f < T_HIDE + 4 ? 5 : 2); k++) { const i = Math.floor(rr() * 82), [bx, by, u] = belly(i), sp = f < T_HIDE + 4 ? 2.6 : 1; puffs.push({ x: bx + (rr() - 0.5) * u * 2, y: by - u * 0.5, vx: (rr() - 0.5) * 2.2 * sp, vy: (rr() - 0.5) * 2.4 * sp, r: u * 0.8, R: 80 + rr() * 90, life: 1, ph: rr() * 6.28, dk: rr() }); }
         // the shadow inside: red eyes and seams glowing through the cloud, skin tearing at its edges
         // (pieces of torn skin come out of the cloud and rain down to the floor, where they stay)
-        if (f > 34 && f < T_OUT + 8 && rr() < 0.4 * dt) { const i = 2 + Math.floor(rr() * 80), [bx, by, u] = belly(i); pieces.push({ x: bx + (rr() - 0.5) * 40, y: by + 10 + rr() * 30, vx: (rr() - 0.5) * 0.8, vy: 0.3 + rr() * 0.5, rot: rr() * 6, vr: (rr() - 0.5) * 0.12, w: u * (1.4 + rr() * 1.8), h: u * (0.8 + rr() * 0.7), seed: Math.floor(rr() * 1e6), rest: false }); }
+        if (f > 34 && f < T_OUT + 8 && rr() < 0.4 * dt) { const i = 2 + Math.floor(rr() * 80), [bx, by, u] = belly(i); pieces.push({ x: bx + (rr() - 0.5) * 40, y: by + 10 + rr() * 30, vx: (rr() - 0.5) * 0.8, vy: 0.3 + rr() * 0.5, rot: rr() * 6, vr: (rr() - 0.5) * 0.12, w: u * (1.4 + rr() * 1.8), h: u * (0.8 + rr() * 0.7), seed: Math.floor(rr() * 1e6), rest: false }); const P_ = pieces[pieces.length - 1]; P_.loot = pieces.filter((q) => q.loot).length < 4 && pieces.length % 6 === 3; if (P_.loot) { P_.w *= 1.4; P_.h *= 1.3; } }
         // clouds: the burst cloud stays where it was; once it swims out, fresh blood streams off its open ribs
         if (f >= T_OUT && rr() < 3 * dt) for (let k = 0; k < 3; k++) { const i = 4 + Math.floor(rr() * 40), [bx, by, u] = belly(i); trail.push({ x: bx, y: by - u * 0.3, vx: -0.4 - rr() * 0.6, vy: 0.1 + rr() * 0.25, r: u * 0.5, R: 28 + rr() * 26, life: 1 }); }
         const stepPuff = (p, grow, fade) => { p.x += (p.vx + Math.sin(f * 0.07 + (p.ph || 0)) * 0.25) * dt; p.y += (p.vy + Math.cos(f * 0.05 + (p.ph || 0)) * 0.18) * dt; p.vx *= Math.pow(0.94, dt); p.vy *= Math.pow(0.94, dt); p.r += (p.R - p.r) * grow * dt; p.life -= fade * dt; };
-        puffs.forEach((p) => { if (f > T_OUT) p.vx += 0.05 * dt * (1 - Math.min(1, Math.abs(p.x - headX(f)) / 900)); stepPuff(p, 0.08, f > T_OUT ? 0.022 : 0); }); trail.forEach((p) => stepPuff(p, 0.06, 0.01));
+        puffs.forEach((p) => { if (f > T_OUT) p.vx += 0.05 * dt * (1 - Math.min(1, Math.abs(p.x - headX(f)) / 900)); stepPuff(p, 0.08, f > T_OUT ? 0.034 : 0); }); trail.forEach((p) => stepPuff(p, 0.06, 0.01));
         puffs = puffs.filter((p) => p.life > 0); trail = trail.filter((p) => p.life > 0);
         // soft billows: each puff is a dark-red gradient that fades to nothing at its edge, darker in the middle, so they
         // pile into a thick shroud where they overlap and thin out into wisps at the edges
@@ -116,15 +117,16 @@ const { chromium } = require('playwright');
         if (hidden && f > T_HIDE - 4) {
           const k = clamp((f - T_HIDE + 4) / 6) * (1 - clamp((f - T_OUT) / 6)), [ex, ey] = pts[0], pulse = 0.6 + 0.4 * Math.sin(f * 0.9);
           g.save(); g.globalCompositeOperation = 'lighter';
-          const eg = g.createRadialGradient(ex + 10, ey - 6, 1, ex + 10, ey - 6, 26); eg.addColorStop(0, `rgba(255,60,40,${0.9 * k * pulse})`); eg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = eg; g.fillRect(ex - 20, ey - 36, 60, 60);
-          for (let i = 6; i < 80; i += 7) { const [sx, sy] = pts[i + 1], a = k * (0.35 + 0.35 * Math.sin(f * 0.6 + i)); g.fillStyle = `rgba(255,${80 + (i % 3) * 30},50,${a})`; g.fillRect(sx - 2, sy - 2, 4, 4); }
+                    for (let i = 6; i < 80; i += 7) { const [sx, sy] = pts[i + 1], a = k * (0.35 + 0.35 * Math.sin(f * 0.6 + i)); g.fillStyle = `rgba(255,${80 + (i % 3) * 30},50,${a})`; g.fillRect(sx - 2, sy - 2, 4, 4); }
           g.restore();
-          // flaps of skin tearing loose at the cloud's edges
-          for (let j = 0; j < 4; j++) { const i = 10 + j * 17, [bx, by, u] = belly(i), sw = Math.sin(f * 0.5 + j * 2) * 0.6; g.save(); g.globalAlpha = k * (0.5 + 0.5 * Math.max(0, Math.sin(f * 0.25 + j * 1.7))); g.translate(bx, by); g.rotate(0.9 + sw); g.fillStyle = '#020204'; g.fillRect(-1, -1, u * 1.6 + 2, u * 0.6 + 2); g.fillStyle = '#5a6082'; g.fillRect(0, 0, u * 1.6, u * 0.3); g.fillStyle = '#c8a8b4'; g.fillRect(0, u * 0.3, u * 1.6, u * 0.3); g.restore(); }
+          // (3.28) no skin shows through the blood: the pieces only appear once they sink out below the cloud
         }
         // torn pieces: tumble down and settle on the floor (drawn behind the cloud, so they show once below it)
+        function cloudBottom(x) { let b = -1e9; puffs.forEach((q) => { if (q.life > 0.25 && Math.abs(q.x - x) < q.r * 0.8) b = Math.max(b, q.y + q.r * 0.75); }); return b; }
         function drawPieces() { pieces.forEach((p) => {
           if (!p.rest) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy = Math.min(2.4, p.vy + 0.05 * dt); p.rot += p.vr * dt; if (p.y + p.h * 0.5 > FLOOR + 2) { p.y = FLOOR + 2 - p.h * 0.4; p.rest = true; p.rot = Math.round(p.rot / Math.PI) * Math.PI + (p.seed % 7 - 3) * 0.04; } }
+          const vis = clamp((p.y - p.h - cloudBottom(p.x)) / 24); if (vis <= 0) return;
+          g.save(); g.globalAlpha = vis;
           const r = rng2(p.seed), pts2 = []; for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283, rad = k % 2 ? 0.55 + r() * 0.3 : 0.85 + r() * 0.35; pts2.push([Math.cos(a) * p.w * 0.5 * rad, Math.sin(a) * p.h * 0.5 * rad]); }
           g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
           g.fillStyle = '#020204'; g.beginPath(); pts2.forEach(([a, b], k) => (k ? g.lineTo(a * 1.12, b * 1.2) : g.moveTo(a * 1.12, b * 1.2))); g.fill();
@@ -132,13 +134,19 @@ const { chromium } = require('playwright');
           g.fillStyle = '#c8a8b4'; g.beginPath(); pts2.forEach(([a, b], k) => (k ? g.lineTo(a * 0.9, Math.max(b, 0) * 0.9) : g.moveTo(a * 0.9, Math.max(b, 0) * 0.9))); g.fill();
           g.fillStyle = '#7a1a22'; g.fillRect(-p.w * 0.35, p.h * 0.25, p.w * 0.7, 2);
           g.restore();
+          // the few big ones glow: Abyssal Shield Plates you can pick up
+          if (p.loot && p.rest) { const k = vis * (0.55 + 0.45 * Math.sin(f * 0.5 + p.seed)); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.w * 0.9); gr.addColorStop(0, `rgba(150,170,255,${0.5 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(p.x - p.w, p.y - p.w, p.w * 2, p.w * 2); g.fillStyle = `rgba(220,230,255,${k})`; g.fillRect(p.x - 1 + Math.sin(f * 0.3 + p.seed) * p.w * 0.3, p.y - p.h * 0.6, 2, 2); }
+          g.restore();
         }); }
+        // (3.28) McKay: stage 3 has a glowing red eye: the same glow you see through the blood, and it stays once it swims out
+        { const m3 = stageMix(0, f), an = angAt(0), ex = pts[0][0] + Math.cos(an) * 10 + Math.sin(an) * 6, ey = pts[0][1] + Math.sin(an) * 10 - Math.cos(an) * 6, pulse = 0.75 + 0.25 * Math.sin(f * 0.9);
+          if (m3 > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const eg = g.createRadialGradient(ex, ey, 1, ex, ey, 22); eg.addColorStop(0, `rgba(255,70,40,${0.95 * m3 * pulse})`); eg.addColorStop(0.35, `rgba(220,30,20,${0.45 * m3 * pulse})`); eg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = eg; g.fillRect(ex - 22, ey - 22, 44, 44); g.fillStyle = `rgba(255,210,170,${m3})`; g.fillRect(ex - 2, ey - 1, 4, 2); g.restore(); } }
         g.fillStyle = '#9aa4b8'; g.font = '15px ui-sans-serif,system-ui,sans-serif'; g.textBaseline = 'top';
-        g.fillText(f < T_BURST ? 'stage 2 → 3: it stops' : f < T_HIDE ? 'its belly bursts open' : f < 84 ? 'hidden in the blood: it thrashes, its skin tears away and rains down' : f < T_OUT ? 'stage 3 — it waits in the cloud' : 'it swims out in stage 3, bones bare, trailing blood', 16, 14);
+        g.fillText(f < T_BURST ? 'stage 2 → 3: it stops' : f < T_HIDE ? 'its belly bursts open' : f < 84 ? 'hidden in the blood: it rests while its skin tears away and rains down' : f < T_OUT ? 'stage 3 — it waits in the cloud' : 'it swims out in stage 3, bones bare, trailing blood', 16, 14);
       };
     }
   }, KIND);
-  const SUB = 3, F = KIND === '2to3' ? 142 : 8 + Math.ceil(106 / 2.2) + 10;   // (3.28) three drawings per old frame
+  const SUB = 3, F = KIND === '2to3' ? 156 : 8 + Math.ceil(106 / 2.2) + 10;   // (3.28) three drawings per old frame
   fs.rmSync('fr_' + KIND, { recursive: true, force: true }); fs.mkdirSync('fr_' + KIND);
   const STILLS = process.env.STILLS ? process.env.STILLS.split(',').map(Number) : null;   // STILLS=20,40 saves just those old-frame numbers, for checking
   for (let n = 0; n < F * SUB; n++) { await p.evaluate(([f, dt]) => window.frame(f, dt), [n / SUB, 1 / SUB]); if (!STILLS) await p.locator('#xf').screenshot({ path: `fr_${KIND}/${String(n).padStart(4, '0')}.png` }); else if (STILLS.includes(n / SUB)) await p.locator('#xf').screenshot({ path: `still_${KIND}_${n / SUB}.png` }); }

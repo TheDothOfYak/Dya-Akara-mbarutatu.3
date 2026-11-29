@@ -1,12 +1,12 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.1)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.2)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
 
 ## How I like to work
-- Ask me lots of clarifying questions about build and design work, but not about the bosses' attack moves (just build those). If I leave a question unanswered, ask it again. Don't assume.
+- **Permanent rule: ask me LOTS of questions about every single thing** (art, build, design, attack moves, numbers, timing), in every session, before and during the work. If I leave a question unanswered, ask it again. Don't assume.
 - Answer only what I asked.
 - Send a preview picture or GIF before any art goes in the game, then keep going.
 - Commit and push each finished step, with `RW.VERSION` bumped in `v3s1.js`.
@@ -151,7 +151,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - It stays hidden about 7 seconds. You see its dark shadow thrashing, red-lit eyes and seams, and glimpses of skin tearing.
   - It changes to stage 3 inside the cloud (head first), then waits about 2 seconds more.
   - Torn pieces of skin rain down behind the cloud (so they only show once below it) and stay on the floor.
-  - It swims out in stage 3, and the cloud follows it as a blood trail off its open ribs.
+  - It swims out in stage 3, and the cloud follows it as a blood trail off its open ribs. Then the cloud fades and the pieces show on the floor.
+  - While in the cloud it idles calmly (a slow, gentle sway), not thrashing. No skin shows through the blood: pieces appear only once they sink below the cloud.
+  - Stage 3 has a glowing red eye: the same glow seen through the blood, and it stays on in stage 3. In the game, make the eye glow (`RW.v3levEye`) red and strong from stage 3.
   - The loot: a few (3–5) of the bigger fallen pieces glow and can be picked up as Abyssal Shield Plates.
 - **Leviathan 3 → 4:** the fire reaches the head and the tail at the same moment (each side spreads at its own pace, `SPAN` 70 frames).
 - **Leviathan 3 → 4 (`levxform.js`):**
