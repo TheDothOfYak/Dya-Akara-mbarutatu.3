@@ -7,22 +7,28 @@
   'use strict';
 
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.ctx = c.getContext('2d'); c.ctx.imageSmoothingEnabled = false; return c; };
-  const px = (g, x, y, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
-  const rect = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
+  // (3.28) helpers are resolution-aware: a canvas whose ctx carries __res (device pixels per unit, with the ctx scaled
+  // to match) is filled at its own fine pixels, so the same painter can draw at 20 pixels per block. __res 1 = as before.
+  const RS = (g) => g.__res || 1;
+  const px = (g, x, y, col) => { const R = RS(g); g.fillStyle = col; g.fillRect(Math.round(x * R) / R, Math.round(y * R) / R, 1, 1); };
+  const rect = (g, x, y, w, h, col) => { const R = RS(g); g.fillStyle = col; g.fillRect(Math.round(x * R) / R, Math.round(y * R) / R, Math.max(1, Math.round(w * R)) / R, Math.max(1, Math.round(h * R)) / R); };
   const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill(); };
-  const disc = (g, cx, cy, r, col) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) px(g, cx + x, cy + y, col); };
-  const ell = (g, cx, cy, rx, ry, col) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) px(g, cx + x, cy + y, col); };
+  const disc = (g, cx, cy, r, col) => { const R = RS(g); if (R === 1) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) px(g, cx + x, cy + y, col); return; }
+    g.fillStyle = col; const rr = r * R + 0.5, X = Math.round(cx * R), Y = Math.round(cy * R); for (let y = -Math.ceil(rr); y <= Math.ceil(rr); y++) { const w = Math.floor(Math.sqrt(Math.max(0, rr * rr - y * y))); if (rr * rr - y * y >= 0) g.fillRect((X - w) / R, (Y + y) / R, (2 * w + 1) / R, 1 / R); } };
+  const ell = (g, cx, cy, rx, ry, col) => { const R = RS(g); if (R === 1) { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) px(g, cx + x, cy + y, col); return; }
+    g.fillStyle = col; const a = rx * R + 0.5, b = ry * R + 0.5, X = Math.round(cx * R), Y = Math.round(cy * R); for (let y = -Math.ceil(b); y <= Math.ceil(b); y++) { const k = 1 - (y * y) / (b * b); if (k < 0) continue; const w = Math.floor(a * Math.sqrt(k)); g.fillRect((X - w) / R, (Y + y) / R, (2 * w + 1) / R, 1 / R); } };
   const band = (g, cx, cy, r0, r1, col, a0, a1) => {
-    for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) {
+    const R = RS(g), st = 1 / R; g.fillStyle = col;
+    for (let y = -r1; y <= r1; y += st) for (let x = -r1; x <= r1; x += st) {
       const d2 = x * x + y * y; if (d2 > r1 * r1 || d2 < r0 * r0) continue;
       if (a0 != null) { let a = Math.atan2(y, x); if (a < 0) a += 6.283; if (a < a0 || a > a1) continue; }
-      px(g, cx + x, cy + y, col);
+      g.fillRect(Math.round((cx + x) * R) / R, Math.round((cy + y) * R) / R, st, st);
     }
   };
   const taper = (g, pts, col) => {
     for (let i = 0; i < pts.length - 1; i++) {
-      const [x0, y0, w0] = pts[i], [x1, y1, w1] = pts[i + 1], n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
-      for (let k = 0; k <= n; k++) { const t = k / n; disc(g, Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), Math.max(0, Math.round(w0 + (w1 - w0) * t)), col); }
+      const R = RS(g), [x0, y0, w0] = pts[i], [x1, y1, w1] = pts[i + 1], n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * R));
+      for (let k = 0; k <= n; k++) { const t = k / n; if (R === 1) disc(g, Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), Math.max(0, Math.round(w0 + (w1 - w0) * t)), col); else disc(g, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, Math.max(0, w0 + (w1 - w0) * t), col); }
     }
   };
   // hard pixels: every pixel is either fully there or not, and colours are stepped, so nothing
@@ -42,7 +48,7 @@
     const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 8;
     const add = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) add.push([x, y]);
-    g.fillStyle = col; add.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col; add.forEach(([x, y]) => g.fillRect(x, y, 1, 1)); g.restore();   // device pixels, whatever the scale
   };
   // chunkier pixels: halve the resolution, each new pixel taking the colour most of its 2x2 block had,
   // then outline again. The sprite carries pxScale 2 so the game draws each pixel twice as big.
@@ -1052,8 +1058,9 @@
   };
   function gravekeeperGod(frame, o) {
     o = o || {};
-    const W = 300, H = 334, c = mk(W, H), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
-    const CX = 150, FLOOR = 322, scatter = o.scatter || 0, nCh = o.chains == null ? 5 : o.chains;
+    const W = 300, H = 334, RES = o.res || 1, c = mk(Math.round(W * RES), Math.round(H * RES)), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
+    const CX = 150, FLOOR = 322, scatter = o.scatter || 0, nCh = o.chains == null ? 2 : o.chains;
+    if (RES !== 1) { g.scale(RES, RES); g.__res = RES; }   // (3.28) drawn at RES device pixels per unit (2.5 = 20 per block)
     const LY = o.layer, L = (n) => !LY || LY === n;   // (3.28) o.layer draws one part on its own, for the stable-pixel compositor
     const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const HX = CX - 2, HY = 146;                       // the cowl's centre: bowed forward and low between the shoulders
@@ -1176,12 +1183,12 @@
       // the forearm runs on along the floor in a coil before the hand
       const coil = []; for (let k = 0; k <= 10; k++) { const u = k / 10; coil.push([wr[0] + s * (8 + u * 30), FLOOR - 4 - Math.sin(u * Math.PI) * 10, 2.4 - u * 0.6]); }
       taper(g, coil, GG.bone[2]);
-      const hx = coil[10][0], hy = coil[10][1]; disc(g, hx, hy, 4, GG.bone[2]); wrist.push([wr[0], wr[1] - 4]);
+      const hx = coil[10][0], hy = coil[10][1]; disc(g, hx, hy, 6.5, GG.bone[2]); disc(g, hx - s, hy - 1.5, 4.5, GG.bone[3]); [-3, 0, 3].forEach((dy) => disc(g, hx + s * 5, hy + dy, 1.6, GG.bone[4])); wrist.push([wr[0], wr[1] - 4]);   // a big bony palm, knuckles
       // four fingers, each 3-4 blocks (24-32 px), hooked claws; each twitches on its own
       for (let k = 0; k < 4; k++) {
         const tw = LY ? (o.twitch ? 0.3 : 0) : hash(k + (s > 0 ? 9 : 0), f) < 0.3 ? 0.35 : 0, a0 = (s > 0 ? 0 : Math.PI) + s * (-0.5 + k * 0.28), L = 24 + k * 2.5;
-        const pts = []; let x = hx, y = hy, a = a0; for (let j = 0; j <= 4; j++) { pts.push([x, y, 1.6 - j * 0.3]); a += s * (0.18 + tw); x += Math.cos(a) * L / 4; y += Math.sin(a) * L / 4; }
-        taper(g, pts, GG.bone[3]); const [tx, ty] = pts[4]; poly(g, [[tx - 1, ty - 1], [tx + 1, ty + 1], [tx + Math.cos(a + s * 1.2) * 5, ty + Math.sin(a + s * 1.2) * 5]], GG.blk[0]);   // black claw
+        const pts = []; let x = hx + s * 5, y = hy, a = a0; for (let j = 0; j <= 4; j++) { pts.push([x, y, 2.6 - j * 0.45]); a += s * (0.18 + tw); x += Math.cos(a) * L / 4; y += Math.sin(a) * L / 4; }
+        taper(g, pts, GG.bone[3]); taper(g, pts.map(([X, Y, w]) => [X - s * 0.5, Y - 0.8, w * 0.35]), GG.bone[4]); pts.slice(1, 4).forEach(([X, Y]) => disc(g, X, Y, 1.3, GG.bone[2])); const [tx, ty] = pts[4]; poly(g, [[tx - 1.5, ty - 1.5], [tx + 1.5, ty + 1.5], [tx + Math.cos(a + s * 1.2) * 8, ty + Math.sin(a + s * 1.2) * 8]], GG.blk[0]); px(g, tx + Math.cos(a + s * 1.2) * 3, ty + Math.sin(a + s * 1.2) * 3 - 0.5, GG.iron[4]);   // black claw with a glint
         disc(g, pts[1][0], pts[1][1], 1, GG.bone[4]);
       }
       // the iron cuff on the wrist
@@ -1198,12 +1205,16 @@
       band(g, HX, HY + 4, 15, 19, mix(GG.bone[2], GG.blk[4], 0.35));                    // a pale bone-stitched rim round the opening
       for (let a = 0; a < 6.283; a += 0.45) px(g, HX + Math.cos(a) * 17, HY + 4 + Math.sin(a) * 17, GG.bone[4]);
       ell(g, HX, HY + 4, 15, 17, GG.blk[0]);                                                // the dark opening
-      const r = rng(2468); for (let i = 0; i < 30; i++) {
-        const col = i % 6, row = Math.floor(i / 6), x = HX - 11 + col * 4.4 + (row % 2) * 2 + (r() - 0.5) * 2, y = HY - 6 + row * 5.2 + (r() - 0.5) * 2; if (Math.hypot((x - HX) / 13, (y - HY - 5) / 15) > 1) { r(); continue; }
-        if (o.eyes) o.eyes.push([x, y]);
-        if (!LY && hash(i, f) < 0.12) { rect(g, x, y + 1, 2, 1, GG.blue[0]); continue; }       // blinking
-        rect(g, x, y, 2, 2, r() < 0.3 || ch > 0.5 ? GG.blue[4] : GG.blue[3]);
-      }
+      // (3.28) McKay: make it obvious it has a face. The blue eyes are set out as one: two sockets ringed with small
+      // eyes round a big one, a few for the nose, a curved row for the mouth, and a pale jaw of bone under it
+      const E = [];
+      [-1, 1].forEach((sd) => { const ex = HX + sd * 6.5, ey = HY + 1; for (let k = 0; k < 9; k++) { const q = k / 9 * 6.283; E.push([ex + Math.cos(q) * 4.2, ey + Math.sin(q) * 3.4, 1.5]); } E.push([ex, ey, 3]); });
+      E.push([HX, HY + 7, 1.5], [HX - 1.8, HY + 9, 1.5], [HX + 1.8, HY + 9, 1.5]);
+      for (let k = 0; k < 9; k++) { const u = k / 8; E.push([HX - 9 + u * 18, HY + 13.5 + Math.sin(u * Math.PI) * 2.5, 1.5]); }
+      { const jy = HY + 17; poly(g, [[HX - 11, jy - 1], [HX + 11, jy - 1], [HX + 8, jy + 4], [HX - 8, jy + 4]], GG.bone[2]); rect(g, HX - 10, jy - 1, 20, 1, GG.bone[3]); for (let k = -8; k <= 8; k += 2.5) rect(g, HX + k, jy - 2.5, 1, 2, GG.bone[4]); rect(g, HX - 7, jy + 3, 14, 1, GG.bone[0]); }
+      E.forEach(([x, y, sz], i) => { if (o.eyes) o.eyes.push([x, y, sz]);
+        if (!LY && hash(i, f) < 0.12) { rect(g, x - sz / 2, y, sz, 0.6, GG.blue[0]); return; }   // blinking
+        rect(g, x - sz / 2, y - sz / 2, sz, sz, sz > 2 || ch > 0.5 ? GG.blue[4] : GG.blue[3]); if (sz > 2) px(g, x - 0.5, y - 0.5, '#ffffff'); });
       for (let y = HY - hh + 2; y < HY + 20; y += 3) px(g, HX - hw + 2, y, mix(GG.blk[3], GG.blue[1], 0.6));   // a blue rim of light from the embers
     }
     // ---- the crown: a broken band of tarnished, almost black gold, 4 blocks tall ----
@@ -1220,31 +1231,24 @@
     }
 
     // ---- the chains: 3-block links (24 px), from neck, ribs, wrists and ankles to iron rings in the bone floor ----
+    const LS = 0.43;   // (3.28) 1.5-block links
     const link = (x, y, a, open) => {
-      g.save(); g.translate(x, y); g.rotate(a);
+      g.save(); g.translate(x, y); g.rotate(a); g.scale(LS, LS);
       if (open) { ell(g, 0, 0, 14, 10, GG.iron[1]); ell(g, 0, 0, 12, 8, GG.iron[3]); ell(g, 0, 0, 7, 3, GG.blk[0]); rect(g, -10, -7, 9, 1, GG.iron[4]); rect(g, 2, 6, 7, 1, GG.blue[1]); }
       else { rect(g, -14, -4, 28, 8, GG.iron[1]); rect(g, -13, -3, 26, 6, GG.iron[2]); rect(g, -13, -3, 26, 1, GG.iron[4]); rect(g, -13, 2, 26, 1, GG.blue[1]); }
       g.restore();
     };
     const chain = (x0, y0, x1, y1, ph) => {
-      const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), n = Math.max(1, Math.round(L / 20));
+      const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), n = Math.max(1, Math.round(L / (20 * LS)));
       const strain = Math.sin(t * 2 + ph) * 0.8;                                         // taut, trembling
       for (let k = 0; k <= n; k++) { const u = k / n; link(x0 + (x1 - x0) * u - Math.sin(a) * strain * Math.sin(u * Math.PI), y0 + (y1 - y0) * u + Math.cos(a) * strain * Math.sin(u * Math.PI), a, k % 2 === 0); }
       // the iron ring it's bolted to
-      ell(g, x1, y1 + 2, 12, 5, GG.iron[1]); ell(g, x1, y1 + 2, 8, 3, GG.blk[0]); rect(g, x1 - 2, y1 - 2, 4, 4, GG.iron[3]);
+      ell(g, x1, y1 + 2, 7, 3, GG.iron[1]); ell(g, x1, y1 + 2, 4, 2, GG.blk[0]); rect(g, x1 - 1.5, y1 - 1.5, 3, 3, GG.iron[3]);
     };
-    const stub = (x, y, s) => { link(x + s * 4, y + 12, 1.6, true); link(x + s * 6, y + 30, 1.5, false); };   // what's left of a snapped chain
-    // snap order: ribs, left wrist, right wrist, ankles, neck
-    const CH = [
-      ['ribs', CX + 12, 232, CX + 120, FLOOR - 2],
-      ['lwrist', wrist[0][0], wrist[0][1], CX - 136, FLOOR - 2],
-      ['rwrist', wrist[1][0], wrist[1][1], CX + 136, FLOOR - 2],
-      ['ankles', CX - 22, FLOOR - 4, CX - 52, FLOOR + 6],
-      ['neck', HX - 8, HY + 26, CX - 112, FLOOR - 2],
-    ];
-    if (L('chains')) CH.forEach(([name, x0, y0, x1, y1], i) => { if (i >= 5 - nCh) chain(x0, y0, x1, y1, i * 1.7); else if (name !== 'ankles') stub(x0, y0, x1 < x0 ? -1 : 1); });
-    if (L('chains') && nCh >= 2) chain(CX + 22, FLOOR - 4, CX + 52, FLOOR + 6, 9);                       // the second ankle chain
-    if (L('chains')) { rect(g, HX - 14, HY + 22, 28, 6, GG.iron[2]); rect(g, HX - 14, HY + 22, 28, 1, GG.iron[4]); }   // the collar under the cowl
+    const stub = (x, y, s) => { link(x + s * 3, y + 5, 1.6, true); link(x + s * 4, y + 12, 1.5, false); link(x + s * 4.5, y + 19, 1.6, true); };   // what's left of a snapped chain
+    // (3.28) only the wrists are chained now, to rings in the bone floor; the left snaps at 40% health, the right at 20%
+    const CH = [['lwrist', wrist[0][0], wrist[0][1], CX - 140, FLOOR - 1], ['rwrist', wrist[1][0], wrist[1][1], CX + 140, FLOOR - 1]];
+    if (L('chains')) CH.forEach(([name, x0, y0, x1, y1], i) => { if (i >= 2 - nCh) chain(x0, y0, x1, y1, i * 1.7); else stub(x0, y0, x1 < x0 ? -1 : 1); });
 
     if (!LY) { ring(true); if (merged < 1) ghosts.filter((q) => q.dep >= 0).forEach(ghost); }
     outline(c, '#050508');
@@ -1269,7 +1273,7 @@
       let k = 0;
       if (!solid(x, y - 1) || !solid(x - 1, y)) k += 0.22;                               // lit from the top left
       else if (!solid(x, y + 1) || !solid(x + 1, y)) k -= 0.2;                           // shaded bottom right
-      const n = hh(x, y), n2 = hh(x >> 1, y >> 1);
+      const n = hh(x, y), n2 = hh(Math.floor(x / 3), Math.floor(y / 3));
       if (n < 0.1) k += 0.14; else if (n > 0.9) k -= 0.14;                                // single flecks
       if (n2 < 0.18) k += 0.07; else if (n2 > 0.82) k -= 0.08;                            // 2x2 mottling
       const warm = hh(y, x) < 0.12 ? 1 : hh(y, x) > 0.88 ? -1 : 0;                        // a few warmer / cooler pixels
@@ -1282,25 +1286,26 @@
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const o = mk(x1 - x0 + 1, y1 - y0 + 1); o.ctx.drawImage(c, -x0, -y0); o.ox = c.width / 2 - x0; o.oy = c.height / 2 - y0; return o; };
   const gkPart = (key, opts, small) => {
-    if (!GKC[key]) { const hi = gravekeeperGod(0, Object.assign({ chains: 5 }, opts)), lo = texturize(halfSize(hi, '#050508'), key.length * 7 + key.charCodeAt(0)); GKC[key] = small ? crop(lo) : lo; }
+    if (!GKC[key]) { const hi = gravekeeperGod(0, Object.assign({ chains: 2, res: 2.5 }, opts)); texturize(hi, key.length * 7 + key.charCodeAt(0)); GKC[key] = small ? crop(hi) : hi; }
     return GKC[key];
   };
   function gravekeeperGodPx(frame, o) {
     o = o || {};
-    const f = ((frame % 12) + 12) % 12, t = f * 0.5236, sc = Math.max(0, Math.min(1, o.scatter || 0)), nCh = o.chains == null ? 5 : o.chains, ch = o.charge || 0;
-    const W = 150, H = 167, out = mk(W, H), g = out.ctx; out.pxScale = 2;
+    const f = ((frame % 12) + 12) % 12, t = f * 0.5236, sc = Math.max(0, Math.min(1, o.scatter || 0)), nCh = o.chains == null ? 2 : o.chains, ch = o.charge || 0;
+    // (3.28) McKay: the same pixels per block as a normal block (20), so RS = 2.5 device pixels per painter unit
+    const RS = 2.5, W = 750, H = 835, out = mk(W, H), g = out.ctx; out.pxScale = 0.4;
     const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-    const bob = Math.round(0.5 - 0.5 * Math.cos(t));                                   // the head breathes a pixel up and down
+    const bob = Math.round((0.5 - 0.5 * Math.cos(t)) * 2);                                   // the head breathes a pixel up and down
     // ---- the halo: its pixels are made once; each soul is a little sprite sliding round it, and the ring grows out of
     // the souls as they merge in (and draws back into them as they leave), so it joins up smoothly
-    const RX = 75, RY = 38, RRX = 22, RRY = 6;                                          // chunky-pixel ring (hi-res /2)
+    const RX = 150 * RS, RY = 76 * RS, RRX = 44 * RS, RRY = 12 * RS;
     const ringPix = (key) => { if (!GKC[key + 'px']) { const c = gkPart(key, { layer: key }), d = c.ctx.getImageData(0, 0, W, H).data, L = [];
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3]) L.push([x, y, d[i], d[i + 1], d[i + 2], Math.atan2((y - RY) * RRX / RRY, x - RX)]); }
         GKC[key + 'px'] = L; } return GKC[key + 'px']; };
     const spin = t / 6, souls = [];
     for (let k = 0; k < 6; k++) { const th = k * 1.0472 + spin, e = sc * sc * (3 - 2 * sc), dep = Math.sin(th);
-      const rx = RX + Math.cos(th) * RRX, ry = RY + dep * RRY, ox = RX + Math.cos(th) * RRX * 2.8, oy = RY + dep * RRY - 16;
-      souls.push({ k, th, dep, x: Math.round(rx + (ox - rx) * e), y: Math.round(ry + (oy - ry) * e + (sc > 0.15 ? Math.sin(t * 2 + k) : 0)), d: Math.cos(th) < 0 ? 1 : -1 }); }
+      const rx = RX + Math.cos(th) * RRX, ry = RY + dep * RRY, ox = RX + Math.cos(th) * RRX * 2.8, oy = RY + dep * RRY - 30 * RS;
+      souls.push({ k, th, dep, x: Math.round(rx + (ox - rx) * e), y: Math.round(ry + (oy - ry) * e + (sc > 0.15 ? Math.sin(t * 2 + k) * 3 : 0)), d: Math.cos(th) < 0 ? 1 : -1 }); }
     const arc = Math.max(0, 1 - sc / 0.5) * 0.5236;                                    // half-width of the stream each soul trails (a sixth of the ring at full)
     const drawRing = (key) => { const img = g.getImageData(0, 0, W, H), D = img.data;
       ringPix(key).forEach(([x, y, r, gg, b, a]) => { let near = 9; souls.forEach((q) => { let da = Math.abs(((a - q.th) % 6.283 + 9.425) % 6.283 - 3.1416); if (da < near) near = da; }); if (near > arc + 0.02) return; const i = (y * W + x) * 4; D[i] = r; D[i + 1] = gg; D[i + 2] = b; D[i + 3] = 255; });
@@ -1311,21 +1316,21 @@
     g.drawImage(gkPart('floor', { layer: 'floor' }), 0, 0);
     // ---- the mantle: its lower rows slide a pixel side to side, row by row, so the sway ripples down it
     { const m = gkPart('mantle', { layer: 'mantle' });
-      for (let y = 0; y < H; y++) { const dx = y < 100 ? 0 : Math.round(Math.sin(t + y * 0.08) * 1.4 * Math.min(1, (y - 100) / 50)); g.drawImage(m, 0, y, W, 1, dx, y, W, 1); } }
+      for (let y = 0; y < H; y++) { const yu = y / RS, dx = yu < 200 ? 0 : Math.round(Math.sin(t + yu * 0.04) * 3.5 * Math.min(1, (yu - 200) / 100)); g.drawImage(m, 0, y, W, 1, dx, y, W, 1); } }
     // ---- embers: single pixels rising from the ribs
-    for (let i = 0; i < 18; i++) { const ph = (hash(i, 3) + t / 6.283) % 1, x = Math.round(75 + (hash(i, 1) - 0.5) * 13 + Math.sin(ph * 9 + i) * 2), y = Math.round(118 - ph * 85); if (y > 60 && y < 86 && Math.abs(x - 74) < 11) continue;
-      g.fillStyle = ph > 0.7 ? GG.blue[2] : ch > 0.5 ? GG.blue[4] : GG.blue[3 + (i % 2)]; g.fillRect(x, y, 1, 1); }
+    for (let i = 0; i < 24; i++) { const ph = (hash(i, 3) + t / 6.283) % 1, xu = 150 + (hash(i, 1) - 0.5) * 26 + Math.sin(ph * 9 + i) * 4, yu = 236 - ph * 170; if (yu > 118 && yu < 172 && Math.abs(xu - 148) < 24) continue;
+      g.fillStyle = ph > 0.7 ? GG.blue[2] : ch > 0.5 ? GG.blue[4] : GG.blue[3 + (i % 2)]; const sz = i % 3 ? 3 : 4; g.fillRect(Math.round(xu * RS), Math.round(yu * RS), sz, sz); }
     // ---- arms: two poses of the fingers, swapped as they twitch
     ['armL', 'armR'].forEach((k, s) => { const tw = hash(s * 5 + 1, f) < 0.3; g.drawImage(gkPart(k + (tw ? 't' : ''), { layer: k, twitch: tw }), 0, 0); });
     // ---- the cowl and crown bob one pixel; the blue eyes blink by covering their pixels
-    if (!GKC.eyes) { const eyes = []; gravekeeperGod(0, { layer: 'head', eyes }); GKC.eyes = eyes.map(([x, y]) => [Math.round(x / 2), Math.round(y / 2)]); }
+    if (!GKC.eyes) { const eyes = []; gravekeeperGod(0, { layer: 'head', eyes }); GKC.eyes = eyes.map(([x, y, sz]) => [x * RS, y * RS, sz * RS]); }
     g.drawImage(gkPart('head', { layer: 'head' }), 0, bob);
-    GKC.eyes.forEach(([x, y], i) => { if (hash(i, f) < 0.12) { g.fillStyle = GG.blk[0]; g.fillRect(x, y + bob, 1, 1); } else if (ch > 0.5) { g.fillStyle = GG.blue[4]; g.fillRect(x, y + bob, 1, 1); } });
+    GKC.eyes.forEach(([x, y, sz], i) => { const X = Math.round(x - sz / 2), Y = Math.round(y - sz / 2) + bob, S = Math.round(sz); if (hash(i, f) < 0.12) { g.fillStyle = GG.blk[0]; g.fillRect(X, Y, S, S); g.fillStyle = GG.blue[0]; g.fillRect(X, Y + Math.round(S / 2), S, 2); } else if (ch > 0.5) { g.fillStyle = GG.blue[4]; g.fillRect(X, Y, S, S); } });
     // ---- chains: a creak now and then (the whole chain jolts a pixel), then still
-    { const c = gkPart('chains' + nCh, { layer: 'chains', chains: nCh }), jolt = (f === 3 || f === 9) ? 1 : 0; g.drawImage(c, jolt, 0); }
+    { const c = gkPart('chains' + nCh, { layer: 'chains', chains: nCh }), jolt = (f === 3 || f === 9) ? 2 : 0; g.drawImage(c, jolt, 0); }
     drawRing('ringFront'); souls.filter((q) => q.dep >= 0).forEach(soul);
     return out;
   }
 
-  root.BOSSART = { grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline };
+  root.BOSSART = { __gkGod: (f, o) => gravekeeperGod(f, o), grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline };
 })(window);

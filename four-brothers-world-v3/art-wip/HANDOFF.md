@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.6)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.7)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -166,7 +166,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - The halo is made of 6 big faint ghosts. When it attacks they break apart and fly out, then come back together into the halo.
   - It rises dragged up by chains, and the chains stay on it during the fight, anchored into the bone floor, like a bound god straining against them.
   - The halo floats **above** its head.
-  - Chains from the bone floor hold its neck, wrists, ankles and ribs (through the ribcage).
+  - ~~Chains at neck, wrists, ankles and ribs~~ → only the wrists now (see the fourth pass).
   - It **stays rooted** at first. Its long arms reach 80% of the chamber.
   - The chains snap one by one only below 50% health (50/40/30/20/10%). Once all have snapped, **it walks free** for the last part.
   - Crown: a broken band of tarnished, almost black gold. Mantle: woven bones and chain.
@@ -175,6 +175,12 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **Fourth pass (3.28.7):**
+    - **All bosses are drawn at 20 pixels per block, like a normal block.** The drawing helpers are resolution-aware (`ctx.__res`), so painters draw at fine resolution instead of being enlarged. Outlines are 1 pixel (Terraria). For the Gravekeeper, `gkPart` draws at `res: 2.5` and the sprite is 750x835 with `pxScale 0.4`.
+    - **Chains only on the wrists**, 1.5-block links to floor rings. The left snaps at 40% health, the right at 20%; then it walks free by **dragging itself on its hands**, the mantle dragging behind.
+    - **Hands:** bigger and clearer (bony palm, knuckles, thick fingers, black claws). Between attacks the fingers slowly creep toward you along the floor.
+    - **Face:** the blue eyes are set out as a face: two sockets about 1 block each, ringed with small eyes round a big one, a few eyes for the nose, a curved row for the mouth, and a pale bone jaw under it.
+    - Halo faces are bigger, with hollow eyes and wailing mouths.
   - **Third pass (3.28.6), stable pixels:** McKay wants Terraria-style pixel art with more texture and varied colours (not smooth/"Rthro"), at the same pixel size, and **the actual pixels moving instead of being redrawn each frame**. Apply this to **all 5 bosses** once he approves the Gravekeeper GIF.
     - How: `gravekeeperGodPx` caches each part (`o.layer`: floor, mantle, armL/armR (+ twitch pose), head, chains per count, ringBack/ringFront, ghost/face sprites). Each part is drawn once, shrunk to chunky pixels and `texturize`d (lit top-left, shaded bottom-right, flecks, mottling, warm and cool pixels). Each frame only shifts these by whole pixels: mantle rows slide 1 px, the head bobs 1 px, fingers swap pose, chains jolt, embers are single pixels, eyes blink by covering pixels.
     - The halo sits close over the crown. The faces of the souls show in its stream. As they leave, the ring draws back into each soul, then grows out of them again as they merge back.
