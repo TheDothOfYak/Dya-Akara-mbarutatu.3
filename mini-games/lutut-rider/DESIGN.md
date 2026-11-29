@@ -78,8 +78,8 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   without spoiling the swoop; tucking again ends it. Feat: Swooper (25 swoops).
 
 ## Teeth for time in the air
-- Every second in the air pays: 1 tooth a second at the start, × 1.6 per km out, up to 5 a second (from about
-  3.4 km), in full when it flies low over the land (under about 6 m) or fast (over about 23 m/s), and about a third
+- Every second in the air pays: 1 tooth a second at the start, × 1.6 per km out with no cap (about 10 a second at
+  5 km, 110 at 10 km, 1,150 at 15 km), in full when it flies low over the land (under about 6 m) or fast (over about 23 m/s), and about a third
   when it just drifts high and slow (`LR.airStyle`).
 - Loops only pay when they're real (flying properly, at least a second apart); the spin rate is capped, so a Lútut
   wedged against the ground can't whirl out free loops. It shows on the HUD while you fly ("🦷 n/s") and as "Time in the air" in the pay at the end.
@@ -117,8 +117,8 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
 - Medals per region at 500 / 1500 / 3000 / 6000 m; twelve feats, each paying once.
 
 ## The expansion (for riders who have raised everything)
-- **Upgrades to level 20.** Levels past 10 still compound, but each counts half (`LR.effLevel`), so a maxed Lútut is
-  strong without breaking the flight; costs grow ×1.45 a level past 10. The tail gains cracks at 12, 15 and 18 too.
+- **Upgrades to level 20.** Every level counts in full all the way to 20 (it compounds, so the top levels are the
+  biggest jumps); costs grow ×1.45 a level past 10. The saddle's grip stops at 1.9 rad so it never lands upside down. The tail gains cracks at 12, 15 and 18 too.
 - **Two more Lútut:** the Storm Lútut (25,000: lean, fast, quick to turn, strong in the beat) and the Ancient Lútut
   (40,000: enormous, five cracks, the best glider, smashes almost anything). Both are tamed in 3D first, harder than
   the others.
@@ -131,6 +131,17 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
     rises just in front of its trunk, reaching high, so you ride it up and over. Leaves drift.
 - **Two more medals:** Sky-stone (10 km, 20,000) and Mythic (15 km, 60,000). Teeth picked up past 9 km are worth 400.
 - **Six more feats:** Storm-rider, Ancient bond, Fire-walker, Iceborn, Canopy-runner, Master of the roost.
+
+## Renown and feeling the progress
+- **Renown** (`LR.renownMult`, `D.renown`) belongs to your Eikar, not a Lútut, so it carries over to every Lútut. Each
+  level multiplies every tooth a ride brings home by 1.25 (it compounds: ×3.05 at 5, ×9.3 at 10, ×87 at 20). It costs
+  `500 × 1.85^level`, growing faster than it pays, so it never runs away. Titles every 3 levels (Unknown, Heard of,
+  Known, Talked about, Sung of, Famous, Storied, Legend, Myth, Sky-born). It shows as its own line in the pay.
+- **Every upgrade button says what it does** (`LR.upgPreview`): "Meat 139 → 153 (+10%)", "Cracks 4 → 5". Buying a
+  level chimes, buzzes, lights the row and floats "Level n!" up from it; every 5th level (and every 3rd of Renown)
+  gets a fanfare.
+- **A ride that gets nowhere for 15 s ends** ("stuck"), meat or not: a big gullet can't keep a wedged Lútut rocking,
+  and hovering in place can't farm the air pay.
 
 ## Ideas for later
 - A Screech button (the throat lights red) that scatters Byrd flocks into your path or stuns a Shellback.

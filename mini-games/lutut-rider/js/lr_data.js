@@ -40,8 +40,8 @@
 
   /* ---------------- upgrades ---------------- */
   LR.UPG_MAX = 20;
-  /* levels past 10 still compound, half as hard each, so a maxed Lútut is strong without breaking the flight */
-  LR.effLevel = l => (l <= 10 ? l : 10 + (l - 10) * 0.5);
+  /* every level counts in full, all the way to 20: it compounds, so the top levels are the biggest jumps */
+  LR.effLevel = l => l;
   LR.UPGRADES = [
     { id: 'wings', name: 'Wing membrane', icon: '🦇', desc: 'Stronger wingbeats and more lift.' },
     { id: 'gullet', name: 'Gullet', icon: '🍖', desc: 'Holds more meat, sucks prey in from further off, and each beat costs less.' },
@@ -49,6 +49,24 @@
     { id: 'saddle', name: 'Saddle & straps', icon: '🪢', desc: 'Your Eikar stays on through harder, steeper landings.' },
   ];
   LR.upgCost = (kind, lvl) => Math.round(LR.KINDS[kind].upBase * Math.pow(1.62, Math.min(lvl, 10)) * Math.pow(1.45, Math.max(0, lvl - 10)) / 5) * 5;
+
+  /* Renown belongs to your Eikar, not a Lútut: it carries over to every Lútut you ride.
+     Each level multiplies every tooth a ride brings home by 1.25 (it compounds). */
+  LR.RENOWN_RATE = 1.25;
+  LR.renownMult = lvl => Math.pow(LR.RENOWN_RATE, lvl || 0);
+  LR.renownCost = lvl => Math.round(500 * Math.pow(1.85, lvl || 0) / 5) * 5;
+  LR.RENOWN_TITLES = ['Unknown', 'Heard of', 'Known', 'Talked about', 'Sung of', 'Famous', 'Storied', 'Legend', 'Myth', 'Sky-born'];
+  LR.renownTitle = lvl => LR.RENOWN_TITLES[Math.min(LR.RENOWN_TITLES.length - 1, Math.floor((lvl || 0) / 3))];
+
+  /* what one more level of an upgrade changes, in words, for the button: [what, now, next] */
+  LR.upgPreview = function (kind, up, id) {
+    const lv = (up && up[id]) || 0, a = LR.stats(kind, up), b = LR.stats(kind, Object.assign({}, up, { [id]: lv + 1 }));
+    const pc = (x, y) => '+' + Math.round((y / x - 1) * 100) + '%';
+    if (id === 'wings') return [['Beat power', a.power.toFixed(2), b.power.toFixed(2), pc(a.power, b.power)], ['Lift', a.lift.toFixed(2), b.lift.toFixed(2), pc(a.lift, b.lift)]];
+    if (id === 'gullet') return [['Meat', a.gullet, b.gullet, pc(a.gullet, b.gullet)], ['Beat cost', a.beatCost.toFixed(1), b.beatCost.toFixed(1), Math.round((b.beatCost / a.beatCost - 1) * 100) + '%']];
+    if (id === 'tail') return [['Knock it takes', a.tailHit.toFixed(1) + ' m/s', b.tailHit.toFixed(1) + ' m/s', pc(a.tailHit, b.tailHit)]].concat(b.cracks > a.cracks ? [['Cracks', a.cracks, b.cracks, '+1']] : []);
+    return [['Hardest landing', a.hardHit.toFixed(1) + ' m/s', b.hardHit.toFixed(1) + ' m/s', pc(a.hardHit, b.hardHit)], ['Off the slope', a.grip.toFixed(2), b.grip.toFixed(2), b.grip > a.grip ? pc(a.grip, b.grip) : 'max']];
+  };
 
   /* everything the sim needs about the Lútut you ride, from its kind and its upgrades */
   LR.stats = function (kind, up) {
@@ -66,7 +84,7 @@
       cracks: K.cracks + [3, 6, 9, 12, 15, 18].filter(l => u0.tail >= l).length,
       tailHit: 7.5 * Math.pow(1.08, u.tail),          // a knock (m/s into the ground) the tail shrugs off
       hardHit: 14 * Math.pow(1.06, u.saddle),         // a landing this hard throws the rider
-      grip: 1.15 + 0.06 * u.saddle,                // how far off the slope (rad) the Lútut can land and keep its rider
+      grip: Math.min(1.9, 1.15 + 0.05 * u.saddle),   // how far off the slope (rad) the Lútut can land and keep its rider (never upside down)
       smashV: 13 / K.smash,                        // head-first at this speed breaks a standing stone
     };
   };
@@ -174,6 +192,7 @@
     sank: 'The Lútut went into the water and sank like a stone.',
     fell: 'You fell into a chasm.',
     burned: 'The Lútut came down in the lava. Even stone melts.',
+    stuck: 'Stuck: the Lútut got nowhere for a long while and gave up.',
     quit: 'You turned for home.',
   };
 

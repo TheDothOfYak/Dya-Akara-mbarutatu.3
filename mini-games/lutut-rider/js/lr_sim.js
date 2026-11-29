@@ -516,6 +516,9 @@
       /* out of meat and getting nowhere (rocking to and fro in a dip): that's the end too */
       if (hungry && run.dist > (run.gainAt || 0) + 0.5) { run.gainAt = run.dist; run.noGainT = 0; }
       else if (hungry) { run.noGainT = (run.noGainT || 0) + dt; if (run.noGainT > 6) end(run, 'hungry'); }
+      /* getting nowhere for 15 s, meat or not (wedged in a dip, rocking): a big gullet can't keep a ride going forever */
+      if (run.dist > (run.moveAt || 0) + 0.5) { run.moveAt = run.dist; run.stillT = 0; }
+      else { run.stillT = (run.stillT || 0) + dt; if (run.stillT > 15) end(run, 'stuck'); }
       if (run.x < -40) end(run, 'quit', 'You flew back to the roost.');
     }
     stepRider(run, dt);
@@ -563,7 +566,7 @@
     const low = clamp((22 - hag) / 16, 0, 1), fast = clamp((v - 15) / 8, 0, 1);
     return 0.35 + 0.65 * Math.max(low, fast);
   };
-  LR.airRate = d => clamp(Math.pow(1.6, Math.max(0, d) / 1000), 1, 5);     // teeth per second in the air
+  LR.airRate = d => Math.pow(1.6, Math.max(0, d) / 1000);     // teeth per second in the air: 1 at the start, ×1.6 per km, no cap
   LR.distPay = d => Math.round(400 * (Math.exp(Math.max(0, d) / 2000) - 1));
   /* the pay for a ride: what it picked up and did, plus the distance */
   LR.finish = function (run) {

@@ -24,7 +24,7 @@
   /* ================= the save ================= */
   function blank() {
     return { v: 1, teeth: 0, pick: 'young', stage: 'downs', kinds: { young: { wings: 0, gullet: 0, tail: 0, saddle: 0 } }, stages: { downs: true },
-      best: {}, medals: {}, feats: {}, tamed: {}, look: 'storybook', sound: true, rides: 0, tipsDone: false,
+      best: {}, medals: {}, feats: {}, tamed: {}, renown: 0, look: 'storybook', sound: true, rides: 0, tipsDone: false,
       stats: { runs: 0, dist: 0, eatenAll: 0, eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, teethAll: 0 } };
   }
   const SAVE = window.FLAKE_MINI.open('lr', blank);
@@ -74,6 +74,7 @@
     trick: () => { tone(660, 0.12, 'triangle', 0.04); setTimeout(() => tone(990, 0.16, 'triangle', 0.04), 90); },
     screech: () => { tone(900, 0.7, 'sawtooth', 0.035, 2200); tone(1350, 0.6, 'sawtooth', 0.02, 2900); },
     end: () => tone(300, 0.8, 'sine', 0.06, 90),
+    level: big => { [523, 659, 784, 1047].concat(big ? [1319, 1568] : []).forEach((f, i) => setTimeout(() => tone(f, big ? 0.22 : 0.14, 'triangle', 0.05), i * 70)); },
     buy: () => { tone(880, 0.1, 'triangle', 0.05); setTimeout(() => tone(1320, 0.18, 'triangle', 0.05), 80); },
   };
 
@@ -273,6 +274,9 @@
     S.tamedKinds = Object.keys(D.tamed).filter(k => D.tamed[k]);
     S.maxLevel = Math.max(0, ...Object.values(D.kinds).map(u => Math.max(0, ...Object.values(u))));
     for (const f of LR.FEATS) if (!D.feats[f.id] && f.test(S, R)) { D.feats[f.id] = Date.now(); feats.push(f); lines.push(['Feat: ' + f.name, f.teeth]); total += f.teeth; }
+    /* Renown multiplies the whole ride's pay */
+    const rm = LR.renownMult(D.renown);
+    if (D.renown > 0) { const extra = Math.round(total * (rm - 1)); lines.push(['Renown ×' + (rm < 10 ? rm.toFixed(2) : fmt(rm)) + ' (' + LR.renownTitle(D.renown) + ')', extra]); total += extra; }
     D.teeth += total; S.teethAll += total; D.rides++;
     if (D.rides >= 3) D.tipsDone = true;
     save();
@@ -343,7 +347,12 @@
               : '<button class="btn small" data-buystage="' + s.id + '" type="button"' + (D.teeth < s.cost ? ' disabled' : '') + '>Unlock · ' + fmt(s.cost) + ' 🦷</button>') + '</div></div>';
         }).join('') + '</div>';
     } else if (tab === 'lutut') {
-      body = '<h2>Your Lútut</h2><div class="grid three">' + LR.KIND_ORDER.map(id => {
+      const rl = D.renown || 0, rc = LR.renownCost(rl);
+      body = '<h2>Your Eikar</h2><div class="card"><div class="upg' + (pop && pop.id === 'renown' ? ' pop' : '') + '"><div class="uico">⭐</div><div class="grow"><b>Renown</b> <span class="muted small">level ' + rl + ' · ' + esc(LR.renownTitle(rl)) + '</span>' +
+        '<div class="small muted">Your Eikar\'s name, told at every roost. It belongs to you, not the Lútut, so it counts for every Lútut you ride. Each level: ×' + LR.RENOWN_RATE + ' every tooth you bring home (it compounds).</div>' +
+        '<div class="prev">All pay <b>×' + LR.renownMult(rl).toFixed(2) + '</b> → <b class="up">×' + LR.renownMult(rl + 1).toFixed(2) + '</b></div></div>' +
+        '<button class="btn" data-renown="1" type="button"' + (D.teeth < rc ? ' disabled' : '') + '>' + fmt(rc) + ' 🦷</button></div></div>' +
+        '<h2>Your Lútut</h2><div class="grid three">' + LR.KIND_ORDER.map(id => {
         const k = LR.KINDS[id], own = !!D.kinds[id], on = id === D.pick, s = LR.stats(id, D.kinds[id]);
         const bar = (n, v, mx) => '<div class="bar"><span>' + n + '</span><div><i style="width:' + Math.min(100, v / mx * 100) + '%"></i></div></div>';
         return '<div class="card kind' + (on ? ' on' : '') + '"><canvas class="pic" data-kind="' + id + '" width="300" height="200"></canvas>' +
@@ -354,7 +363,9 @@
       }).join('') + '</div>' +
         '<h2>Upgrades: ' + esc(K.name) + '</h2><div class="card">' + LR.UPGRADES.map(u => {
           const lv = up[u.id] || 0, max = lv >= LR.UPG_MAX, cost = LR.upgCost(D.pick, lv);
-          return '<div class="upg"><div class="uico">' + u.icon + '</div><div class="grow"><b>' + esc(u.name) + '</b> <span class="muted small">level ' + lv + '</span><div class="small muted">' + esc(u.desc) + '</div>' +
+          const pv = max ? [] : LR.upgPreview(D.pick, up, u.id);
+          return '<div class="upg' + (pop && pop.id === u.id ? ' pop' : '') + '"><div class="uico">' + u.icon + '</div><div class="grow"><b>' + esc(u.name) + '</b> <span class="muted small">level ' + lv + '</span><div class="small muted">' + esc(u.desc) + '</div>' +
+            (pv.length ? '<div class="prev">' + pv.map(q => esc(q[0]) + ' ' + q[1] + ' → <b class="up">' + q[2] + '</b> <span class="muted">(' + q[3] + ')</span>').join(' · ') + '</div>' : '') +
             '<div class="pips">' + Array.from({ length: LR.UPG_MAX }, (_, i) => '<i class="' + (i < lv ? 'on' : '') + '"></i>').join('') + '</div></div>' +
             (max ? '<span class="chip ok">Full</span>' : '<button class="btn" data-up="' + u.id + '" type="button"' + (D.teeth < cost ? ' disabled' : '') + '>' + fmt(cost) + ' 🦷</button>') + '</div>';
         }).join('') + '</div>';
@@ -374,7 +385,7 @@
         '<h3>Meat is your fuel</h3><p>Only wingbeats use meat: gliding, diving and coasting are free. Lútut eat meat and nothing else: fly into Rock Hoppers, Albali Byrds, Shellbacks and Mud Eels to suck them in. A Byrd\'s horns sting, and the wings go numb for a moment. A Shellback is heavy: you have to be going fast. Empty, you can only glide, and the ride ends when you stop.</p>' +
         '<h3>Head of stone, tail of glass</h3><p>The round head is near unbreakable: hit a standing stone (or, on a big Lútut, a tree) head first and fast, and it breaks. The thin tail is not. Land with the nose up, or slap down too hard, or drag the tail through a stone, and it cracks. Too many cracks and it shatters.</p>' +
         '<p>Your Eikar is thrown off by a landing that is far too hard, or too far off the slope (on its back). In the marsh, stay out of the water: stone sinks. In the canyons, clear the chasms.</p>' +
-        '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops, swoops. Every second in the air pays (1 tooth a second, rising to 5 a second the further out you are, in full when you fly low or fast, a third when you just drift high and slow), and every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals.</p>' +
+        '<h3>Teeth</h3><p>Pick up the teeth on the way (worth more the further out you are), eat, break things, and do tricks: clean landings after a long flight, long air, skimming low and fast, loops, swoops. Every second in the air pays (1 tooth a second at the start, ×1.6 for every km out, with no cap, in full when you fly low or fast, a third when you just drift high and slow), and every metre pays too. Reach 500, 1500, 3000 and 6000 m in a region for its medals. Your Eikar\'s <b>Renown</b> multiplies all of it.</p>' +
         '<h3>Taming</h3><p>Every Lútut starts wild. Raising a new one means taming it first, in 3D: creep up while it isn\'t looking, leap on, lean against its rolls and grab on through its screeches until its wildness runs out. Bigger ones fight harder.</p>' +
         (D.tamed[D.pick] ? '<div class="row"><button class="btn" data-tame="' + D.pick + '" type="button">🦇 Play the taming again</button></div>' : '') + '</div>';
     }
@@ -387,6 +398,15 @@
     const rb = $('rideBtn'); if (rb) rb.onclick = startRide;
     $('sndToggle').onclick = () => { D.sound = !D.sound; save(); roost(); };
   }
+  /* buying a level: a chime (a fanfare every 5th), a buzz, the row glows and the level number floats up */
+  let pop = null;
+  function celebrate(id, lvl, text, big) {
+    SND.level(big); buzz(big ? [30, 40, 60] : 25); save();
+    const y = ui.scrollTop; pop = { id }; roost(); ui.scrollTop = y; pop = null;
+    const row = ui.querySelector('.upg.pop'); if (!row) return;
+    const f = document.createElement('div'); f.className = 'lvlup' + (big ? ' big' : ''); f.textContent = text;
+    row.appendChild(f); setTimeout(() => f.remove(), 1400);
+  }
   ui.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
@@ -398,7 +418,11 @@
     if (d.buykind) { const k = LR.KINDS[d.buykind]; if (D.teeth >= k.cost) { D.teeth -= k.cost; D.kinds[d.buykind] = { wings: 0, gullet: 0, tail: 0, saddle: 0 }; D.pick = d.buykind; SND.buy(); save(); tame(d.buykind); } return; }
     if (d.up) {
       const up = D.kinds[D.pick], lv = up[d.up] || 0, cost = LR.upgCost(D.pick, lv);
-      if (lv < LR.UPG_MAX && D.teeth >= cost) { D.teeth -= cost; up[d.up] = lv + 1; SND.buy(); save(); roost(); }
+      if (lv < LR.UPG_MAX && D.teeth >= cost) { D.teeth -= cost; up[d.up] = lv + 1; celebrate(d.up, lv + 1, lv + 1 === LR.UPG_MAX ? 'Full!' : 'Level ' + (lv + 1) + '!', (lv + 1) % 5 === 0); }
+    }
+    if (d.renown) {
+      const rl = D.renown || 0, cost = LR.renownCost(rl);
+      if (D.teeth >= cost) { D.teeth -= cost; D.renown = rl + 1; celebrate('renown', rl + 1, 'Renown ' + (rl + 1) + ': ×' + LR.renownMult(rl + 1).toFixed(2) + ' pay!', (rl + 1) % 3 === 0); }
     }
   });
 

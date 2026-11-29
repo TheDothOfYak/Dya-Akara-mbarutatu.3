@@ -81,6 +81,14 @@
     .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8a5ad0, #f0c860); }
     .upg { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #3a3050; }
     .upg:first-child { border-top: 0; }
+    .upg { position: relative; }
+    .upg .prev { font-size: 13px; margin-top: 4px; }
+    .upg .prev .up { color: #3f8a3a; }
+    .upg.pop { animation: upgpop .9s ease-out; }
+    @keyframes upgpop { 0% { background: rgba(255, 200, 80, .55); transform: scale(1.03); } 100% { background: transparent; transform: none; } }
+    .lvlup { position: absolute; right: 12px; top: -4px; font-weight: bold; font-size: 20px; color: #d08a10; text-shadow: 0 1px 0 #fff8e0, 0 0 6px rgba(255, 210, 90, .8); pointer-events: none; animation: lvlup 1.4s ease-out forwards; }
+    .lvlup.big { font-size: 28px; color: #c0501a; }
+    @keyframes lvlup { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 20% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-34px) scale(1); } }
     .uico { font-size: 28px; width: 40px; text-align: center; }
     .pips { display: flex; gap: 3px; margin-top: 5px; }
     .pips i { width: 18px; height: 7px; border-radius: 3px; background: #0c0a14; border: 1px solid var(--line); }

@@ -169,7 +169,7 @@ LR.KIND_ORDER.forEach(kind => {
 
 /* ---------- teeth for time in the air ---------- */
 check('time in the air pays 1 a second to start with', LR.airRate(0) === 1);
-check('and more further out, up to 5 a second', LR.airRate(2000) > 2 && LR.airRate(4000) === 5 && LR.airRate(20000) === 5);
+check('and more further out, with no cap', LR.airRate(2000) > 2 && Math.abs(LR.airRate(5000) - Math.pow(1.6, 5)) < 1e-9 && LR.airRate(15000) > 1000);
 {
   const r = LR.makeRun({ stage: 'downs', kind: 'young' });
   while (!r.grounded && r.t < 10) LR.step(r, {});
@@ -185,7 +185,13 @@ check('and more further out, up to 5 a second', LR.airRate(2000) > 2 && LR.airRa
 /* ---------- the expansion ---------- */
 check('five Lútut to raise', LR.KIND_ORDER.length === 5 && LR.KINDS.storm && LR.KINDS.ancient && LR.KINDS.ancient.cost > LR.KINDS.storm.cost);
 check('upgrades go to level 20', LR.UPG_MAX === 20 && LR.upgCost('young', 19) > LR.upgCost('young', 10));
-check('levels past 10 still help, but half as hard each', LR.stats('young', { wings: 20 }).power > LR.stats('young', { wings: 10 }).power && LR.stats('young', { wings: 20 }).power / LR.stats('young', { wings: 10 }).power < LR.stats('young', { wings: 10 }).power / LR.stats('young', { wings: 0 }).power);
+check('levels past 10 compound in full', Math.abs(LR.stats('young', { wings: 20 }).power / LR.stats('young', { wings: 10 }).power - LR.stats('young', { wings: 10 }).power / LR.stats('young', { wings: 0 }).power) < 1e-9);
+check('the saddle never lets it land upside down', LR.stats('young', { saddle: 20 }).grip <= 1.9);
+check('Renown multiplies pay ×1.25 a level, compounding', LR.renownMult(0) === 1 && Math.abs(LR.renownMult(4) - Math.pow(1.25, 4)) < 1e-9);
+check('Renown costs grow faster than it pays', LR.renownCost(1) > LR.renownCost(0) && LR.renownCost(11) / LR.renownCost(10) > LR.RENOWN_RATE);
+check('Renown has a title at every level', [0, 3, 10, 50].every(l => typeof LR.renownTitle(l) === 'string' && LR.renownTitle(l).length > 0));
+check('each upgrade shows what one more level changes', LR.UPGRADES.every(u => { const p = LR.upgPreview('young', { wings: 3, gullet: 3, tail: 2, saddle: 3 }, u.id); return p.length >= 1 && p.every(q => q.length === 4); }));
+check('the tail preview shows the extra crack at level 3', LR.upgPreview('young', { tail: 2 }, 'tail').some(q => q[0] === 'Cracks'));
 check('a tempered tail gets cracks at 12, 15 and 18 too', LR.stats('adult', { tail: 18 }).cracks === LR.stats('adult').cracks + 6);
 check('eight regions, each dearer than the last', LR.STAGES.length === 8 && LR.STAGES.every((s, i) => i === 0 || s.cost > LR.STAGES[i - 1].cost));
 check('medals at 10 km and 15 km', LR.MEDALS.some(m => m.m === 10000) && LR.MEDALS.some(m => m.m === 15000));
