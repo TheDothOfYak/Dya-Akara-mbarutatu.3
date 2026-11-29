@@ -175,6 +175,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **Fifth pass, asked 22:16:** make it look less like an arcade monster: **ancient and dreadful** (dark-fantasy god).
+    - **Just two soulless eyes deep in the hood**; no eye-face and no mouth.
+    - Not symmetrical; real shading, light and depth instead of flat colours; slumped, crooked arms with bent elbows, not straight sticks.
   - **Fourth pass (3.28.7):**
     - **All bosses are drawn at 20 pixels per block, like a normal block.** The drawing helpers are resolution-aware (`ctx.__res`), so painters draw at fine resolution instead of being enlarged. Outlines are 1 pixel (Terraria). For the Gravekeeper, `gkPart` draws at `res: 2.5` and the sprite is 750x835 with `pxScale 0.4`.
     - **Chains only on the wrists**, 1.5-block links to floor rings. The left snaps at 40% health, the right at 20%; then it walks free by **dragging itself on its hands**, the mantle dragging behind.
@@ -193,6 +196,11 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Scaldjaw: furnace breath (a long sweeping jet of boiling, steam-white water), vent eruptions (every vent in the lair in a pattern), flipper tsunami (a wave across the chamber).
   - Gravekeeper: halo ghost volley, chain lash, bone tide, blue fire bloom, plus the ghost calls.
   - Leviathan: keep all its current moves and add new grand ones.
+- **Game fixes asked 22:11:**
+  - Town bridges: the pieces aren't level, so there are small ledges between them. Make walking across smooth.
+  - No normal monsters spawn in boss chambers (bosses and their summons only), and any that wander in are pushed out or removed.
+  - Less lag everywhere, worst in the deep bands and when zoomed out.
+  - The old Gravekeeper sinking into the floor doesn't matter (old art).
 - **Blink items (dash/dodge):**
   - Four blink trinkets, one from each source: trader (weakest), chests, forge craft, boss drop (best).
   - Distance 5 → 15 blocks, cooldown 9 s → 2 s, weakest to strongest.
