@@ -6073,14 +6073,20 @@ window.RW = window.RW || {};
     const isW = (x, y) => WD.get(x, y) === T.water;
     const wetDecor = (x, y) => { const t = TL[WD.get(x, y)]; return !!t.decor && !t.solid && t.key !== 'air' && (isW(x, y - 1) || (isW(x - 1, y) && isW(x + 1, y))); };
     const wave = (X) => 2 + Math.sin(X * 0.31 + time * 2.3) * 1.1 + Math.sin(X * 0.11 - time * 1.4) * 0.9;
-    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
-      const w = isW(x, y); if (!w && !wetDecor(x, y)) continue;
+    // (3.29, McKay OK'd editing this for lag) deep cells are drawn in runs: a row of neighbouring cells at the same depth
+    // gets its four bands as four wide fillRects instead of four per cell; colour strings are made once per depth
+    const rip = [], bandCol = [], runFlush = (y, x0, x1, d) => { if (x0 < 0) return; const a0 = 0.34 + Math.min(d, 6) * 0.045, sx = x0 * TS + ox, sy = y * TS + oy, w = (x1 - x0 + 1) * TS;
+      for (let b = 0; b < 4; b++) { const k = d * 4 + b; g.fillStyle = bandCol[k] || (bandCol[k] = `rgba(${wc[0]},${wc[1]},${wc[2]},${(a0 + b * 0.012).toFixed(3)})`); g.fillRect(sx, sy + b * 4, w, 4); } };
+    for (let y = ty0; y <= ty1; y++) { let rx0 = -1, rx1 = -1, rd = -1; for (let x = tx0; x <= tx1 + 1; x++) {
+      if (x > tx1) { runFlush(y, rx0, rx1, rd); rx0 = -1; break; }
+      const w = isW(x, y); if (!w && !wetDecor(x, y)) { runFlush(y, rx0, rx1, rd); rx0 = -1; continue; }
       const sx = x * TS + ox, sy = y * TS + oy;
       // how far below the surface (0 = top layer), counted a few blocks up
       let d = 0; while (d < 6 && (isW(x, y - d - 1) || wetDecor(x, y - d - 1))) d++;
       const above = WD.get(x, y - 1), openTop = d === 0 && !TL[above].solid;
       const falling = w && WD.get(x, y + 1) === T.air && !isW(x - 1, y) && !isW(x + 1, y);
       const a0 = 0.34 + Math.min(d, 6) * 0.045;
+      if (falling || openTop) { runFlush(y, rx0, rx1, rd); rx0 = -1; }
       if (falling) { // a stream pouring down: narrower, streaky
         for (let k = 0; k < 4; k++) { const sxk = sx + 3 + k * 3, ph = (time * 90 + k * 5 + x * 7) % 16; g.fillStyle = `rgba(${wc[0] + 30},${wc[1] + 50},${wc[2] + 50},0.5)`; g.fillRect(sxk, sy, 2, TS); g.fillStyle = `rgba(${hi},0.5)`; g.fillRect(sxk, sy + ph, 1, 3); }
         continue;
@@ -6093,14 +6099,15 @@ window.RW = window.RW || {};
           g.fillStyle = `rgba(${hi},0.62)`; g.fillRect(sx + i, sy + h, 1, 1);
           g.fillStyle = `rgba(${hi},0.2)`; g.fillRect(sx + i, sy + h + 1, 1, 2);
         }
-      } else for (let b = 0; b < 4; b++) { g.fillStyle = `rgba(${wc[0]},${wc[1]},${wc[2]},${(a0 + b * 0.012).toFixed(3)})`; g.fillRect(sx, sy + b * 4, TS, 4); } // deeper with every band
+      } else { if (rx0 >= 0 && rd === d && rx1 === x - 1) rx1 = x; else { runFlush(y, rx0, rx1, rd); rx0 = rx1 = x; rd = d; } } // deeper with every band (drawn in runs)
       // soft light ripples near the top
       if (d < 3) {
         const n = (Math.sin(x * 1.7 + y * 2.3) + 1) * 0.5;
         const rx = sx + ((Math.floor(time * 6 + n * 16) + x * 5) % 14), ry = sy + 5 + Math.round(Math.sin(time * 1.5 + x) * 2) + Math.round(n * 6);
-        g.fillStyle = `rgba(${hi},${(0.16 - d * 0.04).toFixed(2)})`; g.fillRect(rx, ry, 3, 1); g.fillRect(rx + 1, ry + 1, 2, 1);
+        rip.push(rx, ry, d);   // drawn after the bands (which are drawn in runs now), as before
       }
-    }
+    } }
+    for (let k = 0; k < rip.length; k += 3) { g.fillStyle = `rgba(${hi},${(0.16 - rip[k + 2] * 0.04).toFixed(2)})`; g.fillRect(rip[k], rip[k + 1], 3, 1); g.fillRect(rip[k] + 1, rip[k + 1] + 1, 2, 1); }
   };
   WD.drawLight = function (g, cam) {
     if (!L.cv) return;
@@ -11192,7 +11199,7 @@ window.RW = window.RW || {};
 <script src="v2s27.js?v=1019a75a65"></script>
 <script src="v2s28.js?v=6747b98397"></script>
 <script src="v2s29.js?v=ba2c5de668"></script>
-<script src="v3s1.js?v=e5abb8a312"></script>
+<script src="v3s1.js?v=430886797c"></script>
 <script src="v3s2.js?v=7b6d05616a"></script>
 <script src="v3s3.js?v=0fba13782e"></script>
 <script src="v3s4.js?v=c9644cf56a"></script>

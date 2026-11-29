@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.29.1)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.29.2)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -175,6 +175,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **Seventh pass (3.29.2):** the mantle looks more like stone (lighter, warmer rock, soft plate edges; no extra detail). The crown has engraved runes, 5 socketed gems plus small ones up the spikes, barnacles, a sprig of coral and hanging bead chains. Bubbles also rise from the floor around it.
+  - **Phase 1 redone to match phase 2 (3.29.2):** the same hooded god sealed in a rough stone shell, sunk to the waist in heaped bones. Its hood and eyes show through a broken hole; cracks glow blue; barnacles and kelp on it; the lantern hand and anchor hand hang on chains from stone shoulder stumps. `BOSSART.gravekeeper(f, { lantern, anchor, lit, charge })` → `gravekeeperIdolPx` (layers shell, bonepile, hand). `{ old: true }` draws the earlier idol.
+  - The other four bosses' art is fine as it is (McKay, 22:32): don't convert them.
   - **Sixth pass (3.29.1, drawn):** done as below. The stone mantle is rough overlapping plates (not bricks), with cracks, bones set in, stone drips, barnacles, kelp off the shoulders, coral low down, and rock crust dripping on the arms. The cowl is stone too. Bubbles rise off it. The body is drawn at 1.25 px per unit (half size, 20 px per block); the halo ghosts and ring are at 2.5, with a margin (`out.ox`/`out.oy`).
     - Match the world: bone-band colours, water effects (bubbles, drifting), underwater life (barnacles, kelp, coral), stone and rock growth.
     - The mantle becomes **mostly stone** (carved rock slabs and bones).

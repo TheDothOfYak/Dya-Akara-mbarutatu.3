@@ -646,7 +646,7 @@
   // old bone: yellowed and stained, ancient
   const GK_OLD = ['#4e4434', '#6e6048', '#968660', '#b8a87e'];
   // the Gravekeeper: the stone idol at first; the skeleton once it rises
-  function gravekeeper(frame, o) { if (o && o.risen && !o.old && !o.redraw) return gravekeeperGodPx(frame, o); return chunky(o && o.risen ? (o.old ? gravekeeperSkel(frame, o) : o.redraw ? gravekeeperGod(frame, o) : null) : gravekeeperIdol(frame, o || {})); }   // (3.28) the risen form is the underworld god; o.old draws the earlier skeleton
+  function gravekeeper(frame, o) { if (o && o.risen && !o.old && !o.redraw) return gravekeeperGodPx(frame, o); if (o && !o.risen && !o.old) return gravekeeperIdolPx(frame, o); return chunky(o && o.risen ? (o.old ? gravekeeperSkel(frame, o) : o.redraw ? gravekeeperGod(frame, o) : null) : gravekeeperIdol(frame, o || {})); }   // (3.28) the risen form is the underworld god; o.old draws the earlier skeleton
 
   // the first phase: the carved stone idol, while it still has its hands
   function gravekeeperIdol(frame, o) {
@@ -1056,7 +1056,7 @@
     iron: ['#0e0e12', '#1a1a20', '#26262e', '#363640', '#4c4c58'],
     ghost: ['#2a3e4c', '#4a6a7c', '#7c9eb0', '#b4d0dc', '#e0f2f8'],
   };
-  const ST = ['#1e1b17', '#2e2a24', '#3f3a31', '#575045', '#71695a'];   // (3.28) Boneyard fossil stone
+  const ST = ['#2a2620', '#3d382f', '#504a3f', '#6a6253', '#867c69'];   // lighter, warmer, more like the cave rock   // (3.28) Boneyard fossil stone
   function gravekeeperGod(frame, o) {
     o = o || {};
     const W = 300, H = 334, RES = o.res || 1, c = mk(Math.round(W * RES), Math.round(H * RES)), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
@@ -1102,6 +1102,53 @@
         disc(g, x, y - 3, 3, mix(GG.ghost[3], GG.blk[2], dim)); if (q.dep < 0.6) { px(g, x + d * 1.5, y - 4, GG.blk[0]); px(g, x + d * 1.5, y - 2, GG.blk[0]); }   // a face in the ring, looking in
         taper(g, [[x + d * 2, y - 1, 0.8], [x + d * 6, y - 2, 0.5]], mix(GG.ghost[3], GG.blk[2], dim)); });                     // a hand reaching in
     };
+    // (3.28) PHASE 1: the same god sealed in a shell of stone, sunk to the waist in the bone floor
+    if (LY === 'shell') {
+      const r = rng(7171), pts = [];
+      for (let k = 0; k <= 24; k++) { const a = Math.PI + (k / 24) * Math.PI, rx = 78 + Math.sin(k * 1.7) * 6, ry = 168 + Math.sin(k * 2.3) * 8; pts.push([CX + Math.cos(a) * rx, 284 + Math.sin(a) * ry]); }
+      pts.push([CX + 84, FLOOR], [CX - 84, FLOOR]);
+      jpoly(g, pts.map(([x, y]) => [x + 2, y + 3]), mix(ST[0], ST[1], 0.4), 4, 515); jpoly(g, pts, ST[2], 4, 515);
+      // big rough lumps of rock, lit from the top left
+      for (let i = 0; i < 34; i++) { const a = Math.PI + r() * Math.PI, d = r() * 0.95, x = CX + Math.cos(a) * 74 * d, y = 290 + Math.sin(a) * 160 * d, w = 8 + r() * 16, h = 6 + r() * 12;
+        if (Math.hypot((x - HX) / 30, (y - HY - 4) / 32) < 1) continue;
+        jpoly(g, [[x - w / 2, y], [x + w / 2, y - 2], [x + w / 2 + 1, y + h], [x - w / 2, y + h + 1]], mix(ST[1], ST[3], 0.2 + r() * 0.5), 1.5, 600 + i);
+        for (let k = 0; k < w - 2; k += 1.5) px(g, x - w / 2 + 1 + k, y + 0.5, mix(ST[3], ST[4], 0.4)); }
+      // cracks, with cold blue light from inside
+      for (let i = 0; i < 8; i++) { let x = CX + (r() * 2 - 1) * 55, y = 150 + r() * 130; for (let k = 0; k < 12; k++) { rect(g, x, y, 1.5, 3, GG.blk[0]); if (k % 3 === 1) px(g, x + 0.3, y + 1, GG.blue[2 + (i % 2)]); x += (r() - 0.5) * 5; y += 3; } }
+      // barnacles, kelp, a little coral, as on phase 2
+      for (let i = 0; i < 14; i++) { const a = Math.PI + r() * Math.PI, d = 0.5 + r() * 0.45, x = CX + Math.cos(a) * 74 * d, y = 290 + Math.sin(a) * 160 * d; for (let q = 0; q < 3; q++) { disc(g, x + (r() - 0.5) * 6, y + (r() - 0.5) * 4, 1.5, '#cfc8b2'); } }
+      for (let q = 0; q < 4; q++) { const kx = CX - 60 + q * 38, top = 170 + (q % 2) * 20, pts2 = []; for (let k = 0; k <= 9; k++) pts2.push([kx + Math.sin(k * 0.8 + q) * 2.5, top + k * 7, 1.6 - k * 0.12]); taper(g, pts2, q % 2 ? '#3e5a2e' : '#4e6a34'); }
+      // the hood shows through a broken hole in the stone
+      g.save(); g.globalCompositeOperation = 'destination-out'; jpoly(g, [[HX - 24, HY - 30], [HX + 22, HY - 34], [HX + 28, HY + 8], [HX + 16, HY + 30], [HX - 18, HY + 28], [HX - 28, HY + 4]], '#000', 3, 616); g.restore();
+      // shoulder stumps the hands' chains hang from
+      [-1, 1].forEach((s2) => { disc(g, CX + s2 * 66, 150, 9, ST[2]); disc(g, CX + s2 * 64, 147, 6, ST[3]); rect(g, CX + s2 * 66 - 6, 156, 12, 4, GG.iron[2]); });
+      outline(c, '#050508'); return c;
+    }
+    if (LY === 'bonepile') {   // the bone floor heaped up to its waist in front
+      const r = rng(8282); for (let i = 0; i < 260; i++) { const x = CX + (r() * 2 - 1) * 110, top = 262 + Math.abs(x - CX) * 0.35, y = top + r() * (FLOOR - top + 10), k = r();
+        if (k < 0.15) { disc(g, x, y, 3.2, GG.bone[2 + (i % 2)]); px(g, x - 1, y, GG.blk[0]); px(g, x + 1, y, GG.blk[0]); rect(g, x - 1, y + 2, 3, 1, GG.blk[0]); }
+        else if (k < 0.55) taper(g, [[x, y, 1.3], [x + (r() - 0.5) * 16, y + (r() - 0.5) * 6, 1]], GG.bone[1 + Math.floor(r() * 3)]);
+        else ell(g, x, y, 2 + r() * 2, 1.5, GG.bone[r() < 0.5 ? 1 : 2]); }
+      outline(c, '#050508'); return c;
+    }
+    if (LY === 'hand') {       // a great bone hand on a chain: o.which 'lantern' (left) or 'anchor' (right)
+      const s2 = o.which === 'anchor' ? 1 : -1, hx = CX + s2 * 96, hy = 236;
+      for (let y = 158; y < hy - 14; y += 9) { const open_ = (y / 9) % 2 < 1; if (open_) { ell(g, CX + s2 * 66 + (y - 158) * s2 * 0.38, y, 3, 4.5, GG.iron[3]); ell(g, CX + s2 * 66 + (y - 158) * s2 * 0.38, y, 1.5, 3, GG.blk[0]); } else rect(g, CX + s2 * 66 + (y - 158) * s2 * 0.38 - 1.5, y - 4, 3, 8, GG.iron[3]); }   // its chain
+      disc(g, hx + 1, hy + 1, 9, GG.bone[0]); disc(g, hx, hy, 8.5, GG.bone[2]); disc(g, hx - 2, hy - 2, 5, GG.bone[3]);
+      rect(g, hx - 7, hy - 16, 14, 6, GG.iron[2]); rect(g, hx - 7, hy - 16, 14, 1.5, GG.iron[4]);   // the shackle
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 2 + (k - 1.5) * 0.35, pts2 = []; let x = hx + Math.cos(a) * 6, y = hy + Math.sin(a) * 6, b = a; for (let j = 0; j <= 3; j++) { pts2.push([x, y, 2.2 - j * 0.45]); b -= 0.3 * Math.sign(Math.cos(a) || 1); x += Math.cos(b) * 5; y += Math.sin(b) * 5; } taper(g, pts2, GG.bone[3]); }
+      if (o.which === 'lantern') {   // the cold lantern it holds
+        const lx = hx, ly = hy + 26, lit = o.lit !== false; rect(g, lx - 1, hy + 6, 2, 8, GG.iron[3]);
+        rect(g, lx - 8, ly - 10, 16, 3, GG.iron[2]); rect(g, lx - 7, ly - 7, 14, 16, lit ? GG.blue[2] : GG.blk[1]); if (lit) { rect(g, lx - 4, ly - 4, 8, 10, GG.blue[3]); rect(g, lx - 2, ly - 2, 4, 6, GG.blue[4]); }
+        [-7, 0, 6].forEach((dx) => rect(g, lx + dx, ly - 7, 1.5, 16, GG.iron[1])); rect(g, lx - 8, ly + 9, 16, 3, GG.iron[2]);
+        disc(g, lx + 6, ly - 9, 1.4, '#cfc8b2'); disc(g, lx - 6, ly + 10, 1.4, '#cfc8b2');
+      } else {                        // the anchor it drags
+        const ax = hx, ay = hy + 14; rect(g, ax - 2, ay, 4, 40, GG.iron[3]); rect(g, ax - 1.2, ay, 1.2, 40, GG.iron[4]); ell(g, ax, ay - 2, 5, 5, GG.iron[3]); ell(g, ax, ay - 2, 2.5, 2.5, GG.blk[0]);
+        rect(g, ax - 12, ay + 8, 24, 3, GG.iron[3]); band(g, ax, ay + 28, 13, 17, GG.iron[3], 0.2, 2.94); poly(g, [[ax - 17, ay + 30], [ax - 13, ay + 24], [ax - 10, ay + 31]], GG.iron[3]); poly(g, [[ax + 17, ay + 30], [ax + 13, ay + 24], [ax + 10, ay + 31]], GG.iron[3]);
+        for (let q = 0; q < 5; q++) disc(g, ax - 3 + (q % 2) * 4, ay + 6 + q * 7, 1.4, '#cfc8b2');
+      }
+      outline(c, '#050508'); return c;
+    }
     if (LY === 'ringBack' || LY === 'ringFront') { ring(LY === 'ringFront'); outline(c, '#050508'); return c; }
     if (LY === 'ghost' || LY === 'face') {               // one soul on its own, centred, facing o.dir (+1 right), o.dim far side
       const q = { k: 0, th: o.dir > 0 ? Math.PI : 0, dep: o.dim ? -0.5 : 0.3, gx: W / 2, gy: H / 2 };
@@ -1150,9 +1197,9 @@
       for (let i = 0; i < 46; i++) { const y = 120 + r() * (FLOOR - 128), hw2 = half(y), x = CX + (r() * 2 - 1) * (hw2 - 6) + sway(y), w = 8 + r() * 14, h = 7 + r() * 10, tilt = (r() - 0.5) * 4;
         if (inGap(x, y + h / 2) || inHead(x, y + h / 2)) continue;
         const pts = [[x - w / 2, y + tilt], [x + w / 2, y - tilt], [x + w / 2 + 1, y + h - tilt], [x - w / 2 - 1, y + h + tilt]];
-        jpoly(g, pts.map(([a, b]) => [a + 1, b + 1.5]), ST[0], 1.2, 900 + i);                                       // its shadow
-        jpoly(g, pts, mix(ST[1], ST[2], r() * 0.6), 1.2, 900 + i);
-        for (let k = 0; k < w - 2; k += 1.5) px(g, x - w / 2 + 1 + k, y + tilt - 2 * tilt * k / w + 0.6, ST[3]);   // lit top edge
+        jpoly(g, pts.map(([a, b]) => [a + 1, b + 1.5]), mix(ST[0], ST[1], 0.55), 1.2, 900 + i);                     // a soft shadow (stone, not bricks)
+        jpoly(g, pts, mix(ST[1], ST[2], 0.3 + r() * 0.4), 1.2, 900 + i);
+        for (let k = 0; k < w - 2; k += 1.5) px(g, x - w / 2 + 1 + k, y + tilt - 2 * tilt * k / w + 0.6, mix(ST[2], ST[3], 0.5));   // a faint lit edge
         for (let q = 0; q < 2; q++) rect(g, x - w / 2 + 2 + r() * (w - 4), y + 2 + r() * (h - 4), 1.5 + r() * 3, 1, ST[0]);
       }
       // cracks running through the stone
@@ -1239,7 +1286,12 @@
       for (let x = HX - 17; x < HX + 18; x += 6) { px(g, x, by - 3, GG.gold[3]); px(g, x, by + 1, GG.gold[3]); }   // rivets
       [[-16, 0], [9, 1], [15, 0]].forEach(([dx, k]) => rect(g, HX + dx, by - 4 + k, 2, 4, '#34402a'));           // tarnish streaks
       for (let k = 0; k < 5; k++) px(g, HX - 20 + k * 0.5, by + 3 + k, GG.gold[2]);                               // a broken end hanging down
-      [[-12, 0], [0, 0], [12, 0]].forEach(([dx]) => { rect(g, HX + dx - 1, by - 2, 3, 3, GG.blue[2]); px(g, HX + dx, by - 2, GG.blue[4]); });   // cold blue gems
+      [[-16, 0], [-8, 0], [0, 0], [8, 0], [16, 0]].forEach(([dx], k) => { const sz = k === 2 ? 4 : 3; rect(g, HX + dx - sz / 2 - 0.5, by - 2.5, sz + 1, sz + 1, GG.gold[0]); rect(g, HX + dx - sz / 2, by - 2, sz, sz, GG.blue[2]); px(g, HX + dx - 0.5, by - 2, GG.blue[4]); });   // cold blue gems, in sockets
+      [[-12, 22], [6, 24], [12, 20]].forEach(([dx, ht]) => { disc(g, HX + dx, by - 3 - ht * 0.55, 1.3, GG.blue[3]); px(g, HX + dx, by - 3.5 - ht * 0.55, GG.blue[4]); });   // small gems up the spikes
+      for (let k = 0; k < 6; k++) { const x = HX - 18 + k * 6.5 + 2.5; [[0, 0], [1, 1], [0, 2], [1, 2]].forEach(([a, b]) => px(g, x + a, by - 4.5 + b * 1.2, GG.gold[0])); }   // engraved runes between the gems
+      [[-19, -3], [-17, -2], [17, -4], [18, -2]].forEach(([dx, dy]) => { disc(g, HX + dx, by + dy, 1.4, '#cfc8b2'); px(g, HX + dx, by + dy - 0.4, '#5a5448'); });   // barnacles
+      taper(g, [[HX + 14, by - 4, 1], [HX + 15, by - 8, 0.7], [HX + 13, by - 11, 0.4]], '#c05a40'); taper(g, [[HX + 15, by - 7, 0.6], [HX + 18, by - 10, 0.4]], '#c05a40');   // a sprig of coral
+      [[-20, 9, 1], [-14, 6, 0], [19, 11, 1]].forEach(([dx, n, gem]) => { for (let k = 0; k < n; k++) { const x = HX + dx + Math.sin(k * 0.7 + t) * 0.6, y = by + 4 + k * 2.2; disc(g, x, y, k % 2 ? 0.8 : 1.1, k % 2 ? GG.gold[2] : GG.bone[3]); } if (gem) { disc(g, HX + dx, by + 4 + n * 2.2, 1.4, GG.blue[3]); } });   // hanging chains of beads
       g.restore();
     }
 
@@ -1356,11 +1408,32 @@
     // ---- chains: a creak now and then (the whole chain jolts a pixel), then still
     { const c = gkPart('chains' + nCh, { layer: 'chains', chains: nCh, res: RS }), jolt = (f === 3 || f === 9) ? 1 : 0; g.drawImage(c, OX + jolt, OY); }
     // ---- bubbles: little rings of pixels rising off it through the water
-    for (let i = 0; i < 12; i++) { const ph = (hash(i, 9) + f / 12) % 1, x = Math.round(OX + (90 + hash(i, 4) * 120) * RS + Math.sin(ph * 12 + i) * 2), y = Math.round(OY + (300 - hash(i, 6) * 120) * RS - ph * 150), r2 = i % 3 ? 1 : 2;
+    for (let i = 0; i < 24; i++) { const fl = i >= 12, ph = (hash(i, 9) + f / 12) % 1, x = Math.round(OX + (fl ? 10 + hash(i, 4) * 280 : 90 + hash(i, 4) * 120) * RS + Math.sin(ph * 12 + i) * 2), y = Math.round(OY + (fl ? 322 : 300 - hash(i, 6) * 120) * RS - ph * (fl ? 200 : 150)), r2 = i % 3 ? 1 : 2;   // half off its body, half up from the floor around it
       g.fillStyle = 'rgba(200,232,250,0.85)'; g.fillRect(x - r2, y, 1, 1); g.fillRect(x + r2, y, 1, 1); g.fillRect(x, y - r2, 1, 1); g.fillRect(x, y + r2, 1, 1); if (r2 > 1) { g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 1, 1); } }
     drawRing('ringFront'); souls.filter((q) => q.dep >= 0).forEach(soul);
     return out;
   }
 
+  // (3.28) PHASE 1 with stable pixels, matched to phase 2: the hooded god sealed in stone, the bone floor heaped to its
+  // waist, its two hands hanging on chains (o.lantern / o.anchor false = that hand is broken off), the eyes and the
+  // cracks glowing, bubbles rising. Half size, 20 px per block, like phase 2.
+  function gravekeeperIdolPx(frame, o) {
+    o = o || {};
+    const f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
+    const RS = 1.25, OX = 60, OY = 70, BW = 375, BH = 418, W = BW + OX * 2, H = BH + OY, out = mk(W, H), g = out.ctx; out.pxScale = 0.4; out.ox = OX; out.oy = OY;
+    const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const bob = Math.round(0.5 - 0.5 * Math.cos(t)), P = (k, op) => gkPart(k, Object.assign({ res: RS }, op));
+    g.drawImage(P('floor', { layer: 'floor' }), OX, OY);
+    g.drawImage(P('head', { layer: 'head' }), OX, OY + bob);
+    if (!GKC.eyes) { const eyes = []; gravekeeperGod(0, { layer: 'head', eyes }); GKC.eyes = eyes.map(([x, y, sz]) => [x * RS + OX, y * RS + OY, sz * RS]); }
+    GKC.eyes.forEach(([x, y, sz], i) => { if (f === 7) { g.fillStyle = GG.blk[0]; g.fillRect(Math.round(x - sz / 2), Math.round(y - sz / 2) + bob, Math.round(sz), Math.round(sz)); } else if (ch > 0.5) { g.fillStyle = GG.blue[4]; g.fillRect(Math.round(x - sz / 2), Math.round(y - sz / 2) + bob, Math.round(sz), Math.round(sz)); } });
+    g.drawImage(P('shell', { layer: 'shell' }), OX, OY);
+    // the hands sway a pixel on their chains, out of step with each other
+    [['lantern', o.lantern !== false], ['anchor', o.anchor !== false]].forEach(([w, on], k) => { if (!on) return; const sw = Math.round(Math.sin(t + k * 2) * 1.5); g.drawImage(P('hand' + w + (o.lit === false ? 'd' : ''), { layer: 'hand', which: w, lit: o.lit }), OX + sw, OY); });
+    g.drawImage(P('bonepile', { layer: 'bonepile' }), OX, OY);
+    for (let i = 0; i < 18; i++) { const ph = (hash(i, 9) + f / 12) % 1, x = Math.round(OX + (40 + hash(i, 4) * 220) * RS + Math.sin(ph * 12 + i) * 2), y = Math.round(OY + 300 * RS - ph * 190), r2 = i % 3 ? 1 : 2;
+      g.fillStyle = 'rgba(200,232,250,0.85)'; g.fillRect(x - r2, y, 1, 1); g.fillRect(x + r2, y, 1, 1); g.fillRect(x, y - r2, 1, 1); g.fillRect(x, y + r2, 1, 1); }
+    return out;
+  }
   root.BOSSART = { __gkGod: (f, o) => gravekeeperGod(f, o), grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline };
 })(window);
