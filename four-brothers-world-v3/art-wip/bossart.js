@@ -1218,6 +1218,24 @@
       const barn = (x, y) => { for (let q = 0; q < 4; q++) { const bx = x + (r() - 0.5) * 7, by = y + (r() - 0.5) * 4; disc(g, bx, by, 1.6, '#cfc8b2'); px(g, bx, by - 0.5, '#5a5448'); } };
       for (let i = 0; i < 10; i++) { const y = 125 + r() * 170, x = CX + (r() * 2 - 1) * (half(y) - 4) + sway(y); if (!inGap(x, y) && !inHead(x, y)) barn(x, y); }
       for (let i = 0; i < 5; i++) { const x = CX - 50 + r() * 100, y = FLOOR - 4 - r() * 10; if (inGap(x, y)) continue; const c1 = i % 2 ? '#b04a3a' : '#d07a4a'; taper(g, [[x, y, 1.4], [x - 2, y - 5, 1], [x - 4, y - 9, 0.6]], c1); taper(g, [[x - 1, y - 4, 0.8], [x + 3, y - 8, 0.5]], c1); px(g, x - 4, y - 9, '#f0b090'); }
+      // (3.30) laid out on purpose, not scattered: a carved panel down each side of the ribcage holding big runes with a
+      // cold white light (blocky, pixel strokes) and a skull set between each; kelp only from the shoulders
+      const RUNES2 = [[[0, 0, 0, 5], [0, 1, 3, -1], [0, 2, 3, 4]], [[0, 0, 0, 5], [0, 0, 3, 2], [3, 2, 0, 4]], [[1, 0, 1, 5], [0, 1, 3, 1], [0, 4, 3, 4]], [[0, 0, 3, 5], [3, 0, 0, 5]], [[0, 5, 1.5, 0], [1.5, 0, 3, 5], [0.5, 3, 2.5, 3]], [[0, 0, 3, 0], [1.5, 0, 1.5, 5], [1.5, 3, 0, 5], [1.5, 3, 3, 5]]];
+      const wcol = ch ? '#ffffff' : '#c8dcec', U2 = 2.4;
+      const prune = (x, y, k) => { RUNES2[k % RUNES2.length].forEach(([a, b, c2, d]) => { const n = Math.max(Math.abs(c2 - a), Math.abs(d - b)) * 2; for (let q = 0; q <= n; q++) { const u = n ? q / n : 0, X = Math.round((x + (a + (c2 - a) * u) * U2) / 1.2) * 1.2, Y = Math.round((y + (b + (d - b) * u) * U2) / 1.2) * 1.2; rect(g, X - 1.2, Y - 1.2, 3.6, 3.6, ST[0]); rect(g, X - 0.6, Y - 0.6, 2.4, 2.4, wcol); } }); };
+      const skull = (x, y) => { disc(g, x + 0.6, y + 0.6, 4.4, ST[0]); disc(g, x, y, 4.2, GG.bone[2]); disc(g, x - 1, y - 1, 2.4, GG.bone[3]); rect(g, x - 2.8, y - 0.6, 2.2, 2.2, GG.blk[0]); rect(g, x + 0.6, y - 0.6, 2.2, 2.2, GG.blk[0]); rect(g, x - 0.5, y + 1.8, 1, 1, GG.blk[0]); for (let k = -2; k <= 2; k += 1.3) rect(g, x + k, y + 3.6, 0.8, 1.4, GG.bone[3]); };
+      [-1, 1].forEach((s2) => { const px0 = CX + s2 * 38 - 10, top_ = 166, bot_ = 284;
+        rect(g, px0 - 1, top_ - 1, 22, bot_ - top_ + 2, ST[0]); rect(g, px0, top_, 20, bot_ - top_, mix(ST[0], ST[1], 0.5)); rect(g, px0, top_, 20, 1.5, ST[2]);   // the carved recess
+        [0, 1, 2].forEach((k) => { prune(px0 + 6, top_ + 6 + k * 40, k * 2 + (s2 > 0 ? 1 : 0)); if (k < 2) skull(px0 + 10, top_ + 30 + k * 40); }); });
+      // (3.30) chains all over it: heavy iron chains slung across its body from the shoulders to the far hip, crossing in
+      // front of the ribs, and a loop round the base of the cowl. Each link is an open ring and a side-on bar in turn.
+      const link = (x, y, k, a) => { const open_ = k % 2 === 0, ca = Math.cos(a), sa = Math.sin(a);
+        if (open_) { ell(g, x + 0.6, y + 0.6, 3.4, 2.2, GG.iron[0]); ell(g, x, y, 3.2, 2, GG.iron[3]); ell(g, x, y, 1.6, 0.7, GG.blk[0]); px(g, x - 1.5, y - 1.2, GG.iron[4]); }
+        else { taper(g, [[x - ca * 3, y - sa * 3, 1.3], [x + ca * 3, y + sa * 3, 1.3]], GG.iron[0]); taper(g, [[x - ca * 3, y - sa * 3, 0.8], [x + ca * 3, y + sa * 3, 0.8]], GG.iron[4]); } };
+      const sling = (x0, y0, x1, y1, sag) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.round(L / 5), a = Math.atan2(y1 - y0, x1 - x0);
+        for (let k = 0; k <= n; k++) { const u = k / n, x = x0 + (x1 - x0) * u + sway(y0 + (y1 - y0) * u), y = y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag; if (inHead(x, y)) continue; link(x, y, k, a); } };
+      sling(CX - 52, 128, CX + 50, 236, 10); sling(CX + 52, 130, CX - 50, 244, 12); sling(CX - 56, 190, CX + 56, 196, 14); sling(CX - 46, 262, CX + 48, 270, 8);
+      for (let i = 0; i < 8; i++) { const s2 = i % 2 ? 1 : -1, x = CX + s2 * (40 + (i >> 1) * 4), y = 118 + (i >> 1) * 2, L = 18 + ((i * 7) % 5) * 5, sw = Math.sin(t + i) * 2; taper(g, [[x, y, 1.5], [x + sw * 0.5, y + L * 0.5, 1], [x + sw, y + L, 0.5]], ['#2e5a20', '#4a7a30', '#24461c'][i % 3]); }
     }
     // ---- through the gap: the ribcage, and blue embers where its heart would be (souls come out of here) ----
     if (L('mantle')) { const gx0 = CX, top = 168, bot = 250;
@@ -1255,6 +1273,10 @@
         taper(g, pts, GG.bone[3]); taper(g, pts.map(([X, Y, w]) => [X - s * 0.5, Y - 0.8, w * 0.35]), GG.bone[4]); pts.slice(1, 4).forEach(([X, Y]) => disc(g, X, Y, 1.3, GG.bone[2])); const [tx, ty] = pts[4]; poly(g, [[tx - 1.5, ty - 1.5], [tx + 1.5, ty + 1.5], [tx + Math.cos(a + s * 1.2) * 8, ty + Math.sin(a + s * 1.2) * 8]], GG.blk[0]); px(g, tx + Math.cos(a + s * 1.2) * 3, ty + Math.sin(a + s * 1.2) * 3 - 0.5, GG.iron[4]);   // black claw with a glint
         disc(g, pts[1][0], pts[1][1], 1, GG.bone[4]);
       }
+      // (3.30) chains wrapped round the arm: links crossing the bone in a spiral down each length
+      [[sh, el], [el, kk], [kk, wr]].forEach(([A, B], n) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L;
+        for (let u = 0.12; u < 0.95; u += 0.11) { const x = A[0] + (B[0] - A[0]) * u, y = A[1] + (B[1] - A[1]) * u, side = Math.round(u * 9) % 2 ? 1 : -1, w = 5;
+          const lx = x + nx * side * w * 0.6, ly = y + ny * side * w * 0.6; ell(g, lx + 0.5, ly + 0.5, 2.6, 1.6, GG.iron[0]); ell(g, lx, ly, 2.4, 1.4, GG.iron[3]); ell(g, lx, ly, 1, 0.5, GG.blk[0]); px(g, lx - 1, ly - 1, GG.iron[4]); } });
       // the iron cuff on the wrist
       rect(g, wr[0] - 7, wr[1] - 10, 14, 6, GG.iron[2]); rect(g, wr[0] - 7, wr[1] - 10, 14, 1, GG.iron[4]); rect(g, wr[0] - 7, wr[1] - 5, 14, 1, GG.iron[0]);
     });
@@ -1372,7 +1394,7 @@
     // (3.28) McKay: the same pixels per block as a normal block (20), so RS = 2.5 device pixels per painter unit
     // (3.28) McKay: the whole thing half as big, still 20 px per block (so the body is drawn at 1.25 px per unit),
     // except the halo ghosts, which stay 3 blocks (drawn at 2.5). A margin round it leaves room for the souls to fly out.
-    const RS = 1.25, GS = 2.5, OX = 60, OY = 70, BW = 375, BH = 418, W = BW + OX * 2, H = BH + OY, out = mk(W, H), g = out.ctx; out.pxScale = 0.4; out.ox = OX; out.oy = OY;
+    const RS = 1.5, GS = 2.5, OX = 72, OY = 84, BW = 450, BH = 502, W = BW + OX * 2, H = BH + OY, out = mk(W, H), g = out.ctx; out.pxScale = 0.4; out.ox = OX; out.oy = OY;
     const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const bob = Math.round(0.5 - 0.5 * Math.cos(t));                                   // the head breathes a pixel up and down
     // ---- the halo: its pixels are made once; each soul is a little sprite sliding round it, and the ring grows out of
@@ -1391,7 +1413,45 @@
       g.putImageData(img, 0, 0); };
     const soul = (q) => { const back = q.dep < 0, fig = sc > 0.15, key = (fig ? 'ghost' : 'face') + q.d + (back ? 'b' : 'f') + (!fig && q.dep > 0.6 ? 'r' : '');
       const sp = gkPart(key, { layer: fig ? 'ghost' : 'face', dir: q.d, dim: back, back: !fig && q.dep > 0.6, res: GS }, true); g.drawImage(sp, q.x - Math.round(sp.ox), q.y - Math.round(sp.oy)); };
-    drawRing('ringBack'); souls.filter((q) => q.dep < 0).forEach(soul);
+    // (3.30) the crown of souls, a moon circle: an upright ring behind its head like the moon guardian's halo (two silver
+    // hoops with beads and little crescents, silver spikes fanning out of it, two snapped), a crescent cradling the pearl
+    // at its top, and the souls riding round the hoops. The body hides its lower half. When it attacks (o.scatter) the
+    // souls and the spikes fly out together as moonbeams; spikes light cold blue when it charges.
+    const SV = ['#4a5260', '#7c8696', '#b4bccb', '#e4eaf2'], MX = Math.round(150 * RS + OX), MY = Math.round(80 * RS + OY), MR = Math.round(62 * RS), ROT = (f / 12) * 0.3927, e_ = sc * sc * (3 - 2 * sc);   // (3.30) mounted on the top of its back; it turns one spike-step per loop   // centred on the middle of its body
+    const hoop = (r, w, col) => { for (let a = 0; a < 6.283; a += 0.5 / r) { g.fillStyle = col; g.fillRect(Math.round(MX + Math.cos(a) * r - w / 2), Math.round(MY + Math.sin(a) * r - w / 2), w, w); } };
+    hoop(MR + 1, 4, '#07080c'); hoop(MR, 2, SV[2]); hoop(MR - 12, 4, '#07080c'); hoop(MR - 12, 2, SV[1]);
+    for (let k = 0; k < 32; k++) { const a = k * 0.19635 + ROT, x = Math.round(MX + Math.cos(a) * (MR - 6)), y = Math.round(MY + Math.sin(a) * (MR - 6));
+      if (k % 2) { g.fillStyle = SV[3]; g.fillRect(x - 1, y - 1, 2, 2); } else { g.fillStyle = SV[1]; g.fillRect(x - 2, y - 1, 1, 3); g.fillRect(x - 1, y - 2, 2, 1); g.fillRect(x - 1, y + 2, 2, 1); } }   // beads and little crescents
+    for (let k = 0; k < 16; k++) { const a = k * 0.3927 + 0.2 + ROT, snapped = k === 5 || k === 12, L = (snapped ? 12 : k % 2 ? 26 : 42) * (1 + e_ * 0.2), off = e_ * 140, ux = Math.cos(a), uy = Math.sin(a), x0 = MX + ux * (MR + 2 + off), y0 = MY + uy * (MR + 2 + off);
+      if (e_ > 0.95) continue;
+      for (let pass = 0; pass < 2; pass++) for (let q = 0; q <= L; q++) { const x = Math.round(x0 + ux * q), y = Math.round(y0 + uy * q), w = q < L * 0.6 ? 2 : 1; if (!pass) { g.fillStyle = '#07080c'; g.fillRect(x - w, y - w, w * 2 + 1, w * 2 + 1); } else { g.fillStyle = ch > 0.5 || e_ > 0.05 ? GG.blue[3] : q % 7 < 5 ? SV[2] : SV[3]; g.fillRect(x - (w - 1), y - (w - 1), w * 2 - 1, w * 2 - 1); } }
+      const tx = Math.round(x0 + ux * L), ty = Math.round(y0 + uy * L); g.fillStyle = snapped ? SV[0] : ch > 0.5 || e_ > 0.05 ? GG.blue[4] : SV[3]; g.fillRect(tx - 1, ty - 1, 3, 3); }
+    { const bx = MX, by = MY + MR - 4; for (let yy = 0; yy < 40; yy++) { const w = 7 + Math.round(yy * 0.25); g.fillStyle = '#07080c'; g.fillRect(bx - w - 1, by + yy, w * 2 + 2, 1); g.fillStyle = yy < 3 ? SV[1] : mix(ST[1], ST[2], 0.5); g.fillRect(bx - w, by + yy, w * 2, 1); } }   // the stone mount on its back
+    // silver moon-phase discs set along the inside of the circle's top, new moon to full (they ride with the crescent)
+    for (let k = 0; k < 5; k++) { const a = Math.PI * (1.2 + k * 0.15), cx = Math.round(MX + Math.cos(a) * (MR - 22)), cy = Math.round(MY + Math.sin(a) * (MR - 22)), fr = [0, 0.25, 0.5, 0.75, 1][k], R = 5;
+      for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) { const d = x * x + y * y; if (d > (R + 1) * (R + 1)) continue; let c = '#07080c';
+        if (d <= R * R) { const edge = Math.sqrt(Math.max(0, R * R - y * y)); c = fr > 0 && x > edge * (1 - 2 * fr) ? (d < 5 ? '#ffffff' : GG.blue[3]) : '#10141e'; if (d > (R - 1) * (R - 1)) c = SV[2]; }
+        g.fillStyle = c; g.fillRect(cx + x, cy + y, 1, 1); } }
+    // two tattered silver banners hanging from the circle's sides, drifting in the water, torn at the ends
+    [-1, 1].forEach((s2) => { const a = s2 < 0 ? Math.PI * 0.98 : Math.PI * 0.02, bx = Math.round(MX + Math.cos(a) * (MR + 14)), by = Math.round(MY + Math.sin(a) * MR), L = 70, W = 12;   // out past the circle's sides, clear of the arms
+      g.fillStyle = '#07080c'; g.fillRect(Math.min(bx, MX + Math.cos(a) * MR) - 1, by - 2, 16, 4); g.fillStyle = SV[1]; g.fillRect(Math.min(bx, MX + Math.cos(a) * MR), by - 1, 14, 2);   // the little rod it hangs from
+      for (let y = 0; y < L; y++) { const sw = Math.round(Math.sin(t + y * 0.08 + s2) * (y / L) * 4), torn = y > L - 14 ? Math.abs(Math.sin(y * 1.7 + s2 * 3)) : 0, w0 = Math.round(W * (1 - torn * 0.7));
+        if (torn > 0.85) continue;
+        g.fillStyle = '#07080c'; g.fillRect(bx - Math.round(W / 2) + sw - 1, by + y, w0 + 2, 1);
+        g.fillStyle = y < 3 ? SV[3] : (y + Math.floor(y / 9)) % 9 < 2 ? SV[1] : SV[2]; g.fillRect(bx - Math.round(W / 2) + sw, by + y, w0, 1);
+        if (y > 8 && y < L - 16 && y % 14 === 8) { g.fillStyle = GG.blue[2]; g.fillRect(bx - 2 + sw, by + y, 4, 4); g.fillStyle = '#07080c'; g.fillRect(bx - 1 + sw, by + y + 1, 2, 2); }   // a stitched crescent mark
+        if (y > 20 && y % 23 === 0) { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(bx - 2 + sw, by + y, 3, 2); } } });   // a hole torn in it
+    // the souls ride round the moon circle (between the hoops), and fly outward with the spikes when it attacks
+    for (let k = 0; k < 6; k++) { const a = k * 1.0472 + spin * 2, rr = MR - 6 + e_ * 150, x = Math.round(MX + Math.cos(a) * rr), y = Math.round(MY + Math.sin(a) * rr + (sc > 0.15 ? Math.sin(t * 2 + k) * 3 : 0));
+      if (y > MY + 60 && e_ < 0.3) continue;   // the lowest are behind its body
+      soul({ k, th: a, dep: 0.3, x, y, d: Math.sin(a) > 0 ? -1 : 1 }); }
+    // the crescent and its pearl at the top of the circle
+    { const cx = MX, cy = MY - MR - 4, P_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(cx + x, cy + y, w, h); };
+      for (let pass = 0; pass < 2; pass++) for (let a = 0.15; a < 2.99; a += 0.04) { const x = Math.round(Math.cos(a) * 11), y = Math.round(Math.sin(a) * 11) - 10; if (!pass) P_(x - 1, y - 1, 4, 4, '#07080c'); else P_(x, y, 2, 2, SV[3]); }
+      // the pearl: round, resting down in the crescent's cup, lit from the upper left
+      const pr = (r, c, ox, oy) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) P_(x + (ox || 0), y - 6 + (oy || 0), 1, 1, c); };
+      pr(7, '#07080c'); pr(6, GG.blue[2]); pr(5, GG.blue[3], -1, -1); pr(3, GG.blue[4], -2, -2); P_(-3, -9, 2, 2, '#ffffff'); }
+
     g.drawImage(gkPart('floor', { layer: 'floor', res: RS }), OX, OY);
     // ---- the mantle: its lower rows slide a pixel side to side, row by row, so the sway ripples down it
     { const m = gkPart('mantle', { layer: 'mantle', res: RS });
@@ -1400,17 +1460,17 @@
     for (let i = 0; i < 24; i++) { const ph = (hash(i, 3) + t / 6.283) % 1, xu = 150 + (hash(i, 1) - 0.5) * 26 + Math.sin(ph * 9 + i) * 4, yu = 236 - ph * 170; if (yu > 118 && yu < 172 && Math.abs(xu - 148) < 24) continue;
       g.fillStyle = ph > 0.7 ? GG.blue[2] : ch > 0.5 ? GG.blue[4] : GG.blue[3 + (i % 2)]; const sz = i % 3 ? 2 : 3; g.fillRect(Math.round(xu * RS) + OX, Math.round(yu * RS) + OY, sz, sz); }
     // ---- arms: two poses of the fingers, swapped as they twitch
-    ['armL', 'armR'].forEach((k, s) => { const tw = hash(s * 5 + 1, f) < 0.3; g.drawImage(gkPart(k + (tw ? 't' : ''), { layer: k, twitch: tw, res: RS }), OX, OY); });
+    if (!o.noArms) ['armL', 'armR'].forEach((k, s) => { const tw = hash(s * 5 + 1, f) < 0.3; g.drawImage(gkPart(k + (tw ? 't' : ''), { layer: k, twitch: tw, res: RS }), OX, OY); });
     // ---- the cowl and crown bob one pixel; the blue eyes blink by covering their pixels
     if (!GKC.eyes) { const eyes = []; gravekeeperGod(0, { layer: 'head', eyes }); GKC.eyes = eyes.map(([x, y, sz]) => [x * RS + OX, y * RS + OY, sz * RS]); }
     g.drawImage(gkPart('head', { layer: 'head', res: RS }), OX, OY + bob);
     GKC.eyes.forEach(([x, y, sz], i) => { const X = Math.round(x - sz / 2), Y = Math.round(y - sz / 2) + bob, S = Math.round(sz); if (f === 7) { g.fillStyle = GG.blk[0]; g.fillRect(X, Y, S, S); g.fillStyle = GG.blue[0]; g.fillRect(X, Y + Math.round(S / 2), S, 2); } else if (ch > 0.5) { g.fillStyle = GG.blue[4]; g.fillRect(X, Y, S, S); } });
     // ---- chains: a creak now and then (the whole chain jolts a pixel), then still
     { const c = gkPart('chains' + nCh, { layer: 'chains', chains: nCh, res: RS }), jolt = (f === 3 || f === 9) ? 1 : 0; g.drawImage(c, OX + jolt, OY); }
+    // (the offerings, coins and candles are the chamber's own loot now, laid on the floor by the game, not part of the sprite)
     // ---- bubbles: little rings of pixels rising off it through the water
     for (let i = 0; i < 24; i++) { const fl = i >= 12, ph = (hash(i, 9) + f / 12) % 1, x = Math.round(OX + (fl ? 10 + hash(i, 4) * 280 : 90 + hash(i, 4) * 120) * RS + Math.sin(ph * 12 + i) * 2), y = Math.round(OY + (fl ? 322 : 300 - hash(i, 6) * 120) * RS - ph * (fl ? 200 : 150)), r2 = i % 3 ? 1 : 2;   // half off its body, half up from the floor around it
       g.fillStyle = 'rgba(200,232,250,0.85)'; g.fillRect(x - r2, y, 1, 1); g.fillRect(x + r2, y, 1, 1); g.fillRect(x, y - r2, 1, 1); g.fillRect(x, y + r2, 1, 1); if (r2 > 1) { g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 1, 1); } }
-    drawRing('ringFront'); souls.filter((q) => q.dep >= 0).forEach(soul);
     return out;
   }
 

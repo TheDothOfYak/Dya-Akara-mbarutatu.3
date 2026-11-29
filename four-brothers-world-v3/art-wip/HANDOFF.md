@@ -71,8 +71,15 @@ McKay asked for it to look like Terraria's Golem; Claude won't copy that charact
 - Phase change: it sinks into the bones and phase 2 claws out.
 - Preview: `previews/gravekeeper-moon-guardian.png`; reel: `tools/golemanim.html` + `tools/golemgif.js`, stills `tools/golem.html`.
 
+### Gravekeeper phase 2 and the change (2026-11-29)
+- Phase 2 drawn 1.2x (RS 1.5 in `gravekeeperGodPx`) so it's the same size as phase 1.
+- Body: carved panels down each side of the ribcage with big blocky pixel runes (cold white glow, bright when it attacks) and a skull between each; kelp only from the shoulders; coral at the base; heavy chains slung all over it (shoulder to far hip, crossing, two round the middle); chains spiral down both long arms.
+- Crown of souls: an upright moon circle on a stone mount at the top of its back, centred on its body (not the leaning head), turning slowly; two silver hoops with beads and crescents, silver spikes (two snapped), five moon-phase discs, a crescent cradling a round glowing pearl on top, two tattered silver banners hanging past its sides. Souls ride round between the hoops; when it attacks souls AND spikes fly out as moonbeams.
+- The offerings (coin heaps, a snapped sword lying half buried, a lantern on its side, cold-flame candles) are **chamber decoration, not part of the sprite and not pick-up-able**.
+- `o.noArms` draws it without arms (for the climb-out animation).
+- 1 -> 2 change (`tools/gkrise.html`, GIF via `PAGE=gkrise.html W=900 H=700 node golemgif.js out.gif`): shudder -> crumbles top-down into large boulders that tumble and stay on the floor for the rest of the fight (just for looks) -> quiet rumble -> bone hands burst up and grip -> it hauls itself up in four heaves with its chained arms bending at the elbows -> lets go and settles into standing.
+
 ### Still to do on the Gravekeeper and Scaldjaw art
-- Phase 2: more detail (chains wrapped round its arms; skulls and bones set in it; carved runes with a colder white glow, different from phase 1's; barnacles, kelp and coral).
 - Scaldjaw's jaw: less derpy, open a little less.
 
 ## The big job: all 5 bosses (Grindmaw, Frondwraith, Scaldjaw, Gravekeeper, Leviathan)

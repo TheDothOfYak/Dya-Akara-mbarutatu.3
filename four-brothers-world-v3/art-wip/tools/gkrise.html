@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. --><meta charset="utf-8"><meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>body{margin:0;background:#3a3630;font:15px sans-serif}</style>
+<canvas id="a" width="900" height="700"></canvas>
+<script src="../bossart.js"></script>
+<script>
+// © 2026 Isaac Flake. All Rights Reserved.
+// The Gravekeeper's change from phase 1 to phase 2: the moon guardian crumbles into boulders that fall to the floor,
+// then the god hauls itself up out of the ground. window.frame(n), window.N frames at 10 fps.
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+const FL=640, CXs=450; let bits=[], rocks=null; let seed=5; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+window.N=204;
+const T1=16, T2=56, T3=76, T4=96, T5=166, T6=188;
+const bonesFloor=()=>{g.fillStyle='#2a2620';g.fillRect(0,FL,900,60);for(let i=0;i<90;i++){const x=(i*97)%900,y=FL+4+(i*37)%50;g.fillStyle=i%3?'#6e6a58':'#8a8470';g.fillRect(x,y,6+(i%4)*2,3);}};
+const claw=(x,u,s,grip)=>{ const h=Math.round(u*46); for(let k=0;k<4;k++){const fx=x+s*(k*7-10),L=h-(k===0||k===3?8:0);if(L<=0)continue;
+   for(let pass=0;pass<2;pass++)for(let q=0;q<L;q++){const bend=(q>L-12?Math.round((q-(L-12))*0.6)*s:0)+(grip?Math.round(Math.max(0,q-L+14)*0.5)*s:0);g.fillStyle=pass?(q%10<2?'#837b66':'#cfc6a8'):'#07080c';g.fillRect(fx-(pass?1:2)+bend,FL-q-1,pass?4:6,pass?1:2);}}};
+// break the guardian into boulders: square-ish chunks of its picture, each falls, tumbles and comes to rest on the floor
+const crumble=(img,ox,oy)=>{rocks=[];const S=84,d=img.getContext('2d').getImageData(0,0,img.width,img.height).data;   // big boulders, not shards
+  for(let y=0;y<img.height;y+=68)for(let x=0;x<img.width;x+=68){let n=0;for(let yy=y;yy<Math.min(img.height,y+S);yy+=4)for(let xx=x;xx<Math.min(img.width,x+S);xx+=4)if(d[(yy*img.width+xx)*4+3])n++;if(n<60)continue;
+   const cv=document.createElement('canvas');cv.width=S;cv.height=S;const cg=cv.getContext('2d');cg.beginPath();for(let k=0;k<9;k++){const a=k/9*6.283,r=S*0.42*(0.85+rnd()*0.25);k?cg.lineTo(S/2+Math.cos(a)*r,S/2+Math.sin(a)*r):cg.moveTo(S/2+Math.cos(a)*r,S/2+Math.sin(a)*r);}cg.closePath();cg.save();cg.clip();cg.drawImage(img,-x,-y);cg.restore();
+   cg.globalCompositeOperation='source-atop';cg.lineWidth=5;cg.strokeStyle='#07080c';cg.stroke();   // a dark broken edge, only where there is stone
+   rocks.push({cv,S,x:ox+x+S/2,y:oy+y+S/2,vx:(x+S/2-img.width/2)*0.012+(rnd()-0.5)*0.8,vy:-rnd()*1.5,r:0,vr:(rnd()-0.5)*0.06,delay:Math.round((1-(y/img.height))*16+rnd()*5),rest:false});}};
+window.frame=(n)=>{
+  g.fillStyle='#3a3630';g.fillRect(0,0,900,700);
+  let shake=0,label='';
+  if(n<T1){shake=n%2?2:-2;label='both fists broken: the moon guardian shudders, cracks light up';}
+  else if(n<T2){shake=n%2?3:-3;label='it crumbles into boulders';}
+  else if(n<T3){shake=n%3?1:-1;label='quiet... the floor rumbles';}
+  else if(n<T4){shake=n%2?2:-2;label='bone hands burst up and grip the floor';}
+  else if(n<T5){label='the Gravekeeper hauls itself up out of the ground';}
+  else if(n<T6)label='it lets go of the floor and settles, arms falling to rest';else label='phase 2';
+  g.save();g.translate(shake,0);
+  const h1=BOSSART.gravekeeper(n,{lantern:false,anchor:false,charge:1});
+  if(n<T1){g.drawImage(h1,Math.round(CXs-h1.cx),Math.round(FL-h1.feet));}
+  if(n===T1||(n>T1&&!rocks))crumble(h1,Math.round(CXs-h1.cx),Math.round(FL-h1.feet));
+  // phase 2: drawn before the rubble so the boulders lie in front of it
+  if(n>=T3){const g2=BOSSART.gravekeeper(n,{risen:true}),FEET=g2.oy+322*1.5,
+      hauls=4,u=n<T4?0:Math.min(1,(n-T4)/(T5-T4)),k=Math.floor(u*hauls),fr=u*hauls-k,step=(k+(fr<0.45?Math.pow(fr/0.45,2):1))/hauls,drop=(1-step)*(FEET-20),jolt=fr<0.45&&fr>0.05&&u<1?(n%2?2:-2):0;   // four heaves, each a lurch then a rest
+    const up=n>=T6, settle=n>=T5?Math.min(1,(n-T5)/(T6-T5)):0, se=settle*settle*(3-2*settle), gx=Math.round(CXs-(g2.ox+150*1.5))+jolt, gy=Math.round(FL-FEET+drop), g2b=up?g2:BOSSART.gravekeeper(n,{risen:true,noArms:true});
+    if(n>=T4){g.save();g.beginPath();g.rect(0,0,900,FL);g.clip();g.drawImage(g2b,gx,gy);g.restore();
+      if(!up)[-1,1].forEach(s=>{ // the arms: shoulder to the hand gripping the floor, the elbow bending out as it heaves
+        const sh=[gx+g2.ox+(150+s*54)*1.5,gy+g2.oy+118*1.5],hd0=[CXs+s*190,FL-4],rest=[gx+g2.ox+(s<0?14:268)*1.5,gy+g2.oy+318*1.5],hd=[hd0[0]+(rest[0]-hd0[0])*se,hd0[1]+(rest[1]-hd0[1])*se-Math.sin(se*Math.PI)*30],L1=150,L2=150,dx=hd[0]-sh[0],dy=hd[1]-sh[1],D=Math.min(L1+L2-1,Math.hypot(dx,dy)),
+          hgt=Math.sqrt(Math.max(0,L1*L1-D*D/4)),mx=(sh[0]+hd[0])/2,my=(sh[1]+hd[1])/2,px_=-dy/Math.hypot(dx,dy),py_=dx/Math.hypot(dx,dy),sg=(px_*s>0)?1:-1,el=[mx+px_*hgt*sg,my+py_*hgt*sg];   // the elbow always bends out to its own side
+        const bone=(A,B,w)=>{const n2=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/2);for(let pass=0;pass<2;pass++)for(let q=0;q<=n2;q++){const u=q/n2,x=Math.round(A[0]+(B[0]-A[0])*u),y=Math.round(A[1]+(B[1]-A[1])*u),ww=pass?w:w+2;g.fillStyle=pass?(q%14<2?'#837b66':'#cfc6a8'):'#07080c';g.fillRect(x-ww/2,y-ww/2,ww,ww);}};
+        if(sh[1]<FL){g.save();g.beginPath();g.rect(0,0,900,FL);g.clip();bone(sh,el,9);bone(el,hd,7);g.fillStyle='#07080c';g.fillRect(el[0]-7,el[1]-7,14,14);g.fillStyle='#cfc6a8';g.fillRect(el[0]-5,el[1]-5,10,10);g.fillStyle='#e8e0c8';g.fillRect(el[0]-4,el[1]-4,4,4);
+          for(let k=0;k<6;k++){const u=0.15+k*0.14,A=k<3?sh:el,B=k<3?el:hd,uu=k<3?u*2:(u-0.42)*2;const x=A[0]+(B[0]-A[0])*uu,y=A[1]+(B[1]-A[1])*uu;g.fillStyle='#07080c';g.fillRect(x-5,y-3,10,6);g.fillStyle='#383842';g.fillRect(x-4,y-2,8,4);}   // the chains wound round it
+          g.restore();}});
+      if(fr<0.45&&u<1&&n%2===0)for(let q=0;q<5;q++)bits.push({x:CXs+(rnd()-0.5)*260,y:FL,vx:(rnd()-0.5)*4,vy:-2-rnd()*5,l:1,c:rnd()<0.5?'#cfc6a8':'#8a8470'});}
+    const cu=Math.min(1,(n-T3)/10),grip=n>=T4;if(n<T5){claw(CXs-190,cu,-1,grip);claw(CXs+190,cu,1,grip);}}
+  if(rocks)rocks.forEach(r=>{if(n-T1<r.delay){g.save();g.translate(r.x,r.y);g.drawImage(r.cv,-r.S/2,-r.S/2);g.restore();return;}
+    if(!r.rest){r.vy+=0.55;r.x+=r.vx;r.y+=r.vy;r.r+=r.vr;if(r.y>FL-r.S*0.36){r.y=FL-r.S*0.36;if(Math.abs(r.vy)>3){r.vy*=-0.3;r.vx*=0.6;r.vr*=0.5;for(let q=0;q<2;q++)bits.push({x:r.x,y:FL,vx:(rnd()-0.5)*4,vy:-2-rnd()*3,l:1,c:'#8a8470'});}else{r.rest=true;r.vy=0;}}}
+    g.save();g.translate(Math.round(r.x),Math.round(r.y));g.rotate(Math.round(r.r/0.13)*0.13);g.drawImage(r.cv,-r.S/2,-r.S/2);g.restore();});
+  g.restore();
+  bonesFloor();
+  bits=bits.filter(b=>(b.l-=0.04)>0).slice(-200);bits.forEach(b=>{b.x+=b.vx;b.y+=b.vy;b.vy+=0.4;if(b.y>FL)b.y=FL;g.fillStyle=b.c;g.fillRect(Math.round(b.x),Math.round(b.y),3,3);});
+  g.fillStyle='#8b93a4';g.fillRect(840,FL-50,30,50);g.fillStyle='#eee';g.fillText('you',840,FL-58);g.fillText(label,16,24);
+};
+</script>
