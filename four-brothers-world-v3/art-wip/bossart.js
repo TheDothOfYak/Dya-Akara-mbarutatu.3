@@ -1056,6 +1056,7 @@
     iron: ['#0e0e12', '#1a1a20', '#26262e', '#363640', '#4c4c58'],
     ghost: ['#2a3e4c', '#4a6a7c', '#7c9eb0', '#b4d0dc', '#e0f2f8'],
   };
+  const ST = ['#1e1b17', '#2e2a24', '#3f3a31', '#575045', '#71695a'];   // (3.28) Boneyard fossil stone
   function gravekeeperGod(frame, o) {
     o = o || {};
     const W = 300, H = 334, RES = o.res || 1, c = mk(Math.round(W * RES), Math.round(H * RES)), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
@@ -1064,7 +1065,7 @@
     const LY = o.layer, L = (n) => !LY || LY === n;   // (3.28) o.layer draws one part on its own, for the stable-pixel compositor
     const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const HX = CX - 9, HY = 150, SHY = { '-1': -7, '1': 6 }, HT = -0.13;   // (3.28) not symmetrical: head bowed and turned, left shoulder higher, the head tilted                       // the cowl's centre: bowed forward and low between the shoulders
-    const RINGX = CX, RINGY = 76, RR = 44;               // the halo of souls, close over the crown (3.28)
+    const RINGX = CX, RINGY = 76, RR = o.ringR || 44;               // the halo of souls, close over the crown (3.28)
 
     // ---- the halo of drowned souls: spin a sixth of a turn per loop, so the loop is seamless ----
     const ghosts = [];
@@ -1107,10 +1108,10 @@
       if (LY === 'ghost') ghost(q);
       else {   // a face in the stream of the halo: big enough to read, hollow eyes and a wailing mouth, hair streaming back
         const d = o.dir > 0 ? 1 : -1, dim = o.dim ? 0.4 : 0, x = W / 2, y = H / 2, C = (i) => mix(GG.ghost[i], GG.blk[2], dim);
-        for (let h = 0; h < 4; h++) taper(g, [[x - d * 3, y - 5 + h * 2, 1], [x - d * 9, y - 6 + h * 2.5, 0.6], [x - d * 13, y - 4 + h * 3, 0.3]], C(1));
-        ell(g, x, y, 5, 6, C(3)); ell(g, x + d, y - 1, 4, 4, C(4));
-        if (!o.back) { rect(g, x + d * 1 - 1, y - 3, 3, 3, GG.blk[0]); rect(g, x + d * 4 - 1, y - 3, 2, 3, GG.blk[0]); ell(g, x + d * 2.5, y + 3, 1, 2, GG.blk[0]); }
-        taper(g, [[x + d * 4, y + 4, 1.2], [x + d * 10, y + 2, 0.8], [x + d * 13, y, 0.4]], C(3)); }
+        for (let h = 0; h < 3; h++) taper(g, [[x - d * 2, y - 3 + h * 1.5, 0.7], [x - d * 6, y - 4 + h * 1.8, 0.4]], C(1));   // hair streaming back
+        ell(g, x, y, 3, 3.5, C(3)); ell(g, x + d * 0.6, y - 0.6, 2.2, 2.4, C(4));                                     // a head the size of a ghost's
+        if (!o.back) { rect(g, x + d * 0.5 - 0.7, y - 1.5, 1.4, 1.4, GG.blk[0]); rect(g, x + d * 2.2 - 0.5, y - 1.5, 1, 1.4, GG.blk[0]); rect(g, x + d * 1.3 - 0.5, y + 1.2, 1, 1.4, GG.blk[0]); }
+        taper(g, [[x + d * 2.5, y + 2.5, 0.7], [x + d * 6, y + 1.5, 0.45]], C(3)); }
       outline(c, '#050508'); return c;
     }
     if (!LY) { ring(false); if (merged < 1) ghosts.filter((q) => q.dep < 0).forEach(ghost); }
@@ -1129,34 +1130,47 @@
       for (let y = top + 22; y <= FLOOR; y += 14) mantle.push([CX + halfAt(y) * (y > 220 ? 1.12 : 1) + sway(y), y]);   // the right side spills out further
       for (let x = CX + 118; x >= CX - 84; x -= 8) mantle.push([x + sway(FLOOR), FLOOR + 2 + Math.sin(x * 0.2 + t) * 1.5 + (x > CX + 90 ? -2 : 0)]);       // the train pooled on the floor
       for (let y = FLOOR; y >= top + 22; y -= 14) mantle.push([CX - halfAt(y) + sway(y), y]);
-      jpoly(g, mantle, GG.blk[1], 4, 4040);
+      jpoly(g, mantle, ST[1], 4, 4040);   // (3.28) mostly stone now: carved slabs of the Boneyard's fossil rock
       [-1, 1].forEach((s) => { const top_ = top; { const top = top_ + SHY[s]; poly(g, [[CX + s * 40, top + 2], [CX + s * (50 + (s > 0 ? 4 : 0)), top - (s > 0 ? 18 : 26)], [CX + s * 58, top + 2]], GG.bone[3]); px(g, CX + s * 50, top - 24, GG.bone[4]);   // shoulder blades poking through
         // a great shoulder cap of bone, cracked, so the shoulders read clearly
         ell(g, CX + s * 50, top + 6, 15, 9, GG.bone[2]); ell(g, CX + s * 49, top + 4, 12, 6, GG.bone[3]); for (let k = -10; k <= 10; k += 2) px(g, CX + s * (50 + k), top - 1 + Math.abs(k) * 0.15, GG.bone[4]);
         for (let k = 0; k < 6; k++) px(g, CX + s * (44 + k), top + 4 + k * 0.8, GG.bone[0]); rect(g, CX + s * 50 - 6, top + 12, 12, 2, GG.bone[1]);
-        [-8, 0, 8].forEach((dx) => { poly(g, [[CX + s * 50 + dx - 2, top + 1], [CX + s * 50 + dx + 2, top + 1], [CX + s * 50 + dx + s * 2, top - 7]], GG.bone[3]); }); } });
+        [-8, 0, 8].forEach((dx) => { poly(g, [[CX + s * 50 + dx - 2, top + 1], [CX + s * 50 + dx + 2, top + 1], [CX + s * 50 + dx + s * 2, top - 7]], GG.bone[3]); });
+        for (let q = 0; q < 6; q++) { const bx = CX + s * (42 + q * 3.5), by = top + 2 + (q % 2) * 3; disc(g, bx, by, 1.6, '#cfc8b2'); px(g, bx, by - 0.5, '#5a5448'); }   // barnacles
+        [-9, 3, 11].forEach((dx, q) => poly(g, [[CX + s * 50 + dx - 2, top + 13], [CX + s * 50 + dx + 2, top + 13], [CX + s * 50 + dx, top + 19 + q * 3]], ST[2]));   // stone drips under the cap
+        for (let q = 0; q < 2; q++) { const kx = CX + s * (36 + q * 16), pts = []; for (let k = 0; k <= 8; k++) pts.push([kx + Math.sin(k * 0.8 + q + t) * 2.5, top + 8 + k * 7, 1.6 - k * 0.12]); taper(g, pts, q ? '#3e5a2e' : '#4e6a34'); pts.forEach(([kx2, ky2], k) => { if (k % 2) px(g, kx2 + 1.5, ky2, '#6a8a44'); }); }   // kelp hanging
+      } });
     }
     // (3.28) McKay: less busy inside, more ragged and torn. Bones and bits of chain are scattered through it at
     // random, not in rows; there are tears and holes with bones poking out, and tatters hang off the hem.
     if (L('mantle')) { const r = rng(5150), half = (y) => (y < 200 ? 58 - (y - 112) * 0.1 : 49 + (y - 200) * 0.18) - 4;
-      const inGap = (x, y) => y > 162 && y < 254 && Math.abs(x - CX) < 25;
-      for (let i = 0; i < 70; i++) {
+      const inGap = (x, y) => y > 162 && y < 254 && Math.abs(x - CX) < 25, inHead = (x, y) => Math.hypot((x - HX) / 34, (y - HY) / 36) < 1;
+      // rough stone plates of every size, overlapping like a draped burial mantle: uneven edges, a lit top, a shadowed
+      // underside, chisel marks; not a wall of bricks
+      for (let i = 0; i < 46; i++) { const y = 120 + r() * (FLOOR - 128), hw2 = half(y), x = CX + (r() * 2 - 1) * (hw2 - 6) + sway(y), w = 8 + r() * 14, h = 7 + r() * 10, tilt = (r() - 0.5) * 4;
+        if (inGap(x, y + h / 2) || inHead(x, y + h / 2)) continue;
+        const pts = [[x - w / 2, y + tilt], [x + w / 2, y - tilt], [x + w / 2 + 1, y + h - tilt], [x - w / 2 - 1, y + h + tilt]];
+        jpoly(g, pts.map(([a, b]) => [a + 1, b + 1.5]), ST[0], 1.2, 900 + i);                                       // its shadow
+        jpoly(g, pts, mix(ST[1], ST[2], r() * 0.6), 1.2, 900 + i);
+        for (let k = 0; k < w - 2; k += 1.5) px(g, x - w / 2 + 1 + k, y + tilt - 2 * tilt * k / w + 0.6, ST[3]);   // lit top edge
+        for (let q = 0; q < 2; q++) rect(g, x - w / 2 + 2 + r() * (w - 4), y + 2 + r() * (h - 4), 1.5 + r() * 3, 1, ST[0]);
+      }
+      // cracks running through the stone
+      for (let i = 0; i < 9; i++) { let x = CX + (r() * 2 - 1) * 40, y = 130 + r() * 150; for (let k = 0; k < 10; k++) { if (!inGap(x, y) && !inHead(x, y)) rect(g, x, y, 1.5, 3, ST[0]); x += (r() - 0.5) * 6; y += 3; } }
+      // bones set into the stone, fewer than before
+      for (let i = 0; i < 26; i++) {
         const y = 124 + r() * (FLOOR - 134), x = CX + (r() * 2 - 1) * half(y) + sway(y), k = r(), a = r() * 3.14;
-        if (inGap(x, y) || Math.hypot((x - HX) / 34, (y - HY) / 36) < 1) continue;
-        if (k < 0.3) { for (let j = 0; j < 4; j++) { ell(g, x + Math.cos(a) * j * 4, y + Math.sin(a) * j * 4, 2, 1, GG.bone[1 + (j & 1)]); px(g, x + Math.cos(a) * j * 4, y + Math.sin(a) * j * 4, GG.blk[0]); } }   // a run of vertebrae
-        else if (k < 0.48) taper(g, [[x, y, 1.2], [x + Math.cos(a) * 7, y + 3, 1], [x + Math.cos(a) * 12, y + 8, 0.6]], GG.bone[2]);        // a rib
-        else if (k < 0.58) { disc(g, x, y, 3, GG.bone[2]); px(g, x - 1, y, GG.blk[0]); px(g, x + 1, y, GG.blk[0]); rect(g, x - 1, y + 2, 3, 1, GG.blk[0]); }   // a skull
-        else if (k < 0.75) { for (let j = 0; j < 3; j++) { rect(g, x + j * 4 * Math.cos(a) - 2, y + j * 4 * Math.sin(a) - 1, 4, 3, GG.iron[2 + (j & 1)]); px(g, x + j * 4 * Math.cos(a), y + j * 4 * Math.sin(a), GG.blk[0]); } }   // a few chain links
+        if (inGap(x, y) || inHead(x, y)) continue;
+        if (k < 0.4) { for (let j = 0; j < 4; j++) { ell(g, x + Math.cos(a) * j * 4, y + Math.sin(a) * j * 4, 2, 1, GG.bone[1 + (j & 1)]); px(g, x + Math.cos(a) * j * 4, y + Math.sin(a) * j * 4, ST[0]); } }
+        else if (k < 0.7) taper(g, [[x, y, 1.2], [x + Math.cos(a) * 7, y + 3, 1], [x + Math.cos(a) * 12, y + 8, 0.6]], GG.bone[2]);
+        else { disc(g, x, y, 3, GG.bone[2]); px(g, x - 1, y, ST[0]); px(g, x + 1, y, ST[0]); rect(g, x - 1, y + 2, 3, 1, ST[0]); }
       }
-      // tears and holes, bones sticking out of them
-      for (let i = 0; i < 7; i++) {
-        const y = 150 + r() * 150, x = CX + (r() * 2 - 1) * (half(y) - 8) + sway(y); if (inGap(x, y) || Math.hypot((x - HX) / 34, (y - HY) / 36) < 1) continue;
-        const w = 4 + r() * 6, h = 8 + r() * 14; jpoly(g, [[x - w, y], [x, y - h * 0.4], [x + w, y + 2], [x + 1, y + h]], GG.blk[0], 1.5, 300 + i);
-        taper(g, [[x, y + 2, 1.4], [x + (r() - 0.5) * 12, y + 6 + r() * 6, 0.6]], GG.bone[3]);
-      }
-      // tatters hanging from the sides and the hem
-      for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, y = 140 + r() * 160, x = CX + side * (half(y) + 3) + sway(y), L = 6 + r() * 12; taper(g, [[x, y, 2], [x + side * 2 + Math.sin(t + i) * 1.5, y + L * 0.5, 1.2], [x + side * 3 + Math.sin(t + i) * 2.5, y + L, 0.4]], GG.blk[2]); }
-      for (let i = 0; i < 5; i++) { const x0 = CX - 40 + i * 20 + (r() - 0.5) * 8; for (let y = 200 + r() * 20; y < FLOOR - 8; y += 2) px(g, x0 + Math.max(0, y - 200) * 0.18 * Math.sign(x0 - CX) + sway(y), y, GG.blk[0]); }   // a few long folds
+      // broken slab edges and stone drips along the sides instead of cloth tatters
+      for (let i = 0; i < 14; i++) { const side = i % 2 ? 1 : -1, y = 140 + r() * 160, x = CX + side * (half(y) + 2) + sway(y), L = 5 + r() * 9; poly(g, [[x - 2.5, y], [x + 2.5, y], [x + side * 1.5, y + L]], ST[2]); px(g, x - side, y + 1, ST[3]); }
+      // underwater life: barnacles in clusters, a little coral low down
+      const barn = (x, y) => { for (let q = 0; q < 4; q++) { const bx = x + (r() - 0.5) * 7, by = y + (r() - 0.5) * 4; disc(g, bx, by, 1.6, '#cfc8b2'); px(g, bx, by - 0.5, '#5a5448'); } };
+      for (let i = 0; i < 10; i++) { const y = 125 + r() * 170, x = CX + (r() * 2 - 1) * (half(y) - 4) + sway(y); if (!inGap(x, y) && !inHead(x, y)) barn(x, y); }
+      for (let i = 0; i < 5; i++) { const x = CX - 50 + r() * 100, y = FLOOR - 4 - r() * 10; if (inGap(x, y)) continue; const c1 = i % 2 ? '#b04a3a' : '#d07a4a'; taper(g, [[x, y, 1.4], [x - 2, y - 5, 1], [x - 4, y - 9, 0.6]], c1); taper(g, [[x - 1, y - 4, 0.8], [x + 3, y - 8, 0.5]], c1); px(g, x - 4, y - 9, '#f0b090'); }
     }
     // ---- through the gap: the ribcage, and blue embers where its heart would be (souls come out of here) ----
     if (L('mantle')) { const gx0 = CX, top = 168, bot = 250;
@@ -1181,6 +1195,7 @@
       limb(sh, el, 4.2, 3); limb(el, kk, 3, 2.6); limb(kk, wr, 2.6, 2.3);
       [el, kk].forEach((J, n) => { disc(g, J[0] + 0.8, J[1] + 0.8, n ? 3.5 : 5, GG.bone[0]); disc(g, J[0], J[1], n ? 3.2 : 4.6, GG.bone[2]); disc(g, J[0] - 1.2, J[1] - 1.2, n ? 1.5 : 2.2, GG.bone[4]); });
       disc(g, sh[0], sh[1], 5, GG.bone[1]);
+      [[sh, el, 0.4], [el, kk, 0.6], [kk, wr, 0.3]].forEach(([A, B, u]) => { const x = A[0] + (B[0] - A[0]) * u, y = A[1] + (B[1] - A[1]) * u; disc(g, x + 1, y, 3.2, ST[2]); disc(g, x, y - 0.8, 2.2, ST[3]); poly(g, [[x - 1.5, y + 2], [x + 1.5, y + 2], [x, y + 7]], ST[2]); });   // rock crusted on, dripping
       [[sh, el], [el, kk], [kk, wr]].forEach(([A, B], n) => { for (let u = 0.2; u < 0.9; u += 0.32) { const x = A[0] + (B[0] - A[0]) * u, y = A[1] + (B[1] - A[1]) * u; rect(g, x - 4, y, 8, 1.5, GG.blk[2]); px(g, x + 3, y + 1.5, GG.blk[1]); } });   // rotted black wrappings
       // the forearm runs on along the floor in a coil before the hand
       const coil = []; for (let k = 0; k <= 10; k++) { const u = k / 10; coil.push([wr[0] + s * (8 + u * 30), FLOOR - 4 - Math.sin(u * Math.PI) * 10, 2.4 - u * 0.6]); }
@@ -1200,11 +1215,11 @@
     // ---- the cowl: deep, 6 blocks, bowed forward; dozens of tiny blue eyes in its dark ----
     if (L('head')) { const hw = 25, hh = 28; g.save(); g.translate(HX, HY); g.rotate(HT); g.translate(-HX, -HY);
       ell(g, HX, HY + 6, hw + 6, hh + 6, GG.blk[0]);                                        // shadow it casts on the mantle
-      jpoly(g, [[HX - hw, HY + 22], [HX - hw - 3, HY - 6], [HX - 14, HY - hh], [HX + 14, HY - hh], [HX + hw + 3, HY - 6], [HX + hw, HY + 22], [HX, HY + 28]], '#30303c', 1.2, 777);
-      jpoly(g, [[HX - hw + 3, HY + 20], [HX - hw, HY - 5], [HX - 12, HY - hh + 3], [HX - 4, HY - hh + 3], [HX - 8, HY + 22]], '#3e3e4c', 0.8, 778);   // lit side
-      for (let y = HY - hh + 2; y < HY + 22; y += 2) { px(g, HX - hw - 1 + (y - HY) * 0.02, y, '#55556a'); }   // its lit edge
-      for (let k = -2; k <= 2; k++) for (let y = HY - hh + 4; y < HY + 20; y += 2) px(g, HX + k * 9 + (y - HY) * 0.1 * k, y, GG.blk[3]);    // cloth folds
-      ell(g, HX, HY + 4, 17, 19, '#15151c');                                                // the hood's inner fold, in shadow
+      jpoly(g, [[HX - hw, HY + 22], [HX - hw - 3, HY - 6], [HX - 14, HY - hh], [HX + 14, HY - hh], [HX + hw + 3, HY - 6], [HX + hw, HY + 22], [HX, HY + 28]], ST[2], 1.6, 777);
+      jpoly(g, [[HX - hw + 3, HY + 20], [HX - hw, HY - 5], [HX - 12, HY - hh + 3], [HX - 4, HY - hh + 3], [HX - 8, HY + 22]], ST[3], 1, 778);   // lit side
+      for (let y = HY - hh + 2; y < HY + 22; y += 2) { px(g, HX - hw - 1 + (y - HY) * 0.02, y, ST[4]); }   // its lit edge
+      for (let k = -2; k <= 2; k++) for (let y = HY - hh + 4; y < HY + 20; y += 3) rect(g, HX + k * 9 + (y - HY) * 0.1 * k, y, 1.5, 2, ST[1]);    // carved folds in the stone
+      ell(g, HX, HY + 4, 17, 19, ST[0]);                                                // the hood's inner fold, in shadow
       ell(g, HX, HY + 4, 15, 17, GG.blk[0]);                                                // the dark opening
       // (3.28) McKay: just two soulless eyes, deep in the hood. The dark gets deeper toward the back; the eyes are
       // small cold pinpricks, not level, with the faintest light around them.
@@ -1284,60 +1299,65 @@
     const g = c.ctx, W = c.width, H = c.height, d = g.getImageData(0, 0, W, H), s = d.data;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4; if (!s[i + 3] || s[i] + s[i + 1] + s[i + 2] < 30) continue;
-      const [k, blue] = Lf(x, y), lv = Math.floor(k * 6 + BAYER[(y & 3) * 4 + (x & 3)] / 16) / 6;   // 6 stepped bands, dithered at the edges
+      const [k, blue] = Lf(x, y, c.__res), lv = Math.floor(k * 6 + BAYER[(y & 3) * 4 + (x & 3)] / 16) / 6;   // 6 stepped bands, dithered at the edges
       s[i] = Math.min(255, s[i] * lv); s[i + 1] = Math.min(255, s[i + 1] * lv + blue * blue * 18); s[i + 2] = Math.min(255, s[i + 2] * lv + blue * blue * 34);
     }
     g.putImageData(d, 0, 0); return c;
   };
-  const gkLight = (x, y) => { const R = 2.5, u = x / R, v = y / R, ember = Math.max(0, 1 - Math.hypot(u - 150, (v - 212) * 0.8) / 110);
+  const gkLight = (x, y, R) => { R = R || 1.25; const u = x / R, v = y / R, ember = Math.max(0, 1 - Math.hypot(u - 150, (v - 212) * 0.8) / 110);
     return [Math.max(0.35, Math.min(1.05, 0.55 + 0.32 * (1 - v / 330) + 0.18 * (1 - u / 300) - 0.25 * Math.abs(u - 140) / 150 + 0.18 * ember)), ember]; };
   const GKC = {};
   const crop = (c) => { const d = c.ctx.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const o = mk(x1 - x0 + 1, y1 - y0 + 1); o.ctx.drawImage(c, -x0, -y0); o.ox = c.width / 2 - x0; o.oy = c.height / 2 - y0; return o; };
   const gkPart = (key, opts, small) => {
-    if (!GKC[key]) { const hi = gravekeeperGod(0, Object.assign({ chains: 2, res: 2.5 }, opts)); texturize(hi, key.length * 7 + key.charCodeAt(0)); if (!small && !/^ring/.test(key)) lightPass(hi, gkLight); GKC[key] = small ? crop(hi) : hi; }
+    key += '@' + (opts.res || 1.25); if (!GKC[key]) { const hi = gravekeeperGod(0, Object.assign({ chains: 2, res: 1.25 }, opts)); texturize(hi, key.length * 7 + key.charCodeAt(0)); hi.__res = opts.res || 1.25; if (!small && !/^ring/.test(key)) lightPass(hi, gkLight); GKC[key] = small ? crop(hi) : hi; }
     return GKC[key];
   };
   function gravekeeperGodPx(frame, o) {
     o = o || {};
     const f = ((frame % 12) + 12) % 12, t = f * 0.5236, sc = Math.max(0, Math.min(1, o.scatter || 0)), nCh = o.chains == null ? 2 : o.chains, ch = o.charge || 0;
     // (3.28) McKay: the same pixels per block as a normal block (20), so RS = 2.5 device pixels per painter unit
-    const RS = 2.5, W = 750, H = 835, out = mk(W, H), g = out.ctx; out.pxScale = 0.4;
+    // (3.28) McKay: the whole thing half as big, still 20 px per block (so the body is drawn at 1.25 px per unit),
+    // except the halo ghosts, which stay 3 blocks (drawn at 2.5). A margin round it leaves room for the souls to fly out.
+    const RS = 1.25, GS = 2.5, OX = 60, OY = 70, BW = 375, BH = 418, W = BW + OX * 2, H = BH + OY, out = mk(W, H), g = out.ctx; out.pxScale = 0.4; out.ox = OX; out.oy = OY;
     const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-    const bob = Math.round((0.5 - 0.5 * Math.cos(t)) * 2);                                   // the head breathes a pixel up and down
+    const bob = Math.round(0.5 - 0.5 * Math.cos(t));                                   // the head breathes a pixel up and down
     // ---- the halo: its pixels are made once; each soul is a little sprite sliding round it, and the ring grows out of
     // the souls as they merge in (and draws back into them as they leave), so it joins up smoothly
-    const RX = 150 * RS, RY = 76 * RS, RRX = 44 * RS, RRY = 12 * RS;
-    const ringPix = (key) => { if (!GKC[key + 'px']) { const c = gkPart(key, { layer: key }), d = c.ctx.getImageData(0, 0, W, H).data, L = [];
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3]) L.push([x, y, d[i], d[i + 1], d[i + 2], Math.atan2((y - RY) * RRX / RRY, x - RX)]); }
+    const RR0 = 34, RX = 150 * RS + OX, RY = 70 * RS + OY, RRX = RR0 * GS, RRY = 12 * GS, IRX = 150 * GS, IRY = 76 * GS;   // ring centre on the sprite / in the ring picture
+    const ringPix = (key) => { if (!GKC[key + 'px']) { const c = gkPart(key, { layer: key, ringR: RR0, res: GS }), CW = c.width, CHh = c.height, d = c.ctx.getImageData(0, 0, CW, CHh).data, L = [];
+        for (let y = 0; y < CHh; y++) for (let x = 0; x < CW; x++) { const i = (y * CW + x) * 4; if (!d[i + 3]) continue; const X = Math.round(x - IRX + RX), Y = Math.round(y - IRY + RY); if (X < 0 || Y < 0 || X >= W || Y >= H) continue; L.push([X, Y, d[i], d[i + 1], d[i + 2], Math.atan2((y - IRY) * RRX / RRY, x - IRX)]); }
         GKC[key + 'px'] = L; } return GKC[key + 'px']; };
     const spin = t / 6, souls = [];
     for (let k = 0; k < 6; k++) { const th = k * 1.0472 + spin, e = sc * sc * (3 - 2 * sc), dep = Math.sin(th);
-      const rx = RX + Math.cos(th) * RRX, ry = RY + dep * RRY, ox = RX + Math.cos(th) * RRX * 2.8, oy = RY + dep * RRY - 30 * RS;
+      const rx = RX + Math.cos(th) * RRX, ry = RY + dep * RRY, ox = RX + Math.cos(th) * RRX * 2.6, oy = RY + dep * RRY - 50;
       souls.push({ k, th, dep, x: Math.round(rx + (ox - rx) * e), y: Math.round(ry + (oy - ry) * e + (sc > 0.15 ? Math.sin(t * 2 + k) * 3 : 0)), d: Math.cos(th) < 0 ? 1 : -1 }); }
     const arc = Math.max(0, 1 - sc / 0.5) * 0.5236;                                    // half-width of the stream each soul trails (a sixth of the ring at full)
     const drawRing = (key) => { const img = g.getImageData(0, 0, W, H), D = img.data;
       ringPix(key).forEach(([x, y, r, gg, b, a]) => { let near = 9; souls.forEach((q) => { let da = Math.abs(((a - q.th) % 6.283 + 9.425) % 6.283 - 3.1416); if (da < near) near = da; }); if (near > arc + 0.02) return; const i = (y * W + x) * 4; D[i] = r; D[i + 1] = gg; D[i + 2] = b; D[i + 3] = 255; });
       g.putImageData(img, 0, 0); };
     const soul = (q) => { const back = q.dep < 0, fig = sc > 0.15, key = (fig ? 'ghost' : 'face') + q.d + (back ? 'b' : 'f') + (!fig && q.dep > 0.6 ? 'r' : '');
-      const sp = gkPart(key, { layer: fig ? 'ghost' : 'face', dir: q.d, dim: back, back: !fig && q.dep > 0.6 }, true); g.drawImage(sp, q.x - Math.round(sp.ox), q.y - Math.round(sp.oy)); };
+      const sp = gkPart(key, { layer: fig ? 'ghost' : 'face', dir: q.d, dim: back, back: !fig && q.dep > 0.6, res: GS }, true); g.drawImage(sp, q.x - Math.round(sp.ox), q.y - Math.round(sp.oy)); };
     drawRing('ringBack'); souls.filter((q) => q.dep < 0).forEach(soul);
-    g.drawImage(gkPart('floor', { layer: 'floor' }), 0, 0);
+    g.drawImage(gkPart('floor', { layer: 'floor', res: RS }), OX, OY);
     // ---- the mantle: its lower rows slide a pixel side to side, row by row, so the sway ripples down it
-    { const m = gkPart('mantle', { layer: 'mantle' });
-      for (let y = 0; y < H; y++) { const yu = y / RS, dx = yu < 200 ? 0 : Math.round(Math.sin(t + yu * 0.04) * 3.5 * Math.min(1, (yu - 200) / 100)); g.drawImage(m, 0, y, W, 1, dx, y, W, 1); } }
+    { const m = gkPart('mantle', { layer: 'mantle', res: RS });
+      for (let y = 0; y < BH; y++) { const yu = y / RS, dx = yu < 200 ? 0 : Math.round(Math.sin(t + yu * 0.04) * 2 * Math.min(1, (yu - 200) / 100)); g.drawImage(m, 0, y, BW, 1, OX + dx, OY + y, BW, 1); } }
     // ---- embers: single pixels rising from the ribs
     for (let i = 0; i < 24; i++) { const ph = (hash(i, 3) + t / 6.283) % 1, xu = 150 + (hash(i, 1) - 0.5) * 26 + Math.sin(ph * 9 + i) * 4, yu = 236 - ph * 170; if (yu > 118 && yu < 172 && Math.abs(xu - 148) < 24) continue;
-      g.fillStyle = ph > 0.7 ? GG.blue[2] : ch > 0.5 ? GG.blue[4] : GG.blue[3 + (i % 2)]; const sz = i % 3 ? 3 : 4; g.fillRect(Math.round(xu * RS), Math.round(yu * RS), sz, sz); }
+      g.fillStyle = ph > 0.7 ? GG.blue[2] : ch > 0.5 ? GG.blue[4] : GG.blue[3 + (i % 2)]; const sz = i % 3 ? 2 : 3; g.fillRect(Math.round(xu * RS) + OX, Math.round(yu * RS) + OY, sz, sz); }
     // ---- arms: two poses of the fingers, swapped as they twitch
-    ['armL', 'armR'].forEach((k, s) => { const tw = hash(s * 5 + 1, f) < 0.3; g.drawImage(gkPart(k + (tw ? 't' : ''), { layer: k, twitch: tw }), 0, 0); });
+    ['armL', 'armR'].forEach((k, s) => { const tw = hash(s * 5 + 1, f) < 0.3; g.drawImage(gkPart(k + (tw ? 't' : ''), { layer: k, twitch: tw, res: RS }), OX, OY); });
     // ---- the cowl and crown bob one pixel; the blue eyes blink by covering their pixels
-    if (!GKC.eyes) { const eyes = []; gravekeeperGod(0, { layer: 'head', eyes }); GKC.eyes = eyes.map(([x, y, sz]) => [x * RS, y * RS, sz * RS]); }
-    g.drawImage(gkPart('head', { layer: 'head' }), 0, bob);
+    if (!GKC.eyes) { const eyes = []; gravekeeperGod(0, { layer: 'head', eyes }); GKC.eyes = eyes.map(([x, y, sz]) => [x * RS + OX, y * RS + OY, sz * RS]); }
+    g.drawImage(gkPart('head', { layer: 'head', res: RS }), OX, OY + bob);
     GKC.eyes.forEach(([x, y, sz], i) => { const X = Math.round(x - sz / 2), Y = Math.round(y - sz / 2) + bob, S = Math.round(sz); if (f === 7) { g.fillStyle = GG.blk[0]; g.fillRect(X, Y, S, S); g.fillStyle = GG.blue[0]; g.fillRect(X, Y + Math.round(S / 2), S, 2); } else if (ch > 0.5) { g.fillStyle = GG.blue[4]; g.fillRect(X, Y, S, S); } });
     // ---- chains: a creak now and then (the whole chain jolts a pixel), then still
-    { const c = gkPart('chains' + nCh, { layer: 'chains', chains: nCh }), jolt = (f === 3 || f === 9) ? 2 : 0; g.drawImage(c, jolt, 0); }
+    { const c = gkPart('chains' + nCh, { layer: 'chains', chains: nCh, res: RS }), jolt = (f === 3 || f === 9) ? 1 : 0; g.drawImage(c, OX + jolt, OY); }
+    // ---- bubbles: little rings of pixels rising off it through the water
+    for (let i = 0; i < 12; i++) { const ph = (hash(i, 9) + f / 12) % 1, x = Math.round(OX + (90 + hash(i, 4) * 120) * RS + Math.sin(ph * 12 + i) * 2), y = Math.round(OY + (300 - hash(i, 6) * 120) * RS - ph * 150), r2 = i % 3 ? 1 : 2;
+      g.fillStyle = 'rgba(200,232,250,0.85)'; g.fillRect(x - r2, y, 1, 1); g.fillRect(x + r2, y, 1, 1); g.fillRect(x, y - r2, 1, 1); g.fillRect(x, y + r2, 1, 1); if (r2 > 1) { g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 1, 1); } }
     drawRing('ringFront'); souls.filter((q) => q.dep >= 0).forEach(soul);
     return out;
   }
