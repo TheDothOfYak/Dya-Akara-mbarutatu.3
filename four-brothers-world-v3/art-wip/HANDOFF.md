@@ -153,7 +153,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Torn pieces of skin rain down behind the cloud and show only once below it. The cloud keeps its bottom well above the floor, so you see them dropping out under it while it's still there. They stay on the floor.
   - It swims out in stage 3, and the cloud follows it as a blood trail off its open ribs. Then the cloud fades and the pieces show on the floor.
   - While in the cloud it idles calmly (a slow, gentle sway), not thrashing. No skin shows through the blood: pieces appear only once they sink below the cloud.
-  - Stage 3 has a glowing red eye: the same glow seen through the blood, and it stays on in stage 3. In the game, make the eye glow (`RW.v3levEye`) red and strong from stage 3, and give it a **large red light** that lights the dark chamber around its head.
+  - Stage 3 has a glowing red eye: the same glow seen through the blood, and it stays on in stage 3. In stage 3 **only** the Leviathan has two big red eyes (about 2 blocks each); stage 4 keeps its many extra eyes. In the game, make the eye glow (`RW.v3levEye`) red and strong in stage 3, with a **large red light** that lights the dark chamber around its head.
   - The loot: a few (3–5) of the bigger fallen pieces glow and can be picked up as Abyssal Shield Plates.
 - **Leviathan 3 → 4:** the fire reaches the head and the tail at the same moment (each side spreads at its own pace, `SPAN` 70 frames).
 - **Leviathan 3 → 4 (`levxform.js`):**
@@ -171,6 +171,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - The chains snap one by one only below 50% health (50/40/30/20/10%). Once all have snapped, **it walks free** for the last part.
   - Crown: a broken band of tarnished, almost black gold. Mantle: woven bones and chain.
   - The ribcage glow is **blue embers, not a furnace**. The ghosts fly out of it when called.
+  - Sizes: 40 blocks tall **including the halo** above it. Arms are 1.5x its height, unnaturally long, and drag and coil. Each halo ghost is about 3 blocks. The chain links are 3 blocks thick (huge).
+  - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
+  - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
 
 - **Attacks chosen so far (build these; ask McKay about the details):**
   - Grindmaw (first boss, keep it simple): one big attack, the vortex suck-in (the mill spins and drags you and rocks toward its mouth). You escape by holding onto a wall (a block or kelp), and a blink stalls the pull. Three small moves: bite, charge, tail sweep.
