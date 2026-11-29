@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
   await p.evaluate((kind) => { const old = document.getElementById('xf'); if (old) old.remove();
     const A = RW.v3levArt, K = 3, PX = 5, NSEG = RW.v3lev.NSEG, GAPW = 66, L = window.LEVNEW;
     const segR = (i) => (34 - 24 * Math.pow(i / NSEG, 1.3)) * K, bucket = (r) => Math.max(3, Math.round(r / PX / 2) * 2);
-    const W = 1200, H = 420, cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.id = 'xf';
+    const W = 1200, H = kind === '2to3' ? 540 : 420, cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.id = 'xf';
     Object.assign(cv.style, { position: 'fixed', left: 0, top: 0, zIndex: 99999 }); document.body.appendChild(cv);
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     const cache = {}, get = (kind, st, R, v) => { const k = kind + st + ':' + R + ':' + v; if (!cache[k]) { const T = A.THEMES[st]; cache[k] = kind === 'seg' ? L.paintSeg(T, R, v, st) : kind === 'tail' ? L.paintTail(T, R, st) : L.paintFin(T, R); } return cache[k]; };
@@ -101,11 +101,14 @@ const { chromium } = require('playwright');
         if (f >= T_BURST && f < T_OUT - 10 && rr() < (f < T_HIDE + 4 ? 3 : 0.8) * dt) for (let k = 0; k < (f < T_HIDE + 4 ? 5 : 2); k++) { const i = Math.floor(rr() * 82), [bx, by, u] = belly(i), sp = f < T_HIDE + 4 ? 2.6 : 1; puffs.push({ x: bx + (rr() - 0.5) * u * 2, y: by - u * 0.5, vx: (rr() - 0.5) * 2.2 * sp, vy: (rr() - 0.5) * 2.4 * sp, r: u * 0.8, R: 80 + rr() * 90, life: 1, ph: rr() * 6.28, dk: rr() }); }
         // the shadow inside: red eyes and seams glowing through the cloud, skin tearing at its edges
         // (pieces of torn skin come out of the cloud and rain down to the floor, where they stay)
-        if (f > 34 && f < T_OUT + 8 && rr() < 0.4 * dt) { const i = 2 + Math.floor(rr() * 80), [bx, by, u] = belly(i); pieces.push({ x: bx + (rr() - 0.5) * 40, y: by + 10 + rr() * 30, vx: (rr() - 0.5) * 0.8, vy: 0.3 + rr() * 0.5, rot: rr() * 6, vr: (rr() - 0.5) * 0.12, w: u * (1.4 + rr() * 1.8), h: u * (0.8 + rr() * 0.7), seed: Math.floor(rr() * 1e6), rest: false }); const P_ = pieces[pieces.length - 1]; P_.loot = pieces.filter((q) => q.loot).length < 4 && pieces.length % 6 === 3; if (P_.loot) { P_.w *= 1.4; P_.h *= 1.3; } }
+        if (f > 30 && f < T_OUT + 8 && rr() < 0.5 * dt) { const i = 2 + Math.floor(rr() * 80), [bx, by, u] = belly(i); pieces.push({ x: bx + (rr() - 0.5) * 40, y: by + 40 + rr() * 60, vx: (rr() - 0.5) * 0.8, vy: 1 + rr() * 0.6, rot: rr() * 6, vr: (rr() - 0.5) * 0.12, w: u * (1.4 + rr() * 1.8), h: u * (0.8 + rr() * 0.7), seed: Math.floor(rr() * 1e6), rest: false }); const P_ = pieces[pieces.length - 1]; P_.loot = pieces.filter((q) => q.loot).length < 4 && pieces.length % 6 === 3; if (P_.loot) { P_.w *= 1.4; P_.h *= 1.3; } }
         // clouds: the burst cloud stays where it was; once it swims out, fresh blood streams off its open ribs
         if (f >= T_OUT && rr() < 3 * dt) for (let k = 0; k < 3; k++) { const i = 4 + Math.floor(rr() * 40), [bx, by, u] = belly(i); trail.push({ x: bx, y: by - u * 0.3, vx: -0.4 - rr() * 0.6, vy: 0.1 + rr() * 0.25, r: u * 0.5, R: 28 + rr() * 26, life: 1 }); }
         const stepPuff = (p, grow, fade) => { p.x += (p.vx + Math.sin(f * 0.07 + (p.ph || 0)) * 0.25) * dt; p.y += (p.vy + Math.cos(f * 0.05 + (p.ph || 0)) * 0.18) * dt; p.vx *= Math.pow(0.94, dt); p.vy *= Math.pow(0.94, dt); p.r += (p.R - p.r) * grow * dt; p.life -= fade * dt; };
-        puffs.forEach((p) => { if (f > T_OUT) p.vx += 0.05 * dt * (1 - Math.min(1, Math.abs(p.x - headX(f)) / 900)); stepPuff(p, 0.08, f > T_OUT ? 0.034 : 0); }); trail.forEach((p) => stepPuff(p, 0.06, 0.01));
+        // (3.28) McKay: the skin falls out BELOW the cloud while the cloud is still there, so the cloud keeps its
+        // bottom well above the floor (LIM) and the pieces are seen dropping through the clear water under it
+        const LIM = FLOOR - 190;
+        puffs.forEach((p) => { if (f > T_OUT) p.vx += 0.05 * dt * (1 - Math.min(1, Math.abs(p.x - headX(f)) / 900)); stepPuff(p, 0.08, f > T_OUT ? 0.034 : 0); if (p.y + p.r * 0.75 > LIM) { p.y = LIM - p.r * 0.75; p.vy = Math.min(p.vy, 0); } }); trail.forEach((p) => stepPuff(p, 0.06, 0.01));
         puffs = puffs.filter((p) => p.life > 0); trail = trail.filter((p) => p.life > 0);
         // soft billows: each puff is a dark-red gradient that fades to nothing at its edge, darker in the middle, so they
         // pile into a thick shroud where they overlap and thin out into wisps at the edges
@@ -124,7 +127,7 @@ const { chromium } = require('playwright');
         // torn pieces: tumble down and settle on the floor (drawn behind the cloud, so they show once below it)
         function cloudBottom(x) { let b = -1e9; puffs.forEach((q) => { if (q.life > 0.25 && Math.abs(q.x - x) < q.r * 0.8) b = Math.max(b, q.y + q.r * 0.75); }); return b; }
         function drawPieces() { pieces.forEach((p) => {
-          if (!p.rest) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy = Math.min(2.4, p.vy + 0.05 * dt); p.rot += p.vr * dt; if (p.y + p.h * 0.5 > FLOOR + 2) { p.y = FLOOR + 2 - p.h * 0.4; p.rest = true; p.rot = Math.round(p.rot / Math.PI) * Math.PI + (p.seed % 7 - 3) * 0.04; } }
+          if (!p.rest) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy = Math.min(3.2, p.vy + 0.08 * dt); p.rot += p.vr * dt; if (p.y + p.h * 0.5 > FLOOR + 2) { p.y = FLOOR + 2 - p.h * 0.4; p.rest = true; p.rot = Math.round(p.rot / Math.PI) * Math.PI + (p.seed % 7 - 3) * 0.04; } }
           const vis = clamp((p.y - p.h - cloudBottom(p.x)) / 24); if (vis <= 0) return;
           g.save(); g.globalAlpha = vis;
           const r = rng2(p.seed), pts2 = []; for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283, rad = k % 2 ? 0.55 + r() * 0.3 : 0.85 + r() * 0.35; pts2.push([Math.cos(a) * p.w * 0.5 * rad, Math.sin(a) * p.h * 0.5 * rad]); }
