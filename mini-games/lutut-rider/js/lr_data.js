@@ -69,11 +69,11 @@
   };
 
   /* everything the sim needs about the Lútut you ride, from its kind and its upgrades */
-  LR.stats = function (kind, up) {
-    const K = LR.KINDS[kind] || LR.KINDS.young;
+  LR.stats = function (kind, up, rider) {
+    const K = LR.KINDS[kind] || LR.KINDS.young, M = (LR.rider(rider) || {}).mod || {};
     const u0 = Object.assign({ wings: 0, gullet: 0, tail: 0, saddle: 0 }, up || {}), u = {};
     for (const k in u0) u[k] = LR.effLevel(u0[k]);
-    return {
+    const out = {
       kind, scale: K.scale, mass: K.mass, turn: K.turn, drag: K.drag,
       /* every level multiplies (it compounds), so the top levels count for the most */
       power: K.power * Math.pow(1.07, u.wings),
@@ -84,9 +84,21 @@
       cracks: K.cracks + [3, 6, 9, 12, 15, 18].filter(l => u0.tail >= l).length,
       tailHit: 7.5 * Math.pow(1.08, u.tail),          // a knock (m/s into the ground) the tail shrugs off
       hardHit: 14 * Math.pow(1.06, u.saddle),         // a landing this hard throws the rider
-      grip: Math.min(1.9, 1.15 + 0.05 * u.saddle),   // how far off the slope (rad) the Lútut can land and keep its rider (never upside down)
+      grip: Math.min(1.9, 1.15 + 0.05 * u.saddle + (M.grip || 0)),   // how far off the slope (rad) the Lútut can land and keep its rider (never upside down)
       smashV: 13 / K.smash,                        // head-first at this speed breaks a standing stone
+      /* the tail smack: how tall a stone the spiked tail ball breaks (m), and how often it can swing (s) */
+      smackMax: (1.9 + 0.2 * u.tail) * K.scale * (M.smackMax || 1),
+      smackCool: 0.9 * (M.smackCool || 1),
+      /* the screech: how often (s) and how far (m) */
+      screechCool: 7 * (M.screechCool || 1),
+      screechR: 26 * (M.screechR || 1),
+      pick: M.pick || 1, toothVal: M.toothVal || 1, food: M.food || 1,
+      thin: M.thin || 1,                           // how well it copes with thin, cold air high up
+      rider: (LR.rider(rider) || LR.RIDERS[0]).id,
     };
+    if (M.hardHit) out.hardHit *= M.hardHit;
+    if (M.suck) out.suck *= M.suck;
+    return out;
   };
 
   /* ---------------- what it hunts (meat only) ---------------- */
@@ -97,6 +109,15 @@
     byrd: { name: 'Albali Byrd', food: 10, teeth: 4, minV: 0, size: 0.6, desc: 'Flies in flocks. Its horn film stings so badly that the Lútut\'s wings go numb for a moment.' },
     shellback: { name: 'Shellback', food: 45, teeth: 12, minV: 11, size: 1.3, desc: 'Big, slow and armoured. Only a fast Lútut can suck one in.' },
     eel: { name: 'Mud Eel', food: 20, teeth: 5, minV: 0, size: 0.7, desc: 'Leaps out of the marsh pools. Catch it in the air.' },
+    /* the new regions' own */
+    beetle: { name: 'Cinder Beetle', food: 22, teeth: 8, minV: 0, size: 0.7, desc: 'Glows like a coal. It burrows into the ash when a slow Lútut comes near: come in fast.' },
+    hare: { name: 'Snow Hare', food: 16, teeth: 7, minV: 0, size: 0.6, desc: 'Runs flat out across the ice the moment you come low.' },
+    glider: { name: 'Canopy Glider', food: 20, teeth: 9, minV: 0, size: 0.7, desc: 'Lives in the tops of the giant trees and leaps off to glide down when you come close. Catch it in the air.' },
+    /* up high, over every region (from about 40 m above the land) */
+    drifter: { name: 'Cloud Drifter', food: 34, teeth: 18, minV: 0, size: 1.3, sky: true, desc: 'A slow, puffed-up bag of gas with dangling feelers, drifting high up. A good meal, if you can get up to it.' },
+    swift: { name: 'Sky Swift', food: 9, teeth: 14, minV: 0, size: 0.45, sky: true, desc: 'Tiny and fast, in strings high up. They scatter when you come near.' },
+    ray: { name: 'Storm Ray', foe: true, size: 2.6, sky: true, desc: 'A great flat ray that sails the high air. Touch it and its shock numbs the wings. Tail-smack it to stun it (and get paid for it).' },
+    barbwing: { name: 'Barbwing', foe: true, size: 1.0, sky: true, desc: 'A hook-beaked hunter of the high air. It dives at your tail. Dodge it, screech it off, or smack it out of the sky.' },
   };
 
   /* ---------------- the regions ---------------- */
@@ -132,12 +153,12 @@
     /* past Storm Ridge: for riders who have raised everything */
     { id: 'ember', name: 'Emberfall', cost: 80000, seed: 6643,
       blurb: 'Black rock and fire. Lava pools take a Lútut for good, but the hot air rising off them lifts you high.',
-      cliff: 50, start: 'cave', amp: 30, wave: 160, rough: 1.8, grow: 0.7, prey: { hopper: 3, byrd: 4, shellback: 3 }, meals: 0.95,
+      cliff: 50, start: 'cave', amp: 30, wave: 160, rough: 1.8, grow: 0.7, prey: { hopper: 2, byrd: 3, shellback: 2, beetle: 5 }, meals: 0.95,
       rocks: 0.8, trees: 0.15, thermals: 1.7, vents: 1.6, cliffs: 0, water: 1, lava: 1, wind: 0, night: 0.35,
       sky: ['#3a1a24', '#c8603a'], far: '#5a2a2a', mid: '#3a2222', ground: '#4a3a36', soil: '#2a1a18', grass: '#8a7a70' },
     { id: 'frost', name: 'The Frozen Teeth', cost: 160000, seed: 7759,
       blurb: 'Ice peaks and crevasses. Cold air never rises, and a landing on the ice slides a long way.',
-      cliff: 65, start: 'cave', amp: 40, wave: 200, rough: 1.4, grow: 0.8, prey: { hopper: 3, byrd: 3, shellback: 2 }, meals: 0.85,
+      cliff: 65, start: 'cave', amp: 40, wave: 200, rough: 1.4, grow: 0.8, prey: { hopper: 1, byrd: 3, shellback: 2, hare: 5 }, meals: 0.85,
       rocks: 0.7, trees: 0.12, thermals: 0, cliffs: 0, crevasse: 1, ice: 1, water: 0, wind: 5,
       sky: ['#5a7aa8', '#e0eef8'], far: '#a8bcd0', mid: '#8aa0b8', ground: '#d8e4ec', soil: '#6a7a8a', grass: '#f4f8fc' },
     { id: 'skyroot', name: 'Skyroot', cost: 300000, seed: 8867,
@@ -181,6 +202,13 @@
     { id: 'frost', name: 'Iceborn', desc: 'Ride 2000 m over the Frozen Teeth.', teeth: 12000, test: (S, R) => R && R.stage === 'frost' && R.dist >= 2000 },
     { id: 'skyroot', name: 'Canopy-runner', desc: 'Ride 2000 m through Skyroot.', teeth: 18000, test: (S, R) => R && R.stage === 'skyroot' && R.dist >= 2000 },
     { id: 'master', name: 'Master of the roost', desc: 'Take any upgrade to level 20.', teeth: 25000, test: (S) => (S.maxLevel || 0) >= 20 },
+    { id: 'whip', name: 'Tail-whip', desc: 'Tail-smack 50 things in all.', teeth: 3000, test: (S) => (S.smacks || 0) >= 50 },
+    { id: 'skyteeth', name: 'Sky-picker', desc: 'Pick up 200 sky teeth in all.', teeth: 4000, test: (S) => (S.skyTeeth || 0) >= 200 },
+    { id: 'high', name: 'Cloud-walker', desc: 'Fly 300 m above the land.', teeth: 3000, test: (S) => (S.hagMax || 0) >= 300 },
+    { id: 'space', name: 'Starward', desc: 'Fly so high that the air runs out.', teeth: 20000, test: (S, R) => R && R.reason === 'space' },
+    { id: 'barb', name: 'Barb-breaker', desc: 'Smack 10 Barbwings out of the sky.', teeth: 6000, test: (S) => (S.foes || 0) >= 10 },
+    { id: 'missions', name: 'Errand-runner', desc: 'Finish 20 missions.', teeth: 10000, test: (S) => (S.missions || 0) >= 20 },
+    { id: 'ascend', name: 'Ascended', desc: 'Ascend for the first time.', teeth: 1000, test: (S) => (S.ascents || 0) >= 1 },
     { id: 'whole', name: 'Unbroken', desc: 'Ride 2000 m without a single tail crack.', teeth: 1500, test: (S, R) => R && R.dist >= 2000 && R.cracks === 0 },
   ];
 
@@ -192,8 +220,57 @@
     sank: 'The Lútut went into the water and sank like a stone.',
     fell: 'You fell into a chasm.',
     burned: 'The Lútut came down in the lava. Even stone melts.',
+    space: 'Too high: the air ran out and the Lútut froze among the stars. Your Eikar saw the whole world.',
     stuck: 'Stuck: the Lútut got nowhere for a long while and gave up.',
     quit: 'You turned for home.',
+  };
+
+  /* ---------------- the sky: thin air, cold, and the end of the air ---------------- */
+  /* heights are the ride's own (the land rolls about 0; the start cliffs are 30 to 200 m up) */
+  LR.SKY = { thin: 350, fall: 700, cold: 700, space: 1600 };
+  LR.air = y => (y < LR.SKY.thin ? 1 : Math.exp(-(y - LR.SKY.thin) / LR.SKY.fall));   // how thick the air is (1 = normal)
+
+  /* ---------------- Eikar riders: each with a small gift (riders stay yours through an Ascent) ---------------- */
+  LR.RIDERS = [
+    { id: 'hand', name: 'Roost-hand', icon: '🌰', cost: 0, perk: 'All heart and no tricks. The Eikar who first rode out with you.', mod: {} },
+    { id: 'gripper', name: 'Horn-gripper', icon: '🤲', cost: 15000, perk: 'Holds on through anything: lands steeper, and 15% harder, without being thrown.', mod: { grip: 0.15, hardHit: 1.15 } },
+    { id: 'hunter', name: 'Hunter', icon: '🏹', cost: 25000, perk: 'Knows the prey: the Lútut sucks it in from 30% further off, and every meal fills 20% more.', mod: { suck: 1.3, food: 1.2 } },
+    { id: 'picker', name: 'Tooth-picker', icon: '🦷', cost: 40000, perk: 'Quick hands: grabs teeth from twice as far, and teeth picked up are worth 25% more.', mod: { pick: 2, toothVal: 1.25 } },
+    { id: 'singer', name: 'Sky-singer', icon: '🎶', cost: 60000, perk: 'Screeches with the Lútut: every 3.5 s instead of 7, and twice as far.', mod: { screechCool: 0.5, screechR: 2 } },
+    { id: 'dancer', name: 'Tail-dancer', icon: '💫', cost: 90000, perk: 'Swings with the tail: a smack every half second, and the tail ball breaks things half again as big.', mod: { smackCool: 0.55, smackMax: 1.5 } },
+    { id: 'climber', name: 'Cloud-climber', icon: '☁️', cost: 150000, perk: 'Breathes thin air: the wings work better high up and the cold bites half as hard.', mod: { thin: 1.6 } },
+  ];
+  LR.rider = id => LR.RIDERS.find(r => r.id === id) || null;
+
+  /* ---------------- Ascend: start again, stronger ---------------- */
+  /* Sky-stones for the teeth earned since the last Ascent; each multiplies all pay ×1.1, for good (it compounds) */
+  LR.ASCEND_AT = 6000;                                     // a best of 6 km in any region
+  LR.STONE_RATE = 1.1;
+  LR.stonesFor = teeth => Math.floor(Math.sqrt(Math.max(0, teeth) / 25000));
+  LR.stoneMult = n => Math.pow(LR.STONE_RATE, n || 0);
+
+  /* ---------------- missions: three per region, each harder after it's done ---------------- */
+  /* v(R): the number the ride reached; n: what each tier asks for */
+  LR.MISSIONS = [
+    { id: 'dist', text: 'Ride {n} m', n: [400, 800, 1500, 2500, 4000, 6000, 9000, 13000, 18000], v: R => R.dist },
+    { id: 'eat', text: 'Eat {n} prey in one ride', n: [3, 6, 9, 13, 17, 22, 28, 35, 45], v: R => R.eaten },
+    { id: 'swoop', text: 'Swoop {n} times in one ride', n: [2, 4, 6, 9, 12, 16, 20, 25, 32], v: R => R.swoops },
+    { id: 'skim', text: 'Skim low and fast for {n} s in one go', n: [2, 3, 4, 5, 6, 8, 10, 12, 15], v: R => R.skimMax },
+    { id: 'smash', text: 'Break {n} stones or trees in one ride', n: [2, 4, 6, 9, 12, 16, 20, 26, 32], v: R => R.smashed },
+    { id: 'smack', text: 'Tail-smack {n} things in one ride', n: [1, 3, 5, 8, 11, 15, 20, 26, 32], v: R => R.smacks },
+    { id: 'sky', text: 'Pick up {n} sky teeth in one ride', n: [4, 9, 16, 25, 36, 50, 66, 85, 110], v: R => R.skyTeeth },
+    { id: 'alt', text: 'Fly {n} m above the land', n: [50, 80, 120, 170, 230, 300, 380, 470, 580], v: R => R.hagMax },
+    { id: 'air', text: 'Stay in the air {n} s in one go', n: [6, 9, 12, 16, 20, 26, 32, 40, 50], v: R => R.airMax },
+    { id: 'clean', text: 'Make {n} clean landings in one ride', n: [2, 3, 5, 7, 9, 12, 15, 19, 24], v: R => R.clean },
+  ];
+  LR.mission = function (stageId, slot, tier) {
+    const S = LR.stage(stageId), r = LR.rng(S.seed * 131 + slot * 7717 + tier * 104729), list = LR.MISSIONS;
+    /* the three slots never share a kind: slot s draws from its own third of the list, shuffled by tier */
+    const pool = list.filter((m, i) => i % 3 === slot);
+    const M = pool[Math.floor(r() * pool.length)];
+    const top = M.n.length - 1, need = tier <= top ? M.n[tier] : Math.round(M.n[top] * Math.pow(1.25, tier - top));
+    const teeth = Math.round(60 * Math.pow(1.75, tier) * Math.sqrt(1 + S.cost / 2000) / 5) * 5;
+    return { id: M.id, slot, tier, need, teeth, text: M.text.replace('{n}', need.toLocaleString('en')), test: R => (M.v(R) || 0) >= need };
   };
 
   /* a small seeded random, the same on every machine */

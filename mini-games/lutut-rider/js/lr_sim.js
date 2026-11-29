@@ -145,7 +145,33 @@
       }
       /* warm air rising */
       for (let n = Math.floor(S.thermals + r()); n > 0; n--) sg.thermals.push({ x: x0 + 20 + r() * (LR.SEG - 40), w: 16 + r() * 18, s: (7 + r() * 6) * (S.vents || 1) });
+      sky(sg, LR.rng(seed * 2027 + i * 6151 + 17), hard);
       return sg;
+    }
+    /* up high: strings of sky teeth (worth 2 to 12 times a tooth on the ground), and what lives in the high air */
+    function sky(sg, q, hard) {
+      const i = sg.i, x0 = sg.x0;
+      if (i < 2) return;
+      if (q() < 0.42 + 0.2 * hard) {
+        const cx = x0 + 10 + q() * (LR.SEG - 50), n = 7 + Math.floor(q() * 5), alt = 40 + q() * (50 + 130 * hard), amp = 2 + q() * 6;
+        for (let k = 0; k < n; k++) { const tx = cx + k * 3.2; sg.teeth.push({ x: tx, y: h(cx) + alt + Math.sin(k * 0.7) * amp, got: false, sky: alt > 100 ? 4 : 2 }); }
+      }
+      /* now and then, a string of star teeth up in the thin air, for whoever dares */
+      if (q() < 0.07 + 0.1 * hard) {
+        const cx = x0 + 10 + q() * (LR.SEG - 40), y0 = 430 + q() * 650;
+        for (let k = 0; k < 6; k++) sg.teeth.push({ x: cx + k * 3.5, y: y0 + Math.sin(k) * 2, got: false, sky: 12 });
+      }
+      if (i >= 3) {
+        const n = Math.floor(0.7 + hard * 0.9 + q());
+        for (let k = 0; k < n; k++) {
+          const u = q(), x = x0 + 10 + q() * (LR.SEG - 20), alt = 45 + q() * (70 + 160 * hard), y0 = h(x) + alt, ph = q() * TAU;
+          const kind = u < 0.38 ? 'drifter' : u < 0.64 ? 'swift' : (u < 0.84 || i < 5) ? 'ray' : 'barbwing';
+          if (kind === 'swift') { const m = 4 + Math.floor(q() * 3); for (let b = 0; b < m; b++) sg.prey.push({ kind, x: x + b * 2.4, y: y0, hx: x + b * 2.4, y0: y0 + (b % 2) * 1.5, ph: ph + b * 0.5, scare: 0, eaten: false }); }
+          else sg.prey.push({ kind, x, y: y0, hx: x, y0, ph, stun: 0, flee: 0, cd: 0, state: 'hover', eaten: false });
+        }
+      }
+      /* Canopy Gliders sit in the crowns of the giant trees */
+      if (S.giant) for (const t of sg.trees) if (q() < 0.45) sg.prey.push({ kind: 'glider', x: t.x, y: t.y + t.h * 0.93, perch: true, vx: 0, vy: 0, gr: false, eaten: false });
     }
     land.seg = seg;
 
@@ -178,7 +204,7 @@
   /* ================= a ride ================= */
   LR.R = 1.3;                       // a grown Lútut's body radius (m), the size the drawing is made at
   LR.makeRun = function (o) {
-    const st = LR.stats(o.kind || 'young', o.up);
+    const st = LR.stats(o.kind || 'young', o.up, o.rider);
     const land = o.land || LR.makeLand(o.stage || 'downs');
     const r = LR.R * st.scale;
     const run = {
@@ -187,7 +213,8 @@
       grounded: true, air: 0, liftT: 0, rot: 0, hunger: st.gullet, cracks: 0, numb: 0,
       suckT: 0, beating: false, tucking: false, tailCool: 0, headCool: 0, stallT: 0, skimT: 0, wingT: 0,
       dist: 0, teeth: 0, eaten: 0, best: o.best || 0, passedBest: false, nextStone: 250,
-      tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0, airTime: 0, airTeeth: 0 },
+      tally: { eaten: {}, smashed: 0, clean: 0, loops: 0, airMax: 0, skimMax: 0, cracks: 0, teethPicked: 0, tricks: 0, prey: 0, airTime: 0, airTeeth: 0, swoops: 0, smacks: 0, skyTeeth: 0, hagMax: 0, yMax: 0, foes: 0 },
+      smackT: 0, smackCd: 0, smackN: 0, screechCd: 0, screechT: 0, hitCool: 0, warned: {},
       airAcc: 0,
       ev: [], over: null, overT: 0, rider: null,
     };
@@ -204,7 +231,7 @@
   LR.mult = d => Math.pow(1.6, d / 1000);
   function event(run, k, text, teeth) {
     teeth = Math.round(teeth || 0);
-    if (teeth) { run.teeth += teeth; run.tally.tricks += k === 'prey' || k === 'tooth' ? 0 : teeth; }
+    if (teeth) { run.teeth += teeth; run.tally.tricks += k === 'prey' || k === 'tooth' || k === 'skytooth' ? 0 : teeth; }
     run.ev.push({ k, text, teeth, t: run.t });
   }
   LR.heading = run => [Math.cos(run.ang), Math.sin(run.ang)];
@@ -274,6 +301,25 @@
     run.hunger = Math.max(0, run.hunger - dt * (beat ? st.beatCost : 0));
     run.leapCool = Math.max(0, (run.leapCool || 0) - dt);
     run.wingT += dt * (beat ? 1 : 0);
+    /* the tail smack: the spiked ball swings down and under (see LR.smackBall) */
+    run.smackCd = Math.max(0, run.smackCd - dt); run.hitCool = Math.max(0, run.hitCool - dt);
+    if (inp.smack && run.smackCd <= 0 && !run.over) {
+      run.smackCd = st.smackCool; run.smackT = LR.SMACK_T; run.smackN++; run.vaulted = false;
+      if (!run.grounded) run.av += 1.1;
+      event(run, 'swing', '', 0);
+    }
+    /* the screech: lures Byrds and Swifts, flips Shellbacks, freezes runners, scares off what hunts in the sky */
+    run.screechCd = Math.max(0, run.screechCd - dt); run.screechT = Math.max(0, run.screechT - dt);
+    if (inp.screech && run.screechCd <= 0 && !run.over && run.hunger >= 2) { run.hunger -= 2; run.screechCd = st.screechCool; run.screechT = 0.9; screech(run); }
+    /* high up the air is thin (lift and beats weaken) and cold (meat burns away); at the top it runs out */
+    const air = 1 - (1 - LR.air(run.y)) / st.thin;
+    if (run.y > LR.SKY.cold && !run.over) run.hunger = Math.max(0, run.hunger - dt * 3 * (run.y - LR.SKY.cold) / (LR.SKY.space - LR.SKY.cold) / st.thin);
+    if (!run.over) {
+      if (run.y > 600 && !run.warned.thin) { run.warned.thin = 1; event(run, 'sky', 'The air is thin up here', 0); }
+      if (run.y > 1000 && !run.warned.cold) { run.warned.cold = 1; event(run, 'sky', 'Freezing! The cold eats the meat', 0); }
+      if (run.y > 1350 && !run.warned.stars) { run.warned.stars = 1; event(run, 'sky', 'The stars are out... turn back!', 0); }
+      if (run.y > LR.SKY.space) { end(run, 'space'); }
+    }
 
     /* ---- the swoop: a real dive, then letting go, pulls up with the dive's speed kept ---- */
     if (tuck && !run.grounded) { run.diveT = (run.diveT || 0) + dt; }
@@ -303,18 +349,18 @@
       alpha = wrap(run.ang - dir);
       const a = clamp(alpha, -1.4, 1.4);
       const CL = Math.abs(alpha) > 1.4 ? 0.1 * Math.sign(alpha) : liftCoef(a, tuck);
-      const kL = 0.06 * st.lift / Math.pow(st.mass, 0.15);
+      const kL = 0.06 * st.lift / Math.pow(st.mass, 0.15) * air;
       const L = clamp(kL * CL * v * v, -40, swoop ? 34 : 40);      // a swoop rounds out smoothly, not in one wrench
       ax += -ayr / v * L; ay += axr / v * L;
-      const cd = tuck ? 0.0016 : swoop ? (0.0032 + 0.0045 * CL * CL) * st.drag * 0.2 : (LR.CD0 + 0.0045 * CL * CL) * st.drag;   // a swoop slips through the air; a plain glide doesn't   // a swoop keeps the dive's speed
+      const cd = air * (tuck ? 0.0016 : swoop ? (0.0032 + 0.0045 * CL * CL) * st.drag * 0.2 : (LR.CD0 + 0.0045 * CL * CL) * st.drag);   // a swoop slips through the air; a plain glide doesn't   // a swoop keeps the dive's speed
       const D = cd * v * v;
       ax -= axr / v * D; ay -= ayr / v * D;
     }
     if (beat) {
       /* a heavy stone can't climb on its wings alone: the higher the nose, the less a beat does */
       const eff = run.grounded ? 1 : clamp(1 - Math.max(0, Math.sin(run.ang) - 0.3) / 0.6, 0.12, 1);
-      const T = 7.2 * st.power / Math.pow(st.mass, 0.3) * eff;
-      ax += Math.cos(run.ang) * T; ay += Math.sin(run.ang) * T + (run.grounded ? 0 : 2.4 * st.power * eff);
+      const ae = 0.35 + 0.65 * air, T = 7.2 * st.power / Math.pow(st.mass, 0.3) * eff * ae;
+      ax += Math.cos(run.ang) * T; ay += Math.sin(run.ang) * T + (run.grounded ? 0 : 2.4 * st.power * eff * ae);
       /* really stuck on the ground (against a stone, or a bank too steep to run up): a big beat hops it up */
       if (run.grounded && run.stuckT > 0.6 && run.leapCool <= 0) { run.vy += 7 * Math.sqrt(st.power); run.leapCool = 0.9; run.stuckT = 0; run.leapT = run.t; }
     }
@@ -464,23 +510,28 @@
       }
     }
 
+    /* ---- the tail smack, while it swings ---- */
+    if (run.smackT > 0) { run.smackT -= dt; if (!run.over) smackHits(run); }
+
     /* ---- what it eats, and the teeth it picks up ---- */
     const m = mult(run);
     for (const sg of land.segsIn(run.x - 90, run.x + 180)) {
       for (const p of sg.prey) if (!p.eaten) movePrey(run, p, dt);
       if (Math.abs(sg.x0 + LR.SEG / 2 - run.x) > LR.SEG * 1.2 || run.over) continue;
       for (const p of sg.prey) {
-        if (p.eaten || (p.kind === 'eel' && !p.up)) continue;
-        const P2 = PR[p.kind], d = Math.hypot(p.x - P.head[0], p.y + P2.size * 0.5 - P.head[1]);
+        if (p.eaten || (p.kind === 'eel' && !p.up) || p.hide > 0) continue;
+        const P2 = PR[p.kind];
+        if (P2.foe) { foeTouch(run, p, P); continue; }
+        const d = Math.hypot(p.x - P.head[0], p.y + P2.size * 0.5 - P.head[1]);
         const front = (p.x - run.x) * hc[0] + (p.y - run.y) * hc[1] > 0;
         if (d < st.suck + P2.size && front) {
-          if (Math.hypot(run.vx, run.vy) < P2.minV) {
+          if (Math.hypot(run.vx, run.vy) < P2.minV && !(p.flip > 0)) {
             if (!p.slow) { p.slow = true; event(run, 'slow', 'Too slow to suck in a Shellback', 0); }
             continue;
           }
           p.eaten = true; run.eaten++; run.tally.prey++;
           run.tally.eaten[p.kind] = (run.tally.eaten[p.kind] || 0) + 1;
-          run.hunger = Math.min(st.gullet, run.hunger + P2.food);
+          run.hunger = Math.min(st.gullet, run.hunger + P2.food * st.food);
           run.suckT = 0.45;
           if (p.kind === 'byrd') run.numb = 1.1;
           event(run, 'prey', P2.name + (p.kind === 'byrd' ? ' · stung!' : ''), P2.teeth);
@@ -488,16 +539,18 @@
       }
       for (const tt of sg.teeth) {
         if (tt.got) continue;
-        if (Math.hypot(tt.x - run.x, tt.y - run.y) < r * 1.25 + 0.6 || Math.hypot(tt.x - P.head[0], tt.y - P.head[1]) < r * 0.7 + 0.6) {
-          tt.got = true; const val = LR.toothValue(run.dist);
+        if (Math.hypot(tt.x - run.x, tt.y - run.y) < (r * 1.25 + 0.6) * st.pick || Math.hypot(tt.x - P.head[0], tt.y - P.head[1]) < (r * 0.7 + 0.6) * st.pick) {
+          tt.got = true; const val = Math.round(LR.toothValue(run.dist) * (tt.sky || 1) * st.toothVal);
+          if (tt.sky) run.tally.skyTeeth++;
           run.tally.teethPicked += val;
-          event(run, 'tooth', '', val);
+          event(run, tt.sky ? 'skytooth' : 'tooth', '', val);
         }
       }
     }
 
     /* ---- skimming low and fast ---- */
     const hag = run.y - gh - rb;
+    if (!run.over) { run.tally.hagMax = Math.max(run.tally.hagMax, hag); run.tally.yMax = Math.max(run.tally.yMax, run.y); }
     if (!run.grounded && hag < r * 1.6 && Math.hypot(run.vx, run.vy) > 14 && !run.over) run.skimT += dt;
     else {
       if (run.skimT > 1.2) { event(run, 'skim', 'Skimming · ' + run.skimT.toFixed(1) + ' s', run.skimT * 4 * m); }
@@ -526,11 +579,94 @@
   };
 
   const PR = LR.PREY;
+
+  /* ================= the tail smack ================= */
+  LR.SMACK_T = 0.26;
+  /* where the spiked ball is: it swings down and under the body, out and back, while the smack lasts */
+  LR.smackBall = function (run) {
+    const u = run.smackT > 0 ? 1 - run.smackT / LR.SMACK_T : 0, th = Math.sin(u * Math.PI) * 1.35, r = run.r;
+    const lx = -2.95 * r, ly = -0.2 * r, bx = lx * Math.cos(th) - ly * Math.sin(th), by = lx * Math.sin(th) + ly * Math.cos(th);
+    const c = Math.cos(run.ang), s = Math.sin(run.ang);
+    return { x: run.x + c * bx - s * by, y: run.y + s * bx + c * by, th, u };
+  };
+  function smackHits(run) {
+    const st = run.st, land = run.land, B = LR.smackBall(run), rad = 0.55 * run.r + 0.9, m = mult(run), id = run.smackN;
+    const near = (x, y, pad) => Math.hypot(x - B.x, y - B.y) < rad + (pad || 0);
+    let hit = false;
+    for (const sg of land.segsIn(B.x - 12, B.x + 12)) {
+      for (const o of sg.rocks.concat(sg.trees)) {
+        if (o.broken || o.smack === id) continue;
+        const top = o.y + (o.kind === 'tree' ? o.h * 0.8 : o.h), hw = o.w / 2;
+        if (B.x < o.x - hw - rad || B.x > o.x + hw + rad || B.y > top + rad || B.y < o.y - 1) continue;
+        o.smack = id; hit = true;
+        if (o.kind === 'rock' && o.h <= st.smackMax) { o.broken = true; run.tally.smashed++; run.tally.smacks++; event(run, 'smack', 'Tail smack! Stone broken', 8 * m); }
+        else if (o.kind === 'tree' && !o.giant && o.h <= st.smackMax * 3.5) { o.broken = true; run.tally.smashed++; run.tally.smacks++; event(run, 'smack', 'Tail smack! Tree felled', 12 * m); }
+        else if (o.kind === 'rock') { crack(run, 'Too big for the tail ball: cracked!'); run.smackT = 0; return; }
+        else event(run, 'thunk', 'Thunk! Too big', 0);
+      }
+      for (const p of sg.prey) {
+        if (p.eaten || p.smack === id || !near(p.x, p.y + (PR[p.kind].size || 0.6) * 0.4, PR[p.kind].size * 0.5)) continue;
+        p.smack = id;
+        if (p.kind === 'shellback') { p.flip = 5; run.tally.smacks++; event(run, 'smack', 'Flipped a Shellback! Suck it in', 6 * m); }
+        else if (p.kind === 'beetle') { p.hide = 0; p.freeze = 3; run.tally.smacks++; event(run, 'smack', 'Dug out a Cinder Beetle', 4 * m); }
+        else if (p.kind === 'ray' && !(p.stun > 0)) { p.stun = 3.5; run.tally.smacks++; run.tally.foes++; event(run, 'smack', 'Stunned a Storm Ray!', 40 * m); }
+        else if (p.kind === 'barbwing' && !(p.stun > 0)) { p.stun = 4; p.state = 'fall'; p.vx = run.vx * 0.5; p.vy = -6; run.tally.smacks++; run.tally.foes++; event(run, 'smack', 'Smacked a Barbwing out of the sky!', 60 * m); }
+        else if (p.kind === 'drifter') { p.hx += 5; p.y0 += 3; }
+      }
+    }
+    /* the ball into the ground: a tail vault (or, standing, a hop) */
+    const gy = land.h(B.x);
+    if (!run.vaulted && B.y < gy + 0.35 && !hit) {
+      run.vaulted = true;
+      const down = Math.max(0, -run.vy);
+      if (down > st.tailHit) { crack(run, 'Vaulted too hard: the tail cracked!'); return; }
+      run.vy = Math.max(run.vy, 0) + (run.grounded ? 5.5 : 6.5); run.y += 0.1;
+      if (!run.grounded && Math.hypot(run.vx, run.vy) > 8) { run.tally.smacks++; event(run, 'vault', 'Tail vault!', 4 * m); }
+      else event(run, 'hop', '', 0);
+    }
+  }
+  /* ================= the screech ================= */
+  function screech(run) {
+    const P = LR.points(run), R2 = run.st.screechR;
+    let n = 0;
+    for (const sg of run.land.segsIn(P.head[0] - R2, P.head[0] + R2)) for (const p of sg.prey) {
+      if (p.eaten || Math.hypot(p.x - P.head[0], p.y - P.head[1]) > R2) continue;
+      n++;
+      if (p.kind === 'byrd' || p.kind === 'swift') p.lure = 3;
+      else if (p.kind === 'shellback') p.flip = 4.5;
+      else if (p.kind === 'hopper' || p.kind === 'hare') p.freeze = 3;
+      else if (p.kind === 'beetle') { p.hide = 0; p.freeze = 3; }
+      else if (p.kind === 'glider') p.perch = false;
+      else if (p.kind === 'ray' || p.kind === 'barbwing') { p.flee = 6; if (p.state === 'dive') p.state = 'climb'; }
+      else n--;
+    }
+    event(run, 'screech', n ? 'Screech! (' + n + ')' : 'Screech!', 0);
+  }
+  /* ================= what hunts up high ================= */
+  function foeTouch(run, p, P) {
+    if (run.over || p.stun > 0) return;
+    if (p.kind === 'ray') {
+      const dx = Math.abs(run.x - p.x), dy = Math.abs(run.y - p.y);
+      if (dx < 2.9 + run.r * 0.5 && dy < 1 + run.r * 0.6 && run.hitCool <= 0) {
+        run.hitCool = 1.5; run.numb = Math.max(run.numb, 2); run.vy -= 5;
+        event(run, 'shock', 'Shocked by a Storm Ray! The wings go numb', 0);
+      }
+    } else if (p.kind === 'barbwing' && p.state === 'dive') {
+      const hitTail = Math.hypot(P.tail[0] - p.x, P.tail[1] - p.y) < 1.4 + run.r * 0.3, hitBody = Math.hypot(run.x - p.x, run.y - p.y) < run.r * 1.1;
+      if (hitTail || hitBody) {
+        p.state = 'climb'; p.cd = 5;
+        if (hitTail) crack(run, 'A Barbwing tore at the tail: cracked!');
+        else { run.vx *= 0.8; event(run, 'bonk', 'A Barbwing bashed off the head', 0); }
+      }
+    }
+  }
   function movePrey(run, p, dt) {
     const land = run.land, g = LR.G;
+    p.freeze = Math.max(0, (p.freeze || 0) - dt); p.lure = Math.max(0, (p.lure || 0) - dt); p.flip = Math.max(0, (p.flip || 0) - dt);
     if (p.kind === 'hopper' || p.kind === 'shellback') {
       const near = p.x - run.x, low = run.y - land.h(run.x) < 16;
-      if (p.kind === 'hopper' && near > -4 && near < 34 && low && p.gr) { p.vx = 6 + Math.random() * 2.5; p.vy = 4.5 + Math.random() * 2; p.gr = false; }
+      if (p.kind === 'shellback' && p.flip > 0) { p.y = land.h(p.x); return; }
+      if (p.kind === 'hopper' && near > -4 && near < 34 && low && p.gr && p.freeze <= 0) { p.vx = 6 + Math.random() * 2.5; p.vy = 4.5 + Math.random() * 2; p.gr = false; }
       if (p.kind === 'shellback') { p.x += 1.0 * dt; p.y = land.h(p.x); return; }
       if (!p.gr) {
         p.vy -= g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -539,10 +675,66 @@
       } else p.y = land.h(p.x);
     } else if (p.kind === 'byrd') {
       const d = Math.hypot(p.x - run.x, p.y - run.y);
-      if (d < 22 && p.scare <= 0) p.scare = 2.2;
-      if (p.scare > 0) { p.scare -= dt; p.alt += 7 * dt; p.hx += 6 * dt; }
+      if (p.lure > 0) { const P = LR.points(run), tx = P.head[0] + run.vx * 0.6 + 2; p.hx += clamp(tx - p.hx, -14, 14) * dt * 1.6; p.alt += clamp(P.head[1] - land.h(p.hx) - p.alt, -12, 12) * dt * 1.6; p.scare = 0; }
+      else if (d < 22 && p.scare <= 0) p.scare = 2.2;
+      if (p.scare > 0 && p.lure <= 0) { p.scare -= dt; p.alt += 7 * dt; p.hx += 6 * dt; }
       p.ph += dt * 1.6;
       p.x = p.hx + Math.cos(p.ph) * 4; p.y = land.h(p.hx) + p.alt + Math.sin(p.ph * 1.7) * 1.6;
+    } else if (p.kind === 'hare') {
+      const near = p.x - run.x, low = run.y - land.h(run.x) < 14;
+      if (near > -3 && near < 30 && low && p.freeze <= 0) p.run = 2.2;
+      if (p.run > 0) { p.run -= dt; const nx = p.x + 9.5 * dt; if (!land.cutAt(nx)) p.x = nx; }
+      p.y = land.h(p.x);
+    } else if (p.kind === 'beetle') {
+      p.hide = Math.max(0, (p.hide || 0) - dt);
+      const near = Math.abs(p.x - run.x), low = run.y - land.h(run.x) < 12, slow = Math.hypot(run.vx, run.vy) < 15;
+      if (near < 16 && low && slow && p.freeze <= 0 && p.hide <= 0 && !p.dug) { p.hide = 2.6; p.dug = 1.2; }
+      p.dug = Math.max(0, (p.dug || 0) - (p.hide > 0 ? 0 : dt));
+      if (p.hide <= 0 && p.freeze <= 0) { const nx = p.x + 0.6 * dt; if (!land.cutAt(nx)) p.x = nx; }
+      p.y = land.h(p.x);
+    } else if (p.kind === 'glider') {
+      if (p.perch) { if (p.x - run.x < 42 && p.x - run.x > 0 && Math.abs(p.y - run.y) < 45) p.perch = false; return; }
+      if (!p.gr) {
+        if (!p.vx) { p.vx = 7.5; p.vy = 1.5; }
+        p.vy = Math.max(-2.4, p.vy - 3 * dt); p.x += p.vx * dt; p.y += p.vy * dt;
+        const gy = land.h(p.x); if (p.y <= gy) { p.y = gy; p.gr = true; }
+      } else p.y = land.h(p.x);
+    } else if (p.kind === 'drifter') {
+      p.ph += dt * 0.6; p.hx += 0.7 * dt;
+      p.x = p.hx + Math.sin(p.ph) * 3; p.y = p.y0 + Math.sin(p.ph * 1.3) * 2;
+    } else if (p.kind === 'swift') {
+      const d = Math.hypot(p.x - run.x, p.y - run.y);
+      if (p.lure > 0) { const P = LR.points(run); p.hx += clamp(P.head[0] + run.vx * 0.5 + 2 - p.hx, -16, 16) * dt * 1.8; p.y0 += clamp(P.head[1] - p.y0, -12, 12) * dt * 1.8; }
+      else if (d < 16) { p.hx += 13 * dt; p.y0 += (p.y0 > run.y ? 9 : -9) * dt; }
+      p.ph += dt * 3; p.hx += 3 * dt;
+      p.x = p.hx + Math.cos(p.ph) * 2; p.y = p.y0 + Math.sin(p.ph * 2) * 1.2;
+    } else if (p.kind === 'ray') {
+      p.stun = Math.max(0, p.stun - dt); p.flee = Math.max(0, p.flee - dt);
+      if (p.stun > 0) p.y0 -= 4 * dt; else if (p.flee > 0) { p.y0 += 9 * dt; p.hx += 6 * dt; }
+      else p.ph += dt * 0.32;
+      p.x = p.hx + Math.sin(p.ph) * 28; p.y = p.y0 + Math.sin(p.ph * 2) * 5;
+      p.dir = Math.cos(p.ph);
+    } else if (p.kind === 'barbwing') {
+      p.stun = Math.max(0, p.stun - dt); p.flee = Math.max(0, p.flee - dt); p.cd = Math.max(0, p.cd - dt);
+      const hagRun = run.y - land.h(run.x);
+      if (p.state === 'fall') {
+        p.vy -= LR.G * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.stun <= 0 || p.y < land.h(p.x) + 2) { p.state = 'climb'; p.y = Math.max(p.y, land.h(p.x) + 2); p.cd = 4; }
+      } else if (p.flee > 0) { p.x += 10 * dt; p.y += 8 * dt; p.state = 'hover'; p.hx = p.x; p.y0 = p.y; }
+      else if (p.state === 'dive') {
+        const P = LR.points(run), tx = P.tail[0] - p.x, ty = P.tail[1] - p.y, want = Math.atan2(ty, tx);
+        let a = Math.atan2(p.vy, p.vx); a += clamp(LR.wrap(want - a), -1.5 * dt, 1.5 * dt);
+        const sp = 21; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.x += p.vx * dt; p.y += p.vy * dt;
+        p.diveT = (p.diveT || 0) + dt;
+        if (p.diveT > 2.6 || p.y < land.h(p.x) + 1.5) { p.state = 'climb'; p.cd = 4; }
+      } else if (p.state === 'climb') {
+        const ty = Math.max(p.y0, land.h(p.x) + 30); p.y += clamp(ty - p.y, -8 * dt, 8 * dt); p.x += 2 * dt;
+        if (Math.abs(ty - p.y) < 0.5) { p.state = 'hover'; p.hx = p.x; p.y0 = p.y; }
+      } else {
+        p.ph += dt * 1.1; p.x = p.hx + Math.cos(p.ph) * 7; p.y = p.y0 + Math.sin(p.ph * 2) * 2;
+        const dx = p.x - run.x;
+        if (p.cd <= 0 && p.stun <= 0 && hagRun > 35 && dx > -30 && dx < 45 && Math.abs(p.y - run.y) < 50) { p.state = 'dive'; p.diveT = 0; p.vx = -Math.sign(dx || 1) * 4; p.vy = -2; }
+      }
     } else if (p.kind === 'eel') {
       if (!p.up) { p.wait -= dt; if (p.wait <= 0) { p.up = true; p.y = p.base || (p.base = p.y); p.vy = 10 + Math.random() * 3; p.vx = (Math.random() - 0.5) * 3; } }
       else { p.vy -= g * dt; p.y += p.vy * dt; p.x += p.vx * dt; if (p.y < p.base && p.vy < 0) { p.up = false; p.wait = 1.5 + Math.random() * 2; p.y = p.base; } }
@@ -573,7 +765,8 @@
     /* the pay for distance grows exponentially: ~260 at 1 km, ~690 at 2 km, ~1,400 at 3 km, ~7,600 at 6 km */
     const distPay = LR.distPay(run.dist);
     return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, air: run.tally.airTeeth, airTime: run.tally.airTime, prey: run.teeth - run.tally.teethPicked - run.tally.tricks - run.tally.airTeeth,
-      total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit', stage: run.stage.id, kind: run.st.kind };
+      total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit', stage: run.stage.id, kind: run.st.kind,
+      swoops: run.tally.swoops || 0, skimMax: run.tally.skimMax, smashed: run.tally.smashed, smacks: run.tally.smacks, skyTeeth: run.tally.skyTeeth, hagMax: Math.round(run.tally.hagMax), yMax: Math.round(run.tally.yMax), airMax: run.tally.airMax, clean: run.tally.clean, foes: run.tally.foes, loops: run.tally.loops };
   };
 
   /* a plain rider for tests and the title screen: holds a height over the land and pitches for it */
