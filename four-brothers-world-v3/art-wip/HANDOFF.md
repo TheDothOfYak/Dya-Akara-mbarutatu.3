@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.27.0)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.0)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -134,6 +134,28 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - The 2 → 3 chunks stay on the chamber floor as loot, the **Abyssal Shield Plate**.
 - One fight drops enough for a full set.
 - Crafted with Leviathan ore (Abyssite) into a helmet, chestplate, leggings, and a shield or trinket.
+
+## Decisions of 2026-11-28 evening (3.28.0)
+- **McKay now wants lots of questions about everything** (art, build, design and the bosses' moves too). This replaces "don't ask about attack moves".
+- **Triple frames:** every animation has 3x the drawings at the same speed (idle 6 → 18 fps). This applies to the 5 bosses and their minions (ghosts, guardians, summons), not to other creatures or the player.
+  - `bossart.js` painters now take a 12-step cycle (`frame % 12`, t = f·π/6). The game should pick `frame = floor(time·18) % 12` for idle.
+  - The GIF tools render 36 steps at 12 fps (`gif.js`), 192 at 36 fps (`turn.js`), and 3 drawings per old frame at 30 fps (`levsub.js`, `levxform.js`). `STILLS=20,40` renders check stills only.
+- **Scaldjaw (the ash boss), done in `bossart.js` and waiting for approval:**
+  - The lower jaw is deep and bony: a hooked jowl spike at the angle, a dropped chin, bone knobs underneath and a muscle crease.
+  - The teeth are crooked and hooked back, with stained roots, one snapped tooth, two great upper fangs and two lower tusks.
+  - The bite is `o.gape` 0..1: the lower jaw (drawn on its own layer) swings on its hinge up to 50°, so its tip arcs and the jaw keeps its length. The head tips back up to about 11°.
+  - Cheek webbing (thin skin lit red by the furnace, with tendons and tears) runs from the hinge to halfway along the jaws. Dark tar spit strings stretch, then snap.
+  - Timing: opens slowly through the wind-up, holds, then snaps shut while the neck lunges forward (`o.lunge`, up to 16 px). The canvas is now 184 wide.
+- **Leviathan 2 → 3 (`levsub.js`):** six big belly sheets in turn. Each splits, peels down from its front end, hangs and swings from its back end while dark blood pours, then tears off and sinks to the floor, where it stays (the Abyssal Shield Plates).
+- **Leviathan 3 → 4 (`levxform.js`):**
+  - It swims an even inward spiral with laps 100 px apart, so it never overlaps itself. It slows as it winds in and ends coiled like a shell with its **head at the centre**, then **holds still** while the fire finishes spreading.
+  - The heart (same size and place) has a black rim, brighter reds, a white-hot flash and a ring of light on every beat, pulsing fire veins, and thinner, darker ribs in front.
+- **Gravekeeper phase 2 (risen), to redesign; not drawn yet:**
+  - A god from the underworld. Tall and gaunt, 40x40 blocks.
+  - Head: a faceless dark hood with only red eyes, a crown over it, and a halo behind or above.
+  - Colours: black, bone and blue. Crown and mantle kept, and a cold blue furnace in the ribcage.
+  - The halo is made of 6 big faint ghosts. When it attacks they break apart and fly out, then come back together into the halo.
+  - It rises dragged up by chains, and the chains stay on it during the fight, anchored into the bone floor, like a bound god straining against them.
 
 ## Bugs fixed in 3.27.0 (v3s36.js)
 - NaN hits from swinging a block.

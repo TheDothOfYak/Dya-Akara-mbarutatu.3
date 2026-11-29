@@ -12,16 +12,19 @@ const ROCK={grindmaw:['#3e4a52','#56646a','#2e3840'],frondwraith:['#2e3a30','#3e
 function rockBg(cols,seed){let s=seed;const r=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
  g.fillStyle=cols[0];g.fillRect(0,0,c.width,c.height);
  for(let i=0;i<(c.width*c.height)/42;i++){g.fillStyle=r()<0.5?cols[1]:cols[2];const sz=3+Math.floor(r()*5);g.fillRect(r()*c.width,r()*c.height,sz,sz);}}
-// 12 steps: 8 idle, 3 winding up, 1 strike
-function opts(step){
- if(step<8) return {f:step%4,o:{}};
- if(step<11) return {f:step%4,o:{charge:[0.35,0.7,1][step-8]}};
- return {f:step%4,o:{charge:1,open:true}};
+// (3.28) triple frames: 36 steps at 12 fps (was 12 at 4). 24 idle (two loops of the 12-step idle), 9 winding up, 3 strike.
+// Scaldjaw's bite opens slowly through the wind-up, holds, then snaps shut.
+function opts(step,name){
+ const f=step%12;
+ if(step<24) return {f,o:{}};
+ if(step<33){const k=(step-23)/9; return {f,o:name==='scaldjaw'?{charge:k,gape:k*k}:{charge:k}};}
+ if(name==='scaldjaw') return {f,o:{charge:1,gape:[1,0.3,0][step-33],lunge:[0.2,1,0.6][step-33]}};
+ return {f,o:{charge:1,open:true}};
 }
 window.draw=(name,step)=>{
  rockBg(ROCK[name],99);
- const {f,o}=opts(step);
- if(name==='frondwraith'){o.phase=step*0.785; if(step>=8) o.moving=1;}
+ const {f,o}=opts(step,name);
+ if(name==='frondwraith'){o.phase=step*0.2618; if(step>=24) o.moving=1;}
  const cv=name==='gravekeeper_risen'?BA.gravekeeper(f,Object.assign({risen:true},o)):BA[name](f,o);
  const Z=Math.max(1,Math.floor(Math.min((c.width-120)/cv.width,(c.height-60)/cv.height)*2)/2);
  const w=Math.round(cv.width*Z),h=Math.round(cv.height*Z);
@@ -32,6 +35,6 @@ window.draw=(name,step)=>{
  g.fillStyle='#8b93a4';g.fillRect(hx,c.height-30-hh,hw,Math.round(hh*0.45));
  g.fillStyle='#4ad0ff';g.fillRect(hx+Z,c.height-30-hh+3*Z,Z,Z);g.fillRect(hx+4*Z,c.height-30-hh+3*Z,Z,Z);
  g.fillStyle='#c8cedd';g.font='15px ui-sans-serif,system-ui,sans-serif';g.textBaseline='top';
- g.fillText(step<8?'idle':(step<11?'winding up':'strike'),14,c.height-24);
+ g.fillText(step<24?'idle':(step<33?'winding up':'strike'),14,c.height-24);
 };
 </script>

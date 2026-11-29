@@ -10,7 +10,7 @@ const BA=window.BOSSART;
 function rockBg(cols,seed){let s=seed;const r=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
  g.fillStyle=cols[0];g.fillRect(0,0,c.width,c.height);
  for(let i=0;i<(c.width*c.height)/42;i++){g.fillStyle=r()<0.5?cols[1]:cols[2];const sz=3+Math.floor(r()*5);g.fillRect(r()*c.width,r()*c.height,sz,sz);}}
-const N=64; let lag=null, animT=0;
+const N=192; let lag=null, animT=0;   // (3.28) triple frames
 const path=(i)=>{const u=i/N*6.283;return [320+Math.cos(u)*190, 220+Math.sin(2*u)*95];};
 window.draw=(i)=>{
  rockBg(['#3e4a52','#56646a','#2e3840'],99);
@@ -18,11 +18,11 @@ window.draw=(i)=>{
  const a=Math.atan2(y2-y,x2-x), a0=Math.atan2(y-y0,x-x0);
  let turn=a-a0; while(turn>Math.PI)turn-=6.283; while(turn<-Math.PI)turn+=6.283;
  if(lag==null)lag=a;
- let d=a-lag; while(d>Math.PI)d-=6.283; while(d<-Math.PI)d+=6.283; lag+=d*0.35;
- animT+=1+Math.min(2,Math.abs(turn)*12);                    // fins beat faster in hard turns
- const f=Math.floor(animT/2)%4;
+ let d=a-lag; while(d>Math.PI)d-=6.283; while(d<-Math.PI)d+=6.283; lag+=d*0.134;
+ animT+=(1+Math.min(2,Math.abs(turn)*36))/3;                    // fins beat faster in hard turns
+ const f=Math.floor(animT*1.5)%12;   // (3.28) 12-step cycle, same speed
  const cv=BA.grindmaw(f,{});
- const Z=2, face=Math.cos(a)>=0?1:-1, bank=Math.max(-0.35,Math.min(0.35,turn*4));
+ const Z=2, face=Math.cos(a)>=0?1:-1, bank=Math.max(-0.35,Math.min(0.35,turn*12));
  let rearD=lag-a; while(rearD>Math.PI)rearD-=6.283; while(rearD<-Math.PI)rearD+=6.283; rearD=Math.max(-0.5,Math.min(0.5,rearD));
  const HX=58, HY=44;                                          // where the tail hinges on the body (sprite px)
  g.save(); g.translate(x,y);

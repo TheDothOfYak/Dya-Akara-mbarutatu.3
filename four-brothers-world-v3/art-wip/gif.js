@@ -10,11 +10,11 @@ const fs = require('fs');
   await p.waitForTimeout(300);
   for (const name of ['grindmaw','frondwraith','scaldjaw','gravekeeper','gravekeeper_risen']) {
     fs.rmSync('fr_' + name, { recursive: true, force: true }); fs.mkdirSync('fr_' + name);
-    for (let s = 0; s < 12; s++) {
+    for (let s = 0; s < 36; s++) {   // (3.28) triple frames
       await p.evaluate(([n, st]) => window.draw(n, st), [name, s]);
       await p.locator('#a').screenshot({ path: `fr_${name}/${String(s).padStart(2,'0')}.png` });
     }
-    execSync(`ffmpeg -y -loglevel error -framerate 4 -i fr_${name}/%02d.png -vf "scale=iw/2:-1:flags=neighbor,split[s0][s1];[s0]palettegen=max_colors=120[p];[s1][p]paletteuse=dither=none" -loop 0 boss-${name}.gif`);
+    execSync(`ffmpeg -y -loglevel error -framerate 12 -i fr_${name}/%02d.png -vf "scale=iw/2:-1:flags=neighbor,split[s0][s1];[s0]palettegen=max_colors=120[p];[s1][p]paletteuse=dither=none" -loop 0 boss-${name}.gif`);
   }
   await b.close();
   console.log(errs.length ? 'ERRORS: ' + errs.slice(0,3).join(' | ') : 'ok');
