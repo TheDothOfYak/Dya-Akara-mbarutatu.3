@@ -14,21 +14,23 @@
   const mix = (a, b, t) => { const p = hx(a), q = hx(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
   let EXTRA = [];
   const M = (a, b, t) => { const c = mix(a, b, t); EXTRA.push(c); return c; };
-  const palOf = (T) => ['#020204', '#ffffff', T.gum, T.tongue, T.ridge, T.spit].concat(T.plate, T.belly, T.gems, T.crest, T.fin, T.mouth, T.teeth, [T.seam, T.eye, sh(T.eye, 0.5)], T.dark || [], T.crack || [], SCAR, EXTRA);
+  const palOf = (T) => ['#020204', '#ffffff', T.gum, T.tongue, T.ridge, T.spit].concat(T.ice || [], T.plate, T.belly, T.gems, T.crest, T.fin, T.mouth, T.teeth, [T.seam, T.eye, sh(T.eye, 0.5)], T.dark || [], T.crack || [], SCAR, EXTRA);
   const done = (c, T) => { VA.finish(c, palOf(T)); EXTRA = []; return c; };
   const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
   const ell = (g, x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, 6.283); g.fill(); };
   const line = (g, pts, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  const rect_ = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
   const BLK = '#020204', SCAR = ['#3a1a1c', '#9a5a5a', '#d8a098', '#e8d8b8', '#a86c33', '#c8c0a8', '#9a9282'];
 
   // stage 2 is a softer deep-sea blue-violet, not near-black purple (head and body both read THEMES[2])
   if (!THEMES[2].v3soft) {
     const T2 = THEMES[2]; T2.v3soft = true;
-    T2.plate = ['#1e2438', '#283048', '#343e5c', '#424e70', '#566288', '#6e7aa2'];
-    T2.belly = ['#454a66', '#5a6082', '#727aa0'];
-    T2.fin = ['#2a3050', '#404a74', '#6a76b0'];
-    T2.crest = ['#4e5690', '#6a74b4', '#363e6c'];
-    T2.seam = '#8a9cf0'; T2.gems = ['#5e6cb8', '#8a9ae0', '#424a84'];
+    // (3.30) McKay: stage 2 is icy. Cold steel-blue plates, frosted pale edges, ice-blue fins
+    T2.plate = ['#18243a', '#22344e', '#2e4a68', '#3c6284', '#5482a4', '#7aa8c6'];
+    T2.belly = ['#58748e', '#7896b0', '#a6c4da'];
+    T2.fin = ['#26405c', '#40688a', '#8cc0de'];
+    T2.crest = ['#6a9ac0', '#9cc8e4', '#3e6a90'];
+    T2.seam = '#bfeaff'; T2.gems = ['#9adcf6', '#d8f4ff', '#5aa8d0']; T2.ice = ['#d4eefa', '#a6d4ee', '#ffffff', '#6aa8cc'];
   }
   const GROW = [1, 1, 1.06, 1.12, 1.18];                 // the body swells a little each stage
   const SAIL = [0, 0.9, 1.9, 2.7, 3.0];                   // stage 1: a low crest; then it rises
@@ -78,6 +80,7 @@
       line(g, [[x, y], [tx, ty]], BLK, 2.6); line(g, [[x, y], [x + (tx - x) * 0.98, y + (ty - y) * 0.98]], col, 1.6);
       if (o.spiky && !o.fire) { const bx = x + (tx - x) * 0.86, by = y + (ty - y) * 0.86, nx = -(ty - y), ny = tx - x, L = Math.hypot(nx, ny) || 1; line(g, [[bx, by], [bx + nx / L * 3, by + ny / L * 3]], col, 1.4); }
     });
+    if (T.ice) tips.forEach(([tx, ty], k) => { const bx = x + (tx - x) * 0.8, by = y + (ty - y) * 0.8; line(g, [[bx, by], [tx, ty]], k % 2 ? T.ice[0] : T.ice[2], 1.4); poly(g, [[tx - 1.5, ty + 1], [tx + 1.5, ty + 1], [tx, ty + 4]], T.ice[1]); });   // (3.30) frosted spine tips with a drip of ice
     // flames licking off the burning edge
     if (o.fire) { g.strokeStyle = T.crack[0]; g.lineWidth = 1.2; g.beginPath(); web.forEach(([wx, wy], k) => (k ? g.lineTo(wx, wy) : g.moveTo(wx, wy))); g.stroke(); }
     if (o.fire) web.forEach(([wx, wy], k) => { if (!k) return; const p = web[k - 1], mx = (p[0] + wx) / 2, my = (p[1] + wy) / 2, dx = mx - x, dy = my - y, L = Math.hypot(dx, dy) || 1, fl = 3 + ((k + seed) % 3) * 1.5; poly(g, [[mx - dy / L * 2.5, my + dx / L * 2.5], [mx + dx / L * fl, my + dy / L * fl], [mx + dy / L * 2.5, my - dx / L * 2.5]], k % 2 ? T.crack[1] : T.crack[2]); });
@@ -146,6 +149,13 @@
     for (let k = 0; k < 3; k++) g.fillRect(cx - R * 0.9 + k * R * 0.62 + R * 0.56, cy + R * 0.46, Math.max(1, R * 0.04), R * 0.42);
     if (false) { g.fillStyle = T.crack[2]; [-0.42, 0.12, 0.38].forEach((y) => g.fillRect(cx - R * 0.85, cy + R * y + sw * 0.3, R * 1.7, Math.max(1, sw * 0.4))); }
     if (stage === 2) for (let k = 0; k < 2; k++) { const gx = cx - R * 0.3 + k * R * 0.6, gy = cy - R * 0.62, sz = Math.max(1.2, R * 0.1); poly(g, [[gx, gy - sz], [gx + sz, gy], [gx, gy + sz], [gx - sz, gy]], T.gems[k % T.gems.length]); }
+    if (stage === 2 && T.ice) {   // (3.30) frost: a pale crust along the top edges, crystals glinting, icicles hanging under the belly
+      const I = T.ice, q = (k) => ((R0 * 13 + v * 7 + k * 29) % 17) / 17;
+      for (let k = 0; k < 9; k++) { const x = cx - R * 0.85 + k * R * 0.2, y = cy - R * 0.94 + (k % 3 === 1 ? R * 0.04 : 0), w = R * (0.1 + q(k) * 0.12); poly(g, [[x - w, y + R * 0.06], [x, y - R * 0.02], [x + w, y + R * 0.06], [x, y + R * 0.12]], k % 2 ? I[0] : I[1]); }
+      for (let k = 0; k < 7; k++) { const x = cx - R * 0.92 + k * R * 0.3, y = cy - R * 0.44; rect_(g, x, y, R * 0.18, Math.max(1, R * 0.05), I[1]); }   // frost along the plate seam
+      for (let k = 0; k < 4; k++) { const x = cx - R * 0.6 + q(k + 3) * R * 1.2, y = cy - R * 0.7 + q(k + 9) * R * 1.0, a = Math.max(1, R * 0.08); g.fillStyle = I[2]; g.fillRect(Math.round(x - a), Math.round(y), Math.round(a * 2 + 1), 1); g.fillRect(Math.round(x), Math.round(y - a), 1, Math.round(a * 2 + 1)); }   // crystals
+      for (let k = 0; k < 6; k++) { const x = cx - R * 0.8 + k * R * 0.32, L = R * (0.2 + q(k + 5) * 0.35); poly(g, [[x - R * 0.06, cy + R * 0.92], [x + R * 0.06, cy + R * 0.92], [x, cy + R * 0.92 + L]], BLK); poly(g, [[x - R * 0.045, cy + R * 0.92], [x + R * 0.045, cy + R * 0.92], [x, cy + R * 0.9 + L]], k % 2 ? I[0] : I[3]); }   // icicles
+    }
     // the scars of the band bosses, plain to see
     if (v === 2) for (let k = 0; k < 3; k++) scar(g, [[cx - R * 0.75 + k * R * 0.2, cy - R * 0.4], [cx - R * 0.45 + k * R * 0.2, cy - R * 0.02], [cx - R * 0.05 + k * R * 0.2, cy + R * 0.35]], R);   // Scaldjaw's claws
     if (v === 0) { scar(g, Array.from({ length: 9 }, (_, k) => { const a = 3.3 + k * 0.38; return [cx + R * 0.3 + Math.cos(a) * R * 0.48, cy + R * 0.02 + Math.sin(a) * R * 0.44]; }), R);   // Grindmaw's bite ring

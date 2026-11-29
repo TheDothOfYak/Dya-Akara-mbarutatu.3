@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. --><meta charset="utf-8"><meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>body{margin:0;background:#0b1018;font:15px sans-serif}</style>
+<canvas id="a" width="1000" height="600"></canvas>
+<script>
+// © 2026 Isaac Flake. All Rights Reserved.
+// Breathing for visitors from other worlds: the three Gill Pendants (x3 breath, x6 breath, breathe forever) and an
+// air pocket in a flooded cave. window.frame(n), window.N frames at 10 fps.
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;window.N=60;
+const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h);};
+// one 16x16 pendant drawn at scale Z: a cord, a coral gill (fronds fanned like a fish's gill) and, from tier 2, a pearl
+const pendant=(X,Y,Z,tier,n)=>{
+  const px=(x,y,col)=>P(X+x*Z,Y+y*Z,Z,Z,col);
+  const coral=[['#c86a6a','#e89a8a','#7a3434'],['#d04a3a','#f0805a','#7a2418'],['#a02a4a','#e04a7a','#4a0c20']][tier];
+  for(let x=2;x<=13;x++){const y=Math.round(4-Math.sin((x-2)/11*Math.PI)*3);px(x,y,'#3a2a1a');}   // the cord
+  px(7,5,'#c8a040');px(8,5,'#c8a040');px(7,6,'#e0c060');   // the clasp
+  const flut=n%10<5?0:1;
+  // five gill fronds fanning down from the clasp, each a curved row of coral, fluttering
+  for(let k=0;k<5;k++){const a=-0.9+k*0.45,L=6+(k%2)+tier;for(let q=1;q<=L;q++){const x=7.5+Math.sin(a+(q>3?flut*0.12*(k-2):0))*q*0.9,y=6+Math.cos(a)*q*0.95;px(Math.round(x),Math.round(y),q===1?coral[2]:q%3===0?coral[1]:coral[0]);}
+    const ex=Math.round(7.5+Math.sin(a)*L*0.9),ey=Math.round(6+Math.cos(a)*L*0.95);px(ex,ey+1,coral[2]);}
+  if(tier>=1){const glow=tier===2;px(7,11,'#05060a');px(8,11,'#05060a');px(7,12,glow?'#6af0e0':'#e8e8f0');px(8,12,glow?'#b0fff4':'#ffffff');px(7,13,glow?'#3ab0a0':'#c8c8d4');px(8,13,glow?'#6af0e0':'#e8e8f0');}   // the pearl
+  if(tier===2){for(let k=0;k<3;k++)px(5+k*3,9+(k%2),'#e0c060');}   // gold beads on the top tier
+  // a glint that runs over it, and bubbles rising off it
+  const gx=(n%30)/2;if(gx<14)px(Math.round(gx),Math.round(7+gx*0.2),'rgba(255,255,255,0.75)');
+  for(let b=0;b<3;b++){const ph=((n+b*7)%20)/20;P(X+(7+b*2-2)*Z+Math.sin(ph*9+b)*Z,Y+(4-ph*12)*Z,Math.max(2,Z/2),Math.max(2,Z/2),'rgba(200,236,255,'+(1-ph)+')');}
+  if(tier===2){const k=0.5+0.5*Math.sin(n*0.3);g.save();g.globalCompositeOperation='lighter';const gr=g.createRadialGradient(X+8*Z,Y+12*Z,2,X+8*Z,Y+12*Z,6*Z);gr.addColorStop(0,'rgba(80,240,220,'+0.35*k+')');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(X,Y,16*Z,20*Z);g.restore();}
+};
+// the air pocket: a dome of air trapped under a rock overhang in a flooded cave; the water line ripples, bubbles rise
+// into it from cracks below, and a visitor (a fuzzy hero) pops up into it and breathes: their breath bar refills
+const TS=24, FLX=520, FLY=250;
+const tile=(x,y,col)=>{P(FLX+x*TS,FLY+y*TS,TS,TS,col);P(FLX+x*TS,FLY+y*TS,TS,3,'rgba(255,255,255,0.08)');P(FLX+x*TS,FLY+y*TS+TS-3,TS,3,'rgba(0,0,0,0.25)');};
+window.frame=(n)=>{
+  g.fillStyle='#0b1018';g.fillRect(0,0,1000,600);
+  g.fillStyle='#d8e0ec';g.font='600 18px sans-serif';g.fillText('Gill Pendants (for visitors from other worlds)',30,34);
+  g.font='14px sans-serif';g.fillStyle='#9aa4b8';
+  [['Coral Gill Pendant','breath lasts 3x longer','free on your first visit|also in sea wrecks'],['Pearl Gill Pendant','breath lasts 6x longer','at the forge|or a lucky wreck find'],['Abyssal Gill Pendant','breathe underwater forever','forge: Scald-layer bars|+ moss (to confirm)']].forEach(([nm,a,b],k)=>{
+    const X=40+k*150,Y=70;g.fillStyle='#141b26';g.fillRect(X-10,Y-10,140,250);pendant(X+6,Y,8,k,n+k*4);g.fillStyle='#e0e6f0';g.fillText(nm,X-4,Y+175);g.fillStyle='#9aa4b8';g.fillText(a,X-4,Y+195);g.font='12px sans-serif';b.split('|').forEach((t,i)=>g.fillText(t,X-4,Y+213+i*15));g.font='14px sans-serif';});
+  // the cave
+  g.fillStyle='#d8e0ec';g.font='600 18px sans-serif';g.fillText('An air pocket (every layer but the Void)',FLX,34);g.font='14px sans-serif';
+  const rock=['#3e4a52','#56646a','#2e3840'];
+  g.fillStyle='#14324a';g.fillRect(FLX,60,460,520);   // water
+  for(let x=0;x<19;x++){for(let y=-8;y<-5;y++)tile(x,y,rock[(x+y*3)&1?0:2]);}
+  // the overhang shaped like an upturned bowl, with the air under it
+  const roof=[3,2,1,1,0,0,0,0,0,0,1,1,2,3];
+  for(let x=2;x<16;x++){const h=roof[x-2];for(let y=-5;y<-5+h+1;y++)tile(x,y,rock[(x+y)&1?1:0]);}
+  for(let x=0;x<2;x++)for(let y=-5;y<4;y++)tile(x,y,rock[(x+y)&1?0:2]);for(let x=16;x<19;x++)for(let y=-5;y<4;y++)tile(x,y,rock[(x+y)&1?0:2]);
+  for(let x=0;x<19;x++)for(let y=10;y<14;y++)tile(x,y,rock[(x+y)&1?0:2]);
+  // the air: the pocket under the roof, a little lighter, with a rippling water line
+  const wl=FLY-1*TS+Math.sin(n*0.25)*2;
+  for(let x=2;x<16;x++){const top=FLY+(-5+roof[x-2]+1)*TS;g.fillStyle='#1e2a36';g.fillRect(FLX+x*TS,top,TS,wl-top);}
+  for(let x=FLX+2*TS;x<FLX+16*TS;x+=4){const y=wl+Math.round(Math.sin(x*0.05+n*0.5)*2);P(x,y,4,2,'#9ad8ff');P(x,y+2,4,1,'#4a90c0');}
+  // bubbles rising from cracks in the floor into the pocket
+  for(let b=0;b<10;b++){const ph=((n*1.5+b*11)%60)/60,bx=FLX+(4+b*1.1)*TS+Math.sin(ph*12+b)*5,by=FLY+10*TS-ph*(10*TS-(wl-FLY));if(by>wl)P(bx,by,b%3?3:5,b%3?3:5,'rgba(200,236,255,0.85)');}
+  // the visitor: swims up from below, pops into the pocket and breathes; their breath bar refills
+  const u=Math.min(1,n/24),hy=FLY+8*TS-(8*TS-(wl-FLY)+30)*u*u*(3-2*u)+(n>24?Math.sin(n*0.4)*2:0),hx=FLX+9*TS;
+  P(hx-12,hy-16,24,24,'#c89a5a');P(hx-12,hy-16,24,8,'#e0b878');P(hx-6,hy-10,4,4,'#101014');P(hx+3,hy-10,4,4,'#101014');P(hx-14,hy+8,28,8,'#6a8ab0');
+  const breath=n<24?Math.max(0.1,0.6-n*0.02):Math.min(1,0.12+(n-24)*0.05);
+  for(let k=0;k<10;k++){const on=k<breath*10;g.fillStyle=on?'#cfeeff':'#2a3a4a';g.beginPath();g.arc(hx-36+k*8,hy-34,3.2,0,6.283);g.fill();}
+  if(n>24&&n%8<4){g.fillStyle='rgba(255,255,255,0.6)';g.fillText('gasp',hx+18,hy-22);}
+  g.fillStyle='#9aa4b8';g.fillText(n<24?'running out of breath...':'into the air pocket: breath refills',FLX+10,FLY+11*TS+10);
+};
+</script>
