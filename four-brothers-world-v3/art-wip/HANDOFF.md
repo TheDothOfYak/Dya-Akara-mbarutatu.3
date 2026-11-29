@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.3)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.4)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -174,6 +174,8 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Sizes: 40 blocks tall **including the halo** above it. Arms are 1.5x its height, unnaturally long, and drag and coil. Each halo ghost is about 3 blocks. The chain links are 3 blocks thick (huge).
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
+  - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **First preview drawn (3.28.4):** `BOSSART.gravekeeper(f, {risen: true, charge, scatter, chains})` is `gravekeeperGod`. `{old: true}` draws the earlier skeleton.
 
 - **Attacks chosen so far (build these; ask McKay about the details):**
   - Grindmaw (first boss, keep it simple): one big attack, the vortex suck-in (the mill spins and drags you and rocks toward its mouth). You escape by holding onto a wall (a block or kelp), and a blink stalls the pull. Three small moves: bite, charge, tail sweep.

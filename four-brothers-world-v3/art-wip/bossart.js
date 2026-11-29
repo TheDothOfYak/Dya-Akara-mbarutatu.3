@@ -218,7 +218,7 @@
     const lunge = o.open ? 1 : ch * 0.6, show = Math.max(ch, o.moving || 0);   // the neck shoots out to strike; coils show when it moves
     g.save();
     const cover = o.cover == null ? 1 : o.cover;                // 1 = fully overgrown; it thins as it is hurt
-    const CX = 150, CY = 196, breathe = [0, 0.6, 1, 0.4][f];
+    const CX = 150, CY = 196, breathe = 0.5 - 0.5 * Math.cos(t);
     const KD = FW_KELP.map((k) => mix(k, FW[2], 0.45));
     const SW = ['#232c16', '#33401e', '#45532a', '#5a6a36'];
     const gold = (k) => mix('#8a6a20', FW_GOLD, Math.max(0, Math.min(1, k)));
@@ -640,7 +640,7 @@
   // old bone: yellowed and stained, ancient
   const GK_OLD = ['#4e4434', '#6e6048', '#968660', '#b8a87e'];
   // the Gravekeeper: the stone idol at first; the skeleton once it rises
-  function gravekeeper(frame, o) { return chunky(o && o.risen ? gravekeeperSkel(frame, o) : gravekeeperIdol(frame, o || {})); }
+  function gravekeeper(frame, o) { return chunky(o && o.risen ? (o.old ? gravekeeperSkel(frame, o) : gravekeeperGod(frame, o)) : gravekeeperIdol(frame, o || {})); }   // (3.28) the risen form is the underworld god; o.old draws the earlier skeleton
 
   // the first phase: the carved stone idol, while it still has its hands
   function gravekeeperIdol(frame, o) {
@@ -648,7 +648,7 @@
     const GK = GK_BASE.map((k) => mix(k, '#050403', 0.28));           // darker, stained stone
     const c = mk(164, 266), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
     const risen = o.risen, dark = o.dark;
-    const OY = 92, up = risen ? -46 : 0, breathe = [0, 0.5, 1, 0.5][f], CX = 82;
+    const OY = 92, up = risen ? -46 : 0, breathe = 0.5 - 0.5 * Math.cos(t), CX = 82;
     const Y = (y) => y + OY + up + breathe * 0.5;
     const FLOOR = 220;
     const lamp = Math.min(1, 0.5 + 0.2 * Math.sin(t) + ch * 0.8);
@@ -661,7 +661,7 @@
     if (risen) {
       jpoly(g, [[X(44), Y(116)], [X(106), Y(116)], [X(102), Y(132)], [X(48), Y(132)]], GK[2], 0.8, 70);
       [[X(56), 0], [X(94), 1]].forEach(([lx, i]) => {
-        const step = [0, 1.5, 0, -1.5][f] * (i ? -1 : 1), kx = lx + (i ? 3 : -3), ky = Y(150);
+        const step = 1.5 * Math.sin(t) * (i ? -1 : 1), kx = lx + (i ? 3 : -3), ky = Y(150);
         jpoly(g, [[lx - 10, Y(126)], [lx + 10, Y(126)], [kx + 8, ky], [kx - 8, ky]], GK[2], 0.8, 71 + i);            // thigh
         jpoly(g, [[kx - 8, ky - 2], [kx + 8, ky - 2], [lx + 7 + step, FLOOR + 10], [lx - 8 + step, FLOOR + 10]], GK[2], 0.8, 73 + i);   // shin
         jpoly(g, [[lx - 8, Y(128)], [lx - 2, Y(128)], [kx - 3, ky], [kx - 7, ky]], GK[4], 0.5, 75 + i);
@@ -832,7 +832,7 @@
     o = o || {};
     const c = mk(260, 300), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0, dark = o.dark;
     const rise = o.rise == null ? 1 : o.rise;                       // 0 = still under the floor, 1 = fully out
-    const CX = 124, FLOOR = 252, sink = (1 - rise) * 150, breathe = [0, 0.5, 1, 0.5][f];
+    const CX = 124, FLOOR = 252, sink = (1 - rise) * 150, breathe = 0.5 - 0.5 * Math.cos(t);
     const Y = (y) => y + 52 + sink + breathe * 0.5;
     const lamp = Math.min(1, 0.45 + 0.2 * Math.sin(t) + ch * 0.8);
     const RED = (k) => mix('#7a1a10', '#ff9a6a', Math.min(1, k));
@@ -1026,6 +1026,177 @@
     taper(g, [[27, 60, 1.6], [38, 56, 2], [41, 47, 1.2]], B[1]);
     ell(g, 13, 47, 2, 2, B[2]); ell(g, 41, 47, 2, 2, B[2]);
     outline(c, '#07100e');
+    return c;
+  }
+
+
+  // =====================================================================
+  // 4b. THE GRAVEKEEPER, RISEN (3.28) — a god from the underworld, after McKay's answers:
+  // tall and gaunt, 40 blocks with the halo (8 sprite px per block before the chunky halving),
+  // 14 blocks at the shoulders. Hunched, head bowed, arms 1.5x its height hanging to the floor
+  // and coiling there, long clawed fingers. A deep 6-block cowl full of dozens of tiny blue eyes
+  // that blink at random, under a 4-block crown: a broken band of tarnished, almost black gold.
+  // A mantle of woven bone and chain that drags on the floor; only ribs and blue embers show
+  // through its gaps. Six drowned souls (3 blocks each) spin in a ring above its head, facing in.
+  // Chains with 3-block links hold its neck, wrists, ankles and ribs to the bone floor.
+  // o.charge 0..1 (eyes and embers flare), o.scatter 0..1 (the halo ghosts fly out to attack),
+  // o.chains 0..5 (how many still hold it; they snap ribs, left wrist, right wrist, ankles, neck).
+  // =====================================================================
+  const GG = {
+    blk: ['#08080c', '#101016', '#18181f', '#22222b', '#2e2e39'],
+    bone: ['#3e3a30', '#5e5848', '#837b66', '#aaa186', '#cfc6a8'],
+    blue: ['#0b2440', '#15457a', '#2a78c8', '#6cb8f4', '#cdeeff'],
+    gold: ['#17130b', '#262013', '#3a311c', '#504427'],
+    iron: ['#0e0e12', '#1a1a20', '#26262e', '#363640', '#4c4c58'],
+    ghost: ['#2a3e4c', '#4a6a7c', '#7c9eb0', '#b4d0dc', '#e0f2f8'],
+  };
+  function gravekeeperGod(frame, o) {
+    o = o || {};
+    const W = 300, H = 334, c = mk(W, H), g = c.ctx, f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge || 0;
+    const CX = 150, FLOOR = 322, scatter = o.scatter || 0, nCh = o.chains == null ? 5 : o.chains;
+    const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const HX = CX - 2, HY = 146;                       // the cowl's centre: bowed forward and low between the shoulders
+    const RINGX = CX, RINGY = 50, RR = 50;               // the halo of souls
+
+    // ---- the halo of drowned souls: spin a sixth of a turn per loop, so the loop is seamless ----
+    const ghosts = [];
+    for (let k = 0; k < 6; k++) {
+      const th = k * 1.0472 + t / 6, dep = Math.sin(th), out = scatter;
+      const gx = RINGX + Math.cos(th) * RR * (1 + out * 1.8), gy = RINGY + dep * 12 - out * 30 + Math.sin(t * 2 + k) * 1.5;
+      ghosts.push({ k, th, dep, gx, gy });
+    }
+    const ghost = (q) => {
+      const { gx: x, gy: y, th, dep } = q, d = Math.cos(th) < 0 ? 1 : -1;           // faces in toward the ring's centre
+      const dim = dep < 0 ? 0.4 : 0, C = (i) => mix(GG.ghost[i], GG.blk[2], dim), sw = Math.sin(t * 2 + q.k);
+      // a drowned person: head, narrow shoulders, a body that thins into a curling wisp, both arms reaching in
+      taper(g, [[x, y - 2, 3.2], [x - d, y + 5, 2.6], [x - d * 3, y + 10, 1.6], [x - d * 6 + sw, y + 14, 0.6]], C(2));
+      taper(g, [[x + d * 0.5, y - 3, 1.6], [x - d * 0.5, y + 4, 1]], C(3));
+      [[-1.5, 0], [1.5, 1]].forEach(([dy, j]) => taper(g, [[x + d * 2, y - 4 + dy, 1], [x + d * 6, y - 6 + dy + sw * 0.8, 0.8], [x + d * 10, y - 7 + dy + j, 0.5]], C(3 - j)));
+      disc(g, x + d * 0.5, y - 9, 3, C(3)); px(g, x + d * 1.5, y - 10, C(4));
+      for (let h = 0; h < 4; h++) { let hx = x - d * 1.5 + h * 0.8, hy = y - 11; for (let j = 0; j < 5; j++) { hx += Math.sin(t * 1.5 + h + j * 0.8) * 0.8 - d * 0.5; hy -= 1.3; px(g, hx, hy, C(1)); } }   // hair floating up and back
+      if (dep < 0.6) { px(g, x + d * 2, y - 10, GG.blk[0]); px(g, x + d * 2.5, y - 8, GG.blk[0]); }   // hollow eye, open mouth (not seen from behind)
+    };
+    ghosts.filter((q) => q.dep < 0).forEach(ghost);
+
+    // ---- the bone floor (part of the sprite; the game doesn't draw this strip) ----
+    { const r = rng(9191); rect(g, 0, FLOOR, W, H - FLOOR, GG.bone[0]);
+      for (let i = 0; i < 160; i++) { const x = r() * W, y = FLOOR + r() * (H - FLOOR), k = r(); if (k < 0.12) { ell(g, x, y, 3, 2, GG.bone[2]); px(g, x - 1, y, GG.blk[0]); px(g, x + 1, y, GG.blk[0]); } else rect(g, x, y, 2 + r() * 5, 1 + r() * 1.5, GG.bone[1 + Math.floor(r() * 3)]); } }
+
+    // ---- the mantle of woven bone and chain, dragging on the floor ----
+    const sway = (y) => Math.sin(t + y * 0.035) * Math.max(0, (y - 150) / 170) * 3.5;
+    const mantle = [];
+    { const top = 112;
+      // gaunt: sharp shoulder blades, narrow down to the waist, then falling and pooling on the floor
+      mantle.push([CX - 58, top + 8], [CX - 50, top - 14], [CX - 38, top + 2], [CX - 20, top + 6], [CX + 20, top + 6], [CX + 38, top + 2], [CX + 50, top - 14], [CX + 58, top + 8]);
+      const halfAt = (y) => y < 200 ? 58 - (y - top) * 0.1 : 49 + (y - 200) * 0.18 + Math.max(0, y - (FLOOR - 24)) * 1.1;
+      for (let y = top + 22; y <= FLOOR; y += 14) mantle.push([CX + halfAt(y) + sway(y), y]);
+      for (let x = CX + 92; x >= CX - 92; x -= 8) mantle.push([x + sway(FLOOR), FLOOR + 2 + Math.sin(x * 0.2 + t) * 1.5]);       // the train pooled on the floor
+      for (let y = FLOOR; y >= top + 22; y -= 14) mantle.push([CX - halfAt(y) + sway(y), y]);
+      jpoly(g, mantle, GG.blk[1], 1.5, 4040);
+      [-1, 1].forEach((s) => { poly(g, [[CX + s * 44, top + 2], [CX + s * 50, top - 22], [CX + s * 55, top + 2]], GG.bone[3]); px(g, CX + s * 50, top - 22, GG.bone[4]); });   // shoulder blades poking through
+    }
+    // woven bones and chain links in diagonal rows, folds in between
+    { const r = rng(5150);
+      for (let row = 0; row < 26; row++) for (let col = -14; col <= 14; col++) {
+        const y = 120 + row * 8, x = CX + col * 8 + (row % 2) * 4 + sway(y);
+        const half = (y < 200 ? 58 - (y - 112) * 0.1 : 49 + (y - 200) * 0.18) + (y > FLOOR - 10 ? 30 : 0); if (Math.abs(x - CX) > half - 3 || y > FLOOR) continue;
+        if (y > 166 && y < 250 && Math.abs(x - CX) < 22) continue;   // the gap over the ribs
+        const k = r();
+        if (k < 0.5) { ell(g, x, y, 3, 2, GG.bone[1 + (row + col & 1)]); px(g, x - 1, y - 1, GG.bone[3]); px(g, x, y, GG.blk[0]); }       // a vertebra
+        else if (k < 0.72) { rect(g, x - 2, y - 1, 4, 3, GG.iron[2]); rect(g, x - 1, y, 2, 1, GG.blk[0]); }        // a chain link
+        else if (k < 0.8) { disc(g, x, y, 2, GG.bone[2]); px(g, x - 1, y, GG.blk[0]); px(g, x + 1, y, GG.blk[0]); }   // a little skull
+      }
+      for (let i = 0; i < 7; i++) { const x0 = CX - 42 + i * 14; for (let y = 124; y < FLOOR; y += 2) px(g, x0 + Math.max(0, y - 200) * 0.18 * Math.sign(x0 - CX) + sway(y), y, GG.blk[0]); }   // folds
+    }
+
+    // ---- through the gap: the ribcage, and blue embers where its heart would be (souls come out of here) ----
+    { const gx0 = CX, top = 168, bot = 250;
+      poly(g, [[gx0 - 20, top], [gx0 + 20, top], [gx0 + 16, bot], [gx0 - 16, bot]], GG.blk[0]);
+      const glow = 0.45 + 0.25 * Math.sin(t) + ch * 0.6;
+      ell(g, gx0, 210, 13, 22, mix(GG.blk[0], GG.blue[1], Math.min(1, glow)));
+      ell(g, gx0, 212, 7, 12, mix(GG.blue[1], GG.blue[2], Math.min(1, glow)));
+      ell(g, gx0, 214, 3, 5, mix(GG.blue[2], GG.blue[4], Math.min(1, glow * 0.8)));
+      rect(g, gx0 - 1, top, 3, bot - top, GG.bone[2]);                                  // spine
+      for (let i = 0; i < 7; i++) { const y = top + 8 + i * 12, w = 18 - i * 0.8; [-1, 1].forEach((s) => taper(g, [[gx0, y, 1.2], [gx0 + s * w * 0.7, y + 3, 1.1], [gx0 + s * w, y + 9, 0.7]], GG.bone[3 - (i % 2)])); }
+      // embers drifting up out of the ribs, past the cowl
+      for (let i = 0; i < 18; i++) { const ph = (hash(i, 3) + t / 6.283) % 1, ex = gx0 + (hash(i, 1) - 0.5) * 26 + Math.sin(ph * 9 + i) * 4, ey = 236 - ph * 170; if (ey > 120 && ey < 172 && Math.abs(ex - HX) < 22) continue; rect(g, ex, ey, 2, 2, ph > 0.7 ? GG.blue[2] : GG.blue[3 + (i % 2)]); }
+    }
+
+    // ---- the long arms, hanging to the floor and coiling there, long clawed fingers that twitch ----
+    const wrist = [];
+    [-1, 1].forEach((s) => {
+      const sh = [CX + s * 56, 118], el = [CX + s * 90, 206 + Math.sin(t + s) * 1.5], wr = [CX + s * 82, FLOOR - 6];
+      taper(g, [[sh[0], sh[1], 4], [el[0], el[1], 3]], GG.bone[3]); taper(g, [[sh[0] - s, sh[1] - 1, 1.6], [el[0] - s, el[1] - 1, 1.2]], GG.bone[4]);
+      taper(g, [[el[0], el[1], 3], [wr[0], wr[1], 2.4]], GG.bone[3]); taper(g, [[el[0] - s, el[1], 1.2], [wr[0] - s, wr[1], 0.9]], GG.bone[4]); taper(g, [[el[0] + s * 2, el[1], 1], [wr[0] + s * 2, wr[1], 0.8]], GG.bone[1]);
+      disc(g, el[0], el[1], 5, GG.bone[3]); px(g, el[0] - s, el[1] - 2, GG.bone[4]); disc(g, sh[0], sh[1], 5, GG.bone[2]);
+      for (let y = sh[1] + 10; y < wr[1]; y += 14) { const u = (y - sh[1]) / (wr[1] - sh[1]), x = u < 0.5 ? sh[0] + (el[0] - sh[0]) * u * 2 : el[0] + (wr[0] - el[0]) * (u - 0.5) * 2; rect(g, x - 4, y, 8, 2, GG.blk[2]); }   // black wrappings
+      // the forearm runs on along the floor in a coil before the hand
+      const coil = []; for (let k = 0; k <= 10; k++) { const u = k / 10; coil.push([wr[0] + s * (8 + u * 30), FLOOR - 4 - Math.sin(u * Math.PI) * 10, 2.4 - u * 0.6]); }
+      taper(g, coil, GG.bone[2]);
+      const hx = coil[10][0], hy = coil[10][1]; disc(g, hx, hy, 4, GG.bone[2]); wrist.push([wr[0], wr[1] - 4]);
+      // four fingers, each 3-4 blocks (24-32 px), hooked claws; each twitches on its own
+      for (let k = 0; k < 4; k++) {
+        const tw = hash(k + (s > 0 ? 9 : 0), f) < 0.3 ? 0.35 : 0, a0 = (s > 0 ? 0 : Math.PI) + s * (-0.5 + k * 0.28), L = 24 + k * 2.5;
+        const pts = []; let x = hx, y = hy, a = a0; for (let j = 0; j <= 4; j++) { pts.push([x, y, 1.6 - j * 0.3]); a += s * (0.18 + tw); x += Math.cos(a) * L / 4; y += Math.sin(a) * L / 4; }
+        taper(g, pts, GG.bone[3]); const [tx, ty] = pts[4]; poly(g, [[tx - 1, ty - 1], [tx + 1, ty + 1], [tx + Math.cos(a + s * 1.2) * 5, ty + Math.sin(a + s * 1.2) * 5]], GG.blk[0]);   // black claw
+        disc(g, pts[1][0], pts[1][1], 1, GG.bone[4]);
+      }
+      // the iron cuff on the wrist
+      rect(g, wr[0] - 7, wr[1] - 10, 14, 6, GG.iron[2]); rect(g, wr[0] - 7, wr[1] - 10, 14, 1, GG.iron[4]); rect(g, wr[0] - 7, wr[1] - 5, 14, 1, GG.iron[0]);
+    });
+
+    // ---- the cowl: deep, 6 blocks, bowed forward; dozens of tiny blue eyes in its dark ----
+    { const hw = 25, hh = 28;
+      ell(g, HX, HY + 6, hw + 6, hh + 6, GG.blk[0]);                                        // shadow it casts on the mantle
+      jpoly(g, [[HX - hw, HY + 22], [HX - hw - 3, HY - 6], [HX - 14, HY - hh], [HX + 14, HY - hh], [HX + hw + 3, HY - 6], [HX + hw, HY + 22], [HX, HY + 28]], GG.blk[4], 1.2, 777);
+      jpoly(g, [[HX - hw + 3, HY + 20], [HX - hw, HY - 5], [HX - 12, HY - hh + 3], [HX - 4, HY - hh + 3], [HX - 8, HY + 22]], mix(GG.blk[4], GG.bone[1], 0.25), 0.8, 778);   // lit side
+      for (let k = -2; k <= 2; k++) for (let y = HY - hh + 4; y < HY + 20; y += 2) px(g, HX + k * 9 + (y - HY) * 0.1 * k, y, GG.blk[3]);    // cloth folds
+      ell(g, HX, HY + 4, 15, 17, GG.blk[0]);                                                // the dark opening
+      const r = rng(2468); for (let i = 0; i < 30; i++) {
+        const col = i % 6, row = Math.floor(i / 6), x = HX - 11 + col * 4.4 + (row % 2) * 2 + (r() - 0.5) * 2, y = HY - 6 + row * 5.2 + (r() - 0.5) * 2; if (Math.hypot((x - HX) / 13, (y - HY - 5) / 15) > 1) { r(); continue; }
+        if (hash(i, f) < 0.12) { rect(g, x, y + 1, 2, 1, GG.blue[0]); continue; }       // blinking
+        rect(g, x, y, 2, 2, r() < 0.3 || ch > 0.5 ? GG.blue[4] : GG.blue[3]);
+      }
+      for (let y = HY - hh + 2; y < HY + 20; y += 3) px(g, HX - hw + 2, y, mix(GG.blk[3], GG.blue[1], 0.6));   // a blue rim of light from the embers
+    }
+    // ---- the crown: a broken band of tarnished, almost black gold, 4 blocks tall ----
+    { const by = HY - 27, r = rng(1357);
+      rect(g, HX - 20, by - 5, 40, 8, GG.gold[2]); rect(g, HX - 20, by - 4, 40, 1, GG.gold[3]); rect(g, HX - 20, by + 1, 40, 1, GG.gold[0]);
+      for (let k = 0; k < 7; k++) { const x = HX - 18 + k * 6, ht = k === 2 ? 7 : k === 5 ? 10 : 18 + r() * 12; poly(g, [[x - 3, by - 3], [x + 3, by - 3], [x, by - 3 - ht]], GG.gold[1 + (k % 2)]); for (let j = 2; j < ht - 2; j += 2) px(g, x - 1 + j * 0.05, by - 3 - j, GG.gold[3]); px(g, x, by - 2 - ht, '#8a7a4c');
+        if (k === 2 || k === 5) px(g, x, by - 3 - ht, GG.gold[3]); }                     // two snapped spikes
+      rect(g, HX + 3, by - 4, 1, 6, GG.blk[0]);                                         // the crack through the band
+      [[-12, 0], [0, 0], [12, 0]].forEach(([dx]) => { rect(g, HX + dx - 1, by - 2, 3, 3, GG.blue[2]); px(g, HX + dx, by - 2, GG.blue[4]); });   // cold blue gems
+    }
+
+    // ---- the chains: 3-block links (24 px), from neck, ribs, wrists and ankles to iron rings in the bone floor ----
+    const link = (x, y, a, open) => {
+      g.save(); g.translate(x, y); g.rotate(a);
+      if (open) { ell(g, 0, 0, 14, 10, GG.iron[1]); ell(g, 0, 0, 12, 8, GG.iron[3]); ell(g, 0, 0, 7, 3, GG.blk[0]); rect(g, -10, -7, 9, 1, GG.iron[4]); rect(g, 2, 6, 7, 1, GG.blue[1]); }
+      else { rect(g, -14, -4, 28, 8, GG.iron[1]); rect(g, -13, -3, 26, 6, GG.iron[2]); rect(g, -13, -3, 26, 1, GG.iron[4]); rect(g, -13, 2, 26, 1, GG.blue[1]); }
+      g.restore();
+    };
+    const chain = (x0, y0, x1, y1, ph) => {
+      const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), n = Math.max(1, Math.round(L / 20));
+      const strain = Math.sin(t * 2 + ph) * 0.8;                                         // taut, trembling
+      for (let k = 0; k <= n; k++) { const u = k / n; link(x0 + (x1 - x0) * u - Math.sin(a) * strain * Math.sin(u * Math.PI), y0 + (y1 - y0) * u + Math.cos(a) * strain * Math.sin(u * Math.PI), a, k % 2 === 0); }
+      // the iron ring it's bolted to
+      ell(g, x1, y1 + 2, 12, 5, GG.iron[1]); ell(g, x1, y1 + 2, 8, 3, GG.blk[0]); rect(g, x1 - 2, y1 - 2, 4, 4, GG.iron[3]);
+    };
+    const stub = (x, y, s) => { link(x + s * 4, y + 12, 1.6, true); link(x + s * 6, y + 30, 1.5, false); };   // what's left of a snapped chain
+    // snap order: ribs, left wrist, right wrist, ankles, neck
+    const CH = [
+      ['ribs', CX + 12, 232, CX + 120, FLOOR - 2],
+      ['lwrist', wrist[0][0], wrist[0][1], CX - 136, FLOOR - 2],
+      ['rwrist', wrist[1][0], wrist[1][1], CX + 136, FLOOR - 2],
+      ['ankles', CX - 22, FLOOR - 4, CX - 52, FLOOR + 6],
+      ['neck', HX - 8, HY + 26, CX - 112, FLOOR - 2],
+    ];
+    CH.forEach(([name, x0, y0, x1, y1], i) => { if (i >= 5 - nCh) chain(x0, y0, x1, y1, i * 1.7); else if (name !== 'ankles') stub(x0, y0, x1 < x0 ? -1 : 1); });
+    if (nCh >= 2) chain(CX + 22, FLOOR - 4, CX + 52, FLOOR + 6, 9);                       // the second ankle chain
+    rect(g, HX - 14, HY + 22, 28, 6, GG.iron[2]); rect(g, HX - 14, HY + 22, 28, 1, GG.iron[4]);   // the collar under the cowl
+
+    ghosts.filter((q) => q.dep >= 0).forEach(ghost);
+    outline(c, '#050508');
     return c;
   }
 
