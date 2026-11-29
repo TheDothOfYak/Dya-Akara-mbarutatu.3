@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.4)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.5)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -175,6 +175,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **Second pass (3.28.5):** the mantle is ragged and torn, with scattered bones, tears, tatters and fewer folds (calmer, not busy). The hood is lighter with a pale bone rim. Big cracked bone shoulder caps sit on top. The ghosts merge into one glowing halo ring at rest (faces and hands showing in it) and separate only to attack. The crown is the same size with engraving, rivets, a crack, tarnish and a broken end.
   - **First preview drawn (3.28.4):** `BOSSART.gravekeeper(f, {risen: true, charge, scatter, chains})` is `gravekeeperGod`. `{old: true}` draws the earlier skeleton.
 
 - **Attacks chosen so far (build these; ask McKay about the details):**

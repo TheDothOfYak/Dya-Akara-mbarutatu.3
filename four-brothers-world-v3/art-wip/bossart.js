@@ -1062,7 +1062,7 @@
     const ghosts = [];
     for (let k = 0; k < 6; k++) {
       const th = k * 1.0472 + t / 6, dep = Math.sin(th), out = scatter;
-      const gx = RINGX + Math.cos(th) * RR * (1 + out * 1.8), gy = RINGY + dep * 12 - out * 30 + Math.sin(t * 2 + k) * 1.5;
+      const gx = RINGX + Math.cos(th) * RR * (1 + out * 1.8), gy = RINGY + dep * 12 - out * 30 + Math.sin(t * 2 + k) * 1.5 * out;
       ghosts.push({ k, th, dep, gx, gy });
     }
     const ghost = (q) => {
@@ -1076,7 +1076,25 @@
       for (let h = 0; h < 4; h++) { let hx = x - d * 1.5 + h * 0.8, hy = y - 11; for (let j = 0; j < 5; j++) { hx += Math.sin(t * 1.5 + h + j * 0.8) * 0.8 - d * 0.5; hy -= 1.3; px(g, hx, hy, C(1)); } }   // hair floating up and back
       if (dep < 0.6) { px(g, x + d * 2, y - 10, GG.blk[0]); px(g, x + d * 2.5, y - 8, GG.blk[0]); }   // hollow eye, open mouth (not seen from behind)
     };
-    ghosts.filter((q) => q.dep < 0).forEach(ghost);
+    // (3.28) at rest the six souls are merged into one ring of pale light, their faces and hands just showing in it;
+    // when it attacks (scatter) the ring breaks apart into the separate ghosts, and they merge back afterwards
+    const merged = 1 - Math.min(1, scatter * 3);
+    const ring = (front) => {
+      if (merged <= 0) return;
+      for (let a = 0; a < 6.283; a += 0.02) {
+        const dep = Math.sin(a); if ((dep >= 0) !== front) continue;
+        if (hash(Math.round(a * 50), 7) > merged + 0.05) continue;                      // breaks up as it separates
+        const x = RINGX + Math.cos(a) * RR, y = RINGY + dep * 12, w = Math.sin(a * 18 - t * 3) > 0.2 ? 1 : 0;
+        const col = mix(GG.ghost[2 + w], GG.blk[2], dep < 0 ? 0.45 : 0);
+        disc(g, x, y, 2, col); if (w) px(g, x, y - 1, mix(GG.ghost[4], GG.blk[2], dep < 0 ? 0.45 : 0));
+        if (Math.sin(a * 7 + t * 2) > 0.85) px(g, x + Math.cos(a + 1.57) * 4, y - 3, col);        // wisps lifting off it
+      }
+      ghosts.forEach((q) => { if ((q.dep >= 0) !== front) return; const x = RINGX + Math.cos(q.th) * (RR - 1), y = RINGY + q.dep * 12, d = Math.cos(q.th) < 0 ? 1 : -1, dim = q.dep < 0 ? 0.45 : 0;
+        disc(g, x, y - 3, 3, mix(GG.ghost[3], GG.blk[2], dim)); if (q.dep < 0.6) { px(g, x + d * 1.5, y - 4, GG.blk[0]); px(g, x + d * 1.5, y - 2, GG.blk[0]); }   // a face in the ring, looking in
+        taper(g, [[x + d * 2, y - 1, 0.8], [x + d * 6, y - 2, 0.5]], mix(GG.ghost[3], GG.blk[2], dim)); });                     // a hand reaching in
+    };
+    ring(false);
+    if (merged < 1) ghosts.filter((q) => q.dep < 0).forEach(ghost);
 
     // ---- the bone floor (part of the sprite; the game doesn't draw this strip) ----
     { const r = rng(9191); rect(g, 0, FLOOR, W, H - FLOOR, GG.bone[0]);
@@ -1092,23 +1110,35 @@
       for (let y = top + 22; y <= FLOOR; y += 14) mantle.push([CX + halfAt(y) + sway(y), y]);
       for (let x = CX + 92; x >= CX - 92; x -= 8) mantle.push([x + sway(FLOOR), FLOOR + 2 + Math.sin(x * 0.2 + t) * 1.5]);       // the train pooled on the floor
       for (let y = FLOOR; y >= top + 22; y -= 14) mantle.push([CX - halfAt(y) + sway(y), y]);
-      jpoly(g, mantle, GG.blk[1], 1.5, 4040);
-      [-1, 1].forEach((s) => { poly(g, [[CX + s * 44, top + 2], [CX + s * 50, top - 22], [CX + s * 55, top + 2]], GG.bone[3]); px(g, CX + s * 50, top - 22, GG.bone[4]); });   // shoulder blades poking through
+      jpoly(g, mantle, GG.blk[1], 4, 4040);
+      [-1, 1].forEach((s) => { poly(g, [[CX + s * 40, top + 2], [CX + s * 50, top - 24], [CX + s * 58, top + 2]], GG.bone[3]); px(g, CX + s * 50, top - 24, GG.bone[4]);   // shoulder blades poking through
+        // a great shoulder cap of bone, cracked, so the shoulders read clearly
+        ell(g, CX + s * 50, top + 6, 15, 9, GG.bone[2]); ell(g, CX + s * 49, top + 4, 12, 6, GG.bone[3]); for (let k = -10; k <= 10; k += 2) px(g, CX + s * (50 + k), top - 1 + Math.abs(k) * 0.15, GG.bone[4]);
+        for (let k = 0; k < 6; k++) px(g, CX + s * (44 + k), top + 4 + k * 0.8, GG.bone[0]); rect(g, CX + s * 50 - 6, top + 12, 12, 2, GG.bone[1]);
+        [-8, 0, 8].forEach((dx) => { poly(g, [[CX + s * 50 + dx - 2, top + 1], [CX + s * 50 + dx + 2, top + 1], [CX + s * 50 + dx + s * 2, top - 7]], GG.bone[3]); }); });
     }
-    // woven bones and chain links in diagonal rows, folds in between
-    { const r = rng(5150);
-      for (let row = 0; row < 26; row++) for (let col = -14; col <= 14; col++) {
-        const y = 120 + row * 8, x = CX + col * 8 + (row % 2) * 4 + sway(y);
-        const half = (y < 200 ? 58 - (y - 112) * 0.1 : 49 + (y - 200) * 0.18) + (y > FLOOR - 10 ? 30 : 0); if (Math.abs(x - CX) > half - 3 || y > FLOOR) continue;
-        if (y > 166 && y < 250 && Math.abs(x - CX) < 22) continue;   // the gap over the ribs
-        const k = r();
-        if (k < 0.5) { ell(g, x, y, 3, 2, GG.bone[1 + (row + col & 1)]); px(g, x - 1, y - 1, GG.bone[3]); px(g, x, y, GG.blk[0]); }       // a vertebra
-        else if (k < 0.72) { rect(g, x - 2, y - 1, 4, 3, GG.iron[2]); rect(g, x - 1, y, 2, 1, GG.blk[0]); }        // a chain link
-        else if (k < 0.8) { disc(g, x, y, 2, GG.bone[2]); px(g, x - 1, y, GG.blk[0]); px(g, x + 1, y, GG.blk[0]); }   // a little skull
+    // (3.28) McKay: less busy inside, more ragged and torn. Bones and bits of chain are scattered through it at
+    // random, not in rows; there are tears and holes with bones poking out, and tatters hang off the hem.
+    { const r = rng(5150), half = (y) => (y < 200 ? 58 - (y - 112) * 0.1 : 49 + (y - 200) * 0.18) - 4;
+      const inGap = (x, y) => y > 162 && y < 254 && Math.abs(x - CX) < 25;
+      for (let i = 0; i < 70; i++) {
+        const y = 124 + r() * (FLOOR - 134), x = CX + (r() * 2 - 1) * half(y) + sway(y), k = r(), a = r() * 3.14;
+        if (inGap(x, y) || Math.hypot((x - HX) / 34, (y - HY) / 36) < 1) continue;
+        if (k < 0.3) { for (let j = 0; j < 4; j++) { ell(g, x + Math.cos(a) * j * 4, y + Math.sin(a) * j * 4, 2, 1, GG.bone[1 + (j & 1)]); px(g, x + Math.cos(a) * j * 4, y + Math.sin(a) * j * 4, GG.blk[0]); } }   // a run of vertebrae
+        else if (k < 0.48) taper(g, [[x, y, 1.2], [x + Math.cos(a) * 7, y + 3, 1], [x + Math.cos(a) * 12, y + 8, 0.6]], GG.bone[2]);        // a rib
+        else if (k < 0.58) { disc(g, x, y, 3, GG.bone[2]); px(g, x - 1, y, GG.blk[0]); px(g, x + 1, y, GG.blk[0]); rect(g, x - 1, y + 2, 3, 1, GG.blk[0]); }   // a skull
+        else if (k < 0.75) { for (let j = 0; j < 3; j++) { rect(g, x + j * 4 * Math.cos(a) - 2, y + j * 4 * Math.sin(a) - 1, 4, 3, GG.iron[2 + (j & 1)]); px(g, x + j * 4 * Math.cos(a), y + j * 4 * Math.sin(a), GG.blk[0]); } }   // a few chain links
       }
-      for (let i = 0; i < 7; i++) { const x0 = CX - 42 + i * 14; for (let y = 124; y < FLOOR; y += 2) px(g, x0 + Math.max(0, y - 200) * 0.18 * Math.sign(x0 - CX) + sway(y), y, GG.blk[0]); }   // folds
+      // tears and holes, bones sticking out of them
+      for (let i = 0; i < 7; i++) {
+        const y = 150 + r() * 150, x = CX + (r() * 2 - 1) * (half(y) - 8) + sway(y); if (inGap(x, y) || Math.hypot((x - HX) / 34, (y - HY) / 36) < 1) continue;
+        const w = 4 + r() * 6, h = 8 + r() * 14; jpoly(g, [[x - w, y], [x, y - h * 0.4], [x + w, y + 2], [x + 1, y + h]], GG.blk[0], 1.5, 300 + i);
+        taper(g, [[x, y + 2, 1.4], [x + (r() - 0.5) * 12, y + 6 + r() * 6, 0.6]], GG.bone[3]);
+      }
+      // tatters hanging from the sides and the hem
+      for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, y = 140 + r() * 160, x = CX + side * (half(y) + 3) + sway(y), L = 6 + r() * 12; taper(g, [[x, y, 2], [x + side * 2 + Math.sin(t + i) * 1.5, y + L * 0.5, 1.2], [x + side * 3 + Math.sin(t + i) * 2.5, y + L, 0.4]], GG.blk[2]); }
+      for (let i = 0; i < 5; i++) { const x0 = CX - 40 + i * 20 + (r() - 0.5) * 8; for (let y = 200 + r() * 20; y < FLOOR - 8; y += 2) px(g, x0 + Math.max(0, y - 200) * 0.18 * Math.sign(x0 - CX) + sway(y), y, GG.blk[0]); }   // a few long folds
     }
-
     // ---- through the gap: the ribcage, and blue embers where its heart would be (souls come out of here) ----
     { const gx0 = CX, top = 168, bot = 250;
       poly(g, [[gx0 - 20, top], [gx0 + 20, top], [gx0 + 16, bot], [gx0 - 16, bot]], GG.blk[0]);
@@ -1148,9 +1178,12 @@
     // ---- the cowl: deep, 6 blocks, bowed forward; dozens of tiny blue eyes in its dark ----
     { const hw = 25, hh = 28;
       ell(g, HX, HY + 6, hw + 6, hh + 6, GG.blk[0]);                                        // shadow it casts on the mantle
-      jpoly(g, [[HX - hw, HY + 22], [HX - hw - 3, HY - 6], [HX - 14, HY - hh], [HX + 14, HY - hh], [HX + hw + 3, HY - 6], [HX + hw, HY + 22], [HX, HY + 28]], GG.blk[4], 1.2, 777);
-      jpoly(g, [[HX - hw + 3, HY + 20], [HX - hw, HY - 5], [HX - 12, HY - hh + 3], [HX - 4, HY - hh + 3], [HX - 8, HY + 22]], mix(GG.blk[4], GG.bone[1], 0.25), 0.8, 778);   // lit side
+      jpoly(g, [[HX - hw, HY + 22], [HX - hw - 3, HY - 6], [HX - 14, HY - hh], [HX + 14, HY - hh], [HX + hw + 3, HY - 6], [HX + hw, HY + 22], [HX, HY + 28]], '#454556', 1.2, 777);
+      jpoly(g, [[HX - hw + 3, HY + 20], [HX - hw, HY - 5], [HX - 12, HY - hh + 3], [HX - 4, HY - hh + 3], [HX - 8, HY + 22]], '#5a5a6c', 0.8, 778);   // lit side
+      for (let y = HY - hh + 2; y < HY + 22; y += 2) { px(g, HX - hw - 1 + (y - HY) * 0.02, y, '#6e6e82'); }   // its lit edge
       for (let k = -2; k <= 2; k++) for (let y = HY - hh + 4; y < HY + 20; y += 2) px(g, HX + k * 9 + (y - HY) * 0.1 * k, y, GG.blk[3]);    // cloth folds
+      band(g, HX, HY + 4, 15, 19, mix(GG.bone[2], GG.blk[4], 0.35));                    // a pale bone-stitched rim round the opening
+      for (let a = 0; a < 6.283; a += 0.45) px(g, HX + Math.cos(a) * 17, HY + 4 + Math.sin(a) * 17, GG.bone[4]);
       ell(g, HX, HY + 4, 15, 17, GG.blk[0]);                                                // the dark opening
       const r = rng(2468); for (let i = 0; i < 30; i++) {
         const col = i % 6, row = Math.floor(i / 6), x = HX - 11 + col * 4.4 + (row % 2) * 2 + (r() - 0.5) * 2, y = HY - 6 + row * 5.2 + (r() - 0.5) * 2; if (Math.hypot((x - HX) / 13, (y - HY - 5) / 15) > 1) { r(); continue; }
@@ -1164,7 +1197,11 @@
       rect(g, HX - 20, by - 5, 40, 8, GG.gold[2]); rect(g, HX - 20, by - 4, 40, 1, GG.gold[3]); rect(g, HX - 20, by + 1, 40, 1, GG.gold[0]);
       for (let k = 0; k < 7; k++) { const x = HX - 18 + k * 6, ht = k === 2 ? 7 : k === 5 ? 10 : 18 + r() * 12; poly(g, [[x - 3, by - 3], [x + 3, by - 3], [x, by - 3 - ht]], GG.gold[1 + (k % 2)]); for (let j = 2; j < ht - 2; j += 2) px(g, x - 1 + j * 0.05, by - 3 - j, GG.gold[3]); px(g, x, by - 2 - ht, '#8a7a4c');
         if (k === 2 || k === 5) px(g, x, by - 3 - ht, GG.gold[3]); }                     // two snapped spikes
-      rect(g, HX + 3, by - 4, 1, 6, GG.blk[0]);                                         // the crack through the band
+      rect(g, HX + 3, by - 5, 1, 8, GG.blk[0]); px(g, HX + 4, by - 1, GG.blk[0]); px(g, HX + 2, by + 1, GG.blk[0]);   // the crack through the band
+      for (let x = HX - 18; x < HX + 18; x += 3) px(g, x, by - 1, GG.gold[0]);                // engraved line
+      for (let x = HX - 17; x < HX + 18; x += 6) { px(g, x, by - 3, GG.gold[3]); px(g, x, by + 1, GG.gold[3]); }   // rivets
+      [[-16, 0], [9, 1], [15, 0]].forEach(([dx, k]) => rect(g, HX + dx, by - 4 + k, 2, 4, '#34402a'));           // tarnish streaks
+      for (let k = 0; k < 5; k++) px(g, HX - 20 + k * 0.5, by + 3 + k, GG.gold[2]);                               // a broken end hanging down
       [[-12, 0], [0, 0], [12, 0]].forEach(([dx]) => { rect(g, HX + dx - 1, by - 2, 3, 3, GG.blue[2]); px(g, HX + dx, by - 2, GG.blue[4]); });   // cold blue gems
     }
 
@@ -1195,7 +1232,8 @@
     if (nCh >= 2) chain(CX + 22, FLOOR - 4, CX + 52, FLOOR + 6, 9);                       // the second ankle chain
     rect(g, HX - 14, HY + 22, 28, 6, GG.iron[2]); rect(g, HX - 14, HY + 22, 28, 1, GG.iron[4]);   // the collar under the cowl
 
-    ghosts.filter((q) => q.dep >= 0).forEach(ghost);
+    ring(true);
+    if (merged < 1) ghosts.filter((q) => q.dep >= 0).forEach(ghost);
     outline(c, '#050508');
     return c;
   }
