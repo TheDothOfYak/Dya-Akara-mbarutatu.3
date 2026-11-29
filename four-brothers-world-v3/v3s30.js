@@ -16,9 +16,11 @@
   const NATTEX = { rough: 1, layer: 1, sand: 1, soil: 1, soil2: 1, pebble: 1, nodule: 1, spire: 1 };
   const T = () => RW.TILES;
   const on = () => WD.def && WD.def.id === 'rock';
-  const shapeable = (id) => { const t = T()[id]; return !!(t && t.solid && !t.decor && NATTEX[t.tex] && !t.ore && !t.loot && !t.storage && !t.toggle && (t.hard || 0) < 50); };
-  const naturalSolid = (id) => { const t = T()[id]; return !!(t && t.solid && !t.decor && !BUILT[t.tex] && !t.loot && !t.storage && !t.toggle && (t.hard || 0) < 50); };
-  const openId = (id) => { const t = T()[id]; return !!(t && !t.solid && !t.platform); };
+  // (3.29) answers per tile kind are worked out once and kept in tables (these run for every visible cell, every frame)
+  const memo = (test) => { let tab = null, n = -1; return (id) => { const L = T().length; if (L !== n) { n = L; tab = new Uint8Array(L + 1); for (let i = 0; i < L; i++) tab[i] = test(T()[i]) ? 1 : 2; } return tab[id] === 1 || (tab[id] === 0 && test(T()[id])); }; };
+  const shapeable = memo((t) => !!(t && t.solid && !t.decor && NATTEX[t.tex] && !t.ore && !t.loot && !t.storage && !t.toggle && (t.hard || 0) < 50));
+  const naturalSolid = memo((t) => !!(t && t.solid && !t.decor && !BUILT[t.tex] && !t.loot && !t.storage && !t.toggle && (t.hard || 0) < 50));
+  const openId = memo((t) => !!(t && !t.solid && !t.platform));
   const placed = () => RW.v2placed;
   const G = (x, y) => (x >= 0 && y >= 0 && x < WD.W && y < WD.H ? WD.fg[y * WD.W + x] : RW.T.bedrock); // straight from the cells, never through a wrapped WD.get
   // 0 full, 1 half, 2 slope rising to the right, 3 slope rising to the left, 4/5 ceiling cuts (looks only)

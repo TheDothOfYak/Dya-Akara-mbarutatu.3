@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.8)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.29.0)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -175,6 +175,10 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **Sixth pass, asked 22:20 (to do):**
+    - Match the world: bone-band colours, water effects (bubbles, drifting), underwater life (barnacles, kelp, coral), stone and rock growth.
+    - The mantle becomes **mostly stone** (carved rock slabs and bones).
+    - **Shrink the whole thing by half** (about 20 blocks tall with the halo), still 20 px per block. Everything shrinks except the halo ghosts, which stay 3 blocks.
   - **Fifth pass (3.28.8, drawn):** make it look less like an arcade monster: **ancient and dreadful** (dark-fantasy god).
     - **Just two soulless eyes deep in the hood**; no eye-face and no mouth.
     - Not symmetrical; real shading, light and depth instead of flat colours; slumped, crooked arms with bent elbows, not straight sticks.
@@ -196,7 +200,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Scaldjaw: furnace breath (a long sweeping jet of boiling, steam-white water), vent eruptions (every vent in the lair in a pattern), flipper tsunami (a wave across the chamber).
   - Gravekeeper: halo ghost volley, chain lash, bone tide, blue fire bloom, plus the ghost calls.
   - Leviathan: keep all its current moves and add new grand ones.
-- **Game fixes asked 22:11:**
+- **Game fixes asked 22:11 (done in 3.29.0, v3s37):**
   - Town bridges: the pieces aren't level, so there are small ledges between them. Make walking across smooth.
   - No normal monsters spawn in boss chambers (bosses and their summons only), and any that wander in are pushed out or removed.
   - Less lag everywhere, worst in the deep bands and when zoomed out.
