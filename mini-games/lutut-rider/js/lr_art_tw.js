@@ -78,8 +78,11 @@
     canyon: { sky: ['#5d4c92', '#e07f8a', '#ff9a6e'], sun: 1, gold: 1, earth: ['#c98a58', '#9a5a34', '#4a2416'], grass: ['#7a4a2a', '#c88a58', '#efd9a8', '#a86a3e'], hills: ['#c88a8a', '#b06a58', '#8a4a38'], pom: 'gold' },
     marsh: { sky: ['#141a44', '#2a2a5e', '#3e3a6c'], night: 1, earth: ['#6f5a52', '#4a3a38', '#2a2026'], grass: ['#1e3a2a', '#3a6a44', '#6a9a5a', '#2a5034'], hills: ['#2e3460', '#283a48', '#22352e'], pom: 'dark' },
     ridge: { sky: ['#77838f', '#a3adb3', '#c6ced0'], sun: 0.4, earth: ['#8a7e70', '#5e554a', '#2e2a26'], grass: ['#3a5a3a', '#6a8a5a', '#a8c088', '#4a6a44'], hills: ['#9aa4ac', '#7a8890', '#5a6a6a'], pom: 'dark' },
+    ember: { sky: ['#2a0e14', '#7a2a24', '#e0703a'], sun: 0.5, gold: 1, earth: ['#4a3a36', '#2e2220', '#120a0a'], grass: ['#2a2220', '#5a4a44', '#9a8a80', '#3a2e2a'], hills: ['#6a2a26', '#4a201e', '#2e1614'], pom: 'char', bark: ['#4a3a34', '#2a2020', '#120c0c'], weather: 'embers' },
+    frost: { sky: ['#4a6a9a', '#a8c8e8', '#eef6fc'], sun: 0.8, earth: ['#8a9aac', '#5a6a7c', '#2a3440'], grass: ['#8aa2b8', '#d4e2ee', '#ffffff', '#c4d4e0'], hills: ['#d4e2ee', '#b4c8d8', '#94aac0'], pom: 'frost', bark: ['#8a7a68', '#5a4a3a', '#3a2e24'], weather: 'snow' },
+    skyroot: { sky: ['#3a8a9a', '#a8dcc8', '#f0f4d0'], sun: 1, gold: 0.3, earth: ['#a8703f', '#6d4428', '#2b1810'], grass: ['#2c5c30', '#58a844', '#c6ec6a', '#3f8a3c'], hills: ['#8ac0a8', '#5a9a6a', '#3a7a4a'], pom: 'green', weather: 'leaves' },
   };
-  const POM = { dark: ['#3a7446', '#28583a', '#1b4130', '#122c20'], green: ['#cfe86a', '#7cbf45', '#3c8540', '#27533a'], pink: ['#ffd9df', '#f59bb4', '#c95f86', '#7a3a5c'], gold: ['#ffe9a0', '#f2b544', '#c9782c', '#7a4320'] };
+  const POM = { dark: ['#3a7446', '#28583a', '#1b4130', '#122c20'], green: ['#cfe86a', '#7cbf45', '#3c8540', '#27533a'], pink: ['#ffd9df', '#f59bb4', '#c95f86', '#7a3a5c'], gold: ['#ffe9a0', '#f2b544', '#c9782c', '#7a4320'], char: ['#6a5a50', '#3e3430', '#241c1a', '#120c0a'], frost: ['#ffffff', '#d4e4ee', '#7a9ab0', '#3a5468'] };
 
   /* ================= the camera (the same as the pixel look) ================= */
   A.makeView = () => ({ k: 18, cx: 0, cy: 0, shake: 0, W: 1, H: 1, sx: 0, sy: 0 });
@@ -285,8 +288,9 @@
   function pools(g, v, run, t) {
     const k = v.k;
     for (const sg of run.land.segsIn(v.cx - v.W / k, v.cx + v.W / k)) {
-      const c = sg.cut; if (!c || c.kind !== 'pool') continue;
+      const c = sg.cut; if (!c || (c.kind !== 'pool' && c.kind !== 'lava')) continue;
       const xa = X(v, c.a - 3), xb = X(v, c.b + 3), top = Y(v, c.rim), bot = Y(v, c.rim - c.depth);
+      if (c.kind === 'lava') { lava(g, v, run, c, xa, xb, top, bot, t); continue; }
       g.save(); g.beginPath(); g.moveTo(xa, top);
       for (let x = c.a - 3; x <= c.b + 3; x += 0.5) g.lineTo(X(v, x), Math.max(top, Y(v, run.land.h(x))));
       g.closePath(); g.clip();
@@ -297,9 +301,34 @@
       g.beginPath(); g.moveTo(xa + k, top); g.lineTo(xb - k, top); stroke(g, Math.max(1, k * 0.12), 'rgba(200,225,255,.55)');
     }
   }
+  /* Emberfall's lava: a glowing pool with a dark crust breaking over it, and bubbles */
+  function lava(g, v, run, c, xa, xb, top, bot, t) {
+    const k = v.k;
+    glow(g, (xa + xb) / 2, top, (xb - xa) * 0.7, '#ff7a2a', 0.35);
+    g.save(); g.beginPath(); g.moveTo(xa, top);
+    for (let x = c.a - 3; x <= c.b + 3; x += 0.5) g.lineTo(X(v, x), Math.max(top, Y(v, run.land.h(x))));
+    g.closePath(); g.clip();
+    g.fillStyle = lin(g, 0, top, 0, bot, [[0, '#ffd04a'], [0.3, '#ff7a1a'], [1, '#8a1a08']]); g.fillRect(xa, top, xb - xa, bot - top + 4);
+    g.fillStyle = 'rgba(40,14,10,.55)';
+    for (let i = 0; i < 6; i++) { const u = ((LR.hash(i, c.a | 0) + t * 0.02 * (i % 2 ? 1 : -1)) % 1 + 1) % 1; g.beginPath(); g.ellipse(lerp(xa, xb, u), top + k * 0.25, k * (1 + LR.hash(c.a | 0, i) * 1.6), k * 0.22, 0, 0, TAU); g.fill(); }
+    for (let i = 0; i < 4; i++) { const ph = (t * 0.6 + LR.hash(i, c.b | 0)) % 1, x = lerp(xa, xb, LR.hash(c.b | 0, i)); g.globalAlpha = 1 - ph; ell(g, x, top + k * 0.2 - ph * k * 0.8, k * 0.25 * (0.5 + ph), k * 0.25 * (0.5 + ph), '#ffe27a'); }
+    g.globalAlpha = 1; g.restore();
+    g.beginPath(); g.moveTo(xa + k, top); g.lineTo(xb - k, top); stroke(g, Math.max(1, k * 0.14), 'rgba(255,220,120,.8)');
+  }
+  /* a little weather over some regions: embers rising, snow falling, leaves drifting */
+  function weather(g, v, kind, t) {
+    const W = v.W, H = v.H, n = A.quality >= 1 ? 46 : 22;
+    for (let i = 0; i < n; i++) {
+      const hx = LR.hash(61, i), hy = LR.hash(67, i), sp = 0.4 + LR.hash(71, i) * 0.8;
+      let x = ((hx * W * 1.3 - v.cx * v.k * 0.35 + Math.sin(t * 0.7 + i) * 18) % (W + 40) + W + 40) % (W + 40) - 20, y;
+      if (kind === 'embers') { y = ((hy * H - t * 40 * sp) % H + H) % H; glow(g, x, y, 4 + sp * 3, '#ffb04a', 0.8); ell(g, x, y, 1.4, 1.4, '#fff0b0'); }
+      else if (kind === 'snow') { y = (hy * H + t * 45 * sp) % H; ell(g, x, y, 1.5 + sp * 1.6, 1.5 + sp * 1.6, 'rgba(255,255,255,.85)'); }
+      else { y = (hy * H + t * 22 * sp) % H; ell(g, x, y, 4 + sp * 2, 1.8 + sp, i % 3 ? 'rgba(120,180,70,.75)' : 'rgba(200,220,90,.75)', t * sp * 2 + i); }
+    }
+  }
   /* the roost: a plump hollow stump with a thatch mop, round windows and door */
   /* ================= the start: a cliff, and the roost on top or a cave in the mountainside ================= */
-  const ROCK = { downs: ['#d6cfc2', '#a59c90', '#6e665c'], road: ['#d0c6b4', '#9c907c', '#5e5446'], canyon: ['#e8b08a', '#b0704a', '#6a3a22'], marsh: ['#8a8480', '#5a5450', '#2e2a28'], ridge: ['#c4c8cc', '#8a8e94', '#4e5258'] };
+  const ROCK = { downs: ['#d6cfc2', '#a59c90', '#6e665c'], road: ['#d0c6b4', '#9c907c', '#5e5446'], canyon: ['#e8b08a', '#b0704a', '#6a3a22'], marsh: ['#8a8480', '#5a5450', '#2e2a28'], ridge: ['#c4c8cc', '#8a8e94', '#4e5258'], ember: ['#5a4a48', '#3a2e2c', '#1a1212'], frost: ['#f0f6fa', '#b4c6d4', '#6a8094'], skyroot: ['#c98f5a', '#8a5a34', '#4a2e1a'] };
   function cliff(g, v, run, P) {
     const land = run.land, k = v.k, E = LR.EDGE, F = LR.FACE, H0 = land.H0, S = run.stage, R = ROCK[S.id] || ROCK.downs;
     if (X(v, E + F + 2) < -20 || X(v, E - 140) > v.W + 20) return;
@@ -399,7 +428,8 @@
     const k = v.k;
     for (const sg of run.land.segsIn(v.cx - v.W / k, v.cx + v.W / k)) for (const th of sg.thermals) {
       const gy = run.land.h(th.x);
-      for (let i = 0; i < 10; i++) { const ph = (t * 0.35 + LR.hash(th.x | 0, i)) % 1, x = th.x + (LR.hash(i, th.x | 0) - 0.5) * th.w * 1.3; glow(g, X(v, x + Math.sin(t + i) * 0.6), Y(v, gy + ph * 45), k * 0.7, '#fff4d8', 0.35 * Math.sin(ph * Math.PI)); }
+      const n = th.tree ? 16 : 10, hgt = th.tree ? 70 : 45, col = th.tree ? '#e8ffc8' : th.s > 14 ? '#ffc890' : '#fff4d8';
+      for (let i = 0; i < n; i++) { const ph = (t * 0.35 + LR.hash(th.x | 0, i)) % 1, x = th.x + (LR.hash(i, th.x | 0) - 0.5) * th.w * 1.3; glow(g, X(v, x + Math.sin(t + i) * 0.6), Y(v, gy + ph * hgt), k * (th.tree ? 0.9 : 0.7), col, 0.4 * Math.sin(ph * Math.PI)); }
     }
   }
 
@@ -431,7 +461,8 @@
     }
     const trunkH = th * 0.72, sway = Math.sin(t * 0.8 + o.seed) * k * 0.15;
     const trunk = () => { g.beginPath(); g.moveTo(x - w * 1.2, y + k * 0.2); g.quadraticCurveTo(x - w * 0.55, y - trunkH * 0.1, x - w * 0.45, y - trunkH * 0.5); g.lineTo(x - w * 0.3 + sway, y - trunkH); g.lineTo(x + w * 0.3 + sway, y - trunkH); g.lineTo(x + w * 0.45, y - trunkH * 0.5); g.quadraticCurveTo(x + w * 0.55, y - trunkH * 0.1, x + w * 1.25, y + k * 0.2); g.closePath(); };
-    trunk(); g.fillStyle = lin(g, x - w, 0, x + w, 0, [[0, '#c98f5a'], [0.45, '#9a6238'], [1, '#5c3721']]); g.fill();
+    const bk = P.bark || ['#c98f5a', '#9a6238', '#5c3721'];
+    trunk(); g.fillStyle = lin(g, x - w, 0, x + w, 0, [[0, bk[0]], [0.45, bk[1]], [1, bk[2]]]); g.fill();
     g.save(); trunk(); g.clip(); const r = rnd(o.seed); for (let i = 0; i < 6; i++) { const yy = y - r() * trunkH, xx = x + (r() - 0.5) * w * 0.6; g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx + k * 0.2, yy + k * 0.7, xx - k * 0.1, yy + k * 1.4); stroke(g, Math.max(1, k * 0.1), 'rgba(58,34,22,.35)'); } g.restore();
     trunk(); stroke(g, lw);
     /* the pom-pom crown */
@@ -451,7 +482,7 @@
   }
 
   /* ================= teeth ================= */
-  const TCOL = { 1: ['#fffaf0', '#ece6d4', '#b8ad98'], 5: ['#ffd8a8', '#e8a860', '#a8682c'], 25: ['#fff2a0', '#ffd040', '#c08a10'], 100: ['#f0e0ff', '#c090ff', '#7a4ac0'] };
+  const TCOL = { 1: ['#fffaf0', '#ece6d4', '#b8ad98'], 5: ['#ffd8a8', '#e8a860', '#a8682c'], 25: ['#fff2a0', '#ffd040', '#c08a10'], 100: ['#f0e0ff', '#c090ff', '#7a4ac0'], 400: ['#e0fff8', '#60e8d0', '#1a8a7a'] };
   function tooth(g, x, y, s, c) {
     glow(g, x, y, s * 1.6, c[1], 0.35);
     g.beginPath(); g.moveTo(x - s * 0.5, y - s * 0.55); g.quadraticCurveTo(x, y - s * 0.85, x + s * 0.5, y - s * 0.55); g.quadraticCurveTo(x + s * 0.32, y + s * 0.2, x + s * 0.04, y + s * 0.75); g.quadraticCurveTo(x - s * 0.28, y + s * 0.12, x - s * 0.5, y - s * 0.55); g.closePath();
@@ -793,6 +824,7 @@
       else ell(g, x, y, s, s, p.col);
     }
     g.globalAlpha = 1;
+    if (P.weather) weather(g, v, P.weather, t);
     if (P.night) { g.fillStyle = 'rgba(16,14,48,0.22)'; g.fillRect(0, 0, v.W, v.H); }
     /* words, Tuftwood's way: Gaegu, a soft dark edge */
     g.textAlign = 'center'; g.font = '700 ' + Math.max(20, k * 1.3) + 'px ' + FONT;

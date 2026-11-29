@@ -31,23 +31,30 @@
       desc: 'All-round. Breaks most standing stones head first, and glides well.' },
     old: { name: 'Old Lútut', cost: 9000, scale: 1.15, mass: 1.35, power: 1.08, lift: 1.14, drag: 0.82, gullet: 160, cracks: 4, smash: 2.0, turn: 0.75, upBase: 260,
       desc: 'Huge and slow to pitch, but it glides a very long way and smashes through trees.' },
+    storm: { name: 'Storm Lútut', cost: 25000, scale: 0.9, mass: 0.85, power: 1.3, lift: 1.12, drag: 0.78, gullet: 140, cracks: 3, smash: 1.6, turn: 1.45, upBase: 450,
+      desc: 'Lean and fast, born in the high winds. Quick to turn, strong in the beat, made for diving and swooping.' },
+    ancient: { name: 'Ancient Lútut', cost: 40000, scale: 1.32, mass: 1.7, power: 1.12, lift: 1.2, drag: 0.74, gullet: 230, cracks: 5, smash: 2.8, turn: 0.6, upBase: 600,
+      desc: 'Older than the roost. Enormous, near unbreakable, the best glider of all; it smashes through almost anything.' },
   };
-  LR.KIND_ORDER = ['young', 'adult', 'old'];
+  LR.KIND_ORDER = ['young', 'adult', 'old', 'storm', 'ancient'];
 
   /* ---------------- upgrades ---------------- */
-  LR.UPG_MAX = 10;
+  LR.UPG_MAX = 20;
+  /* levels past 10 still compound, half as hard each, so a maxed Lútut is strong without breaking the flight */
+  LR.effLevel = l => (l <= 10 ? l : 10 + (l - 10) * 0.5);
   LR.UPGRADES = [
     { id: 'wings', name: 'Wing membrane', icon: '🦇', desc: 'Stronger wingbeats and more lift.' },
     { id: 'gullet', name: 'Gullet', icon: '🍖', desc: 'Holds more meat, sucks prey in from further off, and each beat costs less.' },
-    { id: 'tail', name: 'Tempered tail', icon: '💎', desc: 'Takes harder knocks before it cracks, and an extra crack at levels 3, 6 and 9.' },
+    { id: 'tail', name: 'Tempered tail', icon: '💎', desc: 'Takes harder knocks before it cracks, and an extra crack at levels 3, 6, 9, 12, 15 and 18.' },
     { id: 'saddle', name: 'Saddle & straps', icon: '🪢', desc: 'Your Eikar stays on through harder, steeper landings.' },
   ];
-  LR.upgCost = (kind, lvl) => Math.round(LR.KINDS[kind].upBase * Math.pow(1.62, lvl) / 5) * 5;
+  LR.upgCost = (kind, lvl) => Math.round(LR.KINDS[kind].upBase * Math.pow(1.62, Math.min(lvl, 10)) * Math.pow(1.45, Math.max(0, lvl - 10)) / 5) * 5;
 
   /* everything the sim needs about the Lútut you ride, from its kind and its upgrades */
   LR.stats = function (kind, up) {
     const K = LR.KINDS[kind] || LR.KINDS.young;
-    const u = Object.assign({ wings: 0, gullet: 0, tail: 0, saddle: 0 }, up || {});
+    const u0 = Object.assign({ wings: 0, gullet: 0, tail: 0, saddle: 0 }, up || {}), u = {};
+    for (const k in u0) u[k] = LR.effLevel(u0[k]);
     return {
       kind, scale: K.scale, mass: K.mass, turn: K.turn, drag: K.drag,
       /* every level multiplies (it compounds), so the top levels count for the most */
@@ -56,7 +63,7 @@
       gullet: Math.round(K.gullet * Math.pow(1.1, u.gullet)),
       suck: (2.4 + 1.2 * K.scale) * Math.pow(1.06, u.gullet),
       beatCost: 5.0 * K.mass * Math.pow(0.96, u.gullet),
-      cracks: K.cracks + (u.tail >= 3) + (u.tail >= 6) + (u.tail >= 9),
+      cracks: K.cracks + [3, 6, 9, 12, 15, 18].filter(l => u0.tail >= l).length,
       tailHit: 7.5 * Math.pow(1.08, u.tail),          // a knock (m/s into the ground) the tail shrugs off
       hardHit: 14 * Math.pow(1.06, u.saddle),         // a landing this hard throws the rider
       grip: 1.15 + 0.06 * u.saddle,                // how far off the slope (rad) the Lútut can land and keep its rider
@@ -104,6 +111,22 @@
       cliff: 60, start: 'cave', amp: 48, wave: 230, rough: 2.2, grow: 0.8, prey: { hopper: 3, byrd: 5, shellback: 2 }, meals: 0.9,
       rocks: 0.6, trees: 0.2, thermals: 0.8, cliffs: 0, water: 0, wind: 7, night: 0.3,
       sky: ['#4a5a70', '#a8b0b8'], far: '#6a7280', mid: '#4a5258', ground: '#5a5e58', soil: '#3a3a36', grass: '#7a8a6a' },
+    /* past Storm Ridge: for riders who have raised everything */
+    { id: 'ember', name: 'Emberfall', cost: 80000, seed: 6643,
+      blurb: 'Black rock and fire. Lava pools take a Lútut for good, but the hot air rising off them lifts you high.',
+      cliff: 50, start: 'cave', amp: 30, wave: 160, rough: 1.8, grow: 0.7, prey: { hopper: 3, byrd: 4, shellback: 3 }, meals: 0.95,
+      rocks: 0.8, trees: 0.15, thermals: 1.7, vents: 1.6, cliffs: 0, water: 1, lava: 1, wind: 0, night: 0.35,
+      sky: ['#3a1a24', '#c8603a'], far: '#5a2a2a', mid: '#3a2222', ground: '#4a3a36', soil: '#2a1a18', grass: '#8a7a70' },
+    { id: 'frost', name: 'The Frozen Teeth', cost: 160000, seed: 7759,
+      blurb: 'Ice peaks and crevasses. Cold air never rises, and a landing on the ice slides a long way.',
+      cliff: 65, start: 'cave', amp: 40, wave: 200, rough: 1.4, grow: 0.8, prey: { hopper: 3, byrd: 3, shellback: 2 }, meals: 0.85,
+      rocks: 0.7, trees: 0.12, thermals: 0, cliffs: 0, crevasse: 1, ice: 1, water: 0, wind: 5,
+      sky: ['#5a7aa8', '#e0eef8'], far: '#a8bcd0', mid: '#8aa0b8', ground: '#d8e4ec', soil: '#6a7a8a', grass: '#f4f8fc' },
+    { id: 'skyroot', name: 'Skyroot', cost: 300000, seed: 8867,
+      blurb: 'A forest of giant trees too big to break. Each one breathes warm air up in front of its trunk: ride it up and over. Byrds in the canopy.',
+      cliff: 45, amp: 26, wave: 180, rough: 1.4, grow: 0.6, prey: { hopper: 3, byrd: 6, shellback: 2 }, meals: 1.1,
+      rocks: 0.3, trees: 1.35, giant: 1, thermals: 0.3, cliffs: 0, water: 0, wind: 0,
+      sky: ['#5aa0a0', '#e8f0c8'], far: '#7ab090', mid: '#4a8a5a', ground: '#3e6a30', soil: '#4a3426', grass: '#7cc04a' },
   ];
   LR.stage = id => LR.STAGES.find(s => s.id === id) || LR.STAGES[0];
 
@@ -113,10 +136,12 @@
     { id: 'silver', name: 'Silver', m: 1500, teeth: 600, col: '#c8d0d8' },
     { id: 'gold', name: 'Gold', m: 3000, teeth: 2000, col: '#f0c860' },
     { id: 'stone', name: 'Lútut-stone', m: 6000, teeth: 6000, col: '#b48aff' },
+    { id: 'sky', name: 'Sky-stone', m: 10000, teeth: 20000, col: '#7ad8ff' },
+    { id: 'myth', name: 'Mythic', m: 15000, teeth: 60000, col: '#ff7ab8' },
   ];
 
   /* the value of a tooth you pick up grows the further out you are */
-  LR.toothValue = m => m < 600 ? 1 : m < 1800 ? 5 : m < 4000 ? 25 : 100;
+  LR.toothValue = m => m < 600 ? 1 : m < 1800 ? 5 : m < 4000 ? 25 : m < 9000 ? 100 : 400;
 
   /* feats: each pays once. test(stats of all your runs, the run just ridden) */
   LR.FEATS = [
@@ -132,6 +157,12 @@
     { id: 'skim', name: 'Grass-cutter', desc: 'Skim the ground at speed for 5 s in one go.', teeth: 300, test: (S) => S.skimMax >= 5 },
     { id: 'swoop', name: 'Swooper', desc: 'Dive and swoop back up 25 times in all.', teeth: 400, test: (S) => (S.swoops || 0) >= 25 },
     { id: 'km', name: 'Long road', desc: 'Ride 10 km in all.', teeth: 800, test: (S) => S.dist >= 10000 },
+    { id: 'storm', name: 'Storm-rider', desc: 'Ride 3000 m on a Storm Lútut.', teeth: 5000, test: (S, R) => R && R.kind === 'storm' && R.dist >= 3000 },
+    { id: 'ancient', name: 'Ancient bond', desc: 'Raise and tame an Ancient Lútut.', teeth: 8000, test: (S) => (S.tamedKinds || []).includes('ancient') },
+    { id: 'ember', name: 'Fire-walker', desc: 'Ride 2000 m over Emberfall.', teeth: 8000, test: (S, R) => R && R.stage === 'ember' && R.dist >= 2000 },
+    { id: 'frost', name: 'Iceborn', desc: 'Ride 2000 m over the Frozen Teeth.', teeth: 12000, test: (S, R) => R && R.stage === 'frost' && R.dist >= 2000 },
+    { id: 'skyroot', name: 'Canopy-runner', desc: 'Ride 2000 m through Skyroot.', teeth: 18000, test: (S, R) => R && R.stage === 'skyroot' && R.dist >= 2000 },
+    { id: 'master', name: 'Master of the roost', desc: 'Take any upgrade to level 20.', teeth: 25000, test: (S) => (S.maxLevel || 0) >= 20 },
     { id: 'whole', name: 'Unbroken', desc: 'Ride 2000 m without a single tail crack.', teeth: 1500, test: (S, R) => R && R.dist >= 2000 && R.cracks === 0 },
   ];
 
@@ -142,6 +173,7 @@
     hungry: 'Too hungry to fly on: the Lútut landed to rest.',
     sank: 'The Lútut went into the water and sank like a stone.',
     fell: 'You fell into a chasm.',
+    burned: 'The Lútut came down in the lava. Even stone melts.',
     quit: 'You turned for home.',
   };
 

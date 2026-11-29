@@ -116,6 +116,22 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   Storm Ridge (40,000). Every region is the same land each time (seeded), so it can be learned.
 - Medals per region at 500 / 1500 / 3000 / 6000 m; twelve feats, each paying once.
 
+## The expansion (for riders who have raised everything)
+- **Upgrades to level 20.** Levels past 10 still compound, but each counts half (`LR.effLevel`), so a maxed Lútut is
+  strong without breaking the flight; costs grow ×1.45 a level past 10. The tail gains cracks at 12, 15 and 18 too.
+- **Two more Lútut:** the Storm Lútut (25,000: lean, fast, quick to turn, strong in the beat) and the Ancient Lútut
+  (40,000: enormous, five cracks, the best glider, smashes almost anything). Both are tamed in 3D first, harder than
+  the others.
+- **Three more regions:**
+  - **Emberfall** (80,000): black rock and fire. Lava pools end the ride ("burned"); hot air rises strongly and often
+    (`vents`). Embers drift up.
+  - **The Frozen Teeth** (160,000): ice peaks and crevasses; cold air never rises; a landing on the ice slides a long
+    way (`ice`: little friction, weak claws). Snow falls.
+  - **Skyroot** (300,000): giant trees (20–44 m) too big to break. Each one breathes: a strong column of warm air
+    rises just in front of its trunk, reaching high, so you ride it up and over. Leaves drift.
+- **Two more medals:** Sky-stone (10 km, 20,000) and Mythic (15 km, 60,000). Teeth picked up past 9 km are worth 400.
+- **Six more feats:** Storm-rider, Ancient bond, Fire-walker, Iceborn, Canopy-runner, Master of the roost.
+
 ## Ideas for later
 - A Screech button (the throat lights red) that scatters Byrd flocks into your path or stuns a Shellback.
 - TailSmack / TailSwipe as a third control, to break things the head can't reach.

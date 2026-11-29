@@ -270,6 +270,8 @@
     S.smashed += run.tally.smashed; S.swoops = (S.swoops || 0) + (run.tally.swoops || 0); S.clean += run.tally.clean; S.loops += run.tally.loops;
     S.airMax = Math.max(S.airMax, run.tally.airMax); S.skimMax = Math.max(S.skimMax, run.tally.skimMax);
     const feats = [];
+    S.tamedKinds = Object.keys(D.tamed).filter(k => D.tamed[k]);
+    S.maxLevel = Math.max(0, ...Object.values(D.kinds).map(u => Math.max(0, ...Object.values(u))));
     for (const f of LR.FEATS) if (!D.feats[f.id] && f.test(S, R)) { D.feats[f.id] = Date.now(); feats.push(f); lines.push(['Feat: ' + f.name, f.teeth]); total += f.teeth; }
     D.teeth += total; S.teethAll += total; D.rides++;
     if (D.rides >= 3) D.tipsDone = true;

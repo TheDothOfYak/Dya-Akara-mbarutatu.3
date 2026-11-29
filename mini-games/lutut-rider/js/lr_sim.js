@@ -86,12 +86,12 @@
       if (i < 1) return sg;
       const hard = Math.min(1, far / 4000);
       /* a chasm (canyons) or a pool (marsh) */
-      if (S.cliffs && r() < 0.28 + 0.3 * hard && i > 1) {
+      if ((S.cliffs || S.crevasse) && r() < 0.28 + 0.3 * hard && i > 1) {
         const w = 14 + r() * (10 + 22 * hard);
         sg.cut = { kind: 'chasm', a: x0 + 30 + r() * (LR.SEG - 60 - w), w, depth: 55 };
       } else if (S.water && r() < 0.45 + 0.25 * hard) {
         const w = 12 + r() * (14 + 20 * hard);
-        sg.cut = { kind: 'pool', a: x0 + 25 + r() * (LR.SEG - 50 - w), w, depth: 5 };
+        sg.cut = { kind: S.lava ? 'lava' : 'pool', a: x0 + 25 + r() * (LR.SEG - 50 - w), w, depth: 5 };
       }
       if (sg.cut) { sg.cut.b = sg.cut.a + sg.cut.w; sg.cut.rim = Math.min(base(sg.cut.a), base(sg.cut.b)) - (sg.cut.kind === 'pool' ? 0.6 : 0); }
       const inCut = x => sg.cut && x > sg.cut.a - 3 && x < sg.cut.b + 3;
@@ -138,11 +138,13 @@
       for (let k = 0; k < nt; k++) {
         const tx = x0 + 6 + r() * (LR.SEG - 12);
         if (!free(tx)) continue;
-        const th = 9 + r() * (9 + 8 * hard);
-        sg.trees.push({ x: tx, w: 1.1 + th * 0.03, h: th, y: h(tx) - 0.3, broken: false, kind: 'tree', seed: (r() * 1e6) | 0 });
+        const th = S.giant ? 20 + r() * (14 + 10 * hard) : 9 + r() * (9 + 8 * hard);
+        sg.trees.push({ x: tx, w: (S.giant ? 1.6 : 1.1) + th * 0.03, h: th, y: h(tx) - 0.3, broken: false, kind: 'tree', seed: (r() * 1e6) | 0, giant: !!S.giant });
+        /* a giant tree breathes: warm air rises just in front of its trunk; ride it up and over */
+        if (S.giant) sg.thermals.push({ x: tx - 16, w: 14, s: 16 + th * 0.2, tree: true });
       }
       /* warm air rising */
-      if (r() < S.thermals) sg.thermals.push({ x: x0 + 20 + r() * (LR.SEG - 40), w: 16 + r() * 18, s: 7 + r() * 6 });
+      for (let n = Math.floor(S.thermals + r()); n > 0; n--) sg.thermals.push({ x: x0 + 20 + r() * (LR.SEG - 40), w: 16 + r() * 18, s: (7 + r() * 6) * (S.vents || 1) });
       return sg;
     }
     land.seg = seg;
@@ -321,7 +323,8 @@
       const hag = run.y - land.h(run.x);
       for (const sg of land.segsIn(run.x - 40, run.x + 40)) for (const th of sg.thermals) {
         const d = Math.abs(run.x - th.x);
-        if (d < th.w && hag < 75) ay += th.s * (1 - d / th.w) * (1 - hag / 75);
+        const top = th.tree ? 120 : 75;   // a tree's breath reaches higher
+        if (d < th.w && hag < top) ay += th.s * (1 - d / th.w) * (1 - hag / top);
       }
     }
     run.vx += ax * dt; run.vy += ay * dt;
@@ -373,7 +376,7 @@
     /* ---- the ground under the body ---- */
     const gh = land.h(run.x), slope = land.slope(run.x), cs = Math.cos(slope);
     const cut = land.cutAt(run.x);
-    if (cut && cut.kind === 'pool' && run.y - r * 0.6 < cut.rim) { end(run, 'sank'); return run; }
+    if (cut && (cut.kind === 'pool' || cut.kind === 'lava') && run.y - r * 0.6 < cut.rim) { end(run, cut.kind === 'lava' ? 'burned' : 'sank'); return run; }
     if (cut && cut.kind === 'chasm' && run.y < cut.rim - 16) { end(run, 'fell'); return run; }
     const rb = r * 1.0;
     const csC = Math.max(cs, 0.85);      // a steep face (a cliff, a chasm wall) mustn't read a near miss as a landing
@@ -386,7 +389,7 @@
       /* along the ground: rolling, braking with the claws, or running */
       const tx = cs, ty = Math.sin(slope);
       let vt = run.vx * tx + run.vy * ty;
-      const fr = (tuck ? 7 : 0.35 + (run.over ? 3 : 0)) * dt;
+      const fr = (tuck ? (run.stage.ice ? 2.2 : 7) : (run.stage.ice ? 0.08 : 0.35) + (run.over ? (run.stage.ice ? 0.8 : 3) : 0)) * dt;   // ice: it slides
       vt = Math.abs(vt) <= fr ? 0 : vt - Math.sign(vt) * fr;
       const vnn = run.vx * nx + run.vy * ny;
       run.vx = tx * vt + nx * vnn; run.vy = ty * vt + ny * vnn;
@@ -567,7 +570,7 @@
     /* the pay for distance grows exponentially: ~260 at 1 km, ~690 at 2 km, ~1,400 at 3 km, ~7,600 at 6 km */
     const distPay = LR.distPay(run.dist);
     return { dist: Math.round(run.dist), distPay, picked: run.tally.teethPicked, tricks: run.tally.tricks, air: run.tally.airTeeth, airTime: run.tally.airTime, prey: run.teeth - run.tally.teethPicked - run.tally.tricks - run.tally.airTeeth,
-      total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit' };
+      total: run.teeth + distPay, eaten: run.eaten, cracks: run.cracks, reason: run.over || 'quit', stage: run.stage.id, kind: run.st.kind };
   };
 
   /* a plain rider for tests and the title screen: holds a height over the land and pitches for it */

@@ -182,6 +182,33 @@ check('and more further out, up to 5 a second', LR.airRate(2000) > 2 && LR.airRa
   check('the pay shows the time in the air', R.air === r.tally.airTeeth && R.airTime > 9);
 }
 
+/* ---------- the expansion ---------- */
+check('five Lútut to raise', LR.KIND_ORDER.length === 5 && LR.KINDS.storm && LR.KINDS.ancient && LR.KINDS.ancient.cost > LR.KINDS.storm.cost);
+check('upgrades go to level 20', LR.UPG_MAX === 20 && LR.upgCost('young', 19) > LR.upgCost('young', 10));
+check('levels past 10 still help, but half as hard each', LR.stats('young', { wings: 20 }).power > LR.stats('young', { wings: 10 }).power && LR.stats('young', { wings: 20 }).power / LR.stats('young', { wings: 10 }).power < LR.stats('young', { wings: 10 }).power / LR.stats('young', { wings: 0 }).power);
+check('a tempered tail gets cracks at 12, 15 and 18 too', LR.stats('adult', { tail: 18 }).cracks === LR.stats('adult').cracks + 6);
+check('eight regions, each dearer than the last', LR.STAGES.length === 8 && LR.STAGES.every((s, i) => i === 0 || s.cost > LR.STAGES[i - 1].cost));
+check('medals at 10 km and 15 km', LR.MEDALS.some(m => m.m === 10000) && LR.MEDALS.some(m => m.m === 15000));
+{
+  const r = LR.makeRun({ stage: 'ember', kind: 'adult' });
+  const c = r.land.segsIn(100, 6000).find(s => s.cut && s.cut.kind === 'lava').cut;
+  Object.assign(r, { x: (c.a + c.b) / 2, y: c.rim + r.r, vx: 0, vy: -5, grounded: false, air: 1 });
+  for (let i = 0; i < 30; i++) LR.step(r, {});
+  check('Emberfall: into the lava, the ride ends', r.over === 'burned');
+  check('Emberfall: the hot air rises strongly', r.land.segsIn(0, 3000).flatMap(s => s.thermals).some(t => t.s > 15));
+}
+{
+  const slide = st => { const r = LR.makeRun({ stage: st, kind: 'adult' }); let x = 400; for (; x < 4000; x += 3) if (Math.abs(r.land.slope(x)) < 0.03 && Math.abs(r.land.slope(x + 20)) < 0.03 && !r.land.cutAt(x) && !r.land.cutAt(x + 30)) break; Object.assign(r, { x, y: r.land.h(x) + r.r, vx: 12, vy: 0, ang: 0, grounded: true, air: 0 }); for (let i = 0; i < 360; i++) LR.step(r, {}); return r.x - x; };
+  check('the Frozen Teeth: on the ice it slides much further', slide('frost') > slide('downs') * 1.3, slide('frost').toFixed(0) + ' m vs ' + slide('downs').toFixed(0) + ' m');
+  check('the Frozen Teeth: cold air never rises', LR.makeLand('frost').segsIn(0, 4000).every(s => !s.thermals.length));
+  check('the Frozen Teeth: crevasses', LR.makeLand('frost').segsIn(0, 4000).some(s => s.cut && s.cut.kind === 'chasm'));
+}
+{
+  const L = LR.makeLand('skyroot'), trees = L.segsIn(0, 4000).flatMap(s => s.trees);
+  check('Skyroot: giant trees', trees.length > 20 && trees.every(t => t.h >= 20));
+  check('Skyroot: every giant tree breathes warm air in front of it', trees.every(t => L.segsIn(t.x - 30, t.x).flatMap(s => s.thermals).some(th => th.tree && th.x < t.x && t.x - th.x < 25)));
+}
+
 /* ---------- no farming ---------- */
 {
   /* a Lútut whirling on the spot (wedged in the ground) mustn't count loops */
@@ -324,7 +351,10 @@ LR.STAGES.forEach(S => LR.KIND_ORDER.forEach(k => {
 }
 {
   const S = { runs: 1, eatenAll: 30, eaten: { byrd: 21, shellback: 5 }, smashed: 20, clean: 30, airMax: 13, loops: 1, skimMax: 6, dist: 12000, swoops: 30 };
-  check('every feat can be earned', LR.FEATS.every(f => f.test(S, { eaten: 16, dist: 2100, cracks: 0 })));
+  S.tamedKinds = LR.KIND_ORDER.slice(); S.maxLevel = 20;
+  const rides = [{ eaten: 16, dist: 2100, cracks: 0 }, { kind: 'storm', dist: 3100 }].concat(['ember', 'frost', 'skyroot'].map(st => ({ stage: st, dist: 2100 })));
+  check('every feat can be earned', LR.FEATS.every(f => rides.some(R => f.test(S, R))), LR.FEATS.filter(f => !rides.some(R => f.test(S, R))).map(f => f.id).join(','));
+  check('the new regions each have a feat', ['ember', 'frost', 'skyroot'].every(st => LR.FEATS.some(f => f.test(S, { stage: st, dist: 2100 }) && !f.test(S, { stage: 'downs', dist: 2100 }))));
   check('no feat comes for nothing', LR.FEATS.every(f => !f.test({ runs: 0, eatenAll: 0, eaten: {}, smashed: 0, clean: 0, airMax: 0, loops: 0, skimMax: 0, dist: 0 }, { eaten: 0, dist: 0, cracks: 1 })));
 }
 

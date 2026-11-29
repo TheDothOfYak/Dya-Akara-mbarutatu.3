@@ -29,9 +29,10 @@ const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const dAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 /* how hard each Lútut is to tame */
-const HARD = { young: 1, adult: 1.3, old: 1.6 };
-const VARIANT = { young: 'young', adult: 'adult', old: 'old' };
-const NAME = { young: 'young Lútut', adult: 'grown Lútut', old: 'old Lútut' };
+const HARD = { young: 1, adult: 1.3, old: 1.6, storm: 1.8, ancient: 2.1 };
+const VARIANT = { young: 'young', adult: 'adult', old: 'old', storm: 'adult', ancient: 'old' };
+const SIZE = { storm: 0.9, ancient: 1.15 };      // on top of the model's own young/adult/old sizes
+const NAME = { young: 'young Lútut', adult: 'grown Lútut', old: 'old Lútut', storm: 'storm Lútut', ancient: 'ancient Lútut' };
 
 /* the downs: flat in the middle, rolling further out */
 function groundH(x, z) {
@@ -171,7 +172,7 @@ export async function runTame(opts = {}) {
 
   /* ---------- the two of them ---------- */
   await loadLutut();
-  const LA = buildLututActor({ variant: VARIANT[kind] }), L = LA.lutut;
+  const LA = buildLututActor({ variant: VARIANT[kind] || 'adult', scale: SIZE[kind] || 1 }), L = LA.lutut;
   L.driven = true;
   LA.root.rotation.order = 'YXZ';
   scene.add(LA.root);
