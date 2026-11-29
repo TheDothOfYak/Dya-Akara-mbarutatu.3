@@ -12,7 +12,7 @@ let pass = 0, fail = 0;
 function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  ✗ ' + name + (extra ? ' — ' + extra : '')); } }
 const ride = (o, pilot, maxT) => {
   const run = LR.makeRun(o);
-  while (!(run.over && run.overT > 1) && run.t < (maxT || 300)) LR.step(run, pilot ? pilot(run) : LR.autopilot(run));
+  while (!(run.over && run.overT > 1) && run.t < (maxT || 1500)) LR.step(run, pilot ? pilot(run) : LR.autopilot(run));
   return run;
 };
 /* a run hung in the air over flat-enough land, for testing one landing */
@@ -54,7 +54,8 @@ LR.STAGES.forEach(S => {
   for (let x = -20; x < 3000; x += 3.7) { const h = a.h(x); if (h !== b.h(x)) same = false; if (!isFinite(h)) finite = false; }
   check(S.name + ': the land is the same every time', same);
   check(S.name + ': the land has no holes', finite);
-  check(S.name + ': you start on the flat roost ledge', a.h(0) === a.H0 && a.h(LR.START_FLAT - 1) === a.H0 && a.h(LR.START_FLAT + 60) < a.H0);
+  check(S.name + ': you start high on a cliff', a.h(LR.EDGE - 1) === a.H0 && a.h(LR.EDGE - 40) === a.H0 && a.H0 - a.h(LR.EDGE + LR.FACE + 1) > 25);
+  { const r = LR.makeRun({ stage: S.id }); check(S.name + ': the ride starts with the leap off the lip, already flying', !r.grounded && r.vx > 8 && r.ev.some(e => e.k === 'launch')); }
   const segs = a.segsIn(0, 3000);
   check(S.name + ': there is prey to hunt', segs.reduce((n, s) => n + s.prey.length, 0) > 10);
   check(S.name + ': there are teeth to pick up', segs.reduce((n, s) => n + s.teeth.length, 0) > 30);
@@ -70,12 +71,12 @@ LR.STAGES.forEach(S => {
 
 /* ---------- flying ---------- */
 {
-  const run = LR.makeRun({ stage: 'downs', kind: 'adult' });
+  const run = LR.makeRun({ stage: 'downs', kind: 'adult', ledge: 40 });
   for (let i = 0; i < 120; i++) LR.step(run, {});
-  check('a Lútut left alone stays on the ledge', run.grounded && Math.abs(run.x) < 0.5 && !run.over);
+  check('a Lútut left alone stays on the ledge', run.grounded && Math.abs(run.x + 40) < 0.5 && !run.over);
   const full = run.hunger;
   for (let i = 0; i < 300; i++) LR.step(run, { beat: true });
-  check('beating runs it along and takes it off', run.x > 20 && !run.over, 'x ' + run.x.toFixed(1));
+  check('beating runs it along and takes it off', run.x > -20 && !run.over, 'x ' + run.x.toFixed(1));
   check('beating costs meat', run.hunger < full - 10);
 }
 {
@@ -105,6 +106,98 @@ LR.STAGES.forEach(S => {
   for (let i = 0; i < 60; i++) LR.step(run, { beat: true });
   const slowClimb = run.vy;
   check('beating while slow stalls it rather than climbing for ever', slowClimb < 8, 'vy ' + slowClimb.toFixed(1));
+}
+
+/* ---------- take-off ---------- */
+LR.KIND_ORDER.forEach(kind => {
+  const run = LR.makeRun({ stage: 'downs', kind, ledge: 40 });
+  let liftX = null, liftT = null, hopEarly = false, maxAlpha = 0, minV = 99, events = [];
+  for (let i = 0; i < 60 * 5; i++) {
+    LR.step(run, { beat: true });
+    if (!run.grounded && liftX == null) { liftX = run.x; liftT = run.t; if (run.x < -37) hopEarly = true; }
+    if (liftX != null && run.t > liftT + 0.3) { maxAlpha = Math.max(maxAlpha, LR.wrap(run.ang - Math.atan2(run.vy, run.vx))); minV = Math.min(minV, Math.hypot(run.vx, run.vy)); }
+  }
+  events = run.ev.map(e => e.k);
+  check(kind + ': holding BEAT runs along the ledge first (no hop on the spot)', !hopEarly && liftX > -37 && liftX < LR.EDGE, 'lifted at x ' + (liftX || 0).toFixed(1));
+  check(kind + ': and takes off within 2.5 s', liftT != null && liftT < 2.5, 't ' + liftT);
+  check(kind + ': in one clean take-off', events.filter(k => k === 'takeoff').length === 1);
+  check(kind + ': then climbs without stalling', maxAlpha < 0.45 && minV > 8, 'alpha ' + maxAlpha.toFixed(2) + ', slowest ' + minV.toFixed(1) + ' m/s');
+  check(kind + ': and gains height', run.y - run.land.h(run.x) > 15 && !run.over);
+});
+{
+  /* stuck against a bank: the hop still comes */
+  const run = LR.makeRun({ stage: 'downs', kind: 'adult' });
+  run.x = 400; run.y = run.land.h(400) + run.r; run.vx = 0; run.vy = 0; run.grounded = true;
+  run.stuckT = 0.7; LR.step(run, { beat: true });
+  check('really stuck on the ground, a beat hops it up', run.vy > 3);
+}
+
+/* ---------- meat, gliding and the swoop ---------- */
+{
+  const from = (kind) => { const run = LR.makeRun({ stage: 'downs', kind }); Object.assign(run, { x: 500, y: run.land.h(500) + 60, vx: 15, vy: 0, ang: 0.05, grounded: false, air: 1, dist: 500, nextStone: 1e9 }); return run; };
+  const g = from('adult'), m0 = g.hunger;
+  for (let i = 0; i < 60 * 8; i++) LR.step(g, {});
+  check('gliding costs no meat', g.hunger === m0);
+  check('a glide carries it along', g.x - 500 > 80 && !g.grounded, (g.x - 500).toFixed(0) + ' m in 8 s');
+  /* a real glide: from the leap off the cliff, hands off, it settles on a shallow path with the nose near level */
+  LR.KIND_ORDER.forEach(kind => {
+    const r = LR.makeRun({ stage: 'downs', kind });
+    let worstPath = 0, worstNose = 0;
+    while (!r.grounded && r.t < 30) { LR.step(r, {}); if (r.t > 3) { worstPath = Math.min(worstPath, Math.atan2(r.vy, r.vx)); worstNose = Math.min(worstNose, r.ang); } }
+    check(kind + ': the glide settles on a steady path (no steeper than 22°)', worstPath > -22 / 57.3, (worstPath * 57.3).toFixed(1) + '°');
+    check(kind + ': and the nose stays near level while it glides', worstNose > -9 / 57.3, (worstNose * 57.3).toFixed(1) + '°');
+    check(kind + ': drifting gets it off the cliff, but not far: height is precious', r.x > 80 && r.x < 260, r.x.toFixed(0) + ' m');
+  });
+  const b = from('adult');
+  for (let i = 0; i < 60; i++) LR.step(b, { beat: true });
+  check('beating costs meat', b.hunger < m0 - 3);
+  const s = from('adult');
+  let low = 1e9, high = -1e9, released = false;
+  for (let i = 0; i < 60 * 12 && !s.grounded; i++) {
+    const tuck = s.t < 2;
+    LR.step(s, { tuck });
+    if (!tuck) { released = true; low = Math.min(low, s.y); }
+    if (released && s.t < 8) high = Math.max(high, s.y - 0);
+  }
+  check('a dive, then letting go, swoops back up', s.ev.some(e => e.k === 'swoop') && s.tally.swoops >= 1);
+  check('the swoop climbs back a good height', s.ev.filter(e => e.k === 'swoop').length && (s.ev.find(e => e.k === 'swoop').text.match(/\+(\d+)/) || [0, 0])[1] >= 25);
+  check('the swoop pays teeth', s.ev.find(e => e.k === 'swoop').teeth > 0);
+  /* and after a dive it holds its speed as fast, level flight rather than zooming into a stall */
+  let stalled = false; const f = from('adult'); for (let i = 0; i < 60 * 10; i++) { LR.step(f, { tuck: f.t < 1.5 }); if (f.t > 3 && Math.hypot(f.vx, f.vy) < 8) stalled = true; }
+  check('after a dive it does not zoom up into a stall', !stalled);
+}
+
+/* ---------- teeth for time in the air ---------- */
+check('time in the air pays 1 a second to start with', LR.airRate(0) === 1);
+check('and more further out, up to 5 a second', LR.airRate(2000) > 2 && LR.airRate(4000) === 5 && LR.airRate(20000) === 5);
+{
+  const r = LR.makeRun({ stage: 'downs', kind: 'young' });
+  while (!r.grounded && r.t < 10) LR.step(r, {});
+  check('drifting off the cliff pays something for the time in the air', r.tally.airTeeth >= 3 && r.teeth >= r.tally.airTeeth, r.tally.airTeeth + ' teeth');
+  const style = (hag, v) => { const q = LR.makeRun({ stage: 'downs' }); Object.assign(q, { x: 500, y: q.land.h(500) + q.r + hag, vx: v, vy: 0 }); return LR.airStyle(q); };
+  check('drifting high and slow pays about a third', Math.abs(style(40, 12) - 0.35) < 0.01);
+  check('flying low over the land pays in full', style(3, 12) === 1);
+  check('flying fast pays in full', style(40, 24) === 1);
+  const R = LR.finish(r);
+  check('the pay shows the time in the air', R.air === r.tally.airTeeth && R.airTime > 9);
+}
+
+/* ---------- no farming ---------- */
+{
+  /* a Lútut whirling on the spot (wedged in the ground) mustn't count loops */
+  const r = LR.makeRun({ stage: 'downs', kind: 'old' });
+  Object.assign(r, { x: 600, y: r.land.h(600) + r.r + 0.5, vx: 2, vy: 0, grounded: false, air: 0.5 });
+  for (let i = 0; i < 600; i++) { r.av = 40; LR.step(r, {}); }
+  check('spinning on the spot pays no loops', r.tally.loops === 0 && Math.abs(r.av) <= 7.01);
+}
+
+/* ---------- growth ---------- */
+check('distance pay grows faster than the distance', LR.distPay(2000) > 2.4 * LR.distPay(1000) && LR.distPay(4000) > 2.4 * LR.distPay(2000));
+check('bonuses compound the further out you are', LR.mult(2000) / LR.mult(1000) > 1.5 && Math.abs(LR.mult(2000) / LR.mult(1000) - LR.mult(3000) / LR.mult(2000)) < 1e-9);
+{
+  const p = l => LR.stats('young', { wings: l }).power, gl = l => LR.stats('young', { gullet: l }).gullet;
+  check('upgrades compound: each level multiplies', Math.abs(p(10) / p(5) - p(5) / p(0)) < 1e-9 && p(10) - p(5) > p(5) - p(0));
+  check('a full gullet is over twice the size', gl(10) > 2 * gl(0));
 }
 
 /* ---------- landings ---------- */
@@ -211,7 +304,7 @@ LR.STAGES.forEach(S => {
   check('down a chasm: the ride ends', run.over === 'fell');
 }
 {
-  const run = LR.makeRun({ stage: 'downs', kind: 'young' });
+  const run = LR.makeRun({ stage: 'downs', kind: 'young', ledge: 30 });
   run.hunger = 0;
   for (let i = 0; i < 400 && !run.over; i++) LR.step(run, { beat: true });
   check('out of meat and stopped: it lands to rest', run.over === 'hungry');
@@ -223,14 +316,14 @@ LR.STAGES.forEach(S => LR.KIND_ORDER.forEach(k => {
   check(S.name + ', ' + k + ': a ride ends', !!run.over, 'still going at ' + run.dist.toFixed(0) + ' m');
   check(S.name + ', ' + k + ': and goes somewhere', run.dist > 100, run.dist.toFixed(0) + ' m');
   const R = LR.finish(run);
-  check(S.name + ', ' + k + ': the pay adds up', R.total === run.teeth + R.distPay && R.total >= 0 && R.picked + R.prey + R.tricks === run.teeth);
+  check(S.name + ', ' + k + ': the pay adds up', R.total === run.teeth + R.distPay && R.total >= 0 && R.picked + R.prey + R.tricks + R.air === run.teeth);
 }));
 {
   const plain = ride({ stage: 'downs', kind: 'young' }), up = ride({ stage: 'downs', kind: 'young', up: { wings: 10, gullet: 10, tail: 10, saddle: 10 } });
   check('upgrades carry you further', up.dist > plain.dist, plain.dist.toFixed(0) + ' → ' + up.dist.toFixed(0));
 }
 {
-  const S = { runs: 1, eatenAll: 30, eaten: { byrd: 21, shellback: 5 }, smashed: 20, clean: 30, airMax: 13, loops: 1, skimMax: 6, dist: 12000 };
+  const S = { runs: 1, eatenAll: 30, eaten: { byrd: 21, shellback: 5 }, smashed: 20, clean: 30, airMax: 13, loops: 1, skimMax: 6, dist: 12000, swoops: 30 };
   check('every feat can be earned', LR.FEATS.every(f => f.test(S, { eaten: 16, dist: 2100, cracks: 0 })));
   check('no feat comes for nothing', LR.FEATS.every(f => !f.test({ runs: 0, eatenAll: 0, eaten: {}, smashed: 0, clean: 0, airMax: 0, loops: 0, skimMax: 0, dist: 0 }, { eaten: 0, dist: 0, cracks: 1 })));
 }

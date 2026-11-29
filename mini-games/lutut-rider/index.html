@@ -168,6 +168,35 @@
     body.storybook .pedal { border-radius: 50%; border: 3px solid #3a2a22; background: rgba(255,244,220,.75); color: #3a2a22; box-shadow: 0 4px 0 rgba(58,42,34,.6); font-family: Gaegu, "Comic Sans MS", cursive; font-size: 19px; }
     body.storybook .hero canvas, body.storybook .kind canvas, body.storybook .welcome canvas { image-rendering: auto; }
     body.storybook .pedal.down { background: rgba(255,210,122,.9); }
+    /* the HUD in the storybook look: parchment and ink, so it reads on a bright sky */
+    body.storybook #hLeft { background: rgba(255,244,220,.88); border: 2.5px solid #3a2a22; border-radius: 14px; padding: 7px 10px; color: #3a2a22; text-shadow: none; box-shadow: 0 3px 0 rgba(58,42,34,.5); }
+    body.storybook #hMeatTxt, body.storybook #hSpeed { color: #5a4030; font-family: system-ui, sans-serif; font-weight: 600; }
+    body.storybook #hTail i { border-color: #3a2a22; }
+    body.storybook #hDist { color: #fff7e0; -webkit-text-stroke: 1.5px #3a2a22; text-shadow: 0 3px 0 #3a2a22; }
+    body.storybook #hBest { color: #fff4d0; text-shadow: 0 1px 2px #3a2a22, 0 0 6px rgba(58,42,34,.6); }
+    body.storybook #hTeeth { color: #ffe9a0; text-shadow: 0 2px 0 #3a2a22; }
+    body.storybook #hTip { background: rgba(255,244,220,.94); color: #3a2a22; border: 2.5px solid #3a2a22; text-shadow: none; box-shadow: 0 3px 0 rgba(58,42,34,.5); font-family: Gaegu, "Comic Sans MS", cursive; font-size: 20px; }
+    body.storybook #pauseBtn { background: rgba(255,244,220,.9); color: #3a2a22; border: 2.5px solid #3a2a22; }
+    /* on phones the tips go up top, clear of your thumbs */
+    @media (pointer: coarse) {
+      #hTip { top: calc(max(10px, env(safe-area-inset-top)) + 84px) !important; bottom: auto !important; height: auto; width: min(520px, 62vw) !important; padding: 6px 12px; }
+      body.storybook #hTip { font-size: 17px; }
+      #hLeft { width: 172px !important; padding: 5px 8px !important; gap: 3px; } #hMeatTxt, #hSpeed { font-size: 11px !important; }
+      #hMid { width: min(330px, 40vw) !important; }
+    }
+    /* held upright: the distance and track go to the right, under the pause button, clear of the panel */
+    @media (pointer: coarse) and (orientation: portrait) {
+      #hLeft { width: 46vw !important; }
+      #hMid { left: auto !important; right: 12px; transform: none !important; width: 44vw !important; top: calc(max(10px, env(safe-area-inset-top)) + 54px) !important; }
+      #hDist { font-size: 30px !important; }
+      #hTeeth { right: 86px !important; top: max(16px, env(safe-area-inset-top)) !important; }
+      #rotate { top: calc(max(10px, env(safe-area-inset-top)) + 172px) !important; font-size: 13px !important; padding: 4px 10px !important; }
+      #hTip { top: auto !important; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 116px) !important; width: 88vw !important; }
+    }
+    @media (max-width: 720px) { body.storybook .top h1 { font-size: 30px; } body.storybook .coins { font-size: 22px; } }
+    /* phones held upright: a gentle hint to turn them sideways while riding */
+    #rotate { display: none; position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 96px); transform: translateX(-50%); z-index: 6; background: rgba(255,244,220,.92); color: #3a2a22; border: 2.5px solid #3a2a22; border-radius: 14px; padding: 6px 14px; font: 700 15px system-ui, sans-serif; pointer-events: auto; white-space: nowrap; }
+    @media (orientation: portrait) and (pointer: coarse) { body.riding #rotate:not(.gone) { display: block; } }
     /* the 3D taming */
     #tame { position: fixed; inset: 0; z-index: 25; background: #10121a; }
     .t3cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -230,6 +259,7 @@
     <p class="copyright">© 2026 Isaac Flake. All Rights Reserved.</p></div></div>
   <div id="results" class="hidden"></div>
   <div id="tame" class="hidden"></div>
+  <div id="rotate" onclick="this.classList.add('gone')">↻ Turn your phone sideways for a wider view</div>
   <div id="ui"></div>
 
   <script src="../../js/config.js"></script>
