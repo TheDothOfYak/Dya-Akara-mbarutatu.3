@@ -46,7 +46,7 @@
     const body = o.fire ? M(T.fin[0], T.crack[0], 0.12) : M(T.fin[1], T.fin[2], 0.42);
     g.fillStyle = body; g.beginPath(); g.moveTo(x, y);
     web.forEach(([tx, ty], k) => {
-      if (k) { const p = web[k - 1], dip = 0.06 + (((k + seed) * 13) % 7) / 70, mx = (p[0] + tx) / 2, my = (p[1] + ty) / 2;
+      if (k) { const p = web[k - 1], dip = (o.fire ? 0.22 : 0.06) + (((k + seed) * 13) % 7) / (o.fire ? 30 : 70), mx = (p[0] + tx) / 2, my = (p[1] + ty) / 2;
         // a ragged edge: two little bites in each span
         g.lineTo(p[0] + (mx - p[0]) * 0.6 + (x - mx) * dip * 0.4, p[1] + (my - p[1]) * 0.6 + (y - my) * dip * 0.4);
         g.lineTo(mx + (x - mx) * dip, my + (y - my) * dip);
@@ -102,20 +102,25 @@
     const stripped = stage === 3 && hash < 2;                         // half and half: torn down to the ribs
     const low = stage === 4 ? 0.75 : 0.6, w = R * 3.2 + 10, h = R * (5.4 + low) + 10, c = mk(w, h), g = c.ctx, cx = w / 2, cy = h - R * (1 + low) - 4;
     const P = T.plate, B = T.belly, u = Math.max(1, Math.round(R * 0.06));
-    if (stage === 4) {   // spikes erupting top and bottom
-      [[-0.6, -1, 1.2, -0.5], [-0.2, -1, 0.8, -0.3], [0.1, -1, 1.5, -0.15], [0.5, -1, 1.0, 0.3], [-0.45, 1, 1.0, -0.4], [0.05, 1, 0.7, 0], [0.4, 1, 1.1, 0.35]].forEach(([q, side, len, lean]) => {
+    if (stage === 4) {   // spikes erupting from the back (3.30: shorter, so the body doesn't look swollen; the belly gets thorns instead)
+      [[-0.6, -1, 0.6, -0.35], [-0.2, -1, 0.45, -0.25], [0.1, -1, 0.75, -0.15], [0.5, -1, 0.55, -0.2]].forEach(([q, side, len, lean]) => {
         const bx = cx + q * R, by = cy + side * R * 0.7, tx = bx + lean * R, ty = by + side * len * R;
         poly(g, [[bx - R * 0.2, by], [tx, ty], [bx + R * 0.2, by]], BLK); poly(g, [[bx - R * 0.16, by], [tx, ty], [bx + R * 0.16, by]], P[1]); poly(g, [[bx - R * 0.04, by], [tx, ty], [bx + R * 0.16, by]], T.crack[0]);
       });
     }
     // the dorsal sail: a low crest at stage 1, rising every stage, torn, burning at stage 4
-    const tall = SAIL[stage] * (v === 0 ? 1.15 : v === 1 ? 0.85 : 1);
-    if (stage === 1) sail(g, cx + R * 0.4, cy - R * 0.75, -2.0, -2.8, 4, R * tall * 0.7, R * tall, T, v * 3 + R0, 0);
-    else sail(g, cx + R * 0.35, cy - R * 0.6, -1.8, -2.7, 5, R * tall * 0.72, R * tall, T, v * 3 + R0, stripped ? 3 : v === 2 ? 2 : 1, { spiky: stage >= 3, fire: stage === 4 });
+    // (3.30) thorns: short, hooked, raked back, in a row; used along the belly on every length and along the back
+    // between the fins, so the fins stand apart instead of piling over each other
+    const thorns = (side, n, L) => { for (let k = 0; k < n; k++) { const q = -0.75 + k * (1.5 / (n - 1)), bx = cx + q * R, by = cy + side * R * (0.86 - Math.abs(q) * 0.12), len = R * L * (0.8 + ((k * 7 + R0) % 5) * 0.08), tx = bx - len * 0.55, ty = by + side * len;
+        poly(g, [[bx - R * 0.1, by], [tx, ty], [bx + R * 0.1, by]], BLK); poly(g, [[bx - R * 0.07, by], [tx + 0.5, ty - side * 0.5], [bx + R * 0.07, by]], stage === 4 ? T.crack[0] : stage === 3 ? T.teeth[1] : P[4]); poly(g, [[bx - R * 0.02, by], [tx + 0.5, ty - side * 0.5], [bx + R * 0.07, by]], stage === 2 && T.ice ? T.ice[0] : P[5]); } };
+    thorns(1, 5, 0.28);                                                             // the belly: a row of short thorns
+    if (v !== 0) thorns(-1, 4, 0.22);                                               // the back between the fins
+    const tall = SAIL[stage] * (stage === 4 ? 0.95 : 1.15);
+    if (v !== 0) {} else if (stage === 1) sail(g, cx + R * 0.4, cy - R * 0.75, -2.0, -2.8, 4, R * tall * 0.7, R * tall, T, v * 3 + R0, 0);
+    else sail(g, cx + R * 0.35, cy - R * 0.6, -1.9, -2.8, 5, R * tall * 0.72, R * tall, T, v * 3 + R0, stripped ? 3 : stage === 4 ? 5 : 1, { spiky: stage >= 3, fire: stage === 4 });   // one fin per two lengths, swept back; the burning ones torn through
     // horns: none at stage 1, a few small ones at 2, the great horns from 3, on every length at 4
     if (stage === 2 && v === 0 && R0 >= 18) horn(g, cx + R * 0.15, cy - R * 0.85, R * 1.1, Math.max(2, R * 0.22), T, stage);
     if (stage >= 3 && (v !== 1 || stage === 4)) horn(g, cx + R * 0.15, cy - R * 0.85, R * (R0 >= 18 ? 2.9 : 1.9), Math.max(2, R * 0.34), T, stage);
-    if (v === 1) sail(g, cx + R * 0.2, cy + R * 0.62, 2.0, 2.75, 4, R * 0.75, R * 1.05, T, R0, 0, { spiky: stage >= 3 });   // a ventral fin
     const oct = (k) => [[cx - R * 0.55 * k, cy - R * k], [cx + R * 0.55 * k, cy - R * k], [cx + R * k, cy - R * 0.45 * k], [cx + R * k, cy + R * 0.45 * k], [cx + R * 0.55 * k, cy + R * k], [cx - R * 0.55 * k, cy + R * k], [cx - R * k, cy + R * 0.45 * k], [cx - R * k, cy - R * 0.45 * k]];
     const seam = SEAM[stage] ? M(P[1], T.seam, SEAM[stage]) : P[1];
     if (stripped) {
@@ -197,7 +202,7 @@
   // the front fins (two pairs, underneath): much bigger, torn and ragged, spined like the sail
   function paintFin(T, R) {
     const w = R * 4.6 + 10, h = R * 4 + 10, c = mk(w, h), g = c.ctx, x0 = w - 5, y0 = 5;
-    sail(g, x0, y0, Math.PI - 0.15, Math.PI - 1.05, 6, R * 2.8, R * 3.8, T, 7, 4, { spiky: true });
+    sail(g, x0, y0, Math.PI - 0.2, Math.PI - 1.0, 5, R * 1.3, R * 1.7, T, 7, 1, { spiky: true });   // (3.30) short and thorny, not a big fan
     c.ox = x0; c.oy = y0; return done(c, T);
   }
 

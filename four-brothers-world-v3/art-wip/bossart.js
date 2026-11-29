@@ -379,7 +379,7 @@
     const sway = (x) => x < HIP ? (1.2 + 2.5 * (HIP - x) / (HIP - TAIL)) * Math.sin((HIP - x) * 0.12 - t) : 0;
     const nodd = (x) => x > NECK ? Math.min(1, (x - NECK) / (HEAD - NECK)) * 1.6 * Math.sin(t - 0.8) : 0;
     // (3.28) the bite: GP 0..1 swings the lower jaw down about its hinge (up to 50 degrees) and tips the head back
-    const GP = Math.max(0, Math.min(1, o.gape != null ? o.gape : o.open ? 1 : ch * 0.5)), JA = GP * 0.87, TILT = GP * 0.2;
+    const GP = Math.max(0, Math.min(1, o.gape != null ? o.gape : o.open ? 1 : ch * 0.5)), JA = GP * 0.62, TILT = GP * 0.16;   // (3.30) opens a little less
     const tip = (x) => { const u = Math.max(0, (x - (HEAD - 22)) / 8); return Math.min(1, u) * (x - (HEAD - 22)) * Math.tan(TILT) * 0.8; };
     const cyAt = (x) => CY + 0.8 * Math.sin(t) + sway(x) + nodd(x) - lift(x) - tip(x);
     const halfAt = (x) => {
@@ -388,7 +388,7 @@
       if (x >= HIP) { const u = (x - HIP) / (NECK - HIP); return 10 + 1.6 * u + 9.5 * Math.pow(Math.sin(Math.PI * u), 0.75); }  // a big, deep barrel of a body
       return 0.8 + 9.2 * Math.pow((x - TAIL) / (HIP - TAIL), 1.2);                                                         // a short tail
     };
-    const gape = 0.16;   // (3.28) the jaw's closed shape hangs a little open so the teeth show; opening is a swing, below
+    const gape = 0.08;   // (3.30) just parted at rest; (3.28) the jaw's closed shape hangs a little open so the teeth show; opening is a swing, below
     // the mouth is hinged at the back of the head and never quite closes. The upper lip sags, turns
     // down hard at the corner and hooks down over the snout; the lower lip is uneven.
     const EYE = HEAD + 5;
@@ -400,7 +400,7 @@
         - 1 * Math.exp(-Math.pow((x - EYE - 7) / 2.6, 2));                                  // the dip in the forehead
     };
     const MH = HEAD - 6, mu = (x) => Math.max(0, Math.min(1, (x - MH) / (SNOUT - MH)));
-    const lipU = (x) => { const u = mu(x); return cyAt(x) + 0.5 + 1.4 * Math.sin(Math.PI * u) + (u < 0.25 ? 2.4 * Math.pow(1 - u / 0.25, 2) : 0) + (u > 0.84 ? Math.pow((u - 0.84) / 0.16, 2) * 1.6 : 0); };
+    const lipU = (x) => { const u = mu(x); return cyAt(x) + 0.5 + 1.0 * Math.sin(Math.PI * u) + (u < 0.2 ? 3.2 * Math.pow(1 - u / 0.2, 2) : 0) + (u > 0.84 ? Math.pow((u - 0.84) / 0.16, 2) * 2.4 : 0) + (Math.round(x) % 3 === 0 && u > 0.2 && u < 0.85 ? 0.6 : 0); };   // (3.30) a meaner lip: a hard downturned corner, a hooked tip, a serrated edge
     const gapAt = (x) => 0.7 + (2.6 + gape * 11) * Math.pow(mu(x), 0.8);
     const lipL = (x) => { const u = mu(x); return Math.max(lipU(x) + 1.5, cyAt(x) + 0.5 + 1 * Math.sin(Math.PI * u) + (u < 0.25 ? 2.4 * Math.pow(1 - u / 0.25, 2) : 0) + gapAt(x)); };
 
@@ -515,9 +515,9 @@
       const th0 = bodyBot(MH) - lipL(MH), bf0 = Math.max(0.1, (bodyBelly(MH) - lipL(MH)) / th0), jawBot = [];
       // a small thick tongue on the floor of the mouth, near the back
       if (GP > 0.15) for (let x = MH + 3; x < MH + 14; x++) { const u2 = (x - MH - 3) / 11, y = lipL(x) - 0.5, h2 = 2 * Math.sin(Math.PI * Math.min(1, u2 * 1.1)); if (h2 > 0.3) rect(lg, x, y - h2, 1, h2 + 0.5, mix('#7a2a1c', hot(0.3 + ch * 0.4), 0.4)); }
-      for (let x = MH - 2; x <= SNOUT - 1; x++) {
+      for (let x = MH - 2; x <= SNOUT - 4; x++) {   // (3.30) it stops short of the snout, tucked under the upper jaw
         const u = mu(x), y0 = lipL(x);
-        const th = th0 + (4.4 - th0) * Math.pow(u, 0.6) + 4.2 * bump(u, 0.3, 0.13) + 3 * bump(u, 0.88, 0.07) + nz(x, 11) * 0.35;
+        const th = Math.min(th0, 7) * (1 - 0.45 * Math.pow(u, 0.7)) + 1.6 * bump(u, 0.3, 0.13) + 1 * bump(u, 0.82, 0.07) + nz(x, 11) * 0.25;   // (3.30) a thinner jaw that tapers
         const bf = bf0 + (0.55 - bf0) * u;
         const yb = Math.round(y0 + th * bf), ye = Math.round(y0 + th);
         jawBot[x] = ye;
@@ -528,23 +528,23 @@
         px(lg, x, ye - 1, SJ[1]);
         if (x > MH + 1) px(lg, x, Math.round(y0) - 1, '#4a1410');                                // the gum
       }
-      for (let x = MH + 3; x <= SNOUT - 3; x += 3) {
-        const u = mu(x), ye = jawBot[x], k = 1 + 2.2 * bump(u, 0.3, 0.14) + 1.6 * bump(u, 0.88, 0.08);
+      for (let x = MH + 3; x <= SNOUT - 6; x += 3) {
+        const u = mu(x), ye = jawBot[x], k = 1 + 1.2 * bump(u, 0.3, 0.14) + 0.8 * bump(u, 0.82, 0.08);
         if (k < 1.3 && x % 2) continue;
         poly(lg, [[x - 1, ye - 1], [x + 1.2, ye - 1], [x - 0.6 * k, ye + k]], SJ[3]);
         px(lg, x - 0.6 * k, ye + k - 0.5, SJ[5]);
       }
       { const x = Math.round(MH + 0.3 * (SNOUT - MH)), ye = jawBot[x];
-        poly(lg, [[x - 3, ye - 2], [x + 3, ye - 2], [x - 4, ye + 4], [x - 6, ye + 5]], SJ[3]);
-        px(lg, x - 6, ye + 5, '#a89a80'); px(lg, x - 2, ye - 1, SJ[5]); }
+        poly(lg, [[x - 2, ye - 2], [x + 2, ye - 2], [x - 3, ye + 2], [x - 4, ye + 3]], SJ[3]);
+        px(lg, x - 4, ye + 3, '#a89a80'); px(lg, x - 2, ye - 1, SJ[5]); }
       // lower teeth (one snapped off) and the tusks
       const r = rng(4243), span = SNOUT - MH - 5;
       for (let i = 0; i < 4; i++) { const v = (i + 0.75) / 4.6, x = MH + 3 + v * span, y = lipL(x), len = 1.4 + 2.2 * Math.sin(Math.PI * Math.min(1, v * 1.1)) * (0.6 + r() * 0.8);
         if (i === 2) { rect(lg, x - 0.5, y - 1.6, 1, 1.6, '#a89878'); px(lg, x, y - 1.6, '#e0d4ba'); continue; }
-        tooth(lg, x, y, Math.min(len, gapAt(x) + 2.5), 0.45, -1, len * 0.3); }
-      [[0.52, 6.5], [0.9, 6]].forEach(([v, len]) => { const x = MH + v * (SNOUT - MH), y = lipL(x) + 1; tooth(lg, x, y, Math.min(gapAt(x), 3.5) + len * 0.7, 0.95, -1, 1.6); });
+        if (i === 3) continue; tooth(lg, x, y, Math.min(len * 0.7, gapAt(x) + 1.2), 0.45, -1, len * 0.2); }
+      [[0.52, 3.5]].forEach(([v, len]) => { const x = MH + v * (SNOUT - MH), y = lipL(x) + 1; tooth(lg, x, y, Math.min(gapAt(x), 2.5) + len * 0.6, 0.85, -1, 1.2); });   // one short tusk
     }
-    g.save(); g.translate(HX, HY); g.rotate(JA); g.translate(-HX, -HY); g.scale(1 / SC, 1 / SC); g.drawImage(LJ, 0, 0); g.restore();
+    g.save(); g.translate(HX - GP * 4, HY); g.rotate(JA); g.translate(-HX, -HY); g.scale(1 / SC, 1 / SC); g.drawImage(LJ, 0, 0); g.restore();   // (3.30) it swings down and slides back as it opens
     // a dark corner where the throat folds under the hinge as the jaw drops
     if (GP > 0.1) { const [bx, by] = rot(MH + 2, lipL(MH + 2) + 6); poly(g, [[HX - 2, HY + 1], [HX + 2, HY + 1], [bx, by], [HX - 4, HY + 6]], SJ[1]); }
     // the cheek: leathery skin stretched from the hinge to a third of the way along the jaws, bowed in toward the
@@ -561,7 +561,7 @@
     for (let x = MH; x <= SNOUT - 1; x++) px(g, x, Math.round(lipU(x)) - 1, SJ[1]);
     { const r = rng(4242), span = SNOUT - MH - 5;
       for (let i = 0; i < 5; i++) { const v = (i + 0.3) / 4.6, x = MH + 3 + v * span, len = 1.6 + 2.6 * Math.sin(Math.PI * Math.min(1, v * 1.1)) * (0.6 + r() * 0.8); tooth(g, x, lipU(x), Math.min(len, gapAt(x) + 3), 0.5, 1, len * 0.35); } }
-    [[0.36, 8.5], [0.68, 10]].forEach(([v, len]) => { const x = MH + v * (SNOUT - MH); tooth(g, x, lipU(x), Math.min(gapAt(x), 4) + len * 0.75, 1.1, 1, 2.4); });
+    [[0.36, 5], [0.68, 6]].forEach(([v, len]) => { const x = MH + v * (SNOUT - MH); tooth(g, x, lipU(x), Math.min(gapAt(x), 3) + len * 0.6, 1.0, 1, 1.8); });   // (3.30) shorter fangs
     // strings of spit pulled between the jaws; they stretch, sag, then snap and dangle as it gapes wider
     if (GP > 0.2) {
       g.save(); g.lineWidth = 1.3; g.strokeStyle = '#1e120c';   // (3.28) dark tar, glossy where it catches the furnace light
