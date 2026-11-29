@@ -69,8 +69,11 @@ const { chromium } = require('playwright');
       for (let k = 0; k < 3; k++) g.fillRect(Math.round((-u * 0.6 + k * u * 0.6) / px) * px, -u * 0.8, px, u * 1.6);
       g.restore();
     };
-    info.forEach((q, i) => { const d = Math.min(...cores.map((c) => Math.abs(c - i))); q.t = ALL ? 80 : T0 + d / RATE; });
-    const headT = ALL ? 80 : T0 + Math.min(...cores) / RATE;
+    // (3.28) McKay: the fire reaches the head and the tail at the same moment. Each side of the core spreads at its own
+    // pace so both ends catch SPAN frames after it starts.
+    const SPAN = 70, c0 = Math.min(...cores), c1 = Math.max(...cores);
+    info.forEach((q, i) => { q.t = ALL ? 80 : i < c0 ? T0 + (c0 - i) / c0 * SPAN : i > c1 ? T0 + (i - c1) / (N - 1 - c1) * SPAN : T0 + Math.min(...cores.map((c) => Math.abs(c - i))) * 0.8; });
+    const headT = ALL ? 80 : T0 + SPAN;
     let embers = []; let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     window.frame = (f, dt) => {
       dt = dt || 1;

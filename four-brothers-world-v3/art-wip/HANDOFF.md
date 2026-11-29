@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.0)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.1)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -146,7 +146,14 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - The bite is `o.gape` 0..1: the lower jaw (drawn on its own layer) swings on its hinge up to 50°, so its tip arcs and the jaw keeps its length. The head tips back up to about 11°.
   - Cheek webbing (thin skin lit red by the furnace, with tendons and tears) runs from the hinge to halfway along the jaws. Dark tar spit strings stretch, then snap.
   - Timing: opens slowly through the wind-up, holds, then snaps shut while the neck lunges forward (`o.lunge`, up to 16 px). The canvas is now 184 wide.
-- **Leviathan 2 → 3 (`levsub.js`):** six big belly sheets in turn. Each splits, peels down from its front end, hangs and swings from its back end while dark blood pours, then tears off and sinks to the floor, where it stays (the Abyssal Shield Plates).
+- **Leviathan 2 → 3 (`levsub.js`), second take (replaces the six peeling sheets):**
+  - It swims in and stops. Its belly bursts and a big, soft blood cloud shrouds it, reaching well past its body.
+  - It stays hidden about 7 seconds. You see its dark shadow thrashing, red-lit eyes and seams, and glimpses of skin tearing.
+  - It changes to stage 3 inside the cloud (head first), then waits about 2 seconds more.
+  - Torn pieces of skin rain down behind the cloud (so they only show once below it) and stay on the floor.
+  - It swims out in stage 3, and the cloud follows it as a blood trail off its open ribs.
+  - Open question: which of the fallen pieces are the Abyssal Shield Plate loot?
+- **Leviathan 3 → 4:** the fire reaches the head and the tail at the same moment (each side spreads at its own pace, `SPAN` 70 frames).
 - **Leviathan 3 → 4 (`levxform.js`):**
   - It swims an even inward spiral with laps 100 px apart, so it never overlaps itself. It slows as it winds in and ends coiled like a shell with its **head at the centre**, then **holds still** while the fire finishes spreading.
   - The heart (same size and place) has a black rim, brighter reds, a white-hot flash and a ring of light on every beat, pulsing fire veins, and thinner, darker ribs in front.
@@ -156,6 +163,19 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Colours: black, bone and blue. Crown and mantle kept, and a cold blue furnace in the ribcage.
   - The halo is made of 6 big faint ghosts. When it attacks they break apart and fly out, then come back together into the halo.
   - It rises dragged up by chains, and the chains stay on it during the fight, anchored into the bone floor, like a bound god straining against them.
+
+- **Attacks chosen so far (build these; ask McKay about the details):**
+  - Grindmaw (first boss, keep it simple): one big attack, the vortex suck-in (the mill spins and drags you and rocks toward its mouth). Three small moves: bite, charge, tail sweep.
+  - Frondwraith: tendril forest (all 12 stab up through the floor in waves), lure hypnosis (lures flash and your controls drift toward it), vanish and ambush (hides in the kelp, lunges from elsewhere).
+  - Scaldjaw: furnace breath (a long sweeping jet), vent eruptions (every vent in the lair in a pattern), flipper tsunami (a wave across the chamber).
+  - Gravekeeper: halo ghost volley, chain lash, bone tide, blue fire bloom, plus the ghost calls.
+  - Leviathan: keep all its current moves and add new grand ones.
+- **Blink items (dash/dodge):**
+  - Four blink trinkets, one from each source: trader (weakest), chests, forge craft, boss drop (best).
+  - Distance 5 → 15 blocks, cooldown 9 s → 2 s, weakest to strongest.
+  - They pass through thin walls only (1–2 blocks, never ending inside a solid block). No invincibility: you have to get out of the way.
+  - Triggered by double-tapping a direction by default.
+- **Keybinds menu (new):** every control can be rebound, including the blink (double-tap or a chosen key).
 
 ## Bugs fixed in 3.27.0 (v3s36.js)
 - NaN hits from swinging a block.
