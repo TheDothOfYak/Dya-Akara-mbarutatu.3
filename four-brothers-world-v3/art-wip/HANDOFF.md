@@ -37,8 +37,8 @@ How the previews are run:
 McKay said: "once you finish this task don't move on, save everything". So the next session **starts by asking McKay**, not by building.
 
 **Waiting on McKay (ask first):**
-1. **Pick attacks** from `art-wip/ATTACK-OPTIONS.md`: 8 basic (+2 new per later phase), 8 special, 8 ultimate and 8 status options for each boss, tagged by phase.
-   - Ask too whether Grindmaw, the Frondwraith and Scaldjaw should get a second phase below 50% (I marked one as "P2").
+1. **Pick attacks** from `art-wip/ATTACK-OPTIONS.md`. Every phase has its own full set: 6 basic, 6 special, 6 ultimate and 6 status options. Some later-phase moves are stronger versions of earlier ones (marked ↑).
+   - Phases: Grindmaw, the Frondwraith and Scaldjaw have one each (McKay: no new phases); the Gravekeeper has 3 (sealed idol, chained god, walking free); the Leviathan has 4 stages.
 2. **Approve or tweak** the latest Gravekeeper art: phase 2 is `previews/gravekeeper-phase2.png`; phase 1 and 2 side by side are `previews/gravekeeper-phase1-and-2.png`.
 3. **Scaldjaw's new jaw and bite** (`previews/scaldjaw-jaw.png`, `previews/scaldjaw-bite.png`) were never clearly approved.
 4. **The Gravekeeper's two hands** (lantern and anchor) for phase 1 are drawn simply; ask whether he wants them redesigned.
