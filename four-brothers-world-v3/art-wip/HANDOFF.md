@@ -87,8 +87,9 @@ McKay asked for it to look like Terraria's Golem; Claude won't copy that charact
 - **Leviathan stage 2 is icy** (`levbody.js`): steel-blue plates, frost crust along the plate tops, frost on the seams, glinting crystals, icicles under the belly, frosted spine tips (`THEMES[2].ice`).
 - **Stage 4 heartbeat: once every 20 seconds**, very slow build (glow through the cracks), then one huge beat: a shockwave ring across the whole chamber, hard screen shake, burning rocks from the roof. In the 3 -> 4 change it beats just once, huge. Preview `levheart.js` -> `leviathan-heartbeat.gif`.
 - **Stage 4: most of its attacks are charges; it is super fast** (McKay). Move picks per stage are in `LEVIATHAN-MOVES.md`.
-- **Gill Pendants** (trinkets for visitors from other worlds; rocks don't need them): coral gill-shaped pendants in 3 tiers: Coral (breath x3; free on your first visit, also in sea wrecks), Pearl (x6; forge or wrecks), Abyssal (breathe forever; forge: the third layer's (Scald) bar + a moss material, which one still to confirm). Preview `tools/breath.html`.
-- **Air pockets** in every layer except the Void: domes of air under rock overhangs where any hero can breathe (bubbles rise into them). New worlds only (world gen).
+- **Gill Pendants** (trinkets for visitors from other worlds; rocks don't need them): coral gill-shaped pendants in 3 tiers: Coral (breath x3; free on your first visit, also in sea wrecks), Pearl (x6; forge or wrecks), Abyssal (breathe forever; forge: the Boneyard's boss ore (Gravesteel) + its mineable ore (Fossilite)). Preview `tools/breath.html`.
+- **Air pockets** in every layer except the Void: about 40 per layer, mixed sizes 3 to 10 blocks wide, domes of air under rock overhangs where any hero can breathe (bubbles rise into them). New worlds only (world gen).
+- Layer order stays as it is (Coral, Kelp, Scald, Boneyard, Void).
 
 ## The big job: all 5 bosses (Grindmaw, Frondwraith, Scaldjaw, Gravekeeper, Leviathan)
 Boss code today:
