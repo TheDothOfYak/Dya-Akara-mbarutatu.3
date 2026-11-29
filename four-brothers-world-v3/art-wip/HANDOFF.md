@@ -152,7 +152,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - It changes to stage 3 inside the cloud (head first), then waits about 2 seconds more.
   - Torn pieces of skin rain down behind the cloud (so they only show once below it) and stay on the floor.
   - It swims out in stage 3, and the cloud follows it as a blood trail off its open ribs.
-  - Open question: which of the fallen pieces are the Abyssal Shield Plate loot?
+  - The loot: a few (3–5) of the bigger fallen pieces glow and can be picked up as Abyssal Shield Plates.
 - **Leviathan 3 → 4:** the fire reaches the head and the tail at the same moment (each side spreads at its own pace, `SPAN` 70 frames).
 - **Leviathan 3 → 4 (`levxform.js`):**
   - It swims an even inward spiral with laps 100 px apart, so it never overlaps itself. It slows as it winds in and ends coiled like a shell with its **head at the centre**, then **holds still** while the fire finishes spreading.
@@ -165,9 +165,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - It rises dragged up by chains, and the chains stay on it during the fight, anchored into the bone floor, like a bound god straining against them.
 
 - **Attacks chosen so far (build these; ask McKay about the details):**
-  - Grindmaw (first boss, keep it simple): one big attack, the vortex suck-in (the mill spins and drags you and rocks toward its mouth). Three small moves: bite, charge, tail sweep.
-  - Frondwraith: tendril forest (all 12 stab up through the floor in waves), lure hypnosis (lures flash and your controls drift toward it), vanish and ambush (hides in the kelp, lunges from elsewhere).
-  - Scaldjaw: furnace breath (a long sweeping jet), vent eruptions (every vent in the lair in a pattern), flipper tsunami (a wave across the chamber).
+  - Grindmaw (first boss, keep it simple): one big attack, the vortex suck-in (the mill spins and drags you and rocks toward its mouth). You escape by holding onto a wall (a block or kelp), and a blink stalls the pull. Three small moves: bite, charge, tail sweep.
+  - Frondwraith: tendril forest (all 12 stab up through the floor in waves), lure hypnosis (lures flash and drag you strongly toward it; break line of sight), vanish and ambush (hides in the kelp, lunges from elsewhere).
+  - Scaldjaw: furnace breath (a long sweeping jet of boiling, steam-white water), vent eruptions (every vent in the lair in a pattern), flipper tsunami (a wave across the chamber).
   - Gravekeeper: halo ghost volley, chain lash, bone tide, blue fire bloom, plus the ghost calls.
   - Leviathan: keep all its current moves and add new grand ones.
 - **Blink items (dash/dodge):**
