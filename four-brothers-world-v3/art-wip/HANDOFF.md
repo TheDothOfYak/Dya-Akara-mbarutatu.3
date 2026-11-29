@@ -153,7 +153,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Torn pieces of skin rain down behind the cloud (so they only show once below it) and stay on the floor.
   - It swims out in stage 3, and the cloud follows it as a blood trail off its open ribs. Then the cloud fades and the pieces show on the floor.
   - While in the cloud it idles calmly (a slow, gentle sway), not thrashing. No skin shows through the blood: pieces appear only once they sink below the cloud.
-  - Stage 3 has a glowing red eye: the same glow seen through the blood, and it stays on in stage 3. In the game, make the eye glow (`RW.v3levEye`) red and strong from stage 3.
+  - Stage 3 has a glowing red eye: the same glow seen through the blood, and it stays on in stage 3. In the game, make the eye glow (`RW.v3levEye`) red and strong from stage 3, and give it a **large red light** that lights the dark chamber around its head.
   - The loot: a few (3–5) of the bigger fallen pieces glow and can be picked up as Abyssal Shield Plates.
 - **Leviathan 3 → 4:** the fire reaches the head and the tail at the same moment (each side spreads at its own pace, `SPAN` 70 frames).
 - **Leviathan 3 → 4 (`levxform.js`):**
@@ -165,6 +165,12 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Colours: black, bone and blue. Crown and mantle kept, and a cold blue furnace in the ribcage.
   - The halo is made of 6 big faint ghosts. When it attacks they break apart and fly out, then come back together into the halo.
   - It rises dragged up by chains, and the chains stay on it during the fight, anchored into the bone floor, like a bound god straining against them.
+  - The halo floats **above** its head.
+  - Chains from the bone floor hold its neck, wrists, ankles and ribs (through the ribcage).
+  - It **stays rooted** at first. Its long arms reach 80% of the chamber.
+  - The chains snap one by one only below 50% health (50/40/30/20/10%). Once all have snapped, **it walks free** for the last part.
+  - Crown: a broken band of tarnished, almost black gold. Mantle: woven bones and chain.
+  - The ribcage glow is **blue embers, not a furnace**. The ghosts fly out of it when called.
 
 - **Attacks chosen so far (build these; ask McKay about the details):**
   - Grindmaw (first boss, keep it simple): one big attack, the vortex suck-in (the mill spins and drags you and rocks toward its mouth). You escape by holding onto a wall (a block or kelp), and a blink stalls the pull. Three small moves: bite, charge, tail sweep.
