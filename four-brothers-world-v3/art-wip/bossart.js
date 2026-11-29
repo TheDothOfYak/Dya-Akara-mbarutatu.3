@@ -646,7 +646,7 @@
   // old bone: yellowed and stained, ancient
   const GK_OLD = ['#4e4434', '#6e6048', '#968660', '#b8a87e'];
   // the Gravekeeper: the stone idol at first; the skeleton once it rises
-  function gravekeeper(frame, o) { if (o && o.risen && !o.old && !o.redraw) return gravekeeperGodPx(frame, o); if (o && !o.risen && !o.old) return gravekeeperIdolPx(frame, o); return chunky(o && o.risen ? (o.old ? gravekeeperSkel(frame, o) : o.redraw ? gravekeeperGod(frame, o) : null) : gravekeeperIdol(frame, o || {})); }   // (3.28) the risen form is the underworld god; o.old draws the earlier skeleton
+  function gravekeeper(frame, o) { if (o && o.risen && !o.old && !o.redraw) return gravekeeperGodPx(frame, o); if (o && !o.risen && !o.old) return o.sealed ? gravekeeperIdolPx(frame, o) : gravekeeperGolem(frame, o); return chunky(o && o.risen ? (o.old ? gravekeeperSkel(frame, o) : o.redraw ? gravekeeperGod(frame, o) : null) : gravekeeperIdol(frame, o || {})); }   // (3.28) the risen form is the underworld god; o.old draws the earlier skeleton
 
   // the first phase: the carved stone idol, while it still has its hands
   function gravekeeperIdol(frame, o) {
@@ -1435,5 +1435,253 @@
       g.fillStyle = 'rgba(200,232,250,0.85)'; g.fillRect(x - r2, y, 1, 1); g.fillRect(x + r2, y, 1, 1); g.fillRect(x, y - r2, 1, 1); g.fillRect(x, y + r2, 1, 1); }
     return out;
   }
-  root.BOSSART = { __gkGod: (f, o) => gravekeeperGod(f, o), grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline };
+  // (3.30) PHASE 1, redone for McKay: a stone giant like the Terraria Golem: an angular wedge of fitted blocks, a proper square head, short stubby legs, that jumps and
+  // stomps round the hollow. Thick slabs of armour over it held with iron bands and rivets, huge spiked shoulders, a
+  // ridge of spikes on its back, carved runes and patterns, chips and deep cracks, dark moss. A blank face sunk under a
+  // heavy brow with one great cold-cyan eye; no crown. Its two bone hands (twice the old size) fly out at you on chains.
+  //   o.pose: 'stand' | 'crouch' | 'air' | 'land';  o.step: -1 / 0 / 1 lifts the left / right foot for a stomp
+  //   o.lantern / o.anchor false = that hand broken off; o.lit false = lantern out; o.charge lights the eye and runes
+  //   o.hands: { lantern: [dx, dy], anchor: [dx, dy] } moves each hand (units, from where it hangs) and the chain follows
+  // The body is cached per look; the chains and hands are drawn on top each call (cheap).
+  const GOLEM = ['#24231f', '#3a3832', '#524f47', '#6c685e', '#888376', '#a49e90', '#c2bcac'];   // (3.30) pale bone-grey stone
+  const MOSS = ['#2a3420', '#38462a', '#4a5c34', '#5c7040'];
+  const IRON = ['#0c0c10', '#18181e', '#26262e', '#383842', '#50505c'];
+  // (3.30) fourteen different runes, each a set of strokes in a 0..1 box, so no two side by side are alike
+  const RUNES = [
+    [[[.5, 0], [.5, 1]], [[.5, .2], [.9, 0]], [[.5, .45], [.9, .25]]],
+    [[[.2, 0], [.2, 1]], [[.2, 0], [.8, .35]], [[.8, .35], [.2, .6]]],
+    [[[.5, 0], [.5, 1]], [[.1, .3], [.9, .7]], [[.9, .3], [.1, .7]]],
+    [[[.2, 0], [.2, 1]], [[.8, 0], [.8, 1]], [[.2, .5], [.8, .5]]],
+    [[[.5, 0], [.5, 1]], [[.5, .5], [.1, .1]], [[.5, .5], [.9, .1]]],
+    [[[.1, 0], [.9, .5]], [[.9, .5], [.1, 1]]],
+    [[[.5, 0], [.1, .5]], [[.1, .5], [.5, 1]], [[.5, 1], [.9, .5]], [[.9, .5], [.5, 0]]],
+    [[[.3, 0], [.3, 1]], [[.3, .5], [.9, .15]], [[.3, .5], [.9, .85]]],
+    [[[.5, 0], [.5, 1]], [[.1, .35], [.9, .35]], [[.25, .7], [.75, .7]]],
+    [[[.2, 0], [.8, 1]], [[.8, 0], [.2, 1]], [[.5, 0], [.5, .25]]],
+    [[[.5, 1], [.5, .3]], [[.5, .3], [.1, 0]], [[.5, .3], [.9, 0]]],
+    [[[.2, 0], [.2, 1]], [[.2, 0], [.8, .25]], [[.2, .5], [.8, .75]]],
+    [[[.1, .1], [.9, .1]], [[.5, .1], [.5, 1]], [[.2, .55], [.5, .75]], [[.8, .55], [.5, .75]]],
+    [[[.5, 0], [.5, 1]], [[.5, .5], [.15, .75]], [[.5, .3], [.85, .55]], [[.15, 0], [.85, 0]]],
+  ];
+  function golemBody(frame, o) {
+    const pose = o.pose || 'stand', f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge > 0.5, step = o.step || 0;
+    const breathe = pose === 'stand' && !step ? Math.round(1 - Math.cos(t)) : 0;
+    const key = 'golemB6|' + pose + '|' + step + '|' + breathe + '|' + ch + '|' + (f === 7);
+    if (GKC[key]) return GKC[key];
+    const K = 1.3, RS = 1.25 * K, U = 280, UH = 280, c = mk(Math.round(U * RS), Math.round(UH * RS)), g = c.ctx; g.scale(RS, RS); g.__res = RS;   // drawn 1.3x up (about 18 blocks tall), still 20 px per block
+    const CX = 140, FLOOR = 272, r = rng(7171);
+    const P = { stand: { dy: 0, spread: 0 }, crouch: { dy: 12, spread: 6 }, land: { dy: 16, spread: 10 }, air: { dy: -2, spread: -4, tuck: 10 } }[pose];
+    const BY = P.dy + breathe, T = 112 + BY, HIP = T + 112;
+    // runes: big, few, each one different; a faint cold glow always, bright when it charges
+    let runeN = 3;
+    const rune = (x, y, sz) => { const R = RUNES[(runeN = (runeN * 5 + 3) % RUNES.length)], w = sz * 0.7;
+      R.forEach((st) => { const p = st.map(([a, b]) => [x - w / 2 + a * w, y - sz / 2 + b * sz]); line_(g, p, '#0a0c0e', 2.4); line_(g, p, ch ? GK_CY[3] : GK_CY[1], 1.2); line_(g, p.map(([a, b]) => [a + 1.2, b + 1.2]), GOLEM[5], 0.5); }); };
+    // a course of stone: a clean slab, a worn lit lip that overhangs a little, a shadow under it, a few pits
+    let seedN = 600;
+    const course = (x0, x1, y0, y1, col, lip) => { const L = lip == null ? 3 : lip, sd = seedN += 7;
+      rect(g, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, GOLEM[0]); rect(g, x0, y0, x1 - x0, y1 - y0, GOLEM[col]);
+      rect(g, x0 - L, y0 - 1, x1 - x0 + 2 * L, 5, GOLEM[0]); rect(g, x0 - L + 1, y0, x1 - x0 + 2 * L - 2, 4, GOLEM[Math.min(6, col + 2)]);   // the lip
+      rect(g, x0, y0 + 4, x1 - x0, 2, GOLEM[Math.max(0, col - 2)]); rect(g, x1 - 3, y0 + 6, 3, y1 - y0 - 6, GOLEM[Math.max(1, col - 1)]);
+      const q = rng(sd); for (let i = 0; i < (x1 - x0) * (y1 - y0) / 140; i++) px(g, x0 + 2 + q() * (x1 - x0 - 4), y0 + 7 + q() * (y1 - y0 - 8), q() < 0.6 ? GOLEM[Math.max(0, col - 1)] : GOLEM[Math.min(6, col + 1)]); };
+    // ---- legs: two short courses on broad feet ----
+    [-1, 1].forEach((s) => { const lift = (step === s ? 12 : 0) + (P.tuck || 0), hx = CX + s * (42 + P.spread), fy = FLOOR - lift;
+      course(hx - 26, hx + 26, HIP, fy - 16, 3, 2); course(hx - 34, hx + 34, fy - 16, fy, 2, 3); });
+    // ---- the torso: four broad courses, squat and wide ----
+    course(CX - 90, CX + 90, T, T + 30, 4, 4);
+    course(CX - 86, CX + 86, T + 30, T + 60, 3, 3);
+    course(CX - 80, CX + 80, T + 60, T + 88, 4, 3);
+    course(CX - 70, CX + 70, T + 88, HIP, 3, 4);
+    // big runes, spaced unevenly, not on every course
+    [[-64, T + 17], [-38, T + 46], [40, T + 17], [64, T + 46], [-54, T + 74], [50, T + 74], [-18, T + 102], [26, T + 102]].forEach(([dx, y]) => rune(CX + dx, y, 18));
+    // the chest core
+    rect(g, CX - 18, T + 24, 36, 42, GOLEM[0]); rect(g, CX - 15, T + 27, 30, 36, GOLEM[2]); rect(g, CX - 10, T + 32, 20, 26, '#05070a'); rect(g, CX - 7, T + 35, 14, 20, ch ? GK_CY[3] : GK_CY[1]); rect(g, CX - 3, T + 39, 6, 12, ch ? '#ffffff' : GK_CY[2]);
+    // iron bands
+    [[T + 60, 86], [T + 88, 80]].forEach(([y, hw]) => { rect(g, CX - hw, y - 2, hw * 2, 5, IRON[2]); rect(g, CX - hw, y - 2, hw * 2, 1.2, IRON[4]); for (let x = CX - hw + 7; x < CX + hw; x += 16) { disc(g, x, y + 0.5, 1.5, IRON[3]); px(g, x - 0.5, y - 0.3, IRON[4]); } });
+    // ---- shoulders: two stacked slabs each side with spikes ----
+    [-1, 1].forEach((s) => { const a = CX + s * 80, b = CX + s * 124, x0 = Math.min(a, b), x1 = Math.max(a, b), y0 = T - 12;
+      for (let k = 0; k < 3; k++) { const bx = x0 + 12 + k * 14, hh = 22 - Math.abs(k - 1) * 6; poly(g, [[bx - 7, y0 + 1], [bx + s * 2, y0 - hh], [bx + 7, y0 + 1]], GOLEM[0]); poly(g, [[bx - 5, y0 + 1], [bx + s * 2, y0 - hh + 3], [bx + 5, y0 + 1]], GOLEM[4]); poly(g, [[bx - 5, y0 + 1], [bx + s * 2, y0 - hh + 3], [bx, y0 + 1]], GOLEM[5]); }
+      course(x0, x1, y0, y0 + 26, 4, 4); course(x0 + 4, x1 - 4, y0 + 26, y0 + 50, 3, 3); rune((x0 + x1) / 2, y0 + 38, 14);
+      for (let k = 0; k < 7; k++) ell(g, x0 + 6 + k * 7, y0, 3.5, 1.6, MOSS[1 + (k % 3)]);
+      rect(g, CX + s * 104 - 6, y0 + 46, 12, 10, GOLEM[0]); rect(g, CX + s * 104 - 4, y0 + 48, 8, 6, '#050506'); });
+    // ---- the head: squat, sunk a little into the shoulders, a heavy brow, the great eye ----
+    const HT = T - 62 - BY * 0.3, HB = T + 2;
+    course(CX - 44, CX + 44, HT, HT + 16, 4, 4);
+    course(CX - 40, CX + 40, HT + 16, HB - 14, 3, 2);
+    course(CX - 36, CX + 36, HB - 14, HB, 2, 3);
+    for (let k = 0; k < 4; k++) rect(g, CX - 24 + k * 14, HB - 10, 6, 7, GOLEM[0]);
+    for (let k = 0; k < 7; k++) ell(g, CX - 38 + k * 12.5, HT, 4, 1.8, MOSS[1 + (k % 3)]);
+    const ex = CX, ey = HT + 31;
+    rect(g, ex - 18, ey - 13, 36, 26, GOLEM[0]); rect(g, ex - 15, ey - 10, 30, 20, '#05070a');
+    if (f !== 7) { disc(g, ex, ey, 10, GK_CY[1]); disc(g, ex, ey, 7.5, GK_CY[2]); disc(g, ex - 1, ey - 1, 5, GK_CY[3]); disc(g, ex - 2.5, ey - 2.5, 2.2, ch ? '#ffffff' : GK_CY[4]); rect(g, ex - 1.5, ey - 8, 3, 16, '#06121a'); }
+    else rect(g, ex - 13, ey, 26, 3, GK_CY[1]);
+    // ---- age: a few clean cracks (lit when it charges), chips off the corners, moss in the joints ----
+    [[[CX - 72, T + 6], [CX - 66, T + 20], [CX - 74, T + 28]], [[CX + 54, T + 64], [CX + 60, T + 80]], [[CX - 22, HT + 2], [CX - 16, HT + 12]]].forEach((p) => { line_(g, p, GOLEM[0], 2.2); if (ch) line_(g, p, GK_CY[3], 0.8); });
+    g.save(); g.globalCompositeOperation = 'destination-out';
+    [[CX - 90, T + 2, 4], [CX + 86, T + 58, 3], [CX + 70, HIP - 2, 3], [CX - 44, HT + 1, 3], [CX - 124, T - 10, 4]].forEach(([x, y, rr]) => { const R2 = 1 / RS; for (let yy = -rr; yy <= rr; yy += R2) { const w = rr - Math.abs(yy); g.fillRect(Math.round((x - w) * RS) / RS, Math.round((y + yy) * RS) / RS, Math.max(R2, Math.round(w * 2 * RS) / RS), R2); } });
+    g.restore();
+    for (const y of [T + 30, T + 60, T + 88]) for (let i = 0; i < 8; i++) ell(g, CX + (r() * 2 - 1) * 76, y + 1, 2 + r() * 3, 1.2, MOSS[Math.floor(r() * 4)]);
+    for (let i = 0; i < 8; i++) { const x = CX + (r() * 2 - 1) * 60, y0 = HIP - 1, L = 6 + r() * 12, sw = Math.sin(t + i) * 2; taper(g, [[x, y0, 1.2], [x + sw * 0.5, y0 + L * 0.5, 0.8], [x + sw, y0 + L, 0.5]], MOSS[1 + (i % 3)]); }
+    outline(c, '#050508'); texturize(c, 9090);
+    c.cx = CX * RS; c.feet = FLOOR * RS; c.sock = [-1, 1].map((s) => [(CX + s * 104) * RS, (T + 44) * RS]);
+    GKC[key] = c; return c;
+  }
+  // the cold lantern the left fist holds by its ring: iron frame, pale blue moonlight (lit false = dark)
+  const moonLantern = (lit) => { const k = 'moonlant' + lit; if (GKC[k]) return GKC[k]; const R = 1.25 * 1.3, c = mk(Math.round(30 * R), Math.round(44 * R)), g = c.ctx; g.scale(R, R); g.__res = R;
+    band(g, 15, 5, 3, 5, IRON[3]); rect(g, 14, 9, 2, 4, IRON[3]); rect(g, 5, 12, 20, 4, IRON[2]); rect(g, 5, 12, 20, 1, IRON[4]);
+    rect(g, 6, 16, 18, 20, lit ? MOONL[2] : '#0a0c12'); if (lit) { rect(g, 9, 19, 12, 14, MOONL[3]); rect(g, 12, 22, 6, 8, MOONL[4]); }
+    [6, 14, 22].forEach((x) => rect(g, x, 16, 2, 20, IRON[1])); rect(g, 5, 36, 20, 4, IRON[2]); poly(g, [[8, 40], [22, 40], [15, 44]], IRON[2]);
+    outline(c, '#050508'); GKC[k] = c; return c; };
+  const MOONST = ['#0c0d12', '#15171f', '#1f222c', '#2a2e3a', '#373c4a', '#474d5e', '#5c6376'];   // (3.30) dark moonstone
+  const MOONL = ['#101c30', '#1e3456', '#3c6496', '#8ab8e8', '#e2f0ff'];                             // pale blue moonlight
+  const SILVER = ['#4a5260', '#7c8696', '#b4bccb', '#e4eaf2'];
+  // a stone fist on its chain, carved with a crescent; o2.ax/ay is the wrist cuff top. s = -1 left, 1 right
+  const moonFist = (s, ch) => { const k = 'moonfist' + s + (ch ? 'c' : ''); if (GKC[k]) return GKC[k];
+    const R = 1.25 * 1.3, c = mk(Math.round(70 * R), Math.round(80 * R)), g = c.ctx; g.scale(R, R); g.__res = R; const X = 35, GOL = MOONST;
+    rect(g, X - 14, 2, 28, 12, IRON[2]); rect(g, X - 14, 2, 28, 2, IRON[4]); for (let k2 = 0; k2 < 4; k2++) disc(g, X - 10 + k2 * 6.6, 8, 1.3, IRON[4]);   // the iron cuff
+    jpoly(g, [[X - 20, 14], [X + 20, 14], [X + 26, 30], [X + 26, 62], [X + 18, 74], [X - 18, 74], [X - 26, 62], [X - 26, 30]], '#07080c', 0.6, 31 + s);
+    jpoly(g, [[X - 19, 15], [X + 19, 15], [X + 24, 30], [X + 24, 61], [X + 17, 72], [X - 17, 72], [X - 24, 61], [X - 24, 30]], GOL[3], 0.5, 32 + s);
+    rect(g, X - 19, 16, 38, 4, GOL[5]);
+    for (let k2 = 0; k2 < 4; k2++) { const kx = X - 18 + k2 * 12; ell(g, kx, 66, 6, 6, '#07080c'); ell(g, kx, 65.5, 5, 5, GOL[4]); ell(g, kx - 1.5, 64, 2.4, 2.2, GOL[5]); }   // knuckles
+    jpoly(g, [[X - s * 24, 34], [X - s * 32, 44], [X - s * 30, 56], [X - s * 22, 52]], GOL[2], 0.4, 33 + s);                                                // the thumb
+    band(g, X, 40, 9, 13, '#07080c', 0, 6.283); band(g, X + 3, 38, 8, 11.5, GOL[3], 0, 6.283);
+    for (let yy = -12; yy <= 12; yy += 1 / R) for (let xx = -12; xx <= 12; xx += 1 / R) { const d1 = xx * xx + yy * yy, d2 = (xx - 5) ** 2 + (yy + 2) ** 2; if (d1 <= 144 && d1 >= 100 && d2 > 110) { g.fillStyle = ch ? MOONL[4] : SILVER[2]; g.fillRect(Math.round((X + xx) * R) / R, Math.round((40 + yy) * R) / R, 1 / R, 1 / R); } }   // a carved crescent inlaid with silver
+    outline(c, '#050508'); texturize(c, 77 + s); c.ax = X * R; c.ay = 2 * R; GKC[k] = c; return c; };
+  function moonBody(frame, o) {
+    const GOLEM = MOONST, GK_CY = MOONL;
+    const pose = o.pose || 'stand', f = ((frame % 12) + 12) % 12, t = f * 0.5236, ch = o.charge > 0.5, step = o.step || 0;
+    const breathe = pose === 'stand' && !step ? Math.round(1 - Math.cos(t)) : 0;
+    const nsp = o.spikes == null ? 12 : o.spikes, key = 'moonB1|' + pose + '|' + step + '|' + breathe + '|' + ch + '|' + nsp;
+    if (GKC[key]) return GKC[key];
+    const K = 1.3, RS = 1.25 * K, U = 280, UH = 336, c = mk(Math.round(U * RS), Math.round(UH * RS)), g = c.ctx; g.scale(RS, RS); g.__res = RS;   // drawn 1.3x up (about 18 blocks tall), still 20 px per block
+    const CX = 140, FLOOR = 328, r = rng(7171);
+    const P = { stand: { dy: 0, spread: 0 }, crouch: { dy: 12, spread: 6 }, land: { dy: 16, spread: 10 }, air: { dy: -2, spread: -4, tuck: 10 } }[pose];
+    const BY = P.dy + breathe, T = 148 + BY, HIP = T + 112;
+    // silver moon phases inlaid in the stone, each set in a dark ring; the moonlight in them brightens when it charges
+    let phN = 0;
+    const rune = (x, y, sz) => { const k = (phN++ * 3) % 8, R = sz * 0.5, lit = ch ? MOONL[4] : MOONL[3];
+      disc(g, x, y, R + 2, '#07080c'); disc(g, x, y, R + 1, SILVER[1]); disc(g, x, y, R, '#0b0d14');
+      const fr = [0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25][k], side = k < 4 ? 1 : -1;   // new, waxing crescent, half, gibbous, full, then waning
+      if (fr > 0) { const st = 1 / RS; for (let yy = -R; yy <= R; yy += st) for (let xx = -R; xx <= R; xx += st) { if (xx * xx + yy * yy > R * R) continue; const edge = Math.sqrt(Math.max(0, R * R - yy * yy)), term = edge * (1 - 2 * fr); if (side * xx > term) { g.fillStyle = (xx - side * R * 0.3) ** 2 + (yy + R * 0.3) ** 2 < R * R * 0.25 ? MOONL[4] : lit; g.fillRect(Math.round((x + xx) * RS) / RS, Math.round((y + yy) * RS) / RS, st, st); } } }
+      else { band(g, x, y, R - 1.2, R, SILVER[2]); } };
+    // a course of stone: a clean slab, a worn lit lip that overhangs a little, a shadow under it, a few pits
+    let seedN = 600;
+    const course = (x0, x1, y0, y1, col, lip) => { const L = lip == null ? 3 : lip, sd = seedN += 7;
+      rect(g, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, GOLEM[0]); rect(g, x0, y0, x1 - x0, y1 - y0, GOLEM[col]);
+      rect(g, x0 - L, y0 - 1, x1 - x0 + 2 * L, 5, GOLEM[0]); rect(g, x0 - L + 1, y0, x1 - x0 + 2 * L - 2, 4, GOLEM[Math.min(6, col + 2)]);   // the lip
+      rect(g, x0, y0 + 4, x1 - x0, 2, GOLEM[Math.max(0, col - 2)]); rect(g, x1 - 3, y0 + 6, 3, y1 - y0 - 6, GOLEM[Math.max(1, col - 1)]);
+      const q = rng(sd); for (let i = 0; i < (x1 - x0) * (y1 - y0) / 140; i++) px(g, x0 + 2 + q() * (x1 - x0 - 4), y0 + 7 + q() * (y1 - y0 - 8), q() < 0.6 ? GOLEM[Math.max(0, col - 1)] : GOLEM[Math.min(6, col + 1)]); };
+    // ---- (3.30b) a hewn, faceted body: chamfered plates of dark moonstone, rimmed in silver, mossy in the joins ----
+    const facet = (pts, col, seed, rim) => { jpoly(g, pts, '#07080c', 0.5, seed); const c0 = pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length], [0, 0]);
+      const inn = pts.map(([x, y]) => [x + (c0[0] - x) * 0.04, y + (c0[1] - y) * 0.04]); jpoly(g, inn, GOLEM[col], 0.4, seed + 1);
+      // light from the upper left: the facet's upper-left edges lit, lower-right edges shaded
+      for (let k = 0; k < inn.length; k++) { const a = inn[k], b = inn[(k + 1) % inn.length], nx = b[1] - a[1], ny = a[0] - b[0]; const lit = nx + ny < 0;
+        line_(g, [a, b], lit ? GOLEM[Math.min(6, col + 2)] : GOLEM[Math.max(0, col - 2)], 1.6); if (rim && lit) line_(g, [[a[0] + 1, a[1] + 1], [b[0] + 1, b[1] + 1]], SILVER[1], 0.7); } };
+    // legs: faceted columns on broad chamfered feet
+    [-1, 1].forEach((s) => { const lift = (step === s ? 12 : 0) + (P.tuck || 0), hx = CX + s * (40 + P.spread), fy = FLOOR - lift;
+      facet([[hx - 24, HIP - 4], [hx + 24, HIP - 4], [hx + 30, HIP + 14], [hx + 26, fy - 16], [hx - 26, fy - 16], [hx - 30, HIP + 14]], 3, 300 + s, true);
+      facet([[hx - 30, fy - 18], [hx + 30, fy - 18], [hx + 40, fy - 8], [hx + 38, fy], [hx - 38, fy], [hx - 40, fy - 8]], 2, 320 + s, true); });
+    // the torso: a broad chamfered chest narrowing to the waist, two great chest plates, three belly plates
+    facet([[CX - 66, T - 6], [CX + 66, T - 6], [CX + 92, T + 18], [CX + 88, T + 62], [CX + 62, T + 96], [CX + 56, HIP], [CX - 56, HIP], [CX - 62, T + 96], [CX - 88, T + 62], [CX - 92, T + 18]], 2, 400, false);
+    [-1, 1].forEach((s) => facet([[CX + s * 4, T + 2], [CX + s * 60, T + 2], [CX + s * 82, T + 22], [CX + s * 76, T + 56], [CX + s * 40, T + 68], [CX + s * 6, T + 60]].map(([x, y]) => [x, y]), 4, 410 + s, true));
+    for (let k = 0; k < 3; k++) { const y0 = T + 70 + k * 22, w = 50 - k * 6; facet([[CX - w, y0], [CX + w, y0], [CX + w - 6, y0 + 19], [CX - w + 6, y0 + 19]], 3 - (k % 2), 430 + k, true); }
+    // silver trim: studs along the chest plates' lower edges and a silver collar band
+    for (let k = 0; k < 10; k++) { const s = k < 5 ? -1 : 1, q = (k % 5) / 4, x = CX + s * (8 + q * 64), y = T + 62 - q * 4 + (q > 0.6 ? -8 * (q - 0.6) * 5 : 0); disc(g, x, y, 1.6, '#07080c'); disc(g, x, y, 1.1, SILVER[2]); }
+    band(g, CX, T + 60, 70, 73, SILVER[1], Math.PI * 1.2, Math.PI * 1.8); band(g, CX, T + 60, 71, 72, SILVER[3], Math.PI * 1.25, Math.PI * 1.75);
+    // moon phases inlaid down the belly plates and on the chest plates
+    [[-44, T + 30], [44, T + 30], [-24, T + 80], [24, T + 80], [0, T + 102], [-30, T + 124], [30, T + 124]].forEach(([dx, y]) => rune(CX + dx, y, 15));
+    // the core: a moon-shaped socket at the breastbone
+    band(g, CX, T + 34, 19, 22, MOONL[1]); band(g, CX, T + 34, 20, 21, MOONL[2]); disc(g, CX, T + 34, 18, '#07080c'); disc(g, CX, T + 34, 16, SILVER[2]); disc(g, CX, T + 34, 14, MOONL[3]); disc(g, CX - 1, T + 33, 11, ch ? '#ffffff' : MOONL[4]); disc(g, CX + 4, T + 37, 3, MOONL[3]); disc(g, CX - 5, T + 36, 2, MOONL[3]); disc(g, CX + 1, T + 28, 1.6, MOONL[3]);   // a full moon, bright, its seas faintly shown
+    // shoulders: faceted pauldrons with spikes, rimmed in silver, thick moss
+    [-1, 1].forEach((s) => { const x0 = CX + s * 70, x1 = CX + s * 124, y0 = T - 14;
+      for (let k = 0; k < 3; k++) { const bx = x0 + s * (12 + k * 14), hh = 24 - Math.abs(k - 1) * 6; poly(g, [[bx - 7, y0 + 4], [bx + s * 3, y0 - hh], [bx + 7, y0 + 4]], '#07080c'); poly(g, [[bx - 5, y0 + 4], [bx + s * 3, y0 - hh + 3], [bx + 5, y0 + 4]], GOLEM[4]); poly(g, [[bx - 5, y0 + 4], [bx + s * 3, y0 - hh + 3], [bx, y0 + 4]], SILVER[1]); }
+      facet([[x0, y0 + 2], [x0 + s * 30, y0 - 4], [x1, y0 + 12], [x1 + s * 4, y0 + 40], [x1 - s * 10, y0 + 56], [x0 + s * 6, y0 + 50], [x0 - s * 4, y0 + 24]], 4, 440 + s, true);
+      for (let k = 0; k < 12; k++) ell(g, (x0 + x1) / 2 + (k - 6) * 4.5, y0 + 2 + Math.abs(k - 6) * 1.4, 4, 2.2, MOSS[k % 4]);
+      rune((x0 + x1) / 2 + s * 2, y0 + 30, 14);
+      rect(g, CX + s * 104 - 6, y0 + 46, 12, 10, '#07080c'); rect(g, CX + s * 104 - 4, y0 + 48, 8, 6, '#050506'); });
+    // more moss: in every join, down the belly plates and over the feet
+    g.globalCompositeOperation = 'source-atop';   // moss only where there is stone
+    for (let i = 0; i < 70; i++) { const x = CX + (r() * 2 - 1) * 84, y = T + r() * 150; if (Math.hypot(x - CX, y - T - 34) < 26) continue; ell(g, x, y, 1.5 + r() * 3, 1 + r() * 1.6, MOSS[Math.floor(r() * 4)]); }
+    g.globalCompositeOperation = 'source-over';
+    // ---- the head: a carved serene face, eyes shut until it attacks, under a halo crown of moon spikes ----
+    const HT = T - 50 - BY * 0.3, HB = T + 2, HX = CX, HYc = HT + 34, HS = 0.8;   // (3.30c) a smaller head, sunk into the shoulders; HS scales the halo with it
+    // the halo behind the head: two thin silver hoops and twelve spikes fanning over the top, long and short in turn
+    const spikes = [];
+    for (let k = 0; k < 13; k++) { const th = Math.PI * 1.06 + k * (Math.PI * 0.88 / 12), up = Math.max(0, -Math.sin(th)), L = ((k % 2 ? 78 : 98) + up * 34) * HS; spikes.push([th, L, k === 6 ? 0 : k < 6 ? 2 * k + 1 : 2 * (12 - k) + 2]); }   // symmetrical, none below the shoulders; fired from the outside in, the top one last
+    spikes.forEach(([th, L, k]) => { if (k >= nsp + (nsp >= 12 ? 1 : 0)) return; const x0 = HX + Math.cos(th) * 22, y0 = HYc + Math.sin(th) * 22, x1 = HX + Math.cos(th) * L, y1 = HYc + Math.sin(th) * L;
+      taper(g, [[x0, y0, 2.2], [x1, y1, 0.8]], '#07080c'); taper(g, [[x0, y0, 1.5], [x1, y1, 0.4]], ch ? MOONL[3] : SILVER[2]); line_(g, [[x0, y0], [x1, y1]], ch ? MOONL[4] : SILVER[3], 0.5);
+      poly(g, [[x1 + Math.cos(th) * 6, y1 + Math.sin(th) * 6], [x1 + Math.cos(th + 1.57) * 2.2, y1 + Math.sin(th + 1.57) * 2.2], [x1 - Math.cos(th) * 3, y1 - Math.sin(th) * 3], [x1 - Math.cos(th + 1.57) * 2.2, y1 - Math.sin(th + 1.57) * 2.2]], ch ? MOONL[4] : SILVER[3]); });   // a little diamond tip on each
+    [[62, 2.2], [51, 1.7]].forEach(([rr, w]) => band(g, HX, HYc, rr - w, rr, SILVER[1], Math.PI * 1.0, Math.PI * 2.0));
+    [[62, 2.2], [51, 1.7]].forEach(([rr, w]) => band(g, HX, HYc, rr - w * 0.5, rr, SILVER[2], Math.PI * 1.0, Math.PI * 2.0));
+    // between the hoops: little crescents and beads in turn, mirrored left and right; filigree loops on the outer hoop
+    for (let k = 0; k <= 16; k++) { const th = Math.PI * 1.0 + k * (Math.PI / 16), x = HX + Math.cos(th) * 56.5, y = HYc + Math.sin(th) * 56.5;
+      if (k % 2) disc(g, x, y, 1.2, SILVER[3]); else { band(g, x, y, 1.6, 3, SILVER[2], th + 1.9, th + 4.4); } }
+    for (let k = 0; k <= 12; k++) { const th = Math.PI * 1.0 + k * (Math.PI / 12); band(g, HX + Math.cos(th) * 65, HYc + Math.sin(th) * 65, 1.3, 2.6, SILVER[1], th - 1.6 + Math.PI, th + 1.6 + Math.PI); }
+    // the neck, and the face: a tall carved temple mask, long and pointed at the chin, sorrowful: brows lifted in the middle,
+    // eyes shut and slanting down, carved tears running from them, the mouth turned down
+    // the face: a smooth stone helm, faceted not round, blank but for one long glowing slit (faint always, bright when
+    // it attacks); silver tears run down from both ends of the slit
+    const hp = [[-34, -26], [34, -26], [40, -10], [40, 14], [30, 30], [0, 36], [-30, 30], [-40, 14], [-40, -10]].map(([x, y]) => [HX + x, HYc + y]);
+    poly(g, hp.map(([x, y]) => [x + (x - HX) * 0.07, y + (y - HYc) * 0.07]), '#07080c'); poly(g, hp, GOLEM[3]);
+    poly(g, [[-32, -24], [0, -24], [0, 34], [-28, 28], [-38, 13], [-38, -9]].map(([x, y]) => [HX + x, HYc + y]), GOLEM[4]);   // the lit left half
+    poly(g, [[-32, -24], [32, -24], [36, -14], [-36, -14]].map(([x, y]) => [HX + x, HYc + y]), GOLEM[5]);                      // the brow plane
+    line_(g, [[HX, HYc - 24], [HX, HYc + 34]], GOLEM[2], 0.8);
+    rect(g, HX - 34, HYc - 26, 68, 2, SILVER[2]);
+    // silver trim: a line framing the helm's lower edge, studs at the cheeks
+    line_(g, [[HX - 40, HYc + 14], [HX - 30, HYc + 30], [HX, HYc + 36], [HX + 30, HYc + 30], [HX + 40, HYc + 14]], SILVER[1], 1);
+    [-1, 1].forEach((s2) => { disc(g, HX + s2 * 32, HYc + 6, 1.8, '#07080c'); disc(g, HX + s2 * 32, HYc + 6, 1.2, SILVER[2]); });
+    // the slits: a cross. A vertical cut down the middle, and the two arms angled in, lower at the centre, which gives
+    // it a hard, grieving look. Moonlight inside, faint always, bright when it attacks.
+    const lit1 = ch ? MOONL[3] : MOONL[1], lit2 = ch ? MOONL[4] : MOONL[2];
+    rect(g, HX - 4, HYc - 22, 8, 46, '#05060a'); rect(g, HX - 2, HYc - 20, 4, 42, lit1); rect(g, HX - 1, HYc - 14, 2, 30, lit2);
+    [-1, 1].forEach((s2) => { const o_ = [HX + s2 * 32, HYc - 9], i_ = [HX + s2 * 3, HYc - 1];
+      poly(g, [[o_[0], o_[1] - 4], [i_[0], i_[1] - 4], [i_[0], i_[1] + 4], [o_[0], o_[1] + 4]], '#05060a');
+      poly(g, [[o_[0] - s2 * 2, o_[1] - 2], [i_[0], i_[1] - 2], [i_[0], i_[1] + 2], [o_[0] - s2 * 2, o_[1] + 2]], lit1);
+      line_(g, [[o_[0] - s2 * 7, o_[1] + 1.5], [i_[0], i_[1]]], lit2, 1); });
+    if (ch) { rect(g, HX - 1.5, HYc - 6, 3, 12, '#ffffff'); }
+    // tears from both ends of the slit
+    [-1, 1].forEach((s2) => { const tr = [[HX + s2 * 29, HYc - 4], [HX + s2 * 31, HYc + 8], [HX + s2 * 28, HYc + 18], [HX + s2 * 30, HYc + 27]];
+      line_(g, tr, '#05060a', 2.2); line_(g, tr, ch ? MOONL[3] : SILVER[1], 0.8); disc(g, tr[3][0], tr[3][1] + 1, 1.5, ch ? MOONL[4] : SILVER[2]); });
+    // the crown band across the brow: silver filigree, a crescent at the front cradling a glowing pearl
+    band(g, HX, HYc + 20, 44, 48, SILVER[1], Math.PI * 1.26, Math.PI * 1.74); band(g, HX, HYc + 20, 45, 47, SILVER[2], Math.PI * 1.26, Math.PI * 1.74);
+    for (let k = 0; k < 7; k++) { const th = Math.PI * 1.3 + k * (Math.PI * 0.4 / 6); band(g, HX + Math.cos(th) * 48, HYc + 20 + Math.sin(th) * 48, 1.5, 3, SILVER[2]); }
+    const cy_ = HYc - 33; band(g, HX, cy_, 6, 10, '#07080c', Math.PI * 0.05, Math.PI * 0.95); band(g, HX, cy_, 7, 9.5, SILVER[3], Math.PI * 0.1, Math.PI * 0.9);   // the crescent, horns up
+    disc(g, HX, cy_ + 1, 5, '#07080c'); disc(g, HX, cy_ + 1, 4, MOONL[3]); disc(g, HX - 1, cy_, 2.4, MOONL[4]); px(g, HX - 1.5, cy_ - 1, '#ffffff');
+    // ---- age: a few cracks (lit when it charges), weed trailing from the waist ----
+    [[[CX - 70, T + 8], [CX - 62, T + 22], [CX - 70, T + 34]], [[CX + 50, T + 74], [CX + 58, T + 88]]].forEach((p) => { line_(g, p, '#07080c', 2); if (ch) line_(g, p, MOONL[3], 0.8); });
+    for (let i = 0; i < 12; i++) { const x = CX + (r() * 2 - 1) * 50, y0 = HIP - 1, L = 6 + r() * 14, sw = Math.sin(t + i) * 2; taper(g, [[x, y0, 1.2], [x + sw * 0.5, y0 + L * 0.5, 0.8], [x + sw, y0 + L, 0.5]], MOSS[1 + (i % 3)]); }
+    outline(c, '#050508'); texturize(c, 9090);
+    c.cx = CX * RS; c.feet = FLOOR * RS; c.sock = [-1, 1].map((s) => [(CX + s * 104) * RS, (T + 44) * RS]); c.halo = [HX * RS, HYc * RS, spikes.slice(0, nsp).map(([th, L]) => [th, L * RS])];
+    GKC[key] = c; return c;
+  }
+  // one bone hand on its own (no chain), from the phase-2 painter at 2x the old size; anchor point = the shackle top
+  const golemHand = (w, lit) => { const k = 'golemhand2' + w + (lit === false ? 'd' : ''); if (GKC[k]) return GKC[k];
+    const HR = 2.7, hc = gravekeeperGod(0, { layer: 'hand', which: w, lit, res: HR, chains: 2 }), s = w === 'anchor' ? 1 : -1, top = (236 - 18) * HR, o2 = mk(hc.width, hc.height - top);
+    o2.ctx.drawImage(hc, 0, top, hc.width, hc.height - top, 0, 0, hc.width, hc.height - top); texturize(o2, w === 'lantern' ? 61 : 62); o2.ax = (150 + s * 96) * HR; o2.ay = HR * 2; GKC[k] = o2; return o2; };
+  // a chain of iron links from (x0, y0) to (x1, y1) in sprite pixels, sagging a little
+  const golemChain = (g, x0, y0, x1, y1, sag) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(L / 11));
+    for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * (sag || 0), open_ = i % 2 === 0, a = Math.atan2(y1 - y0, x1 - x0);
+      g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(open_ ? a : a + Math.PI / 2);
+      g.fillStyle = '#050508'; g.fillRect(-7, -4, 14, 8); g.fillStyle = IRON[3]; g.fillRect(-6, -3, 12, 6); g.fillStyle = open_ ? '#050508' : IRON[4]; g.fillRect(-3, -1, 6, 2); g.fillStyle = IRON[4]; g.fillRect(-6, -3, 12, 1); g.restore(); } };
+  function gravekeeperGolem(frame, o) {
+    o = o || {};
+    const f = ((frame % 12) + 12) % 12, t = f * 0.5236, MOON = !o.golem, body = MOON ? moonBody(frame, o) : golemBody(frame, o), out = mk(body.width + 2 * (o.margin || 150), body.height + 160), g = out.ctx;
+    out.pxScale = 0.4; out.ox = o.margin || 150; out.oy = 40; out.feet = body.feet + out.oy; out.cx = body.cx + out.ox;
+    const H = o.hands || {}, swing = o.pose === 'air' ? -14 : o.pose === 'land' ? 12 : 0;
+    const hands = [];
+    [['lantern', o.lantern !== false, 0], ['anchor', o.anchor !== false, 1]].forEach(([w, on, i]) => {
+      const [sx, sy] = body.sock[i], s = i ? 1 : -1; if (!on) return;
+      const d = H[w] || [0, 0], rx = out.ox + sx + s * 10 + Math.sin(t + i * 2) * 3 + d[0] * 1.25, ry = out.oy + sy + 8 + swing + d[1] * 1.25;
+      hands.push([w, out.ox + sx, out.oy + sy, rx, ry]);
+    });
+    hands.forEach(([w, x0, y0, x1, y1]) => golemChain(g, x0, y0, x1, y1, Math.max(0, 30 - Math.hypot(x1 - x0, y1 - y0) * 0.05)));   // chains behind the body
+    g.drawImage(body, out.ox, out.oy);
+    hands.forEach(([w, x0, y0, x1, y1]) => { const h = MOON ? moonFist(w === 'anchor' ? 1 : -1, o.charge > 0.5) : golemHand(w, o.lit); g.drawImage(h, Math.round(x1 - h.ax), Math.round(y1 - h.ay));
+      if (MOON && w === 'lantern') { const L = moonLantern(o.lit !== false), lx = Math.round(x1 + Math.sin(t) * 3), ly = Math.round(y1 - h.ay + h.height - 10); g.drawImage(L, lx - Math.round(L.width / 2), ly); } });
+    [-1, 1].forEach((s, i) => { if ((i ? o.anchor : o.lantern) === false) { const [sx, sy] = body.sock[i]; golemChain(g, out.ox + sx, out.oy + sy, out.ox + sx + s * 6, out.oy + sy + 24, 0); } });   // a snapped chain end
+    for (let i = 0; i < 16; i++) { const ph = ((Math.sin(i * 91.3) * 43758.5) % 1 + 1 + f / 12) % 1, x = Math.round(out.cx + Math.sin(i * 7.7) * 170 + Math.sin(ph * 12 + i) * 2), y = Math.round(out.oy + 160 - ph * 170), r2 = i % 3 ? 1 : 2;
+      g.fillStyle = 'rgba(200,232,250,0.85)'; g.fillRect(x - r2, y, 1, 1); g.fillRect(x + r2, y, 1, 1); g.fillRect(x, y - r2, 1, 1); g.fillRect(x, y + r2, 1, 1); }
+    return out;
+  }
+  const line_ = (g, pts, col, w) => { for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let k = 0; k <= n; k++) rect(g, x0 + (x1 - x0) * k / n - w / 2, y0 + (y1 - y0) * k / n - w / 2, w, w, col); } };
+  root.BOSSART = { gkChain: golemChain, gkHand: golemHand, __gkGod: (f, o) => gravekeeperGod(f, o), grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline };
 })(window);

@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. --><meta charset="utf-8"><meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>body{margin:0;background:#4e4a42;font:15px sans-serif}</style>
+<canvas id="a" width="1000" height="560"></canvas>
+<script src="../bossart.js"></script>
+<script>
+// © 2026 Isaac Flake. All Rights Reserved.
+// window.frame(n): one frame of the Gravekeeper phase 1 animation reel. window.N frames in all (at 10 fps).
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+const FL=500, CXs=430;
+// the reel: [label, frames, fn(i) -> {o, y (lift in px), shake}]
+const reel=[
+ ['idle: breathing',24,i=>({o:{},y:0})],
+ ['stomping toward you',24,i=>{const ph=Math.floor(i/6)%4;return{o:{step:ph===1?-1:ph===3?1:0},y:0,dx:i*2,shake:(i%6===0&&i)?4:0};}],
+ ['the jump: crouch, leap, land',30,i=>{if(i<8)return{o:{pose:'crouch',charge:i>4?1:0},y:0,dx:48};if(i<20){const u=(i-8)/12;return{o:{pose:'air'},y:-Math.sin(u*Math.PI)*140,dx:48-u*80};}return{o:{pose:i<24?'land':'stand'},y:0,dx:-32,shake:i<24?10-(i-20)*2:0,wave:i-20};}],
+ ['hands fly out at you on their chains',30,i=>{const u=i<15?i/15:(30-i)/15,e=u*u*(3-2*u);return{o:{hands:{lantern:[-260*e,-40*e+Math.sin(e*3)*30],anchor:[300*e,-80*e]},charge:e>0.6?1:0},y:0,dx:-32};}],
+];
+window.N=reel.reduce((a,r)=>a+r[1],0);
+window.frame=(n)=>{let k=0;while(n>=reel[k][1]){n-=reel[k][1];k++;}const [lab,,fn]=reel[k],q=fn(n),sh=q.shake?(n%2?q.shake:-q.shake):0;
+ g.fillStyle='#4e4a42';g.fillRect(0,0,1000,560);g.fillStyle='#2a2620';g.fillRect(0,FL+sh*0.5,1000,60);
+ if(q.wave!=null&&q.wave<8){g.fillStyle='rgba(220,240,255,0.55)';const w=q.wave*60;g.fillRect(CXs+(q.dx||0)-w-30,FL-6,40,6);g.fillRect(CXs+(q.dx||0)+w-10,FL-6,40,6);}
+ const h=BOSSART.gravekeeper(n,Object.assign({margin:360},q.o));g.drawImage(h,Math.round(CXs+(q.dx||0)-h.cx)+sh,Math.round(FL-h.feet+(q.y||0)));
+ g.fillStyle='#8b93a4';g.fillRect(900,FL-50,30,50);g.fillStyle='#eee';g.fillText('you',900,FL-58);g.fillText(lab,16,22);};
+</script>

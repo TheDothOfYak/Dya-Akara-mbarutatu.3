@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. --><meta charset="utf-8"><meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>body{margin:0;background:#4e4a42;font:15px sans-serif}</style>
+<canvas id="a" width="1900" height="700"></canvas>
+<script src="../bossart.js"></script>
+<script>
+// © 2026 Isaac Flake. All Rights Reserved.
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+let x=-60;[[{},'standing'],[{pose:'crouch',charge:1},'crouching to jump'],[{step:1,hands:{anchor:[160,-30]}},'stomping, anchor hand flung out'],[{pose:'land',anchor:false,spikes:7,lit:false},'landing; right fist broken off, 5 spikes fired, lantern out']].forEach(([o,l])=>{const h=BOSSART.gravekeeper(0,o);g.drawImage(h,x,620-h.feet);g.fillStyle='#eee';g.fillText(l,x+200,20);x+=470;});
+g.fillStyle='#2a2620';g.fillRect(0,620,1900,80);
+g.fillStyle='#8b93a4';g.fillRect(1860,570,30,50);g.fillStyle='#eee';g.fillText('you',1860,560);
+</script>

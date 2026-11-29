@@ -58,6 +58,23 @@ McKay said: "once you finish this task don't move on, save everything". So the n
 - `game.js` opens the real game headless. With it: `t1.js` (bridges and chambers test), `prof.js` (CPU profile), `gid.js` (per-frame readbacks), `calls.js` (draw calls per frame), `shotg.js` (screenshot).
 - The art-wip GIF scripts render 3 drawings per old frame. `STILLS=20,40` renders just those frames.
 
+
+## Gravekeeper phase 1 is now the Moon Guardian (2026-11-29, approved)
+McKay asked for it to look like Terraria's Golem; Claude won't copy that character, so it is our own moon-themed stone guardian.
+- Painter: `BOSSART.gravekeeper(frame, o)` for phase 1 now calls `gravekeeperGolem` -> `moonBody` (+ `moonFist`, `moonLantern`, `golemChain`). `o.sealed` draws the old sealed idol, `o.golem` the earlier grey golem.
+- About 18 blocks tall, 20 px per block. Dark moonstone inlaid with silver moon phases, pale blue moonlight (MOONST / MOONL / SILVER), more moss, silver trim.
+- Face: a blank faceted stone helm with a cross-shaped visor (vertical cut, side arms angled in), faint glow always, bright when it attacks; silver tears from the arm ends.
+- Halo crown (from McKay's photo of a silver spike halo headpiece): 13 symmetrical spikes (none below the shoulders), two beaded hoops with crescents, a filigree brow band, a crescent cradling a glowing pearl. **It fires the spikes as moonbeams**, outside in (`o.spikes` = how many are left); each grows back in about 10 s.
+- Chest: a bright full moon socket. **Weak spot once both fists are broken.**
+- Hands: stone fists carved with silver crescents, on chains from the shoulders; the left holds the cold lantern. They fly out to attack (reach about 20 blocks; `o.hands.lantern/anchor = [dx, dy]`). A broken-off fist **crawls on its own, as strong as when attached**. If the lantern breaks or goes out, the guardian **gets angrier**.
+- Moves: jumps (huge, near the roof; poses `crouch`/`air`/`land`), stomps (`o.step`), lands with screen shake, a floor shockwave and rocks falling from the roof.
+- Phase change: it sinks into the bones and phase 2 claws out.
+- Preview: `previews/gravekeeper-moon-guardian.png`; reel: `tools/golemanim.html` + `tools/golemgif.js`, stills `tools/golem.html`.
+
+### Still to do on the Gravekeeper and Scaldjaw art
+- Phase 2: more detail (chains wrapped round its arms; skulls and bones set in it; carved runes with a colder white glow, different from phase 1's; barnacles, kelp and coral).
+- Scaldjaw's jaw: less derpy, open a little less.
+
 ## The big job: all 5 bosses (Grindmaw, Frondwraith, Scaldjaw, Gravekeeper, Leviathan)
 Boss code today:
 - `v3s25.js` holds behaviour `E.behaviors.v3rb`, per-boss `AI`, the defs, `e.cd`/`e.scd` cooldowns, `spawnBoss`, `e.v3immune`/`e.v3vuln` and the bar `#v3rbbar`.
