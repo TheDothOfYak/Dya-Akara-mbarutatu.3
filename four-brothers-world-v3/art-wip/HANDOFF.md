@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.5)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.6)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -175,6 +175,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
+  - **Third pass (3.28.6), stable pixels:** McKay wants Terraria-style pixel art with more texture and varied colours (not smooth/"Rthro"), at the same pixel size, and **the actual pixels moving instead of being redrawn each frame**. Apply this to **all 5 bosses** once he approves the Gravekeeper GIF.
+    - How: `gravekeeperGodPx` caches each part (`o.layer`: floor, mantle, armL/armR (+ twitch pose), head, chains per count, ringBack/ringFront, ghost/face sprites). Each part is drawn once, shrunk to chunky pixels and `texturize`d (lit top-left, shaded bottom-right, flecks, mottling, warm and cool pixels). Each frame only shifts these by whole pixels: mantle rows slide 1 px, the head bobs 1 px, fingers swap pose, chains jolt, embers are single pixels, eyes blink by covering pixels.
+    - The halo sits close over the crown. The faces of the souls show in its stream. As they leave, the ring draws back into each soul, then grows out of them again as they merge back.
   - **Second pass (3.28.5):** the mantle is ragged and torn, with scattered bones, tears, tatters and fewer folds (calmer, not busy). The hood is lighter with a pale bone rim. Big cracked bone shoulder caps sit on top. The ghosts merge into one glowing halo ring at rest (faces and hands showing in it) and separate only to attack. The crown is the same size with engraving, rivets, a crack, tarnish and a broken end.
   - **First preview drawn (3.28.4):** `BOSSART.gravekeeper(f, {risen: true, charge, scatter, chains})` is `gravekeeperGod`. `{old: true}` draws the earlier skeleton.
 
