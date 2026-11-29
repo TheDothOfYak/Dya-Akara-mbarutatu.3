@@ -81,6 +81,14 @@
     .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8a5ad0, #f0c860); }
     .upg { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #3a3050; }
     .upg:first-child { border-top: 0; }
+    .upg { position: relative; }
+    .upg .prev { font-size: 13px; margin-top: 4px; }
+    .upg .prev .up { color: #3f8a3a; }
+    .upg.pop { animation: upgpop .9s ease-out; }
+    @keyframes upgpop { 0% { background: rgba(255, 200, 80, .55); transform: scale(1.03); } 100% { background: transparent; transform: none; } }
+    .lvlup { position: absolute; right: 12px; top: -4px; font-weight: bold; font-size: 20px; color: #d08a10; text-shadow: 0 1px 0 #fff8e0, 0 0 6px rgba(255, 210, 90, .8); pointer-events: none; animation: lvlup 1.4s ease-out forwards; }
+    .lvlup.big { font-size: 28px; color: #c0501a; }
+    @keyframes lvlup { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 20% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-34px) scale(1); } }
     .uico { font-size: 28px; width: 40px; text-align: center; }
     .pips { display: flex; gap: 3px; margin-top: 5px; }
     .pips i { width: 18px; height: 7px; border-radius: 3px; background: #0c0a14; border: 1px solid var(--line); }
@@ -133,6 +141,20 @@
     #pTuck { left: max(18px, env(safe-area-inset-left)); }
     #pBeat { right: max(18px, env(safe-area-inset-right)); }
     @media (pointer: fine) { .pedal { width: 92px; height: 92px; opacity: .8; } }
+    /* the two action buttons, smaller, just inside the pedals; a shadow sweeps round while they cool down */
+    .pedal.act { width: 76px; height: 76px; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 22px); font-size: 13px; overflow: hidden; --cd: 0; }
+    .pedal.act span { font-size: 22px; }
+    .pedal.act::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: conic-gradient(rgba(40,26,20,.55) calc(var(--cd) * 360deg), transparent 0); }
+    #pScreech { left: calc(max(18px, env(safe-area-inset-left)) + 136px); }
+    #pSmack { right: calc(max(18px, env(safe-area-inset-right)) + 136px); }
+    @media (pointer: fine) { .pedal.act { width: 70px; height: 70px; } #pScreech { left: calc(max(18px, env(safe-area-inset-left)) + 104px); } #pSmack { right: calc(max(18px, env(safe-area-inset-right)) + 104px); } }
+    @media (max-width: 720px), (max-height: 500px) { .pedal.act { width: 66px; height: 66px; font-size: 11px; } #pScreech { left: calc(max(18px, env(safe-area-inset-left)) + 112px); } #pSmack { right: calc(max(18px, env(safe-area-inset-right)) + 112px); } }
+    #hAlt { font: 600 12.5px system-ui, sans-serif; color: #2a5a8a; }
+    #hAlt.thin { color: #6a4ab0; } #hAlt.danger { color: #c0302a; animation: blink .6s infinite; }
+    .card.rider.on { outline: 3px solid var(--gold); }
+    body.storybook .pedal.act { font-size: 12.5px; }
+    @media (max-width: 720px), (max-height: 500px) { body.storybook .pedal.act { font-size: 11px; } }
+    body.storybook #hAlt { font-family: system-ui, sans-serif; }
     /* pause and results */
     #pausebox, #results { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(8,6,14,.65); padding: 16px; overflow-y: auto; }
     #pausebox .card, #results .card { width: min(460px, 100%); text-align: center; }
@@ -242,6 +264,7 @@
       <div id="hMeatTxt"></div>
       <div id="hTail"></div>
       <div id="hSpeed"></div>
+      <div id="hAlt" class="hidden"></div>
     </div>
     <div id="hMid"><div id="hDist">0 m</div><div id="hBest"></div><div id="track"></div></div>
     <div id="hTeeth">🦷 0</div>
@@ -252,6 +275,8 @@
   <div id="pedals" class="hidden">
     <button class="pedal" id="pTuck" type="button"><span>⤵</span>TUCK<small>← / A</small></button>
     <button class="pedal" id="pBeat" type="button"><span>🦇</span>BEAT<small>→ / D</small></button>
+    <button class="pedal act" id="pScreech" type="button"><span>📣</span>SCREECH<small>E</small></button>
+    <button class="pedal act" id="pSmack" type="button"><span>💥</span>SMACK<small>F</small></button>
   </div>
   <div id="pausebox" class="hidden"><div class="card"><h2>Paused</h2>
     <div class="row center"><button class="btn primary" id="resume" type="button">Ride on</button><button class="btn" id="homeBtn" type="button">Turn for home (keep the teeth)</button></div>

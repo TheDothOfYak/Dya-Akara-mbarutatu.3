@@ -78,8 +78,8 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   without spoiling the swoop; tucking again ends it. Feat: Swooper (25 swoops).
 
 ## Teeth for time in the air
-- Every second in the air pays: 1 tooth a second at the start, × 1.6 per km out, up to 5 a second (from about
-  3.4 km), in full when it flies low over the land (under about 6 m) or fast (over about 23 m/s), and about a third
+- Every second in the air pays: 1 tooth a second at the start, × 1.6 per km out with no cap (about 10 a second at
+  5 km, 110 at 10 km, 1,150 at 15 km), in full when it flies low over the land (under about 6 m) or fast (over about 23 m/s), and about a third
   when it just drifts high and slow (`LR.airStyle`).
 - Loops only pay when they're real (flying properly, at least a second apart); the spin rate is capped, so a Lútut
   wedged against the ground can't whirl out free loops. It shows on the HUD while you fly ("🦷 n/s") and as "Time in the air" in the pay at the end.
@@ -116,8 +116,70 @@ goes wrong. You come back with teeth, spend them, and ride further next time.
   Storm Ridge (40,000). Every region is the same land each time (seeded), so it can be learned.
 - Medals per region at 500 / 1500 / 3000 / 6000 m; twelve feats, each paying once.
 
-## Ideas for later
-- A Screech button (the throat lights red) that scatters Byrd flocks into your path or stuns a Shellback.
-- TailSmack / TailSwipe as a third control, to break things the head can't reach.
-- Daily ride: one shared seed a day, with a board of the best distances.
-- Eikar riders to choose (Kiet, a Duskareth Vel thrower...), each with a small perk.
+## The expansion (for riders who have raised everything)
+- **Upgrades to level 20.** Every level counts in full all the way to 20 (it compounds, so the top levels are the
+  biggest jumps); costs grow ×1.45 a level past 10. The saddle's grip stops at 1.9 rad so it never lands upside down. The tail gains cracks at 12, 15 and 18 too.
+- **Two more Lútut:** the Storm Lútut (25,000: lean, fast, quick to turn, strong in the beat) and the Ancient Lútut
+  (40,000: enormous, five cracks, the best glider, smashes almost anything). Both are tamed in 3D first, harder than
+  the others.
+- **Three more regions:**
+  - **Emberfall** (80,000): black rock and fire. Lava pools end the ride ("burned"); hot air rises strongly and often
+    (`vents`). Embers drift up.
+  - **The Frozen Teeth** (160,000): ice peaks and crevasses; cold air never rises; a landing on the ice slides a long
+    way (`ice`: little friction, weak claws). Snow falls.
+  - **Skyroot** (300,000): giant trees (20–44 m) too big to break. Each one breathes: a strong column of warm air
+    rises just in front of its trunk, reaching high, so you ride it up and over. Leaves drift.
+- **Two more medals:** Sky-stone (10 km, 20,000) and Mythic (15 km, 60,000). Teeth picked up past 9 km are worth 400.
+- **Six more feats:** Storm-rider, Ancient bond, Fire-walker, Iceborn, Canopy-runner, Master of the roost.
+
+## Renown and feeling the progress
+- **Renown** (`LR.renownMult`, `D.renown`) belongs to your Eikar, not a Lútut, so it carries over to every Lútut. Each
+  level multiplies every tooth a ride brings home by 1.25 (it compounds: ×3.05 at 5, ×9.3 at 10, ×87 at 20). It costs
+  `500 × 1.85^level`, growing faster than it pays, so it never runs away. Titles every 3 levels (Unknown, Heard of,
+  Known, Talked about, Sung of, Famous, Storied, Legend, Myth, Sky-born). It shows as its own line in the pay.
+- **Every upgrade button says what it does** (`LR.upgPreview`): "Meat 139 → 153 (+10%)", "Cracks 4 → 5". Buying a
+  level chimes, buzzes, lights the row and floats "Level n!" up from it; every 5th level (and every 3rd of Renown)
+  gets a fanfare.
+- **A ride that gets nowhere for 15 s ends** ("stuck"), meat or not: a big gullet can't keep a wedged Lútut rocking,
+  and hovering in place can't farm the air pay.
+
+## Smack and screech (two more controls)
+- **SMACK** (`F`/`Shift`, the 💥 button; every 0.9 s): the spiked tail ball swings down and under the body (`LR.smackBall`).
+  It breaks standing stones up to `smackMax` tall (1.9 m + 0.2 per tail level, × the Lútut's size) and ordinary trees up
+  to 3.5× that; a stone too big cracks the tail. It flips Shellbacks (suck them in at any speed for 5 s), digs out Cinder
+  Beetles, stuns Storm Rays and knocks Barbwings out of the sky (both pay well). Into the ground while flying low and
+  fast it **vaults** you up (6.5 m/s; too hard a fall cracks the tail); standing, it hops you up.
+- **SCREECH** (`E`/`Q`, the 📣 button; every 7 s, 2 meat, 26 m round the head): Byrds and Sky Swifts fly to the mouth,
+  Shellbacks flip, Hoppers and Snow Hares freeze, Cinder Beetles come out, Canopy Gliders leap, Storm Rays and
+  Barbwings flee. Both buttons show their cool-down as a shadow sweeping round.
+
+## Up high
+- **Sky teeth**: strings 40 to 210 m above the land, worth 2× a ground tooth (4× above 100 m); now and then a string of
+  **star teeth** (×12) at 430 to 1,080 m. They have their own random, so the land itself is unchanged.
+- **What lives up there** (from the 4th stretch out): Cloud Drifters (slow gas bags, a big meal), Sky Swifts (fast
+  strings that scatter), Storm Rays (touch one and the wings are numb for 2 s) and Barbwings (from the 6th stretch:
+  they hover, then dive at your tail when you fly more than 35 m up; a hit cracks it).
+- **No ceiling, but the air runs out** (`LR.SKY`, `LR.air`): above 350 m the air thins (lift, drag and beats weaken),
+  above 700 m the cold burns meat (up to 3 a second), warnings at 600, 1,000 and 1,350 m, and at 1,600 m the ride ends:
+  "the Lútut froze among the stars" (feat: Starward). A level-15 Lútut with a full gullet gets there in about 70 to
+  100 s of climbing; a young one tops out near 120 m.
+- The camera stops pulling back past 70 m up and comes in close on the Lútut; the sky darkens, stars come out and the
+  clouds fade the higher you are.
+
+## New prey in the new regions
+- Emberfall: **Cinder Beetles** burrow when a slow Lútut comes near (come in over 15 m/s, or smack or screech them out).
+- The Frozen Teeth: **Snow Hares** run flat out across the ice when you come low.
+- Skyroot: **Canopy Gliders** sit in the crowns of the giant trees and glide down when you come close.
+
+## Riders, missions and Ascending
+- **Riders** (`LR.RIDERS`): Roost-hand (free), Horn-gripper (15k: grip and hard landings), Hunter (25k: reach and
+  meals), Tooth-picker (40k: pick-up reach ×2, teeth ×1.25), Sky-singer (60k: screech twice as often and far),
+  Tail-dancer (90k: smack every half second, bigger), Cloud-climber (150k: thin air and cold hurt less).
+- **Missions** (`LR.mission`): three per region, each slot drawing from its own third of ten kinds (distance, prey,
+  swoops, skimming, breaking, smacks, sky teeth, height, air time, clean landings). Done, it pays
+  `60 × 1.75^tier × √(1 + region cost / 2000)` and a harder one takes its place.
+- **Ascend** (from a best of 6 km anywhere): Sky-stones = ⌊√(teeth earned since the last Ascent / 25,000)⌋; each one
+  multiplies all pay ×1.1 for good (compounding). You keep riders, tamings (raise them again with no taming), feats,
+  missions and records; teeth, upgrades, Lútut, regions, Renown and medals start over, with 500 teeth per stone.
+- Pay order: everything from the ride, medals, feats and missions, then × Renown, then × Sky-stones.
+- Seven more feats: Tail-whip, Sky-picker, Cloud-walker, Starward, Barb-breaker, Errand-runner, Ascended.
