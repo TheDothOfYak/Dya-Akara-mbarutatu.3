@@ -1,0 +1,150 @@
+© 2026 Isaac Flake. All Rights Reserved.
+
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.27.0)
+
+Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
+I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
+
+## How I like to work
+- Ask me lots of clarifying questions about build and design work, but not about the bosses' attack moves (just build those). If I leave a question unanswered, ask it again. Don't assume.
+- Answer only what I asked.
+- Send a preview picture or GIF before any art goes in the game, then keep going.
+- Commit and push each finished step, with `RW.VERSION` bumped in `v3s1.js`.
+- Follow the repo rules in the root `CLAUDE.md` and `four-brothers-world-v3/CLAUDE.md`:
+  - The copyright line goes at the top of every new file.
+  - Never rewrite or delete git history.
+  - New work goes in a new `v3sNN.js` that wraps existing code, with a cache-buster `?v=` set to the first 10 hex characters of the file's sha256.
+
+## Where the work-in-progress lives
+`four-brothers-world-v3/art-wip/` is **not loaded by the game**. It holds the approved art source and the preview tools.
+
+| File | What it is |
+|---|---|
+| `bossart.js` | Approved art for the four band bosses. `window.BOSSART = { grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline }`. Each painter is `(frame, opts)` and returns a canvas. Gravekeeper canvases carry `pxScale = 2` (chunky pixels). |
+| `levbody.js` | The Leviathan's new body (the head is unchanged). `window.LEVNEW = { paintSeg(T,R,v,stage), paintTail(T,R,stage), paintFin(T,R), GROW }`. These have the same signatures as v3s20's painters, so they can replace them. It also rewrites `THEMES[2]` to the lighter blue-violet. |
+| `levprev.js` | Renders `previews/leviathan-body.png`: the four stages, the tail fans and the front fin. |
+| `levxform.js` | Renders the stage 3 → 4 transformation GIF (`window.MODE` = full / light / simple). |
+| `levsub.js` | Renders the 1 → 2 and 2 → 3 transformation GIFs (`KINDS=1to2,2to3`). |
+| `preview.html`, `shot.js`, `anim.html`, `gif.js`, `chart.html`, `turn.html`, `turn.js` | Boss sheet, boss GIFs, size chart, turning demo. |
+| `previews/*.png` | The last approved preview pictures. |
+
+How the previews are run:
+- Use headless Playwright Chromium: `NODE_PATH=$(npm root -g) node levprev.js` (from this folder).
+- The Leviathan scripts serve the repo from disk through `page.route('http://game.local/**')`. A background http.server was blocked in my session.
+- They set `window.__v3direct = true; window.__v3rings = true;` and block fonts, peerjs, supabase, config.js, account.js and broadcast.js.
+
+## The big job: all 5 bosses (Grindmaw, Frondwraith, Scaldjaw, Gravekeeper, Leviathan)
+Boss code today:
+- `v3s25.js` holds behaviour `E.behaviors.v3rb`, per-boss `AI`, the defs, `e.cd`/`e.scd` cooldowns, `spawnBoss`, `e.v3immune`/`e.v3vuln` and the bar `#v3rbbar`.
+- Lairs are in `meta.v3lairs` (v3s22).
+- Leviathan AI is in `v3s4.js`; its art is in `v3s20.js` (`RW.v3levArt`). `sprite()` there calls the local painters, so swapping the body needs a late-bind or a draw wrap.
+
+### Fight changes (apply in every world)
+- **Attack cadence:** attacks much more often, speeding up as health drops. Basic attacks go from about 1.6s to 0.9s, specials from about 5s to 2.5s.
+- **Damage and telegraphs:** damage stays the same. Every attack has a clear wind-up: the boss flashes and rears back. No ground markings.
+- **New attacks:** 4–5 new grand, chamber-filling attacks per boss, with lots of VFX. Some leave temporary hazards. Some break blocks, but terrain changes happen in **new worlds only**.
+- **Gravekeeper ghosts:** some Gravekeeper attacks call dead souls. These are many small, pale, drowned ghosts that appear only when called and die in one hit.
+- **Flinch:** every 30% of health lost, the boss staggers, then gets angrier (faster).
+- **Hurt look:** it glows brighter and moves faster as it's hurt.
+- **Health display:** no health bar, but the name and title stay. Hits show damage numbers plus a spark in the boss's own material.
+- **Death:** each boss has its own death animation.
+- **Animation:** everything is more animated. Idle runs at 6 fps.
+- **Turning:** swimming bosses turn smoothly to any angle, with a gentle tilt normally and fully vertical in charges. The tail trails through turns, the body banks, and fins beat faster in hard turns. The trail is different per boss.
+- **Size:** each band's boss is bigger than the last. Lairs get bigger in new worlds only.
+
+### Per boss (art approved, in `bossart.js`)
+**Grindmaw**
+- Legless and tail-driven, with a spinning mill mouth (a funnel with hooked counter-turning tooth rings) set into its face.
+- The mill whirs faster before a bite.
+- It faces every direction.
+- It has a little coral on it.
+
+**Frondwraith**
+- A faint coiled sea dragon under a massive jumble of kelp, with streams of kelp trailing away from its movement.
+- 12 tendrils (hook, blade and lure tips) that reach toward you.
+- A cracked mask with 6 eye slits that blink in pairs, faster as it's hurt. The mask turns and the body follows.
+- Lures flicker when it's hidden.
+- The coils show only when it moves.
+- Its lunge pushes the neck out and drags the whole coil. The writhe is slower, with more frames.
+- The kelp thins as you hit it (`o.cover`).
+- Its hitbox is the body and mask only.
+- Drawn at half size.
+
+**Scaldjaw**
+- A vicious plesiosaur-based sea dragon: a steep neck, huge torn flippers, and a natural, ancient face with an always-parted curved mouth.
+- Scaled 1.25x.
+
+**Gravekeeper**
+- Phase 1 is a dark stone idol (serene but wrong). Two bone hands hold the lantern and the anchor on chains.
+- When both hands break, the idol sinks into the bones. The skeleton then claws out hands first:
+  - Broken and twisted, with long clawed arms.
+  - Its mask cracks, showing the skull with red eyes.
+  - It wears a crown, regalia and a mantle.
+- Drawn in chunky pixels.
+- Its bone floor is part of the sprite. Don't draw that strip in game.
+
+**Sizes on screen (blocks):**
+
+| Boss | Size |
+|---|---|
+| Grindmaw | 16x8 |
+| Frondwraith | 14x17 |
+| Scaldjaw | 26x16 |
+| Gravekeeper idol | 26x28 |
+| Gravekeeper risen | 32x32 |
+
+The Leviathan stays far bigger. The band bosses' menace stays below it.
+
+### Leviathan (art approved; transformations nearly done)
+**Body (`levbody.js`):**
+- **Sail:** grows each stage: a low crest, then a tall sail, then a torn spiked sail, then a burning sail.
+- **Horns:** none in stage 1, small in stage 2, great horns from stage 3.
+- **Glow:** the seams and belly glow brighter each stage.
+- **Stage 2:** lighter blue-violet.
+- **Stage 3:** half the lengths are torn to the ribs.
+- **Stage 4:**
+  - Mostly black and charcoal sails with burning edges and a tad of red.
+  - Molten cracks and erupting spikes.
+  - Extra eyes.
+  - Full seam glow.
+- **Fins and tail:** bigger torn front fins (two pairs, underneath), and a big torn spiked tail fan.
+- **Scars:** the band bosses' scars are clearly visible.
+
+**Stage changes:**
+- **1 → 2 (approved):** a wave of cold light runs down it, the gems flare and burn out, and small horns push out.
+- **2 → 3:** the stomach splits along the belly, the skin peels and falls away as a few **big chunks**, and dark blood clouds spill out, showing the bones.
+  - Last ask: make the shedding more obvious. A preview with the skin peeling and hanging was being rendered.
+- **During 1 → 2 and 2 → 3:** it doesn't attack, slows down, and circles you wide at the chamber edge.
+- **3 → 4:**
+  - It can't be hurt. It circles where it is, in a tight ring about 5 laps around itself, for about 12 seconds.
+  - The fire wakes inside the open rib cages at its core and spreads out slowly, with a smooth crossfade per length.
+  - **The heart** is visible: it beats faster and faster and catches fire first.
+    - Last ask: make it more obvious, at the same size and place.
+  - The camera pulls back.
+  - A low rumble runs the whole time, with a big rumble on each heartbeat.
+  - A push-away blast at the end does no damage.
+- **Performance:** swap whole lengths between cached pictures, a few glows, at most about 80 embers. If it lags, drop to the Light version (no glows, 20 embers).
+
+**Stage 4 fight:**
+- **Heart:** a weak spot that takes x3 damage. It's small, moves with the body, and stays at the core about a third of the way down. It glows through the cracks with each beat, and the plates sometimes part to bare it.
+- **Contact damage:** the head always hurts, and in stage 4 the spikes do too.
+- **Embers:** only when it moves fast.
+
+**Belly-plate loot:**
+- The 2 → 3 chunks stay on the chamber floor as loot, the **Abyssal Shield Plate**.
+- One fight drops enough for a full set.
+- Crafted with Leviathan ore (Abyssite) into a helmet, chestplate, leggings, and a shield or trinket.
+
+## Bugs fixed in 3.27.0 (v3s36.js)
+- NaN hits from swinging a block.
+- Placing a block inside a creature (now refused).
+- Beached fish now drown slowly.
+- Scaldjaw no longer sinks into the floor.
+
+## After the bosses (my polish list, do in this order of need)
+- Floating islands thinner, with more detail.
+- Block blending: a big effort so fewer pixels bleed between blocks and it's obvious which block is which, while staying pixelated.
+- Slopes and edges less rigid and imperfect (bowed in or out), Terraria-like and natural. Kelp, crystals and plants attach to slopes.
+- Town floating bridges connect smoothly.
+- You spawn with a couple of Portkeys.
+- The rune keeper and teleport portals show on maps.

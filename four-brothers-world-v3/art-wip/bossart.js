@@ -1,0 +1,993 @@
+// © 2026 Isaac Flake. All Rights Reserved.
+// 4 Brothers World V3 — new boss art, third pass.
+// McKay: leaner and more sinewy, no flat edges anywhere, slower animation, and the Gravekeeper
+// rebuilt as a half-buried carved temple idol (the temple-golem idea, its own look) with its lantern
+// and anchor hands. Menace kept below the Leviathan. Band colours so each blends, lit on wind-up.
+(function (root) {
+  'use strict';
+
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.ctx = c.getContext('2d'); c.ctx.imageSmoothingEnabled = false; return c; };
+  const px = (g, x, y, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const rect = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
+  const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill(); };
+  const disc = (g, cx, cy, r, col) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) px(g, cx + x, cy + y, col); };
+  const ell = (g, cx, cy, rx, ry, col) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) px(g, cx + x, cy + y, col); };
+  const band = (g, cx, cy, r0, r1, col, a0, a1) => {
+    for (let y = -r1; y <= r1; y++) for (let x = -r1; x <= r1; x++) {
+      const d2 = x * x + y * y; if (d2 > r1 * r1 || d2 < r0 * r0) continue;
+      if (a0 != null) { let a = Math.atan2(y, x); if (a < 0) a += 6.283; if (a < a0 || a > a1) continue; }
+      px(g, cx + x, cy + y, col);
+    }
+  };
+  const taper = (g, pts, col) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0, w0] = pts[i], [x1, y1, w1] = pts[i + 1], n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+      for (let k = 0; k <= n; k++) { const t = k / n; disc(g, Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), Math.max(0, Math.round(w0 + (w1 - w0) * t)), col); }
+    }
+  };
+  // hard pixels: every pixel is either fully there or not, and colours are stepped, so nothing
+  // looks smoothed when the sprite is scaled up in the game
+  const crisp = (c) => {
+    const g = c.ctx, d = g.getImageData(0, 0, c.width, c.height), s = d.data, Q = 4;
+    for (let i = 0; i < s.length; i += 4) {
+      if (s[i + 3] < 110) { s[i + 3] = 0; continue; }
+      s[i + 3] = 255;
+      for (let k = 0; k < 3; k++) s[i + k] = Math.min(255, Math.round(s[i + k] / Q) * Q);
+    }
+    g.putImageData(d, 0, 0);
+  };
+  const outline = (c, col) => {
+    crisp(c);
+    const g = c.ctx, d = g.getImageData(0, 0, c.width, c.height), s = d.data, W = c.width, H = c.height;
+    const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && s[(y * W + x) * 4 + 3] > 8;
+    const add = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) add.push([x, y]);
+    g.fillStyle = col; add.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+  };
+  // chunkier pixels: halve the resolution, each new pixel taking the colour most of its 2x2 block had,
+  // then outline again. The sprite carries pxScale 2 so the game draws each pixel twice as big.
+  const halfSize = (c, oc) => {
+    const W = Math.ceil(c.width / 2), H = Math.ceil(c.height / 2), o = mk(W, H), sd = c.ctx.getImageData(0, 0, c.width, c.height).data, od = o.ctx.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const counts = new Map(); let opaque = 0;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const sx = x * 2 + dx, sy = y * 2 + dy; if (sx >= c.width || sy >= c.height) continue;
+        const i = (sy * c.width + sx) * 4; if (sd[i + 3] < 128) continue; opaque++;
+        const key = (sd[i] << 16) | (sd[i + 1] << 8) | sd[i + 2]; counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      if (opaque < 2) continue;
+      let best = 0, bk = 0; counts.forEach((n, k) => { if (n > best || (n === best && ((k >> 16) + ((k >> 8) & 255) + (k & 255)) > ((bk >> 16) + ((bk >> 8) & 255) + (bk & 255)))) { best = n; bk = k; } });
+      const j = (y * W + x) * 4; od.data[j] = bk >> 16; od.data[j + 1] = (bk >> 8) & 255; od.data[j + 2] = bk & 255; od.data[j + 3] = 255;
+    }
+    o.ctx.putImageData(od, 0, 0); outline(o, oc || '#07100e'); return o;
+  };
+  const chunky = (c) => { const o = halfSize(c); o.pxScale = 2; return o; };
+  const rng = (seed) => { let s = seed; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; };
+  const fleck = (g, x0, y0, w, h, cols, n, seed) => { const r = rng(seed); for (let i = 0; i < n; i++) px(g, x0 + r() * w, y0 + r() * h, cols[Math.floor(r() * cols.length)]); };
+  const scars = (g, x0, y0, w, h, dark, n, seed) => {
+    const r = rng(seed);
+    for (let i = 0; i < n; i++) { const x = x0 + r() * w, y = y0 + r() * h, len = 2 + r() * 5, dx = r() < 0.5 ? 1 : 0; for (let k = 0; k < len; k++) px(g, x + (dx ? k : k * 0.4), y + (dx ? k * 0.4 : k), dark); }
+  };
+  const mix = (a, b, t) => {
+    const p = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+    const A = p(a), B = p(b);
+    return '#' + [0, 1, 2].map(i => Math.round(A[i] + (B[i] - A[i]) * t).toString(16).padStart(2, '0')).join('');
+  };
+  // no flat edges: every polygon edge is broken into short steps and nudged in and out. The nudges
+  // come from a fixed seed, so they ride along with the shape when it moves instead of crawling.
+  const jag = (pts, amt, seed, seg) => {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const n = Math.max(1, Math.round(L / (seg || 4))), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+      for (let k = 0; k < n; k++) { const t = k / n, j = k === 0 ? 0 : (r() * 2 - 1) * amt; out.push([a[0] + (b[0] - a[0]) * t + nx * j, a[1] + (b[1] - a[1]) * t + ny * j]); }
+    }
+    return out;
+  };
+  const jpoly = (g, pts, col, amt, seed) => poly(g, jag(pts, amt == null ? 1.2 : amt, seed || 1, 4), col);
+  // a wobble along a length, for uneven tops and bellies
+  const nz = (x, s) => Math.sin(x * 0.83 + s) * 0.9 + Math.sin(x * 2.1 + s * 1.9) * 0.6 + Math.sin(x * 4.7 + s * 0.7) * 0.35;
+
+  // =====================================================================
+  // 1. GRINDMAW — Coral Caverns. A heavy armoured ram whose whole face is a
+  // grinding mill of hooked teeth under an overhanging brow plate. Clean slate
+  // armour (old, not battered), swept-back horns along its back, hooked digging
+  // claws and a bladed tail. Blends with reef rock; the throat glows coral as it
+  // winds up.
+  // =====================================================================
+  const GM = ['#151c22', '#1e262c', '#2e3840', '#3e4a52', '#56646a', '#78868e'];
+  const GM_CORAL = ['#8a3a30', '#c8604a', '#f09070'];
+  const GM_TOOTH = ['#2a1c18', '#5a4038', '#8a6a56', '#c8b09a'];
+
+  function grindmaw(frame, o) {
+    o = o || {};
+    const c = mk(140, 84), g = c.ctx, f = frame & 3, t = f * 1.57, ch = o.charge || 0;
+    const S = o.frenzy ? ['#20161a', '#2c1e22', '#44282c', '#5e3a38', '#7c5048', '#9c6a58'] : GM;
+    const coralGlow = (k) => mix(GM_CORAL[0], GM_CORAL[2], Math.max(0, Math.min(1, k)));
+    const CY = 44, TIP = 10, X0 = 32, NECK = 90, FRONT = 124;
+    // it swims with its tail: the back half sweeps, the tail sweeps hardest
+    const cyAt = (x) => CY + 0.6 * Math.sin(t) + (x < 56 ? Math.pow((56 - x) / (56 - TIP), 1.3) * 5 * Math.sin(t - (56 - x) * 0.08) : 0);
+    const topH = (x) => {
+      if (x < X0) return 2 + 5 * Math.pow((x - TIP) / (X0 - TIP), 1.1);
+      if (x < NECK) return 7 + 11 * Math.pow(Math.sin(Math.PI * 0.5 * (x - X0) / (NECK - X0)), 1.3) + nz(x, 1) * 0.35;
+      return 18 * Math.sqrt(Math.max(0, 1 - Math.pow((x - NECK) / (FRONT - NECK), 4)));          // a blunt, rounded face
+    };
+    const botH = (x) => {
+      if (x < X0) return 2 + 5 * Math.pow((x - TIP) / (X0 - TIP), 1.1);
+      if (x < NECK) return 7 + 7.5 * Math.pow(Math.sin(Math.PI * 0.5 * (x - X0) / (NECK - X0)), 1.2) + nz(x, 4) * 0.35;
+      return 14.5 * Math.sqrt(Math.max(0, 1 - Math.pow((x - NECK) / (FRONT - NECK), 4)));
+    };
+    // small steering fins, swept back, fluttering
+    const fin = (x, side, len, col, hi, ph) => {
+      const cy = cyAt(x), y = side > 0 ? cy + botH(x) - 2 : cy - topH(x) + 2, a = side > 0 ? 2.5 + Math.sin(t * 2 + ph) * 0.18 : -2.5 - Math.sin(t * 2 + ph) * 0.18;
+      const tip = [x + Math.cos(a) * len, y + Math.sin(a) * len], back = [x - len * 0.7, y + side * 1.5];
+      poly(g, [[x + 2, y], tip, back], col);
+      taper(g, [[x + 1, y, 0.8], [tip[0], tip[1], 0.3]], hi);
+    };
+    fin(80, 1, 11, S[1], S[2], 1);                                   // far pectoral fin
+
+    // --- the tail and its fan of bone blades, sweeping with the stroke ---
+    const tipY = cyAt(TIP), slope = cyAt(TIP + 2) - cyAt(TIP);
+    [[-1.3, 13], [-0.5, 15], [0.3, 14], [1.1, 12]].forEach(([k, L], i) => {
+      const ang = Math.PI + k * 0.75 - slope * 0.25;
+      taper(g, [[TIP + 1, tipY, 2.2], [TIP + 1 + Math.cos(ang) * L * 0.55, tipY + Math.sin(ang) * L * 0.55, 1.3], [TIP + 1 + Math.cos(ang) * L, tipY + Math.sin(ang) * L, 0.3]], i % 2 ? S[3] : S[4]);
+      px(g, TIP + 1 + Math.cos(ang) * L, tipY + Math.sin(ang) * L, '#c8b09a');
+    });
+
+    // --- the body: clean slate, a pale plated belly ---
+    for (let x = TIP; x <= FRONT; x++) {
+      const cy = cyAt(x), tp = Math.round(cy - topH(x)), bt = Math.round(cy + botH(x));
+      if (bt - tp < 1) continue;
+      rect(g, x, tp, 1, bt - tp, S[3]); rect(g, x, tp, 1, 3, S[4]); px(g, x, tp + 3, S[5]);
+      const bb = Math.round(cy + botH(x) * 0.45);
+      if (x < NECK + 14 && bb < bt) rect(g, x, bb, 1, bt - bb, x % 4 === 0 ? mix(S[4], '#cfc6b6', 0.35) : mix(S[4], '#d8cfc0', 0.5));
+      px(g, x, bt - 1, S[1]);
+    }
+    // four big overlapping armour plates over the back
+    for (let k = 0; k < 4; k++) {
+      const x0 = X0 + 2 + k * 16, x1 = x0 + 19, t0 = cyAt(x0) - topH(x0), t1 = cyAt(x1) - topH(x1);
+      jpoly(g, [[x0, t0 + 2], [x0 + 3, t0 - 1.5], [x1, t1 - 1.5], [x1 + 1.5, t1 + 9], [x0 + 2, t0 + 11]], S[1], 0.35, 300 + k);
+      jpoly(g, [[x0 + 1, t0 + 1.5], [x0 + 3.5, t0 - 1], [x1 - 0.5, t1 - 1], [x1, t1 + 7.5], [x0 + 2.5, t0 + 9.5]], S[3], 0.3, 310 + k);
+      jpoly(g, [[x0 + 2, t0 + 0.5], [x0 + 4, t0 - 0.5], [x1 - 1, t1 - 0.5], [x1 - 1, t1 + 3], [x0 + 3, t0 + 4]], S[4], 0.25, 320 + k);
+    }
+    // swept-back horns along the back, biggest over the shoulders
+    for (let k = 0; k < 6; k++) {
+      const x = X0 + 6 + k * 10, top = cyAt(x) - topH(x) - 1, L = 5 + 5 * Math.sin(Math.PI * Math.min(1, (k + 0.6) / 5.4));
+      taper(g, [[x + 1, top + 1, 1.8], [x - 2, top - L * 0.6, 1.1], [x - 6, top - L, 0.35]], S[3]);
+      for (let j = 0; j < L * 0.5; j++) px(g, x + 1 - j * 0.6, top - j, S[5]);
+      px(g, x - 6, top - L, '#c8b09a');
+    }
+    { const r = rng(7); for (let i = 0; i < 18; i++) { const x = X0 + 4 + r() * 58, y = cyAt(x) - topH(x) + 1 + r() * 3; px(g, x, y, r() < 0.5 ? GM_CORAL[1] : GM_CORAL[2]); } }
+    fleck(g, X0, CY - 12, 70, 22, [S[4], S[2]], 40, 9);
+    fin(84, 1, 12, S[2], S[4], 0);                                   // near pectoral fin
+    fin(46, 1, 8, S[2], S[4], 2);                                    // a small fin under the hips
+
+    // --- the face: a round mill set into the front of the head, ringed with armour ---
+    const MX = 110, MY = cyAt(110) + 1.5, R = 12, open = o.open ? 1 : 0;
+    disc(g, MX, MY, R + 2, S[1]);
+    band(g, MX, MY, R + 1, R + 2, S[4], 3.4, 5.6);
+    // a deep funnel: lighter at the rim, black at the bottom of the hole
+    for (let r = R; r >= 1; r--) disc(g, MX, MY, r, mix('#4a3034', '#000000', Math.pow(1 - r / R, 0.6)));
+    // spiral grooves twisting down into the hole, turning with the mill
+    const spin = f * 0.38 + (o.frenzy ? 0.5 : 0);
+    for (let arm = 0; arm < 4; arm++) for (let r = R - 1; r > 1.5; r -= 0.5) {
+      const a = spin * 1.6 + arm * 1.571 + (R - r) * 0.32;
+      px(g, MX + Math.cos(a) * r, MY + Math.sin(a) * r, mix('#7a5458', '#1a0c0e', Math.pow(1 - r / R, 0.8)));
+    }
+    if (ch > 0.02) for (let r = 5; r >= 1; r--) disc(g, MX, MY, r, mix('#020102', coralGlow(ch), ch * (1 - r / 6)));
+    // three rings of hooked teeth turning against each other, with streaks behind them
+    [[R, 12, 0, 1.1], [R - 4, 8, 0.2, 0.8]].forEach(([ro, n, off, w], ring) => {
+      const dir = ring % 2 ? -1 : 1, open = o.open ? 1 : 0;
+      for (let i = 0; i < n; i++) {
+        const a = spin * dir + off + (i / n) * 6.283, L = (ring ? 2.2 : 3) + (i % 3 === 0 ? 0.8 : 0) + open * 0.6;
+        for (let k = 1; k <= 3; k++) { const ab = a - dir * k * 0.07; px(g, MX + Math.cos(ab) * (ro - 0.5), MY + Math.sin(ab) * (ro - 0.5), mix(GM_TOOTH[1], '#2e2024', k / 3.5)); }
+        const p1 = [MX + Math.cos(a + dir * 0.1) * (ro - L * 0.55), MY + Math.sin(a + dir * 0.1) * (ro - L * 0.55)], p2 = [MX + Math.cos(a + dir * 0.3) * (ro - L), MY + Math.sin(a + dir * 0.3) * (ro - L)];
+        taper(g, [[MX + Math.cos(a) * ro, MY + Math.sin(a) * ro, w], [p1[0], p1[1], w * 0.6], [p2[0], p2[1], 0.2]], GM_TOOTH[1 + (i & 1)]);
+        px(g, p2[0], p2[1], GM_TOOTH[3]);
+      }
+    });
+    // the brow: an armour plate hooding the top of the mill, spikes swept back, the eye beneath
+    const by = cyAt(104);
+    jpoly(g, [[90, by - 15], [102, by - 19], [116, by - 17], [122, by - 12], [114, by - 11], [102, by - 12], [92, by - 9]], S[3], 0.3, 330);
+    for (let x = 100; x < 118; x++) px(g, x, Math.round(by - 18.5 + Math.max(0, x - 110) * 0.3), S[5]);
+    taper(g, [[110, by - 18, 1.5], [102, by - 23, 0.9], [97, by - 24, 0.3]], S[4]); taper(g, [[117, by - 16, 1.2], [110, by - 21, 0.7], [106, by - 22, 0.3]], S[4]);
+    const ex = 96, ey = by - 9;
+    poly(g, [[ex - 4, ey - 0.5], [ex + 4, ey + 1], [ex + 3, ey + 2.5], [ex - 4, ey + 1.8]], '#100b0e');
+    rect(g, ex - 2, ey + 0.5, 4, 1, o.frenzy ? '#ffd24a' : mix('#ff4f63', '#fff0c0', ch)); px(g, ex - 1, ey + 0.5, '#ffffff');
+    taper(g, [[ex - 6, ey - 3, 1.3], [ex + 5, ey - 1, 1]], S[4]);
+    // gill slits behind the head, glowing coral with the throat
+    for (let i = 0; i < 4; i++) { const x = 82 + i * 3.5, y = cyAt(x); rect(g, x, y - 3 + (i & 1), 1, 9, '#3a1a1c'); px(g, x, y - 3 + (i & 1), coralGlow(0.2 + ch)); }
+
+    outline(c, '#0a0d10');
+    return c;
+  }
+
+  // =====================================================================
+  // 2. THE FRONDWRAITH — Kelp Grottos. A cracked mask floating free above a
+  // lean, hunched mantle of kelp, pulled along by six tendrils.
+  // =====================================================================
+  const FW = ['#0b1310', '#141c16', '#222c24', '#2e3a30', '#3e4e40', '#54685a'];
+  const FW_KELP = ['#1a3214', '#2a4a1e', '#3a6a2a', '#5a8a3a'];
+  const FW_MASK = ['#32322a', '#4a4a3e', '#6a6a58', '#9a9a84', '#c4c4ae'];
+  const FW_GOLD = '#ffd964';
+
+  function frondwraith(frame, o) { return halfSize(frondwraithFull(frame, o), '#050d08'); }
+  function frondwraithFull(frame, o) {
+    o = o || {};
+    const c = mk(320, 344), g = c.ctx, f = frame & 3, t = o.phase != null ? o.phase : f * 1.57, ch = o.charge || 0;
+    const lunge = o.open ? 1 : ch * 0.6, show = Math.max(ch, o.moving || 0);   // the neck shoots out to strike; coils show when it moves
+    g.save();
+    const cover = o.cover == null ? 1 : o.cover;                // 1 = fully overgrown; it thins as it is hurt
+    const CX = 150, CY = 196, breathe = [0, 0.6, 1, 0.4][f];
+    const KD = FW_KELP.map((k) => mix(k, FW[2], 0.45));
+    const SW = ['#232c16', '#33401e', '#45532a', '#5a6a36'];
+    const gold = (k) => mix('#8a6a20', FW_GOLD, Math.max(0, Math.min(1, k)));
+    // one tangled ribbon of kelp: it winds as it goes, pinching and swelling like a blade
+    const tangle = (x, y, a, L, W, curl, col, seed) => {
+      const pts = []; let qx = x, qy = y, ang = a;
+      for (let k = 0; k <= 10; k++) {
+        const u = k / 10; pts.push([qx, qy, Math.max(0.35, W * (0.5 + 0.5 * Math.abs(Math.sin(u * 4 + seed))) * (1 - u * 0.45))]);
+        ang += curl * 0.2 + Math.sin(t * 1.1 + seed + u * 3) * 0.07; qx += Math.cos(ang) * L / 10; qy += Math.sin(ang) * L / 10;
+      }
+      taper(g, pts, col);
+      for (let k = 1; k < 10; k += 2) px(g, pts[k][0], pts[k][1], mix(col, FW_KELP[3], 0.3));
+    };
+    // kelp streaming off the edges of the jumble in the current, straighter when it lunges
+    const CUR = -2.25;
+    const stream = (x, y, ang, L, W, seed, front) => {
+      const r = rng(seed), col = front ? (r() < 0.5 ? SW[2] : KD[1]) : (r() < 0.5 ? SW[1] : KD[0]), ph = r() * 6;
+      const a0 = ang * 0.5 + CUR * 0.5, LL = L * (1 + ch * 0.3), wv = 0.5 * (1 - ch * 0.6), pts = [];
+      let qx = x, qy = y;
+      for (let k = 0; k <= 10; k++) { const u = k / 10, a2 = a0 + Math.sin(t * 1.1 + ph - u * 4) * wv * u; pts.push([qx, qy, Math.max(0.35, W * (0.55 + 0.45 * Math.abs(Math.sin(u * 5.5 + ph))) * (1 - u * 0.6))]); qx += Math.cos(a2) * LL / 10; qy += Math.sin(a2) * LL / 10; }
+      taper(g, pts, col);
+      for (let k = 1; k < 10; k++) px(g, pts[k][0], pts[k][1], mix(col, FW_KELP[3], 0.35));
+    };
+    const r = rng(900);
+    // --- under it all, faintly, a coiled sea dragon: tail out at the left, a loop round, and the
+    //     neck rising out of the middle to the mask. The kelp lies along its coils. ---
+    const CP = [[-70, 40, 2], [-42, 58, 7], [8, 64, 12], [56, 44, 15], [72, 4, 16], [52, -28, 15], [10, -36, 15], [-36, -26, 15],
+                [-62, 4, 15], [-46, 32, 14], [-10, 32, 13], [14, 10, 12], [12 + lunge * 8, -22 - lunge * 2, 11], [2 + lunge * 18, -50 - lunge * 4, 10], [0 + lunge * 26, -64 - lunge * 6, 9]];
+    const cr = (a, b, c2, d, u) => 0.5 * (2 * b + (-a + c2) * u + (2 * a - 5 * b + 4 * c2 - d) * u * u + (-a + 3 * b - 3 * c2 + d) * u * u * u);
+    const path = [];
+    for (let i = 0; i < CP.length - 1; i++) for (let k = 0; k < 8; k++) {
+      const u = k / 8, p0 = CP[Math.max(0, i - 1)], p1 = CP[i], p2 = CP[i + 1], p3 = CP[Math.min(CP.length - 1, i + 2)];
+      path.push([CX + cr(p0[0], p1[0], p2[0], p3[0], u), CY + cr(p0[1], p1[1], p2[1], p3[1], u), cr(p0[2], p1[2], p2[2], p3[2], u)]);
+    }
+    path.push([CX + CP[CP.length - 1][0], CY + CP[CP.length - 1][1], CP[CP.length - 1][2]]);
+    // it writhes: waves roll along the coils, strongest in the body, steadier up the neck
+    { const raw = path.map((q) => q.slice()), N = raw.length;
+      for (let i = 0; i < N; i++) {
+        const a2 = raw[Math.max(0, i - 1)], b2 = raw[Math.min(N - 1, i + 1)], nrm = Math.atan2(b2[1] - a2[1], b2[0] - a2[0]) + 1.57;
+        const calm = 1 - Math.max(0, (i - (N - 26)) / 26), A = (2.2 + 2.4 * Math.min(1, i / 24)) * calm * (1 + show * 0.5);
+        const off = A * Math.sin(i * 0.17 - t);
+        path[i][0] = raw[i][0] + Math.cos(nrm) * off; path[i][1] = raw[i][1] + Math.sin(nrm) * off;
+      } }
+    const tangent = (i) => { const a2 = path[Math.max(0, i - 1)], b2 = path[Math.min(path.length - 1, i + 1)]; return Math.atan2(b2[1] - a2[1], b2[0] - a2[0]); };
+    const onBody = () => { const i = Math.floor(r() * (path.length - 4)), [x, y, w] = path[i], a2 = tangent(i) + 1.57, d = (r() * 2 - 1) * w * 0.9; return [x + Math.cos(a2) * d, y + Math.sin(a2) * d, tangent(i)]; };
+
+    // far back: long kelp streaming off the coils
+    for (let i = 0; i < Math.round(80 * cover); i++) { const [x, y] = onBody(), a2 = Math.atan2(y - CY, x - CX); stream(x, y, a2, 36 + r() * 36, 2.2 + r() * 2, 910 + i, false); }
+
+    // twelve tendrils reaching out from along the coils
+    const TIP = ['hook', 'blade', 'lure', 'blade', 'hook', 'blade', 'blade', 'hook', 'blade', 'lure', 'hook', 'blade'];
+    const wave = (u, ph) => Math.sin(t * 1.1 + ph - u * 2.6);
+    for (let i = 0; i < 12; i++) {
+      const pi = Math.round(6 + (i / 11) * (path.length - 40)), [bx, by, bw] = path[pi];
+      const out = Math.atan2(by - (CY + 14), bx - CX), ph = i * 0.73, L = 34 + (i * 7) % 14 + ch * 8 + (o.open ? 5 : 0), curl = (i % 2 ? -1 : 1) * 0.6, pts = [];
+      for (let k = 0; k <= 8; k++) { const u = k / 8, a2 = out + curl * u + wave(u, ph) * 0.25 * u; pts.push([bx + Math.cos(out) * bw * 0.7 + Math.cos(a2) * L * u, by + Math.sin(out) * bw * 0.7 + Math.sin(a2) * L * u, Math.max(0.5, 2.8 - u * 2.2)]); }
+      taper(g, pts, i % 2 ? FW[3] : FW[4]);
+      for (let k = 1; k < 8; k++) if ((k + i) % 2) { const [qx, qy] = pts[k], sd = (k + i) % 4 < 2 ? -1 : 1; taper(g, [[qx, qy, 0.7], [qx + 1.5, qy + sd * 2.5, 0.3]], SW[1 + (k % 2)]); }
+      const e = pts[8], d = pts[7], ang = Math.atan2(e[1] - d[1], e[0] - d[0]), kind = TIP[i];
+      if (kind === 'hook') taper(g, [[e[0], e[1], 0.9], [e[0] + Math.cos(ang) * 3, e[1] + Math.sin(ang) * 3, 0.6], [e[0] + Math.cos(ang + 1.6) * 4, e[1] + Math.sin(ang + 1.6) * 4, 0.3]], FW_MASK[3]);
+      else if (kind === 'blade') { const BL = 7, w = 2.4, mx = e[0] + Math.cos(ang) * BL * 0.45, my = e[1] + Math.sin(ang) * BL * 0.45; poly(g, [[e[0], e[1]], [mx + Math.cos(ang + 1.57) * w, my + Math.sin(ang + 1.57) * w], [e[0] + Math.cos(ang) * BL, e[1] + Math.sin(ang) * BL], [mx - Math.cos(ang + 1.57) * w, my - Math.sin(ang + 1.57) * w]], KD[2]); }
+      else { const fl = 0.6 + 0.4 * Math.sin(t * 2 + i) + ch * 0.5; for (let rr = 5; rr > 1; rr--) ell(g, e[0], e[1], rr, rr, 'rgba(255,217,100,' + (0.05 * (5 - rr) * fl).toFixed(3) + ')'); disc(g, e[0], e[1], 1.6, gold(0.7 + ch * 0.3)); px(g, e[0], e[1] - 0.5, '#fffbe0'); }
+    }
+
+    // the serpent's body: dark coils with a crest of spines along the outside
+    taper(g, path.map(([x, y, w]) => [x, y, w + 1]), FW[1]);
+    taper(g, path.map(([x, y, w]) => [x, y - w * 0.25, w * 0.7]), FW[2]);
+    for (let i = 4; i < path.length - 6; i += 4) {
+      const [x, y, w] = path[i], out = Math.atan2(y - (CY + 14), x - CX), n = tangent(i) - 1.57, side = Math.cos(n - out) > 0 ? n : n + Math.PI;
+      const bx = x + Math.cos(side) * w, by = y + Math.sin(side) * w, L = 4 + w * 0.3;
+      poly(g, [[bx + Math.cos(tangent(i)) * 2, by + Math.sin(tangent(i)) * 2], [bx - Math.cos(tangent(i)) * 2, by - Math.sin(tangent(i)) * 2], [bx + Math.cos(side) * L - Math.cos(tangent(i)) * 2, by + Math.sin(side) * L - Math.sin(tangent(i)) * 2]], mix(FW[3], FW[5], show));
+    }
+    // kelp lying along the coils, so the shape shows through the tangle
+    for (let i = 0; i < 190; i++) { const [x, y, a2] = onBody(); tangle(x, y, a2 + (r() - 0.5) * 1.2 + (r() < 0.5 ? Math.PI : 0), 16 + r() * 22, 2 + r() * 1.8, r() * 2 - 1, [FW[2], KD[0], SW[0], FW[3]][Math.floor(r() * 4)], i); }
+
+    // --- the mask, the dragon's face, on the end of the neck ---
+    const NE = path[path.length - 1], MCX = NE[0], MCY = NE[1] - 6 - breathe * 0.5;
+    const M = (x, y) => [MCX + (x - 62) * 1.75, MCY + (y - 22) * 1.6];
+    const MP = (pts) => pts.map(([x, y]) => M(x, y));
+    jpoly(g, MP([[62, 0], [75, 10], [76, 26], [68, 38], [62, 44], [56, 38], [48, 26], [49, 10]]), FW_MASK[1], 1, 21);
+    jpoly(g, MP([[62, 2], [73, 11], [74, 25], [66, 36], [62, 41], [58, 36], [50, 25], [51, 11]]), FW_MASK[2], 0.8, 22);
+    poly(g, MP([[62, 3], [71, 12], [62, 24], [53, 12]]), FW_MASK[3]);
+    for (let y = 8; y < 38; y++) { const [x, yy] = M(61.5 + nz(y, 2) * 0.4, y); px(g, x, yy, FW_MASK[0]); }
+    [[54, 5, 1, 12], [70, 8, -1, 14], [58, 28, 1, 8], [66, 30, -1, 6]].forEach(([x, y, d, n]) => { for (let k = 0; k < n; k++) { const [xx, yy] = M(x + d * k * 0.5, y + k); px(g, xx, yy, FW_MASK[0]); } });
+    const SLITS = [[16, 6, 1], [21.5, 4.6, 0.75], [26.5, 3.6, 0.55]];
+    const eyes = (glowOnly) => SLITS.forEach(([ey, len, sc], row) => [-1, 1].forEach((sd) => {
+      const [x, y] = M(62 + sd * (5 + row * 2.2), ey), L = len * 1.7, Hh = 3.4 * sc;
+      if (!glowOnly) poly(g, [[x, y - Hh * 0.4], [x + sd * L, y - Hh - 1.5 * sc], [x + sd * L, y + Hh * 0.6], [x, y + Hh]], '#0a140e');
+      if (row === (f % 3) && ch < 0.3 && !o.open) return;
+      poly(g, [[x + sd, y - Hh * 0.1], [x + sd * (L - 1), y - Hh * 0.9], [x + sd * (L - 1), y + Hh * 0.1], [x + sd, y + Hh * 0.6]], mix(FW_GOLD, '#ffffff', ch * 0.7));
+    }));
+    eyes(false);
+    for (let i = 0; i < 9; i++) { const [x, y] = M(52 + i * 2.4, 38 + Math.abs(i - 4)), h = (3 + ((i * 7) % 4)) * 1.5; poly(g, [[x, y], [x + 3, y], [x + 1.5, y + h]], FW_MASK[3]); }
+    if (o.open || ch > 0.3) {
+      const k = o.open ? 1 : (ch - 0.3) / 0.7;
+      poly(g, MP([[62, 8], [67, 20], [62, 40], [57, 20]]), '#0a140e');
+      poly(g, MP([[62, 11], [65, 20], [62, 36], [59, 20]]), mix('#6a5a20', FW_GOLD, k));
+      poly(g, MP([[62, 16], [63.2, 20], [62, 31], [60.8, 20]]), mix(FW_GOLD, '#fffbe0', k));
+    }
+    // the kelp has pulled back off the mask: only a fringe of weed laps its edges
+    const [mx0, my0] = M(47, -2), [mx1, my1] = M(77, 46);
+    const onMask = (x, y) => x > mx0 - 3 && x < mx1 + 3 && y > my0 - 3 && y < my1 + 3;
+    [[49, 14, 0.2, 9], [48, 24, 0.5, 8], [52, 33, 0.9, 7], [75, 15, Math.PI - 0.2, 9], [76, 25, Math.PI - 0.5, 8], [71, 34, Math.PI - 0.9, 7], [56, 3, 1.2, 6], [69, 4, Math.PI - 1.2, 6]].forEach(([mx, my, ang, L], i) => {
+      const [x0, y0] = M(mx, my), sx = x0 - Math.cos(ang) * 6, sy = y0 - Math.sin(ang) * 6, pts = [];
+      for (let k = 0; k <= 5; k++) { const u = k / 5, a2 = ang + Math.sin(t + i + u * 2) * 0.35; pts.push([sx + Math.cos(a2) * L * u, sy + Math.sin(a2) * L * u, Math.max(0.3, 1.8 * Math.sin(Math.PI * Math.min(1, 0.2 + u)))]); }
+      taper(g, pts, KD[i % 3]);
+    });
+    // kelp horns, trailing back from the mask
+    { const [lx, ly] = M(50, 9), [rx, ry] = M(74, 9);
+      taper(g, [[lx, ly, 2.6], [lx - 16, ly - 10, 1.6], [lx - 30, ly - 10 + Math.sin(t) * 3, 0.5]], KD[1]);
+      taper(g, [[rx, ry, 2.6], [rx + 16, ry - 10, 1.6], [rx + 30, ry - 10 + Math.cos(t) * 3, 0.5]], KD[1]); }
+
+    // --- the front of the tangle: over the coils, never over the mask ---
+    for (let i = 0; i < Math.round(130 * cover * (1 - 0.4 * show)); i++) {
+      const [x, y, a2] = onBody(); if (onMask(x, y)) continue;
+      tangle(x, y, a2 + (r() - 0.5) * 1.4 + (r() < 0.5 ? Math.PI : 0), 14 + r() * 20, 1.5 + r() * 1.4, r() * 2 - 1, [KD[1], SW[1], SW[2], KD[2], FW[4]][Math.floor(r() * 5)], 300 + i);
+    }
+    eyes(true);
+    for (let i = 0; i < Math.round(40 * cover); i++) { const [x, y] = onBody(); if (onMask(x, y)) continue; stream(x, y, Math.atan2(y - CY, x - CX), 18 + r() * 18, 1.3 + r(), 1990 + i, true); }
+    fleck(g, CX - 76, CY - 40, 152, 112, [FW[5], KD[2], SW[3]], 150, 5);
+
+    g.restore();
+    outline(c, '#050d08');
+    return c;
+  }
+
+  // =====================================================================
+  // 3. SCALDJAW — Scald Vents. A basalt salamander that swims the vent water:
+  // a long flat body that ripples head to tail, a finned paddle tail, four short
+  // legs held back as it swims, feathery gills glowing like embers, and a wide
+  // flat mouth that opens onto a furnace. Black so it blends; it burns as it
+  // winds up.
+  // =====================================================================
+  const SJ = ['#080607', '#141012', '#1e1a1c', '#2c2628', '#443a36', '#60504a'];
+  const SJ_HOT = ['#3a0e08', '#6a1e10', '#e0602a', '#ff9a4a', '#ffe0a8'];
+
+  function scaldjaw(frame, o) {
+    o = o || {};
+    const SC = 1.25, W = 168, H = 124, c = mk(Math.round(W * SC), Math.round(H * SC)), g = c.ctx, f = frame & 3, t = f * 1.57, ch = o.charge || 0;
+    g.save(); g.scale(SC, SC);
+    const hot = (k) => mix(SJ_HOT[1], SJ_HOT[4], Math.max(0, Math.min(1, k)));
+    const CY = 66, HEAD = 134, SNOUT = 162, TAIL = 6, HIP = 26, NECK = 92;
+    // built like a plesiosaur: the body hardly bends. The short tail sways, the barrel bobs with each
+    // beat of the flippers, and the long neck carries the head up high and nods it gently.
+    const lift = (x) => { const u = Math.max(0, Math.min(1, (x - (NECK - 6)) / (HEAD - (NECK - 6)))); return 28 * u * u * (3 - 2 * u); };
+    const sway = (x) => x < HIP ? (1.2 + 2.5 * (HIP - x) / (HIP - TAIL)) * Math.sin((HIP - x) * 0.12 - t) : 0;
+    const nodd = (x) => x > NECK ? Math.min(1, (x - NECK) / (HEAD - NECK)) * 1.6 * Math.sin(t - 0.8) : 0;
+    const cyAt = (x) => CY + 0.8 * Math.sin(t) + sway(x) + nodd(x) - lift(x);
+    const halfAt = (x) => {
+      if (x >= HEAD) { const u = (x - HEAD) / (SNOUT - HEAD); return 8 - 4.6 * u * u; }
+      if (x >= NECK) { const u = (x - NECK) / (HEAD - NECK), sl = (cyAt(x + 1) - cyAt(x - 1)) / 2; return (6.6 + 5 * Math.pow(1 - u, 2.2) + 1.6 * Math.pow(u, 3)) * Math.sqrt(1 + sl * sl); }  // the neck rises steeply; its thickness holds through the bend
+      if (x >= HIP) { const u = (x - HIP) / (NECK - HIP); return 10 + 1.6 * u + 9.5 * Math.pow(Math.sin(Math.PI * u), 0.75); }  // a big, deep barrel of a body
+      return 0.8 + 9.2 * Math.pow((x - TAIL) / (HIP - TAIL), 1.2);                                                         // a short tail
+    };
+    const gape = (o.open ? 1 : 0.06) + ch * 0.45;
+    // the mouth is hinged at the back of the head and never quite closes. The upper lip sags, turns
+    // down hard at the corner and hooks down over the snout; the lower lip is uneven.
+    const EYE = HEAD + 5;
+    const topHalf = (x) => {
+      if (x < HEAD - 8) return halfAt(x);
+      const u = (x - (HEAD - 8)) / (SNOUT - (HEAD - 8));
+      return 7.4 + 1.4 * Math.sin(Math.PI * u * 0.55) - 4 * Math.pow(u, 2.1)                 // skull, sloping snout
+        + 2.4 * Math.exp(-Math.pow((x - EYE) / 3.5, 2))                                       // the raised eye socket
+        - 1 * Math.exp(-Math.pow((x - EYE - 7) / 2.6, 2));                                  // the dip in the forehead
+    };
+    const MH = HEAD - 6, mu = (x) => Math.max(0, Math.min(1, (x - MH) / (SNOUT - MH)));
+    const lipU = (x) => { const u = mu(x); return cyAt(x) + 0.5 + 1.4 * Math.sin(Math.PI * u) + (u < 0.25 ? 2.4 * Math.pow(1 - u / 0.25, 2) : 0) + (u > 0.84 ? Math.pow((u - 0.84) / 0.16, 2) * 1.6 : 0); };
+    const gapAt = (x) => 0.7 + (2.6 + gape * 11) * Math.pow(mu(x), 0.8);
+    const lipL = (x) => { const u = mu(x); return Math.max(lipU(x) + 1.5, cyAt(x) + 0.5 + 1 * Math.sin(Math.PI * u) + (u < 0.25 ? 2.4 * Math.pow(1 - u / 0.25, 2) : 0) + gapAt(x)); };
+
+    // four long paddle flippers do the swimming, beating up and down like slow wings
+    const flipper = (x, ph, len, col, hi) => {
+      const cy = cyAt(x), y = cy + halfAt(x) * 0.7, beat = Math.sin(t + ph), a = 2.2 - beat * 0.35, pts = [];
+      for (let k = 0; k <= 7; k++) {
+        const u = k / 7, aa = a + u * 0.3 * (1 + beat * 0.3);
+        pts.push([x + Math.cos(aa) * len * u, y + Math.sin(aa) * len * u * 0.9, 0.7 + 6.4 * Math.pow(Math.sin(Math.PI * (0.25 + 0.75 * u)), 0.8)]);
+      }
+      taper(g, pts, col);
+      taper(g, pts.slice(0, 6).map(([px_, py_, w]) => [px_ + Math.cos(a - 1.57) * w * 0.55, py_ + Math.sin(a - 1.57) * w * 0.55, Math.max(0.4, w * 0.3)]), hi);  // the leading edge
+      for (let k = 1; k < 7; k++) px(g, pts[k][0], pts[k][1], SJ[0]);                       // the bones inside
+      const back = a + 1.57;                                                                   // the trailing edge is torn
+      for (let k = 2; k < 7; k++) { const [x0, y0, w] = pts[k]; if ((k * 3 + Math.round(ph * 5)) % 2) poly(g, [[x0 + Math.cos(back) * (w - 1.5), y0 + Math.sin(back) * (w - 1.5)], [x0 + Math.cos(back) * (w + 0.5) - 1.5, y0 + Math.sin(back) * (w + 0.5)], [x0 + Math.cos(back) * (w + 0.5) + 1.5, y0 + Math.sin(back) * (w + 0.5)]], '#140f10'); }
+      const fore = a - 1.57;                                                                   // hooked claws along the leading edge
+      [2, 4, 6].forEach((k) => { const [x0, y0, w] = pts[k]; const bx = x0 + Math.cos(fore) * w, by = y0 + Math.sin(fore) * w; taper(g, [[bx, by, 0.9], [bx + Math.cos(fore) * 2.5 + Math.cos(a) * 1.5, by + Math.sin(fore) * 2.5 + Math.sin(a) * 1.5, 0.5], [bx + Math.cos(fore) * 2.5 + Math.cos(a) * 3.5, by + Math.sin(fore) * 2.5 + Math.sin(a) * 3.5, 0.2]], '#6e6254'); px(g, bx + Math.cos(fore) * 2.5 + Math.cos(a) * 3.5, by + Math.sin(fore) * 2.5 + Math.sin(a) * 3.5, '#a89a80'); });
+      taper(g, [[x, y, 1.4], [x + 3, y - 4, 0.4]], SJ[4]);                                     // a bone spur at the root
+    };
+    flipper(74, 0.6, 42, SJ[1], SJ[2]); flipper(38, 2.2, 35, SJ[1], SJ[2]);                // far side
+
+    // a short tail with a small finned spade
+    for (let x = TAIL; x < HIP + 2; x++) {
+      const u = (x - TAIL) / (HIP + 2 - TAIL), cy = cyAt(x), h = halfAt(Math.min(x, HIP));
+      const up = 4 * Math.sin(Math.PI * Math.min(1, 0.15 + u * 1.05)) + nz(x, 5) * 0.4, dn = 2.5 * Math.sin(Math.PI * Math.min(1, 0.2 + u * 1.2));
+      rect(g, x, cy - h - up, 1, up, SJ[1]); if (dn > 0.4) rect(g, x, cy + h, 1, dn, SJ[1]);
+      if (x % 5 === 0) for (let k = 1; k < up + 1; k++) px(g, x - k * 0.45, cy - h - k, SJ[3]);
+    }
+    { const cy = cyAt(TAIL + 2);                                                              // the tail ends in a spiked bone blade
+      poly(g, [[TAIL + 6, cy - 2], [TAIL - 2, cy - 9], [TAIL - 1, cy - 4], [TAIL - 6, cy - 3], [TAIL - 2, cy], [TAIL - 6, cy + 4], [TAIL - 1, cy + 3], [TAIL - 1, cy + 8], [TAIL + 6, cy + 2]], SJ[4]);
+      poly(g, [[TAIL + 5, cy - 1], [TAIL - 1, cy - 7], [TAIL + 1, cy - 1]], SJ[5]); px(g, TAIL - 2, cy - 9, '#d8ccb0'); px(g, TAIL - 6, cy + 4, '#d8ccb0'); }
+
+    // the body, column by column, with an ember belly
+    for (let x = TAIL; x <= SNOUT; x++) {
+      const cy = cyAt(x), h = halfAt(x) + (x < HEAD ? nz(x, 3) * 0.4 : 0);
+      let top = Math.round(cy - (x >= HEAD - 8 ? topHalf(x) + (x < HEAD ? nz(x, 3) * 0.3 : 0) : h)), bot = Math.round(cy + h);
+      if (x > MH) bot = Math.min(bot, Math.round(lipU(x)));
+      rect(g, x, top, 1, bot - top, SJ[2]);
+      rect(g, x, top, 1, 2, SJ[3]);
+      if ((x * 7) % 5 < 2) px(g, x, top + 2, SJ[4]);
+      const bellyTop = Math.round(cy + h * 0.35);
+      const belly = mix(SJ[2], hot(0.15 + ch * 0.45), 0.5);
+      if (bellyTop < bot) rect(g, x, bellyTop, 1, bot - bellyTop, x % 3 === 0 && x < MH ? mix(belly, SJ[1], 0.6) : belly);
+      px(g, x, bot - 1, SJ[1]);
+    }
+    // overlapping scales on the barrel and tail
+    for (let r = 0; r < 4; r++) for (let x = TAIL + 8 + r * 2; x < NECK; x += 4) {
+      const cy = cyAt(x), h = halfAt(x), y = Math.round(cy - h + 3 + r * h * 0.26);
+      if (y + 2 > cy + h * 0.35) continue;
+      px(g, x, y, SJ[1]); px(g, x + 1, y + 1, SJ[1]); px(g, x + 2, y + 1, SJ[1]); px(g, x + 3, y, SJ[1]); px(g, x + 1, y - 1, SJ[3]);
+    }
+    // a line of ember-lit scales along each side, running up the neck
+    for (let x = 16; x < HEAD - 10; x += 6) {
+      const cy = cyAt(x), y = Math.round(cy + 0.5), k = 0.3 + 0.25 * Math.sin(x * 0.35 + t) + ch * 0.6;
+      px(g, x, y, hot(k)); px(g, x + 1, y + 1, hot(k * 0.8)); px(g, x + 2, y, hot(k));
+    }
+    // armour plates across the back, molten light in the cracks between them
+    for (let x = HIP - 2; x < NECK - 2; x += 9) {
+      const cy = cyAt(x + 4), top = cy - halfAt(x + 4);
+      jpoly(g, [[x, top + 5], [x + 2, top - 0.5], [x + 8, top - 1], [x + 10, top + 4], [x + 8, top + 7], [x + 2, top + 7]], SJ[3], 0.6, 200 + x);
+      for (let k = 1; k < 8; k++) px(g, x + 1 + k, top - 0.5 + (k < 4 ? 0 : 1), SJ[4]);
+      for (let k = 0; k < 7; k++) px(g, x + 10, top + k, hot(0.3 + 0.2 * Math.sin(x + t) + ch * 0.65));
+    }
+    // hooked spines along the spine of the back, tallest over the shoulders
+    for (let x = 14; x < NECK; x += 6) {
+      const cy = cyAt(x), top = cy - halfAt(x) - 0.5, ht = 2.5 + 4 * Math.sin(Math.PI * (x - 14) / (NECK - 14));
+      taper(g, [[x + 1, top + 1, 1.6], [x - 1, top - ht * 0.6, 1], [x - 4, top - ht, 0.4]], SJ[3]);
+      px(g, x - 4, top - ht, ht > 5 ? hot(0.35 + ch * 0.6) : SJ[5]);
+      for (let k = 0; k < ht * 0.6; k++) px(g, x + 1 - k * 0.4, top - k, SJ[4]);
+    }
+    // serrated blade-fins running up the back of the neck
+    for (let x = NECK + 2; x < HEAD - 6; x += 4) {
+      const cy = cyAt(x), top = cy - halfAt(x) + 1, u = (x - NECK) / (HEAD - NECK), ht = 3 + 4 * Math.sin(Math.PI * u);
+      poly(g, [[x + 2, top + 1], [x - 2, top + 1], [x - 4, top - ht], [x - 1, top - ht * 0.55]], SJ[3]);
+      for (let k = 0; k < ht; k++) px(g, x - 2 - k * 0.5, top - k, k > ht - 2 ? hot(0.3 + ch * 0.6) : SJ[4]);
+    }
+    scars(g, 40, CY - 14, 44, 20, SJ[0], 5, 9);
+    fleck(g, 14, CY - 18, 84, 34, [SJ[3], SJ[1]], 64, 13);
+    flipper(78, 0, 42, SJ[3], SJ[4]); flipper(42, 1.6, 35, SJ[3], SJ[4]);                   // near side
+
+    // the head: broad and flat, a hard little eye under a heavy brow, bumps along the skull
+    const cyS = cyAt(SNOUT - 2);
+    // inside the mouth: dark at the lips, the furnace glowing in the middle
+    for (let x = MH + 1; x <= SNOUT - 1; x++) {
+      const y0 = Math.round(lipU(x)), y1 = Math.round(lipL(x)), u = mu(x);
+      rect(g, x, y0, 1, Math.max(1, y1 - y0), '#0a0403');
+      const mid = (y0 + y1) / 2 + 0.5, half = u < 0.55 ? Math.max(0, ((y1 - y0) / 2 - 1) * 0.45 * (1 - u / 0.55)) : 0;
+      for (let y = Math.ceil(mid - half); y <= Math.floor(mid + half); y++) {
+        const k = 1 - Math.abs(y - mid) / (half + 1);
+        px(g, x, y, ch > 0.05 || o.open ? hot((0.1 + ch * 0.85 + 0.2 * (1 - u)) * k + 0.05) : mix('#0a0403', SJ_HOT[0], 0.6 * k));
+      }
+    }
+    // a small tongue on the floor of the mouth, near the back
+    if (gape > 0.2) for (let x = MH + 3; x < MH + 13; x++) { const u2 = (x - MH - 3) / 10, y = lipL(x) - 0.5, h2 = 1.6 * Math.sin(Math.PI * Math.min(1, u2 * 1.1)); if (h2 > 0.3) rect(g, x, y - h2, 1, h2 + 0.5, mix('#7a2a1c', hot(0.3 + ch * 0.4), 0.4)); }
+    // the lower jaw grows out of the throat: at the hinge its underside IS the body's belly line,
+    // and the belly colour runs on into it, so there is no step where mouth meets body
+    {
+      const bodyBot = (x) => cyAt(x) + halfAt(x), bodyBelly = (x) => cyAt(x) + halfAt(x) * 0.35;
+      const th0 = bodyBot(MH) - lipL(MH), bf0 = Math.max(0.1, (bodyBelly(MH) - lipL(MH)) / th0);
+      for (let x = MH + 1; x <= SNOUT - 2; x++) {
+        const u = mu(x), y0 = lipL(x);
+        const th = th0 + (3.2 - th0) * Math.pow(u, 0.75) + nz(x, 11) * 0.3;
+        const bf = bf0 + (0.45 - bf0) * u;
+        const yb = Math.round(y0 + th * bf), ye = Math.round(y0 + th);
+        rect(g, x, Math.round(y0), 1, Math.max(1, ye - Math.round(y0)), SJ[2]);
+        if (ye > yb) rect(g, x, yb, 1, ye - yb, mix(SJ[2], hot(0.15 + ch * 0.45), 0.5));
+        px(g, x, Math.round(y0), SJ[4]);
+        px(g, x, ye - 1, SJ[1]);
+      }
+    }
+    for (let x = MH; x <= SNOUT - 1; x++) px(g, x, Math.round(lipU(x)) - 1, SJ[1]);
+    { const cx0 = MH, cy0 = lipU(MH + 1); for (let k = 0; k < 3; k++) px(g, cx0 - k, cy0 + 0.5 + k * 0.6, SJ[1]); }
+    // teeth: neat cones in a row, small at the back, growing toward the front, one pair of
+    // slightly longer fangs; the lower row a little smaller and set between the upper ones
+    {
+      const n = 9, span = SNOUT - MH - 5;
+      for (let i = 0; i < n; i++) {
+        const v = i / (n - 1), x = MH + 3 + v * span, y = lipU(x);
+        const len = 0.8 + 1.8 * Math.sin(Math.PI * Math.min(1, v * 1.15)) + (i === 6 ? 1.3 : 0), w = 0.5 + len * 0.22;
+        poly(g, [[x - w, y - 0.5], [x + w, y - 0.5], [x, y + len]], '#e2d6bc');
+        px(g, x - w + 0.3, y, '#b0a284');
+      }
+      for (let i = 0; i < n - 2; i++) {
+        const v = (i + 0.5) / (n - 1), x = MH + 3 + v * span, y = lipL(x);
+        const len = 0.7 + 1.4 * Math.sin(Math.PI * Math.min(1, v * 1.15)), w = 0.45 + len * 0.22;
+        poly(g, [[x - w, y + 0.5], [x + w, y + 0.5], [x, y - len]], '#cfc2a4');
+      }
+    }
+    // fangs that jut past the lips even when the mouth is shut, and tusks from the lower jaw
+    [[0.38, 5.5], [0.7, 6.5]].forEach(([v, len]) => {
+      const x = MH + v * (SNOUT - MH), y = lipU(x), w = 1.5;
+      const reach = Math.min(gapAt(x), 3.5) + len * 0.7; poly(g, [[x - w, y - 1], [x + w, y - 1], [x + 0.6, y + reach], [x - 0.2, y + reach]], '#ece0c4');
+      px(g, x - w + 0.4, y, '#a89878');
+    });
+    [[0.55, 4.5], [0.88, 4]].forEach(([v, len]) => {
+      const x = MH + v * (SNOUT - MH), y = lipL(x);
+      poly(g, [[x - 1.2, y + 1], [x + 1.2, y + 1], [x + 0.3, y - Math.min(gapAt(x), 3) - len * 0.6]], '#d8ccb0');
+    });
+    // the eye: raised on top of the head like a salamander's, a burning slit under a brow
+    // that slants down toward the snout
+    const ex = EYE, ey = cyAt(ex) - topHalf(ex) + 2.5;
+    ell(g, ex, ey + 1, 4, 3, SJ[3]);                                        // the raised socket
+    poly(g, [[ex - 3.5, ey], [ex + 3.5, ey + 1.2], [ex + 2.5, ey + 3], [ex - 3, ey + 2.4]], '#0a0403');
+    rect(g, ex - 2, ey + 1, 4, 1, hot(0.5 + ch * 0.5)); rect(g, ex - 1, ey + 1, 2, 1, hot(0.95));
+    taper(g, [[ex - 6, ey - 2.5, 1.5], [ex + 5, ey + 0.2, 1.1]], SJ[4]);
+    for (let k = -5; k <= 4; k++) px(g, ex + k, ey - 3.6 + (k + 5) * 0.3, SJ[5]);
+    // horns swept back from the skull, a long one and a short one
+    { const hx = EYE - 2, hy = cyAt(hx) - topHalf(hx) + 1;
+      taper(g, [[hx, hy, 2.2], [hx - 7, hy - 4, 1.5], [hx - 15, hy - 6, 0.8], [hx - 19, hy - 5, 0.3]], SJ[4]);
+      for (let k = 0; k < 12; k++) px(g, hx - 2 - k * 1.3, hy - 2 - k * 0.32, SJ[5]);
+      taper(g, [[hx - 4, hy + 2, 1.4], [hx - 10, hy + 1, 0.9], [hx - 13, hy + 2, 0.3]], SJ[3]); }
+    // the top plane of the skull catches a little light so the head has a shape
+    for (let x = HEAD - 8; x < SNOUT - 3; x++) { const y = Math.round(cyAt(x) - topHalf(x)) + 1; if (Math.abs(x - ex) > 4) px(g, x, y, SJ[4]); }
+    // a hard line from the eye back toward the mouth corner, and bumps along the skull
+    { const r = rng(77); for (let i = 0; i < 26; i++) { const x = HEAD - 8 + r() * (SNOUT - HEAD + 4), y = cyAt(x) - topHalf(x) + 2 + r() * (lipU(x) - (cyAt(x) - topHalf(x)) - 3); px(g, x, y, r() < 0.5 ? SJ[3] : SJ[1]); } }
+    px(g, SNOUT - 4, cyS - 3, '#0a0403'); px(g, SNOUT - 5, cyS - 3, '#0a0403');      // nostril
+
+    // gills: three sleek frills swept back along the neck, ember-edged, rippling
+    [[-2.75, 0], [-2.92, 1], [-3.08, 2]].forEach(([a0, i]) => {
+      const bx = HEAD - 4 - i * 3, by = cyAt(bx) - topHalf(bx) + 2 + i, a = a0 + Math.sin(t + i * 1.3) * 0.08, L = 11 + i * 2;
+      const pts = [];
+      for (let k = 0; k <= 5; k++) { const u = k / 5; pts.push([bx + Math.cos(a) * L * u, by + Math.sin(a) * L * u + Math.sin(t + u * 3 + i) * u, Math.max(0.4, 1.5 - u * 1.1)]); }
+      taper(g, pts, mix(SJ[3], SJ_HOT[1], 0.5));
+      pts.forEach(([x, y], k) => { if (k) px(g, x, y - 1, hot(0.25 + k * 0.08 + ch * 0.6)); });
+    });
+
+    g.restore();
+    outline(c, '#050304');
+    return c;
+  }
+
+  // =====================================================================
+  // 4. THE GRAVEKEEPER — Boneyard Hollows. A carved temple idol sunk to the
+  // waist in the bone floor: a tapering stone torso cut with ossuary glyphs, a
+  // cold lamp in its ribcage, broken shoulder stumps its two hands hang from on
+  // chains, and a broad carved head with curling ram horns. When both hands are
+  // broken it heaves itself up out of the bones on two stubby legs.
+  // =====================================================================
+  const GK = ['#1a1814', '#2a2820', '#3e3a32', '#4e4a42', '#6a665a', '#8a8472'], GK_BASE = GK;
+  const GK_BONE = ['#6e6a58', '#8a8470', '#c8c0a4', '#e8e0c8'];
+  const GK_CY = ['#13303c', '#1d4a5c', '#3a92ad', '#79d6ef', '#d6f8ff'];
+
+  // a strip of carved marks: little skulls, ticks and crosses, cut into the stone
+  function glyphs(g, x0, x1, y, seed) {
+    const r = rng(seed);
+    for (let x = x0; x < x1 - 4; x += 7) {
+      const k = Math.floor(r() * 3);
+      if (k === 0) { rect(g, x, y, 4, 4, GK[4]); px(g, x + 1, y + 1, GK[0]); px(g, x + 2, y + 1, GK[0]); px(g, x + 1, y + 3, GK[1]); px(g, x + 2, y + 3, GK[1]); }
+      else if (k === 1) { rect(g, x + 1, y, 1, 5, GK[1]); rect(g, x + 3, y + 1, 1, 3, GK[1]); px(g, x + 2, y + 2, GK[4]); }
+      else { rect(g, x, y + 2, 5, 1, GK[1]); rect(g, x + 2, y, 1, 5, GK[1]); px(g, x + 3, y + 3, GK[4]); }
+    }
+    for (let x = x0; x < x1; x++) { px(g, x, y - 2, GK[1]); px(g, x, y + 6, GK[4]); }
+  }
+
+  // a little crust of barnacles
+  const barnacles = (g, x, y, n, seed) => { const r = rng(seed); for (let i = 0; i < n; i++) { const bx = x + (r() - 0.5) * 8, by = y + (r() - 0.5) * 6; disc(g, bx, by, 1, '#8a8a80'); px(g, bx, by, '#2a2a26'); px(g, bx - 0.6, by - 0.8, '#c8c8bc'); } };
+  // pits and grooves in anything of the given colours, so bone and stone have texture
+  const texture = (c, from, pit, glint, seed) => {
+    const g = c.ctx, d = g.getImageData(0, 0, c.width, c.height), s = d.data, r = rng(seed);
+    const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const F = from.map(hex), P = hex(pit), G = hex(glint);
+    for (let i = 0; i < s.length; i += 4) {
+      if (s[i + 3] < 200) continue;
+      if (!F.some(([a, b, c2]) => Math.abs(s[i] - a) < 6 && Math.abs(s[i + 1] - b) < 6 && Math.abs(s[i + 2] - c2) < 6)) continue;
+      const q = r(); if (q < 0.07) { s[i] = P[0]; s[i + 1] = P[1]; s[i + 2] = P[2]; } else if (q < 0.1) { s[i] = G[0]; s[i + 1] = G[1]; s[i + 2] = G[2]; }
+    }
+    g.putImageData(d, 0, 0);
+  };
+
+
+
+  // old bone: yellowed and stained, ancient
+  const GK_OLD = ['#4e4434', '#6e6048', '#968660', '#b8a87e'];
+  // the Gravekeeper: the stone idol at first; the skeleton once it rises
+  function gravekeeper(frame, o) { return chunky(o && o.risen ? gravekeeperSkel(frame, o) : gravekeeperIdol(frame, o || {})); }
+
+  // the first phase: the carved stone idol, while it still has its hands
+  function gravekeeperIdol(frame, o) {
+    o = o || {};
+    const GK = GK_BASE.map((k) => mix(k, '#050403', 0.28));           // darker, stained stone
+    const c = mk(164, 266), g = c.ctx, f = frame & 3, t = f * 1.57, ch = o.charge || 0;
+    const risen = o.risen, dark = o.dark;
+    const OY = 92, up = risen ? -46 : 0, breathe = [0, 0.5, 1, 0.5][f], CX = 82;
+    const Y = (y) => y + OY + up + breathe * 0.5;
+    const FLOOR = 220;
+    const lamp = Math.min(1, 0.5 + 0.2 * Math.sin(t) + ch * 0.8);
+    const lit = (k) => mix(GK_CY[1], GK_CY[4], Math.min(1, k));
+    const RED = (k) => mix('#7a1a10', '#ff9a6a', Math.min(1, k));
+    const eyeLit = (k) => risen ? RED(k) : lit(k);
+    const X = (x) => x + (CX - 75);                                  // the old drawing was centred on 75
+
+    // --- risen: long legs heave it up out of the bones ---
+    if (risen) {
+      jpoly(g, [[X(44), Y(116)], [X(106), Y(116)], [X(102), Y(132)], [X(48), Y(132)]], GK[2], 0.8, 70);
+      [[X(56), 0], [X(94), 1]].forEach(([lx, i]) => {
+        const step = [0, 1.5, 0, -1.5][f] * (i ? -1 : 1), kx = lx + (i ? 3 : -3), ky = Y(150);
+        jpoly(g, [[lx - 10, Y(126)], [lx + 10, Y(126)], [kx + 8, ky], [kx - 8, ky]], GK[2], 0.8, 71 + i);            // thigh
+        jpoly(g, [[kx - 8, ky - 2], [kx + 8, ky - 2], [lx + 7 + step, FLOOR + 10], [lx - 8 + step, FLOOR + 10]], GK[2], 0.8, 73 + i);   // shin
+        jpoly(g, [[lx - 8, Y(128)], [lx - 2, Y(128)], [kx - 3, ky], [kx - 7, ky]], GK[4], 0.5, 75 + i);
+        ell(g, kx, ky, 7, 4, GK[3]); rect(g, kx - 6, ky - 1, 12, 1, GK[5]);                                          // knee cap
+        glyphs(g, lx - 6, lx + 6, ky + 14, 76 + i);
+      });
+    }
+
+    // --- a tattered burial mantle draped from its shoulders, flaring out behind it to the floor ---
+    { const top = Y(48), bot = FLOOR, mx = X(75);
+      for (let y = Math.round(top); y < bot; y++) {
+        const v = (y - top) / (bot - top), half = 56 + 22 * Math.pow(Math.max(0, v), 0.8) + Math.sin(t + y * 0.09) * 1.5;
+        for (let x = Math.round(mx - half); x <= mx + half; x++) {
+          const hem = bot - 2 + nz(x, 21) * 4 - (x % 9 === 0 ? 6 : 0) - (x % 13 === 0 ? 9 : 0);
+          const edge = Math.abs(x - mx) / half; if (y > hem || (edge > 0.94 && nz(y, x % 5) > 0.6)) continue;
+          px(g, x, y, (Math.floor((x - mx) / 6) + 100) % 3 === 0 ? '#14110e' : edge > 0.85 ? '#181410' : '#1e1a15');
+        }
+      } }
+    // --- the torso: carved shoulders tapering to the waist, spiked pauldrons ---
+    jpoly(g, [[X(16), Y(62)], [X(32), Y(46)], [X(118), Y(46)], [X(134), Y(62)], [X(120), Y(92)], [X(110), Y(126)], [X(40), Y(126)], [X(30), Y(92)]], GK[2], 0.7, 80);
+    jpoly(g, [[X(22), Y(62)], [X(36), Y(49)], [X(114), Y(49)], [X(128), Y(62)], [X(115), Y(91)], [X(106), Y(124)], [X(44), Y(124)], [X(35), Y(91)]], GK[3], 0.5, 81);
+    jpoly(g, [[X(22), Y(62)], [X(36), Y(49)], [X(52), Y(49)], [X(48), Y(91)], [X(54), Y(124)], [X(44), Y(124)], [X(35), Y(91)]], GK[4], 0.4, 82);
+    glyphs(g, X(38), X(112), Y(54), 83);
+    glyphs(g, X(46), X(104), Y(112), 84);
+    fleck(g, X(34), Y(52), 82, 70, [GK[4], GK[2]], 28, 86);
+    [[X(22), -1], [X(128), 1]].forEach(([sx, s_], i) => {                                       // stone spikes on each shoulder
+      for (let k = 0; k < 3; k++) { const bx = sx - s_ * (4 + k * 7), by = Y(47 + k * 1.5), L = 9 - k * 2; poly(g, [[bx - 3, by + 2], [bx + 3, by + 2], [bx + s_ * 3, by - L]], GK[3]); for (let j = 0; j < L - 1; j++) px(g, bx - 2 + j * 0.45 * (s_ < 0 ? 1 : 0.6), by + 1 - j, GK[5]); }
+    });
+
+    // the ribcage cavity and the cold lamp inside it
+    const LX = X(75), LY = Y(86);
+    jpoly(g, [[LX - 15, LY + 18], [LX - 16, LY - 10], [LX, LY - 18], [LX + 16, LY - 10], [LX + 15, LY + 18]], '#07100f', 0.6, 87);
+    for (let r = 20; r > 2; r -= 2) ell(g, LX, LY, r, r, 'rgba(60,170,200,' + (0.045 * (1 - r / 20) * (lamp * 10)).toFixed(3) + ')');
+    ell(g, LX, LY, 6, 7, lit(lamp * 0.7)); ell(g, LX, LY, 3, 4, lit(lamp)); ell(g, LX, LY - 1, 1, 1, GK_CY[4]);
+    for (let k = 0; k < 5; k++) { const yy = LY - 12 + k * 7; taper(g, [[LX - 14 + k * 0.4, yy, 1.4], [LX, yy - 4, 1.8], [LX + 14 - k * 0.4, yy, 1.4]], k % 2 ? GK_BONE[0] : GK_BONE[1]); }
+
+    // broken shoulder stumps; its hands hang from chains that come out of these
+    [[1, 0], [-1, 1]].forEach(([s_, i]) => {
+      const sx = s_ > 0 ? X(16) : X(134), dir = -s_;
+      jpoly(g, [[sx + s_ * 4, Y(52)], [sx + dir * 12, Y(56)], [sx + dir * 15, Y(66)], [sx + dir * 9, Y(73)], [sx + s_ * 3, Y(70)]], GK[3], 0.9, 90 + i);
+      const kx = sx + dir * 12, ky = Y(66);
+      ell(g, kx, ky, 3, 3, '#07100f'); ell(g, kx, ky, 2, 2, eyeLit(lamp * 0.6));
+      for (let k = 0; k < 4; k++) ell(g, kx + Math.sin(t + k * 0.7 + i) * 1.5 * k * 0.5, ky + 5 + k * 4, 1, 2, k % 2 ? GK[3] : GK[4]);
+    });
+
+    // --- the head: a calm carved face. Serene, and wrong. ---
+    const HY = Y(-8);
+    jpoly(g, [[X(66), HY + 46], [X(84), HY + 46], [X(83), HY + 56], [X(67), HY + 56]], GK[1], 0.5, 100);       // neck
+    // bone antlers from the temples: the left whole and branching, the right snapped off short
+    { const ax = X(60), ay = HY + 10;
+      taper(g, [[ax, ay, 2.6], [ax - 6, ay - 12, 2.1], [ax - 14, ay - 24, 1.6], [ax - 20, ay - 34, 1], [ax - 22, ay - 40, 0.4]], GK_BONE[1]);
+      taper(g, [[ax - 6, ay - 12, 1.4], [ax - 16, ay - 14, 0.9], [ax - 22, ay - 12, 0.3]], GK_BONE[1]);
+      taper(g, [[ax - 14, ay - 24, 1.2], [ax - 6, ay - 34, 0.7], [ax - 4, ay - 40, 0.3]], GK_BONE[1]);
+      taper(g, [[ax - 18, ay - 30, 1], [ax - 28, ay - 32, 0.4]], GK_BONE[1]);
+      for (let k = 0; k < 9; k++) px(g, ax - 1 - k * 2, ay - 2 - k * 4, GK_BONE[3]);
+      const bx = X(90), by = HY + 10;
+      taper(g, [[bx, by, 2.6], [bx + 6, by - 12, 2.1], [bx + 10, by - 18, 1.8]], GK_BONE[1]);
+      poly(g, [[bx + 8, by - 19], [bx + 12, by - 21], [bx + 11, by - 17], [bx + 13, by - 16]], GK_BONE[0]);        // the snapped end
+      taper(g, [[bx + 5, by - 10, 1.2], [bx + 12, by - 11, 0.6]], GK_BONE[1]);
+      for (let k = 0; k < 4; k++) px(g, bx + 1 + k * 2, by - 2 - k * 4, GK_BONE[3]); }
+    // the face itself: smooth carved planes
+    jpoly(g, [[X(62), HY + 6], [X(75), HY], [X(88), HY + 6], [X(94), HY + 20], [X(92), HY + 38], [X(84), HY + 48], [X(66), HY + 48], [X(58), HY + 38], [X(56), HY + 20]], GK[3], 0.4, 101);
+    jpoly(g, [[X(62), HY + 7], [X(75), HY + 1.5], [X(75), HY + 47], [X(66), HY + 47], [X(59), HY + 37], [X(57.5), HY + 20]], GK[4], 0.3, 102);
+    jpoly(g, [[X(82), HY + 32], [X(92), HY + 30], [X(90), HY + 40], [X(83), HY + 46]], GK[2], 0.3, 103);       // a shadowed cheek plane
+    // a carved stone crown: a band round the top of its head, upright points, a cold gem at its front
+    jpoly(g, [[X(56), HY + 1], [X(94), HY + 1], [X(95), HY + 7], [X(55), HY + 7]], GK[2], 0.4, 120);
+    for (let x = X(58); x < X(93); x += 3) px(g, x, HY + 3, GK[4]);
+    [[58, 6], [65, 9], [71, 12], [79, 12], [85, 9], [92, 6]].forEach(([x, h]) => { poly(g, [[X(x) - 2.5, HY + 2], [X(x) + 2.5, HY + 2], [X(x), HY + 2 - h]], GK[3]); px(g, X(x), HY + 1 - h, GK[5]); });
+    ell(g, X(75), HY + 3, 3, 3, GK[1]); ell(g, X(75), HY + 3, 2, 2, lit(0.5 + lamp * 0.5)); px(g, X(74), HY + 2, GK_CY[4]);
+    // a carved headband
+    jpoly(g, [[X(57), HY + 11], [X(93), HY + 11], [X(93.5), HY + 16], [X(56.5), HY + 16]], GK[2], 0.3, 104);
+    glyphs(g, X(59), X(92), HY + 12, 105);
+    // gentle, lifted brows: calm
+    [[X(67), -1], [X(83), 1]].forEach(([bx]) => { for (let k = -5; k <= 5; k++) px(g, bx + k, HY + 20 - Math.cos(k / 5 * 1.3) * 1.6, GK[1]); });
+    // long almond eyes, blazing far too bright, with light running down the cheeks like tears
+    const EY = HY + 24;
+    [X(63), X(87)].forEach((ex) => {
+      const k = 0.75 + lamp * 0.25, glow = dark ? 1.8 : 1;
+      for (let r = 9; r > 1; r--) ell(g, ex, EY, r + 2, r, (risen ? 'rgba(255,120,80,' : 'rgba(121,214,239,') + (0.05 * (9 - r) * glow * (0.6 + lamp)).toFixed(3) + ')');
+      poly(g, [[ex - 6.5, EY], [ex - 2, EY - 2], [ex + 3, EY - 1.8], [ex + 6.5, EY + 0.2], [ex + 2, EY + 1.6], [ex - 3, EY + 1.5]], eyeLit(k));
+      rect(g, ex - 2.5, EY - 0.5, 5, 1, risen ? '#fff0e0' : GK_CY[4]);
+      for (let j = 0; j < 9; j++) px(g, ex - 1 + Math.sin(j * 0.7) * 0.5, EY + 3 + j * 1.6, mix(GK[4], risen ? '#ff8a5a' : GK_CY[3], 0.55 * (1 - j / 10) * (0.6 + lamp * 0.4)));
+    });
+    for (let y = HY + 22; y < HY + 34; y++) { px(g, X(74.5), y, GK[5]); px(g, X(76.5), y, GK[2]); }          // nose ridge
+    px(g, X(73), HY + 34, GK[1]); px(g, X(77), HY + 34, GK[1]);
+    // the mouth: sealed shut, a calm line, light leaking from its seams; it splits open to attack
+    const MY = HY + 39, open = o.open ? 1 : ch > 0.6 ? (ch - 0.6) / 0.4 : 0;
+    for (let x = X(66); x <= X(84); x++) {
+      const u = (x - X(66)) / 18, y = MY + Math.sin(Math.PI * u) * 0.9;
+      px(g, x, y, mix(GK[1], eyeLit(0.6), 0.25 + lamp * 0.35));
+      if (open > 0) rect(g, x, y - open * 2, 1, open * 4 + 1, eyeLit(0.6 + 0.4 * (1 - Math.abs(u - 0.5) * 2)));
+    }
+    [[X(68), -1], [X(72), 1], [X(78), -1], [X(82), 1]].forEach(([sx, d], i) => { for (let k = 1; k < 3 + (i % 2); k++) px(g, sx + k * 0.4, MY + d * k, mix(GK[2], eyeLit(0.6), 0.5 + lamp * 0.3)); });
+
+    // --- risen: the stone splits open with light, and bones cling to it ---
+    if (risen) {
+      [[X(50), Y(58), 0.9, 26], [X(98), Y(64), 2.3, 22], [X(60), Y(100), 0.3, 18], [X(70), HY + 4, 1.4, 10], [X(88), Y(112), 2.8, 16]].forEach(([x0, y0, a0, L], i) => {
+        let x = x0, y = y0, a2 = a0; const rr = rng(800 + i);
+        for (let k = 0; k < L; k++) { px(g, x, y, RED(0.7 + 0.3 * Math.sin(k + t))); if (k % 3 === 0) px(g, x + 1, y, RED(0.4)); a2 += (rr() - 0.5) * 0.9; x += Math.cos(a2); y += Math.sin(a2); }
+      });
+      for (let i = 0; i < 4; i++) { const sx = X(50 + i * 16), sy = Y(122) + (i % 2) * 3; ell(g, sx, sy, 4, 4, GK_BONE[1]); ell(g, sx, sy - 1, 3, 2, GK_BONE[2]); rect(g, sx - 2, sy + 1, 2, 2, '#0e0d0a'); rect(g, sx + 1, sy + 1, 2, 2, '#0e0d0a'); }
+      for (let i = 0; i < 5; i++) { const bx = X(46 + i * 14), by = Y(126), sw = Math.sin(t + i) * 2; taper(g, [[bx, by, 1.2], [bx + sw, by + 9 + i % 3 * 3, 0.6]], GK_BONE[i % 2]); }
+      taper(g, [[X(38), Y(96), 1.4], [X(32), Y(104), 1.2], [X(36), Y(112), 1]], GK_BONE[1]);                       // a rib caught on its side
+    }
+
+    // --- the bone floor it is sunk in ---
+    for (let x = 0; x < 164; x++) {
+      const top = Math.round(FLOOR + nz(x, 3) * 2.4 + Math.max(0, Math.abs(x - CX) - 56) * 0.25);
+      rect(g, x, top, 1, 266 - top, GK[2]); rect(g, x, top, 1, 2, GK[4]);
+    }
+    const r0 = rng(5);
+    for (let i = 0; i < 13; i++) { const sx = 8 + i * 12 + r0() * 4, sy = FLOOR + 6 + (i % 2) * 4 + r0() * 3; ell(g, sx, sy, 4, 4, GK_BONE[1]); ell(g, sx, sy - 1, 3, 2, GK_BONE[2]); rect(g, sx - 2, sy + 1, 2, 2, '#0e0d0a'); rect(g, sx + 1, sy + 1, 2, 2, '#0e0d0a'); }
+    for (let i = 0; i < 24; i++) { const x = 4 + r0() * 156, y = FLOOR + 2 + r0() * 38; taper(g, [[x, y, 1], [x + r0() * 10 - 5, y - 3 - r0() * 4, 0.5]], r0() < 0.5 ? GK_BONE[0] : GK_BONE[1]); }
+    if (risen) for (let i = 0; i < 10; i++) { const x = X(44) + r0() * 64, y = FLOOR - 4 - ((f * 5 + i * 7) % 24); px(g, x, y, GK_BONE[2]); px(g, x + 1, y, GK_BONE[1]); }
+
+    if (dark) {
+      const d = mk(164, 266), dg = d.ctx;
+      dg.drawImage(c, 0, 0);
+      dg.globalCompositeOperation = 'source-atop'; dg.fillStyle = 'rgba(2,6,8,0.86)'; dg.fillRect(0, 0, 164, 266);
+      dg.globalCompositeOperation = 'source-over';
+      [X(63), X(87)].forEach((ex) => { dg.fillStyle = GK_CY[4]; dg.fillRect(ex - 5, EY - 1, 10, 2); });
+      dg.fillStyle = GK_CY[3]; dg.fillRect(LX - 3, LY - 3, 6, 6);
+      return d;
+    }
+    g.save(); g.translate(X(0), 0);
+    // --- what makes it wrong: black stains weeping from its eyes and mouth, a smile carved too wide,
+    //     chains wrapped round it, and skulls set into the stone ---
+    [[56, HY + 28], [80, HY + 28], [70, HY + 42], [80, HY + 42]].forEach(([x0, y0], i) => { const rr = rng(700 + i); let x = x0; for (let y = y0; y < y0 + 26 + i * 6; y++) { px(g, x, y, '#0a0806'); if (rr() < 0.3) px(g, x + 1, y, '#16120e'); if (rr() < 0.15) x += rr() < 0.5 ? -1 : 1; } });
+    for (let k = 0; k <= 30; k++) { const u = k / 30, x = 60 + u * 30, y = HY + 37 - Math.sin(Math.PI * u) * 3.2; px(g, x, y, '#0a0806'); }   // a thin smile, cheek to cheek
+    [[[22, Y(60)], [128, Y(102)]], [[128, Y(64)], [30, Y(112)]], [[40, Y(118)], [112, Y(92)]]].forEach(([[x0, y0], [x1, y1]], i) => {     // chains across its body
+      const n = Math.floor(Math.hypot(x1 - x0, y1 - y0) / 4);
+      for (let k = 0; k <= n; k++) { const u = k / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * 4; ell(g, x, y, k % 2 ? 2 : 1, k % 2 ? 1 : 2, k % 2 ? '#2a2620' : '#4a4438'); px(g, x, y - 1, '#6a6050'); }
+    });
+    [[48, Y(74)], [102, Y(78)], [58, Y(104)], [94, Y(100)], [32, Y(58)], [118, Y(58)]].forEach(([sx, sy]) => {     // skulls set into the stone
+      ell(g, sx, sy, 4, 4, GK_OLD[1]); ell(g, sx, sy - 1, 3, 2, GK_OLD[2]); rect(g, sx - 2, sy, 2, 2, '#0a0806'); rect(g, sx + 1, sy, 2, 2, '#0a0806'); rect(g, sx - 1, sy + 3, 3, 1, '#0a0806');
+    });
+    // carved into blocks: seams across the body, cold light leaking from a few of them
+    { const rr = rng(611);
+      for (let row = 0; row < 4; row++) { const y = Y(62 + row * 15); for (let x = 30; x < 120; x++) if (Math.abs(x - 75) > 18 || row === 0 || row === 3) px(g, x, y, GK[1]); }
+      for (let row = 0; row < 4; row++) for (let k = 0; k < 4; k++) { const x = 34 + k * 24 + (row % 2) * 12, y0 = Y(62 + row * 15); if (Math.abs(x - 75) < 20 && row > 0 && row < 3) continue; for (let y = y0; y < y0 + 15; y++) px(g, x, y, GK[1]); }
+      for (let i = 0; i < 6; i++) { const row = Math.floor(rr() * 4), x0 = 32 + Math.floor(rr() * 80), y = Y(62 + row * 15); if (Math.abs(x0 - 75) < 20) continue; for (let x = x0; x < x0 + 6 + rr() * 6; x++) px(g, x, y, lit(0.3 + lamp * 0.4)); } }
+    // spirals carved into the corners of the chest
+    [[44, Y(72)], [106, Y(72)], [46, Y(100)], [104, Y(100)]].forEach(([x0, y0], i) => { for (let a = 0; a < 12; a += 0.25) { const r = 0.5 + a * 0.38; px(g, x0 + Math.cos(a + i) * r, y0 + Math.sin(a + i) * r * 0.8, GK[1]); } });
+    // a band of tiny carved figures, a procession, across the waist
+    for (let k = 0; k < 9; k++) { const x = 44 + k * 7, y = Y(118); px(g, x, y - 4, GK[1]); rect(g, x, y - 3, 1, 3, GK[1]); px(g, x - 1, y - 2, GK[1]); px(g, x + 1, y - 2 + (k % 2), GK[1]); px(g, x - 1, y, GK[1]); px(g, x + 1, y, GK[1]); }
+    // carved lines down its cheeks, and on its brow
+    [[58, 1], [92, -1]].forEach(([x0, d]) => { for (let k = 0; k < 8; k++) px(g, x0 + d * k * 0.2, HY + 28 + k, GK[1]); for (let k = 0; k < 6; k++) px(g, x0 + d * (2 + k * 0.2), HY + 30 + k, GK[1]); });
+    // barnacles and weed where the sea has had it for an age
+    barnacles(g, 26, Y(60), 7, 1); barnacles(g, 124, Y(62), 7, 2); barnacles(g, 52, Y(120), 6, 3); barnacles(g, 98, Y(118), 6, 4); barnacles(g, 66, HY + 6, 4, 5);
+    [[24, Y(70)], [126, Y(72)], [40, Y(122)], [110, Y(120)], [60, HY + 44]].forEach(([x, y], i) => { const pts = []; for (let k = 0; k <= 6; k++) pts.push([x + Math.sin(t + i + k * 0.6) * 1.5 * k * 0.3, y + k * 3, Math.max(0.3, 1.2 - k * 0.15)]); taper(g, pts, i % 2 ? '#2e3a22' : '#3e4a2a'); });
+    g.restore();
+    texture(c, [GK[2], GK[3]], GK[1], GK[4], 613);
+    outline(c, '#07100e');
+    // taller, and leaning out over you: stretch it up, then lean each row forward
+    const SXc = 1.3, SYc = 1.3, W2 = Math.round(c.width * SXc) + 18;
+    const T = mk(W2, Math.round(c.height * SYc)), tg = T.ctx, sd = c.ctx.getImageData(0, 0, c.width, c.height), td = tg.createImageData(T.width, T.height);
+    for (let y = 0; y < T.height; y++) {
+      const sy = Math.min(c.height - 1, Math.floor(y / SYc)), lean = Math.round(Math.max(0, (T.height * 0.78 - y)) * 0.07);
+      for (let x = 0; x < W2 - 18; x++) { const si = (sy * c.width + Math.floor(x / SXc)) * 4, tx = x + lean; if (tx >= T.width) continue; const ti = (y * T.width + tx) * 4; for (let k = 0; k < 4; k++) td.data[ti + k] = sd.data[si + k]; }
+    }
+    tg.putImageData(td, 0, 0);
+    return T;
+  }
+
+
+  // the second phase: once both hands are broken, the idol cracks open and its skeleton drags itself out
+  function gravekeeperSkel(frame, o) {
+    o = o || {};
+    const c = mk(260, 300), g = c.ctx, f = frame & 3, t = f * 1.57, ch = o.charge || 0, dark = o.dark;
+    const rise = o.rise == null ? 1 : o.rise;                       // 0 = still under the floor, 1 = fully out
+    const CX = 124, FLOOR = 252, sink = (1 - rise) * 150, breathe = [0, 0.5, 1, 0.5][f];
+    const Y = (y) => y + 52 + sink + breathe * 0.5;
+    const lamp = Math.min(1, 0.45 + 0.2 * Math.sin(t) + ch * 0.8);
+    const RED = (k) => mix('#7a1a10', '#ff9a6a', Math.min(1, k));
+    const B = GK_OLD;
+    // the spine is bent into a crooked S; everything hangs off it
+    const sx = (y) => CX + 7 * Math.sin((y - 40) * 0.045) + (y > 120 ? (y - 120) * 0.12 : 0);
+    const bone = (x0, y0, x1, y1, w0, col, hi) => {
+      const w = w0 * 1.6;
+      taper(g, [[x0, y0, w * 1.4], [x0 + (x1 - x0) * 0.15, y0 + (y1 - y0) * 0.15, w], [x0 + (x1 - x0) * 0.85, y0 + (y1 - y0) * 0.85, w], [x1, y1, w * 1.4]], col);
+      taper(g, [[x0 + (x1 - x0) * 0.15, y0 + (y1 - y0) * 0.15 - w * 0.5, w * 0.35], [x0 + (x1 - x0) * 0.85, y0 + (y1 - y0) * 0.85 - w * 0.5, w * 0.35]], hi);
+    };
+    const vert = (x, y, w0, col) => { const w = w0 * 1.4; jpoly(g, [[x - w, y - 2.5], [x + w, y - 2.5], [x + w + 1.5, y], [x + w, y + 2.5], [x - w, y + 2.5], [x - w - 1.5, y]], col, 0.2, 7 + Math.round(y)); rect(g, x - w + 1, y - 2.5, w * 2 - 2, 1, B[3]); px(g, x - w - 1, y, B[0]); px(g, x + w + 1, y, B[0]); };
+    const claws = (hx, hy, ang, len) => { ell(g, hx, hy, 6, 5, B[1]); ell(g, hx - 1, hy - 1, 4, 3, B[2]); for (let k = 0; k < 4; k++) { const a2 = ang + (k - 1.5) * 0.3; taper(g, [[hx, hy, 2.6], [hx + Math.cos(a2) * len * 0.55, hy + Math.sin(a2) * len * 0.55, 1.6], [hx + Math.cos(a2 + 0.5) * len, hy + Math.sin(a2 + 0.5) * len, 0.4]], B[1]); px(g, hx + Math.cos(a2 + 0.5) * len, hy + Math.sin(a2 + 0.5) * len, B[3]); } };
+
+    g.save(); g.beginPath(); g.rect(0, 0, c.width, FLOOR + 3); g.clip();             // whatever is still under the floor is hidden
+    // --- a royal burial mantle, torn and heavy, draped from its shoulders and flaring out behind it ---
+    { const top = Y(40), bot = Y(156), mx = sx(50);
+      for (let y = Math.round(top); y < bot + 14; y++) {
+        const v = (y - top) / (bot - top), half = 52 + 34 * Math.pow(Math.max(0, v), 0.8) + Math.sin(t * 0.8 + y * 0.09) * 2;
+        for (let x = Math.round(mx - half); x <= mx + half; x++) {
+          const hem = bot + nz(x, 23) * 5 - (x % 7 === 0 ? 9 : 0) - (x % 11 === 0 ? 13 : 0) + Math.sin(t * 0.8 + x * 0.12) * 2;
+          const edge = Math.abs(x - mx) / half; if (y > hem || (edge > 0.94 && nz(y, x % 5) > 0.6)) continue;
+          px(g, x, y, (Math.floor((x - mx) / 6) + 100) % 3 === 0 ? '#120e0a' : edge > 0.85 ? '#16120e' : '#1c1612');
+        }
+      }
+      for (let x = Math.round(mx - 52); x < mx + 52; x += 3) px(g, x, top + 1, '#4a3a22');      // a frayed gold-thread collar
+    }
+    // --- the pelvis and twisted legs: one knee bends the wrong way ---
+    const PY = Y(136), PX = sx(136);
+    for (let k = 0; k < 4; k++) vert(sx(Y(118 + k * 4) - 46 - sink), Y(118 + k * 4), 4, B[1]);
+    jpoly(g, [[PX - 36, PY - 6], [PX - 26, PY - 18], [PX - 6, PY - 10], [PX + 2, PY - 2], [PX + 10, PY - 12], [PX + 30, PY - 20], [PX + 38, PY - 6], [PX + 28, PY + 8], [PX - 28, PY + 10]], B[1], 0.6, 70);
+    ell(g, PX - 12, PY - 4, 4, 4, '#100e0a'); ell(g, PX + 13, PY - 6, 4, 4, '#100e0a');
+    { const kx = PX - 34, ky = Y(170); bone(PX - 20, PY + 4, kx, ky, 3, B[1], B[3]); ell(g, kx, ky, 6, 5, B[2]); bone(kx, ky + 2, kx - 18, FLOOR - 4 - sink * 0, 2.6, B[1], B[3]); claws(kx - 18, FLOOR - 4, 1.9, 12); }   // backward knee
+    { const kx = PX + 38, ky = Y(164); bone(PX + 20, PY + 2, kx, ky, 3, B[1], B[3]); ell(g, kx, ky, 6, 5, B[2]); bone(kx, ky + 2, PX + 40, FLOOR - 4, 2.6, B[1], B[3]); claws(PX + 40, FLOOR - 4, 1.2, 12); }
+
+    // --- the spine ---
+    for (let k = 0; k < 20; k++) { const yy = 40 + k * 4.2; vert(sx(yy), Y(yy), 3.4 + (k > 12 ? 0.6 : 0), k % 2 ? B[1] : B[0]); }
+
+    // --- the ribcage, snapped and jagged, a faint cold light inside ---
+    const LX = sx(84), LY = Y(84);
+    ell(g, LX, LY, 36, 34, '#07100f');
+    for (let r = 20; r > 2; r -= 4) ell(g, LX, LY, r, r, mix('#07100f', mix(GK_CY[1], GK_CY[3], lamp), 0.1 + 0.45 * lamp * (1 - r / 20)));
+    const BROKEN = { '2,-1': 0.45, '4,1': 0.55, '5,-1': 0.7, '1,1': 0.8 };
+    for (let k = 0; k < 7; k++) {
+      const yy = 56 + k * 9, y0 = Y(yy), cx0 = sx(yy), w = 34 + 13 * Math.sin(Math.PI * (k + 1) / 8);
+      [-1, 1].forEach((s_) => {
+        const full = [[cx0 + s_ * 5, y0, 3.4], [cx0 + s_ * (w * 0.6), y0 - 3, 3.1], [cx0 + s_ * w, y0 + 4, 2.9], [cx0 + s_ * (w - 5), y0 + 13, 2.5], [cx0 + s_ * 11, y0 + 17, 1.9]];
+        const cut = BROKEN[k + ',' + s_];
+        if (cut) { const n = Math.max(2, Math.round(full.length * cut)); const pts = full.slice(0, n); taper(g, pts, k % 2 ? B[1] : B[2]); const e = pts[n - 1]; poly(g, [[e[0] - 2, e[1] - 1], [e[0] + s_ * 3, e[1] + 2], [e[0] - 1, e[1] + 2]], B[3]); }   // a snapped rib, jagged end
+        else taper(g, full, k % 2 ? B[1] : B[2]);
+      });
+    }
+    jpoly(g, [[sx(50) - 6, Y(50)], [sx(50) + 6, Y(50)], [sx(100) + 7, Y(100)], [sx(104), Y(108)], [sx(100) - 7, Y(100)]], B[2], 0.4, 85);   // breastbone
+
+    // --- shoulders, one higher than the other, and long clawed arms bent wrong ---
+    const grip = Math.max(0, Math.min(1, (0.85 - rise) / 0.45));       // while it climbs out, its claws grip the floor
+    const wrists = [];
+    [[-1, 0, -5], [1, 1, 2]].forEach(([s_, i, dy]) => {
+      const shx = sx(50) + s_ * 56, shy = Y(48 + dy);
+      bone(sx(50) + s_ * 4, Y(52), shx, shy, 2.6, B[1], B[3]);
+      ell(g, shx, shy + 2, 5, 5, B[2]);
+      // a slab of the broken idol's stone fused onto the shoulder, like armour, spiked
+      jpoly(g, [[shx - s_ * 22, shy - 6], [shx + s_ * 4, shy - 12], [shx + s_ * 14, shy - 2], [shx + s_ * 10, shy + 12], [shx - s_ * 16, shy + 8]], GK[2], 0.9, 160 + i);
+      jpoly(g, [[shx - s_ * 20, shy - 5], [shx + s_ * 2, shy - 10], [shx + s_ * 8, shy - 3], [shx - s_ * 14, shy + 2]], GK[4], 0.5, 162 + i);
+      for (let q = 0; q < 4; q++) { rect(g, shx - s_ * (16 - q * 6), shy + 2, 3, 3, GK[1]); }
+      for (let q = 0; q < 3; q++) { const bx = shx - s_ * (14 - q * 9), by = shy - 9 - q; poly(g, [[bx - 3, by + 3], [bx + 3, by + 3], [bx + s_ * 4, by - 13 + q * 2]], B[1]); px(g, bx + s_ * 4, by - 13 + q * 2, B[3]); }
+      // elbow and hand: the left arm's elbow bends backwards; the right reaches down and forward
+      // the left arm hangs back, bent the wrong way, claws dragging; the right reaches out at you
+      let ex = i ? shx + 22 : shx - 18, ey = i ? shy - 24 : shy + 30, hx = i ? shx + 40 : shx - 14, hy = i ? shy - 52 : shy + 62;   // right arm raised to strike, left braced low
+      const gx = CX + s_ * 86, gy = FLOOR - 2;
+      ex = ex + (gx - ex) * grip * 0.4; ey = ey + ((gy - 30) - ey) * grip; hx = hx + (gx - hx) * grip; hy = hy + (gy - hy) * grip;
+      ex += Math.sin(t + i) * 1.2; hx += Math.sin(t * 1.3 + i) * 1.8;
+      wrists[i] = [ex + (hx - ex) * 0.78, ey + (hy - ey) * 0.78];
+      bone(shx, shy + 4, ex, ey, 2.8, B[1], B[3]); ell(g, ex, ey, 3.5, 3.5, B[2]);
+      bone(ex, ey, hx, hy, 2.3, B[1], B[3]); bone(ex + s_ * 3, ey + 1, hx + s_ * 3, hy, 1.1, B[0], B[2]); ell(g, ex, ey, 5, 5, B[2]);
+      claws(hx, hy, grip > 0.5 ? 1.57 : Math.atan2(hy - ey, hx - ex), 28);
+    });
+
+    // --- the neck, tilted, and the head: half the calm mask cracked away to show the skull ---
+    for (let k = 0; k < 3; k++) vert(sx(36) + k * 1.5, Y(38 + k * 4.5), 4, B[1]);
+    const HX = sx(36) + 6, HY = Y(-14);
+    g.save(); g.translate(HX, HY + 24); g.rotate(0.24 + Math.sin(t) * 0.03); g.scale(1.25, 1.25); g.translate(-HX, -(HY + 24));
+    { const ax = HX - 15, ay = HY + 10;                                                  // antlers, the right one snapped
+      taper(g, [[ax, ay, 2.6], [ax - 6, ay - 12, 2.1], [ax - 14, ay - 24, 1.6], [ax - 20, ay - 34, 1], [ax - 22, ay - 40, 0.4]], B[1]);
+      taper(g, [[ax - 6, ay - 12, 1.4], [ax - 16, ay - 14, 0.9], [ax - 22, ay - 12, 0.3]], B[1]);
+      taper(g, [[ax - 14, ay - 24, 1.2], [ax - 6, ay - 34, 0.7], [ax - 4, ay - 40, 0.3]], B[1]);
+      const bx = HX + 15, by = HY + 10;
+      taper(g, [[bx, by, 2.6], [bx + 6, by - 12, 2.1], [bx + 10, by - 18, 1.8]], B[1]);
+      poly(g, [[bx + 8, by - 19], [bx + 12, by - 21], [bx + 11, by - 17], [bx + 13, by - 16]], B[0]); }
+    // a crown of bone spikes round the top of its head
+    jpoly(g, [[HX - 18, HY + 3], [HX + 18, HY + 3], [HX + 19, HY + 8], [HX - 19, HY + 8]], B[0], 0.4, 130);
+    [[-15, 7], [-9, 11], [-3, 14], [3, 14], [9, 11], [15, 7]].forEach(([dx, h]) => { poly(g, [[HX + dx - 2.5, HY + 4], [HX + dx + 2.5, HY + 4], [HX + dx, HY + 4 - h]], B[1]); px(g, HX + dx, HY + 3 - h, B[3]); });
+    // the mask's left half: the calm carved face
+    jpoly(g, [[HX - 13, HY + 6], [HX, HY], [HX + 1, HY + 48], [HX - 9, HY + 48], [HX - 17, HY + 38], [HX - 19, HY + 20]], GK[3], 0.4, 101);
+    jpoly(g, [[HX - 13, HY + 7], [HX - 1, HY + 2], [HX - 1, HY + 46], [HX - 9, HY + 46], [HX - 16, HY + 37], [HX - 17.5, HY + 20]], GK[4], 0.3, 102);
+    rect(g, HX - 18, HY + 11, 18, 5, GK[2]); for (let x = HX - 15; x < HX - 1; x += 5) { rect(g, x, HY + 12, 3, 3, GK[4]); px(g, x + 1, HY + 13, GK[1]); }
+    { const ex = HX - 10, ey = HY + 24;
+      poly(g, [[ex - 6.5, ey], [ex - 2, ey - 2], [ex + 3, ey - 1.8], [ex + 6.5, ey + 0.2], [ex + 2, ey + 1.6], [ex - 3, ey + 1.5]], RED(0.85 + lamp * 0.15)); rect(g, ex - 2, ey - 0.5, 4, 1, '#fff0e0');
+      for (let j = 0; j < 9; j++) px(g, ex - 1, ey + 3 + j * 1.6, mix(GK[3], '#ff8a5a', 0.6 * (1 - j / 10))); }
+    // the right half: broken away, the skull beneath
+    jpoly(g, [[HX + 1, HY + 1], [HX + 12, HY + 5], [HX + 18, HY + 18], [HX + 16, HY + 32], [HX + 10, HY + 38], [HX + 1, HY + 38]], B[1], 0.6, 110);
+    jpoly(g, [[HX + 2, HY + 3], [HX + 11, HY + 7], [HX + 15, HY + 18], [HX + 4, HY + 18]], B[2], 0.5, 111);
+    jpoly(g, [[HX + 4, HY + 17], [HX + 13, HY + 17], [HX + 13, HY + 28], [HX + 4, HY + 28]], '#0a0806', 0.8, 112);   // the empty eye socket
+    disc(g, HX + 8, HY + 22, 1, RED(1)); px(g, HX + 8, HY + 22, '#fff0e0');
+    poly(g, [[HX + 2, HY + 30], [HX + 5, HY + 30], [HX + 3.5, HY + 34]], '#0a0806');                         // the nose hole
+    const jaw = 4 + (o.open ? 6 : ch * 5) + Math.sin(t) * 0.8;                                             // the jaw hangs open
+    for (let k = 0; k < 5; k++) { px(g, HX + 2 + k * 2.4, HY + 37, B[3]); px(g, HX + 2 + k * 2.4, HY + 38, B[2]); }
+    jpoly(g, [[HX + 1, HY + 38 + jaw], [HX + 14, HY + 36 + jaw], [HX + 12, HY + 44 + jaw], [HX + 1, HY + 46 + jaw]], B[1], 0.5, 113);
+    for (let k = 0; k < 5; k++) px(g, HX + 2 + k * 2.4, HY + 37 + jaw, B[3]);
+    rect(g, HX + 1, HY + 38, 12, jaw - 1, '#0a0806');
+    // the crack where the mask broke, glowing
+    { let x = HX, y = HY; const rr = rng(555); for (let k = 0; k < 48; k++) { px(g, x, y, RED(0.6 + 0.3 * Math.sin(k + t))); y += 1; x += rr() < 0.3 ? (rr() < 0.5 ? -1 : 1) : 0; } }
+    g.restore();
+
+    // a chain of office across its chest, a skull hanging from it
+    { const ax = sx(50) - 34, ay = Y(54), bx = sx(50) + 34, by = Y(56);
+      for (let q = 0; q <= 16; q++) { const u = q / 16, x = ax + (bx - ax) * u, y = ay + (by - ay) * u + Math.sin(Math.PI * u) * 18; ell(g, x, y, q % 2 ? 2 : 1, q % 2 ? 1 : 2, q % 2 ? '#5a4a2a' : '#7a6438'); px(g, x, y - 1, '#9a8048'); }
+      const px0 = sx(50) + 1, py0 = Y(74); ell(g, px0, py0, 5, 5, B[2]); ell(g, px0, py0 - 1, 4, 3, B[3]); rect(g, px0 - 3, py0, 2, 2, '#0a0806'); rect(g, px0 + 1, py0, 2, 2, '#0a0806'); px(g, px0 - 2, py0 + 1, RED(0.8)); px(g, px0 + 2, py0 + 1, RED(0.8)); rect(g, px0 - 2, py0 + 3, 5, 1, '#0a0806'); }
+    // --- what the sea and the grave left on it: barnacles, rags and kelp, broken chains ---
+    barnacles(g, sx(50) - 56, Y(44), 8, 11); barnacles(g, sx(50) + 56, Y(46), 8, 12); barnacles(g, PX - 22, PY - 8, 6, 13); barnacles(g, PX + 24, PY - 10, 6, 14); barnacles(g, sx(80) + 30, Y(78), 5, 15);
+    [[sx(70) - 28, Y(70)], [sx(86) + 30, Y(86)], [PX - 26, PY + 6], [PX - 6, PY + 8], [PX + 14, PY + 8], [PX + 30, PY + 4]].forEach(([x, y], i) => {
+      const len = 8 + (i * 5) % 10, pts = [];
+      for (let k = 0; k <= 6; k++) pts.push([x + Math.sin(t * 0.8 + i + k * 0.5) * k * 0.5, y + k * len / 6, Math.max(0.4, (i % 2 ? 2.2 : 1.4) - k * 0.2)]);
+      taper(g, pts, i % 2 ? '#2a2418' : '#33401e');                                            // torn grave-cloth and kelp
+      if (i % 2) { const e = pts[6]; px(g, e[0] - 1, e[1], '#1a160e'); px(g, e[0] + 1, e[1] - 1, '#1a160e'); }
+    });
+    // broken shackles and chain still hanging from its forearms
+    [[-1, 0], [1, 1]].forEach(([s_, i]) => {
+      const [wx, wy] = wrists[i];
+      rect(g, wx - 4, wy - 2, 8, 4, GK[2]); rect(g, wx - 4, wy - 2, 8, 1, GK[4]);
+      for (let k = 0; k < 5; k++) ell(g, wx + Math.sin(t + k * 0.6 + i) * k * 0.6, wy + 4 + k * 4, k % 2 ? 1 : 2, k % 2 ? 2 : 1, k % 2 ? GK[3] : GK[4]);
+    });
+    texture(c, [B[1], B[2]], B[0], B[3], 801);
+    // --- red light splitting its bones, and bones from the floor still clinging to it ---
+    [[sx(60) - 30, Y(60), 0.9, 18], [sx(64) + 24, Y(64), 2.3, 16], [PX + 20, Y(150), 1.8, 14], [PX - 22, Y(150), 1.3, 14]].forEach(([x0, y0, a0, L], i) => {
+      let x = x0, y = y0, a2 = a0; const rr = rng(800 + i);
+      for (let k = 0; k < L; k++) { px(g, x, y, RED(0.7 + 0.3 * Math.sin(k + t))); a2 += (rr() - 0.5) * 0.9; x += Math.cos(a2); y += Math.sin(a2); }
+    });
+    for (let i = 0; i < 6; i++) { const bx = PX - 24 + i * 10, by = PY + 8, sw = Math.sin(t + i) * 2; taper(g, [[bx, by, 1.2], [bx + sw, by + 8 + (i % 3) * 3, 0.6]], B[i % 2]); }
+    g.restore();
+
+    // --- the bone floor it claws its way out of ---
+    for (let x = 0; x < c.width; x++) {
+      const top = Math.round(FLOOR + nz(x, 3) * 2.4 + Math.max(0, Math.abs(x - CX) - 70) * 0.25);
+      rect(g, x, top, 1, c.height - top, GK[2]); rect(g, x, top, 1, 2, GK[4]);
+    }
+    const r0 = rng(5);
+    for (let i = 0; i < 16; i++) { const px_ = 8 + i * 12 + r0() * 4, py_ = FLOOR + 6 + (i % 2) * 4 + r0() * 3; ell(g, px_, py_, 4, 4, B[1]); ell(g, px_, py_ - 1, 3, 2, B[2]); rect(g, px_ - 2, py_ + 1, 2, 2, '#0e0d0a'); rect(g, px_ + 1, py_ + 1, 2, 2, '#0e0d0a'); }
+    for (let i = 0; i < 30; i++) { const x = 4 + r0() * 192, y = FLOOR + 2 + r0() * 38; taper(g, [[x, y, 1], [x + r0() * 10 - 5, y - 3 - r0() * 4, 0.5]], r0() < 0.5 ? B[0] : B[1]); }
+    if (rise < 1) for (let i = 0; i < 14; i++) { const x = CX - 40 + r0() * 80, y = FLOOR - 2 - ((f * 3 + i * 7) % 16); px(g, x, y, B[2]); px(g, x + 1, y, B[1]); }   // bones spilling as it hauls itself up
+
+    if (dark) {
+      const d = mk(c.width, c.height), dg = d.ctx;
+      dg.drawImage(c, 0, 0);
+      dg.globalCompositeOperation = 'source-atop'; dg.fillStyle = 'rgba(2,6,8,0.86)'; dg.fillRect(0, 0, c.width, c.height);
+      crisp(d); return d;
+    }
+    outline(c, '#07100e');
+    return c;
+  }
+
+  // --- the hands: skeletal hands of bone, on chains, gripping the lantern and the anchor ---
+  function boneHand(g, cx, top, t, B) {
+    jpoly(g, [[cx - 7, top + 8], [cx + 7, top + 8], [cx + 8, top + 18], [cx - 8, top + 18]], B[1], 0.5, 140);      // the palm bones
+    for (let k = 0; k < 4; k++) rect(g, cx - 6 + k * 4, top + 9, 2, 8, B[2]);
+    taper(g, [[cx, top + 1, 2], [cx, top + 8, 2.4]], B[1]);                                                       // the wrist
+    for (let k = 0; k < 4; k++) { const fx = cx - 6 + k * 4; taper(g, [[fx, top + 18, 1.3], [fx - 0.5, top + 23, 1.1]], B[1]); taper(g, [[fx - 0.5, top + 24, 1], [fx + 0.5, top + 28, 0.7]], B[1]); px(g, fx, top + 23.5, B[3]); }
+    taper(g, [[cx - 8, top + 12, 1.3], [cx - 12, top + 17, 1], [cx - 11, top + 22, 0.7]], B[1]);               // thumb
+  }
+  function lanternHand(frame, lit_) {
+    const c = mk(46, 64), g = c.ctx, t = (frame & 3) * 1.57, B = GK_OLD;
+    for (let k = 0; k < 4; k++) ell(g, 23 + Math.sin(t + k * 0.8) * 1.8, 2 + k * 4, 1, 2, k % 2 ? GK[3] : GK[4]);
+    boneHand(g, 23, 14, t, B);
+    const gl = lit_ ? GK_CY : ['#15191c', '#232a2e', '#333b40', '#434c52', '#525c62'];
+    rect(g, 15, 42, 16, 2, GK[4]);
+    jpoly(g, [[16, 44], [30, 44], [29, 58], [17, 58]], GK[1], 0.4, 141);
+    poly(g, [[18, 45], [28, 45], [27, 57], [19, 57]], lit_ ? gl[2] : gl[1]);
+    ell(g, 23, 51, 3, 4, gl[3]); ell(g, 23, 50, 1, 2, gl[4]);
+    for (let k = 0; k < 3; k++) rect(g, 18, 47 + k * 4, 10, 1, GK[1]);                                          // the lantern's bars
+    taper(g, [[16, 44, 0.6], [14, 40, 0.5], [18, 36, 0.5]], GK[3]);                                                // the handle in its fingers
+    outline(c, '#07100e');
+    return c;
+  }
+  function anchorHand(frame) {
+    const c = mk(54, 66), g = c.ctx, t = (frame & 3) * 1.57, B = GK_OLD;
+    for (let k = 0; k < 4; k++) ell(g, 27 + Math.sin(t + k * 0.8) * 1.8, 2 + k * 4, 1, 2, k % 2 ? GK[3] : GK[4]);
+    boneHand(g, 27, 14, t, B);
+    rect(g, 26, 40, 3, 20, B[1]); px(g, 26, 40, B[3]);
+    jpoly(g, [[18, 45], [36, 45], [36, 47], [18, 47]], B[0], 0.3, 142);
+    taper(g, [[27, 60, 1.6], [16, 56, 2], [13, 47, 1.2]], B[1]);
+    taper(g, [[27, 60, 1.6], [38, 56, 2], [41, 47, 1.2]], B[1]);
+    ell(g, 13, 47, 2, 2, B[2]); ell(g, 41, 47, 2, 2, B[2]);
+    outline(c, '#07100e');
+    return c;
+  }
+
+  root.BOSSART = { grindmaw, frondwraith, scaldjaw, gravekeeper, lanternHand, anchorHand, mk, outline };
+})(window);

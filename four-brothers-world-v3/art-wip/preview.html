@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. -->
+
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved.">
+<title>Boss design sheet 2</title>
+<style>html,body{margin:0;background:#0b0d12}canvas{display:block}</style>
+<script src="bossart.js"></script>
+<canvas id="sheet" width="1900" height="2520"></canvas>
+<script>
+const c = document.getElementById('sheet'), g = c.getContext('2d');
+g.imageSmoothingEnabled = false;
+g.fillStyle = '#0b0d12'; g.fillRect(0, 0, c.width, c.height);
+
+function text(s, x, y, size, col, weight) {
+  g.fillStyle = col; g.font = (weight || '') + ' ' + size + 'px ui-sans-serif, system-ui, sans-serif'; g.textBaseline = 'top';
+  g.fillText(s, x, y);
+}
+function wrap(s, x, y, maxW, size, col, lh) {
+  g.fillStyle = col; g.font = size + 'px ui-sans-serif, system-ui, sans-serif'; g.textBaseline = 'top';
+  let line = '', yy = y;
+  s.split(' ').forEach(w => { const test = line ? line + ' ' + w : w;
+    if (g.measureText(test).width > maxW && line) { g.fillText(line, x, yy); yy += lh || size + 6; line = w; } else line = test; });
+  if (line) g.fillText(line, x, yy);
+  return yy + (lh || size + 6);
+}
+function panel(x, y, w, h) { g.fillStyle = '#141821'; g.fillRect(x, y, w, h); g.strokeStyle = '#2a3140'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+// a patch of that band's actual rock, so you can judge the blending
+function rockBg(x, y, w, h, cols, seed) {
+  let s = seed; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  g.fillStyle = cols[0]; g.fillRect(x, y, w, h);
+  for (let i = 0; i < (w * h) / 42; i++) { g.fillStyle = rnd() < 0.5 ? cols[1] : cols[2]; const sz = 3 + Math.floor(rnd() * 5); g.fillRect(x + rnd() * w, y + rnd() * h, sz, sz); }
+}
+function hero(x, yBase, Z) {
+  const w = 6 * Z, h = 14 * Z;
+  g.fillStyle = '#6b7384'; g.fillRect(x, yBase - h, w, h);
+  g.fillStyle = '#8b93a4'; g.fillRect(x, yBase - h, w, Math.round(h * 0.45));
+  g.fillStyle = '#4ad0ff'; g.fillRect(x + Z, yBase - h + 3 * Z, Z, Z); g.fillRect(x + 4 * Z, yBase - h + 3 * Z, Z, Z);
+}
+
+text('The 4 Brothers Worlds V3 — boss designs, third pass', 40, 34, 32, '#f0ead8', '600');
+text('Leaner and more sinewy, and no flat edges anywhere: every outline is broken and uneven. The Gravekeeper is rebuilt as a half-buried carved temple idol. Menace still kept below the Leviathan.', 40, 78, 17, '#9aa4b8');
+text('Each is shown on its band\'s real rock. Left: idle. Right: winding up. Still nothing in the game.', 40, 104, 17, '#d8a24a');
+
+const BA = window.BOSSART;
+
+function boss(PX, PY, PW, PH, title, sub, rock, make, oldSize, note, extra) {
+  panel(PX, PY, PW, PH);
+  text(title, PX + 26, PY + 20, 26, '#f0ead8', '600');
+  text(sub, PX + 26, PY + 54, 16, '#8fa0b8');
+  const a = make(0, {}), b = make(2, { charge: 1, open: true });
+  const list = [[a, 'idle'], [b, 'winding up']].concat(extra || []);
+  text('new ' + a.width + '×' + a.height + ' sprite px   ·   was ' + oldSize + '   ·   ' + (a.width * 2 / 16).toFixed(1) + ' × ' + (a.height * 2 / 16).toFixed(1) + ' blocks on screen',
+    PX + 26, PY + 82, 15, '#737f94');
+  const noteBottom = wrap(note, PX + 26, PY + 108, PW - 52, 16, '#c3cbd9', 22);
+
+  const artTop = noteBottom + 14, artBot = PY + PH - 54;
+  const Z = Math.max(1, Math.floor(Math.min((PW - 150 - 40 * list.length) / list.reduce((s, q) => s + q[0].width, 0), (artBot - artTop) / Math.max(...list.map(q => q[0].height)), 4) * 2) / 2);
+  rockBg(PX + 14, artTop, PW - 28, artBot - artTop + 20, rock, 99);
+  let x = PX + 34;
+  list.forEach(([cv, lab]) => {
+    g.drawImage(cv, Math.round(x), Math.round(artBot - cv.height * Z), Math.round(cv.width * Z), Math.round(cv.height * Z));
+    text(lab, Math.round(x), artBot + 24, 14, '#737f94');
+    x += cv.width * Z + 40;
+  });
+  hero(Math.round(x), artBot, Z);
+  text('you', Math.round(x) - 4, artBot + 24, 13, '#737f94');
+}
+
+const C1 = 40, C2 = 980, W = 880;
+const R_CORAL = ['#3e4a52', '#56646a', '#2e3840'], R_KELP = ['#2e3a30', '#3e4e40', '#222c24'],
+      R_SCALD = ['#1e1a1c', '#2c2628', '#141012'], R_BONE = ['#6a665a', '#8a8472', '#4e4a42'];
+
+boss(C1, 150, W, 640, 'Grindmaw — the Millstone', 'Coral Caverns · first band', R_CORAL,
+  (f, o) => BA.grindmaw(f, o), '56×26',
+  'A lean, hunched armoured ram in reef-rock slate, coral crusting its back, forward-swept spines and chipped plates. Its whole face is a mill of three counter-turning rings of teeth; the throat behind them glows coral as it winds up. Two heavy forelimbs stroke and the body surges on each stroke.');
+
+boss(C2, 150, W, 640, 'The Frondwraith — the Drowned Shrine', 'Kelp Grottos · second band', R_KELP,
+  (f, o) => BA.frondwraith(f, o), '64×34',
+  'A cracked bone mask with a broken jaw, floating free above a hunched mantle of matted kelp — there is a gap of dark between them, which is the wrong part. Six tendrils pull it along in a travelling wave. The furnace behind the mask flares gold before it strikes.');
+
+boss(C1, 830, 1820, 640, 'Scaldjaw — the Furnace Jaw', 'Scald Vents · third band', R_SCALD,
+  (f, o) => BA.scaldjaw(f, o), '70×40',
+  'A basalt salamander that swims the vent water. A long flat body ripples from head to tail and drives a finned paddle tail; its four short legs are held back along its sides as it swims. Feathery gills behind its head glow like embers, ember spots run down its flanks, and its wide flat mouth opens onto a furnace.');
+
+boss(C1, 1500, 1820, 760, 'The Gravekeeper — the Reliquary', 'Boneyard Hollows · fourth band', R_BONE,
+  (f, o) => BA.gravekeeper(f, o), '66×70',
+  'A carved temple idol sunk to the waist in the bone floor. A tapering stone torso cut with bands of ossuary glyphs, a cold lamp in its ribcage, broken shoulder stumps its two hands hang from on chains, and a broad carved face with curling ram horns. Break both hands and it heaves itself up out of the bones on two stubby legs.',
+  [[BA.gravekeeper(1, { risen: true }), 'risen']]);
+
+panel(C1, 2290, 1820, 200);
+text('The Gravekeeper\'s two hands, on chains', C1 + 26, 2310, 20, '#f0ead8', '600');
+wrap('Carved stone to match it, with the same glyphs. Break both before its head can be hurt — and break the lantern and the hollow goes dark.', C1 + 26, 2340, 700, 15, '#8fa0b8', 21);
+[['lantern hand', BA.lanternHand(0, true)], ['lantern, broken', BA.lanternHand(0, false)], ['anchor hand', BA.anchorHand(0)]].forEach(([lab, cv], i) => {
+  const Z = 2.5, x = 900 + i * 300, base = 2466;
+  g.drawImage(cv, x, Math.round(base - cv.height * Z), Math.round(cv.width * Z), Math.round(cv.height * Z));
+  text(lab, x, base + 6, 14, '#737f94');
+});
+</script>

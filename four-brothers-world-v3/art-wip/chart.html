@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. -->
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>html,body{margin:0;background:#0b0d12}canvas{display:block}</style>
+<script src="bossart.js"></script>
+<canvas id="c" width="2400" height="760"></canvas>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+const BA=window.BOSSART, K=0.92, PX=2, GROUND=660, TS=16;
+g.fillStyle='#0b0d12';g.fillRect(0,0,c.width,c.height);
+// a faint block grid, one square per block
+g.strokeStyle='rgba(255,255,255,0.05)';g.lineWidth=1;
+for(let x=0;x<c.width;x+=TS*K){g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,GROUND);g.stroke();}
+for(let y=GROUND;y>0;y-=TS*K){g.beginPath();g.moveTo(0,y+.5);g.lineTo(c.width,y+.5);g.stroke();}
+g.fillStyle='#2a2f3a';g.fillRect(0,GROUND,c.width,4);
+const txt=(s,x,y,sz,col,w)=>{g.fillStyle=col;g.font=(w||'')+' '+sz+'px ui-sans-serif,system-ui,sans-serif';g.textBaseline='top';g.fillText(s,x,y);};
+txt('Every boss next to you, at real in-game size',30,22,30,'#f0ead8','600');
+txt('Each faint square is one block. The grey figure is your rock (12 x 28). Bosses are in band order, each bigger than the last.',30,62,17,'#9aa4b8');
+let x=40;
+// the hero
+{const w=12*K,h=28*K; g.fillStyle='#6b7384';g.fillRect(x,GROUND-h,w,h);g.fillStyle='#8b93a4';g.fillRect(x,GROUND-h,w,h*0.45);
+ txt('you',x-4,GROUND+12,15,'#c8cedd'); x+=60;}
+const list=[
+ ['Grindmaw','Coral', BA.grindmaw(0,{}), null],
+ ['The Frondwraith','Kelp', BA.frondwraith(0,{phase:0}), null],
+ ['Scaldjaw','Scald', BA.scaldjaw(0,{}), null],
+ ['The Gravekeeper','Bone · the idol', BA.gravekeeper(0,{}), 143],
+ ['The Gravekeeper','Bone · risen', BA.gravekeeper(2,{risen:true}), 126],
+];
+list.forEach(([name,band,cv,cropH])=>{
+  const ps=(cv.pxScale||1)*PX*K, h=(cropH||cv.height);
+  // trim empty columns so they sit close together
+  const d=cv.ctx.getImageData(0,0,cv.width,h).data; let x0=cv.width,x1=0,y0=h;
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<cv.width;xx++)if(d[(yy*cv.width+xx)*4+3]>0){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;}
+  const w=(x1-x0+1), hh=h-y0;
+  g.drawImage(cv,x0,y0,w,hh,x,GROUND-hh*ps,w*ps,hh*ps);
+  const bw=(w*ps/(TS*K)).toFixed(0), bh=(hh*ps/(TS*K)).toFixed(0);
+  txt(name,x,GROUND+12,17,'#f0ead8','600'); txt(band+' · about '+bw+' x '+bh+' blocks',x,GROUND+34,14,'#8fa0b8');
+  x+=w*ps+46;
+});
+txt('The Leviathan (Heart Chamber) is next: its body is being redesigned around the head you already have. It will be the biggest by far.',30,GROUND+70,16,'#d8a24a');
+window.__w=x;
+</script>

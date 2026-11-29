@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. -->
+<meta charset="utf-8">
+<meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="bossart.js"></script>
+<canvas id="a" width="760" height="620"></canvas>
+<script>
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+const BA=window.BOSSART;
+const ROCK={grindmaw:['#3e4a52','#56646a','#2e3840'],frondwraith:['#2e3a30','#3e4e40','#222c24'],
+ scaldjaw:['#1e1a1c','#2c2628','#141012'],gravekeeper:['#6a665a','#8a8472','#4e4a42'],gravekeeper_risen:['#6a665a','#8a8472','#4e4a42']};
+function rockBg(cols,seed){let s=seed;const r=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+ g.fillStyle=cols[0];g.fillRect(0,0,c.width,c.height);
+ for(let i=0;i<(c.width*c.height)/42;i++){g.fillStyle=r()<0.5?cols[1]:cols[2];const sz=3+Math.floor(r()*5);g.fillRect(r()*c.width,r()*c.height,sz,sz);}}
+// 12 steps: 8 idle, 3 winding up, 1 strike
+function opts(step){
+ if(step<8) return {f:step%4,o:{}};
+ if(step<11) return {f:step%4,o:{charge:[0.35,0.7,1][step-8]}};
+ return {f:step%4,o:{charge:1,open:true}};
+}
+window.draw=(name,step)=>{
+ rockBg(ROCK[name],99);
+ const {f,o}=opts(step);
+ if(name==='frondwraith'){o.phase=step*0.785; if(step>=8) o.moving=1;}
+ const cv=name==='gravekeeper_risen'?BA.gravekeeper(f,Object.assign({risen:true},o)):BA[name](f,o);
+ const Z=Math.max(1,Math.floor(Math.min((c.width-120)/cv.width,(c.height-60)/cv.height)*2)/2);
+ const w=Math.round(cv.width*Z),h=Math.round(cv.height*Z);
+ g.drawImage(cv,Math.round((c.width-w)/2-20),Math.round(c.height-30-h),w,h);
+ // the hero, to scale
+ const hw=6*Z,hh=14*Z,hx=c.width-70;
+ g.fillStyle='#6b7384';g.fillRect(hx,c.height-30-hh,hw,hh);
+ g.fillStyle='#8b93a4';g.fillRect(hx,c.height-30-hh,hw,Math.round(hh*0.45));
+ g.fillStyle='#4ad0ff';g.fillRect(hx+Z,c.height-30-hh+3*Z,Z,Z);g.fillRect(hx+4*Z,c.height-30-hh+3*Z,Z,Z);
+ g.fillStyle='#c8cedd';g.font='15px ui-sans-serif,system-ui,sans-serif';g.textBaseline='top';
+ g.fillText(step<8?'idle':(step<11?'winding up':'strike'),14,c.height-24);
+};
+</script>
