@@ -1,6 +1,6 @@
 © 2026 Isaac Flake. All Rights Reserved.
 
-# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.7)
+# Boss overhaul: handoff (saved 2026-11-28, live version 3.28.8)
 
 Paste this into a new chat: "Read `four-brothers-world-v3/art-wip/HANDOFF.md` and carry on."
 I'm McKay. I work on the 4 Brothers Worlds V3 (Rock World) in `TheDothOfYak/Dya-Akara-mbarutatu.3`, folder `four-brothers-world-v3/`. Pushing to `main` deploys it.
@@ -175,7 +175,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Head: a deep cowl about 6 blocks, its dark opening full of **dozens of tiny blue eyes that blink at random** (blue, not red).
   - Body mostly hidden under the bone-and-chain mantle; only ribs and blue embers show through gaps. Hands: long clawed fingers.
   - Also: 14 blocks across the shoulders, the mantle drags on the floor, the crown is 4 blocks tall. Halo ghosts are drowned people spinning in a ring, facing inward. Resting pose: hunched, head bowed, arms hanging. Idle: the mantle sways, chains strain and creak, embers drift up, fingers twitch.
-  - **Fifth pass, asked 22:16:** make it look less like an arcade monster: **ancient and dreadful** (dark-fantasy god).
+  - **Fifth pass (3.28.8, drawn):** make it look less like an arcade monster: **ancient and dreadful** (dark-fantasy god).
     - **Just two soulless eyes deep in the hood**; no eye-face and no mouth.
     - Not symmetrical; real shading, light and depth instead of flat colours; slumped, crooked arms with bent elbows, not straight sticks.
   - **Fourth pass (3.28.7):**
