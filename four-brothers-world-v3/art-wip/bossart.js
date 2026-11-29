@@ -220,11 +220,11 @@
   function frondwraith(frame, o) { return halfSize(frondwraithFull(frame, o), '#050d08'); }
   function frondwraithFull(frame, o) {
     o = o || {};
-    const c = mk(320, 344), g = c.ctx, f = frame & 3, t = o.phase != null ? o.phase : f * 0.5236, ch = o.charge || 0;
+    const c = mk(440, 344), g = c.ctx, f = frame & 3, t = o.phase != null ? o.phase : f * 0.5236, ch = o.charge || 0;
     const lunge = o.open ? 1 : ch * 0.6, show = Math.max(ch, o.moving || 0);   // the neck shoots out to strike; coils show when it moves
     g.save();
     const cover = o.cover == null ? 1 : o.cover;                // 1 = fully overgrown; it thins as it is hurt
-    const CX = 150, CY = 196, breathe = 0.5 - 0.5 * Math.cos(t);
+    const CX = 210, CY = 196, breathe = 0.5 - 0.5 * Math.cos(t);
     const KD = FW_KELP.map((k) => mix(k, FW[2], 0.45));
     const SW = ['#232c16', '#33401e', '#45532a', '#5a6a36'];
     const gold = (k) => mix('#8a6a20', FW_GOLD, Math.max(0, Math.min(1, k)));
@@ -253,6 +253,11 @@
     //     neck rising out of the middle to the mask. The kelp lies along its coils. ---
     const CP = [[-70, 40, 2], [-42, 58, 7], [8, 64, 12], [56, 44, 15], [72, 4, 16], [52, -28, 15], [10, -36, 15], [-36, -26, 15],
                 [-62, 4, 15], [-46, 32, 14], [-10, 32, 13], [14, 10, 12], [12 + lunge * 8, -22 - lunge * 2, 11], [2 + lunge * 18, -50 - lunge * 4, 10], [0 + lunge * 26, -64 - lunge * 6, 9]];
+    // (3.30) o.unwind 0..1: when it swims it uncoils into a long serpent, the mask leading out to the right and the body
+    // trailing behind in a travelling S wave; the kelp, tendrils and streams all ride along its body as it straightens
+    { const uw = Math.max(0, Math.min(1, o.unwind || 0)), e = uw * uw * (3 - 2 * uw); if (e > 0) for (let i = 0; i < CP.length; i++) {
+        const k = i / (CP.length - 1), tx = -205 + k * 290, ty = 40 - k * 84 + Math.sin(k * 9.4 - t * 1.4) * 26 * (1 - k * 0.55);   // longer, a deeper S
+        CP[i] = [CP[i][0] + (tx - CP[i][0]) * e, CP[i][1] + (ty - CP[i][1]) * e, CP[i][2] + ((3 + k * 9) - CP[i][2]) * e]; } }   // an even taper from a thin tail to the neck, no fat middle
     const cr = (a, b, c2, d, u) => 0.5 * (2 * b + (-a + c2) * u + (2 * a - 5 * b + 4 * c2 - d) * u * u + (-a + 3 * b - 3 * c2 + d) * u * u * u);
     const path = [];
     for (let i = 0; i < CP.length - 1; i++) for (let k = 0; k < 8; k++) {

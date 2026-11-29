@@ -37,13 +37,27 @@ window.frame=(n)=>{
       hauls=4,u=n<T4?0:Math.min(1,(n-T4)/(T5-T4)),k=Math.floor(u*hauls),fr=u*hauls-k,step=(k+(fr<0.45?Math.pow(fr/0.45,2):1))/hauls,drop=(1-step)*(FEET-20),jolt=fr<0.45&&fr>0.05&&u<1?(n%2?2:-2):0;   // four heaves, each a lurch then a rest
     const up=n>=T6, settle=n>=T5?Math.min(1,(n-T5)/(T6-T5)):0, se=settle*settle*(3-2*settle), gx=Math.round(CXs-(g2.ox+150*1.5))+jolt, gy=Math.round(FL-FEET+drop), g2b=up?g2:BOSSART.gravekeeper(n,{risen:true,noArms:true});
     if(n>=T4){g.save();g.beginPath();g.rect(0,0,900,FL);g.clip();g.drawImage(g2b,gx,gy);g.restore();
-      if(!up)[-1,1].forEach(s=>{ // the arms: shoulder to the hand gripping the floor, the elbow bending out as it heaves
-        const sh=[gx+g2.ox+(150+s*54)*1.5,gy+g2.oy+118*1.5],hd0=[CXs+s*190,FL-4],rest=[gx+g2.ox+(s<0?14:268)*1.5,gy+g2.oy+318*1.5],hd=[hd0[0]+(rest[0]-hd0[0])*se,hd0[1]+(rest[1]-hd0[1])*se-Math.sin(se*Math.PI)*30],L1=150,L2=150,dx=hd[0]-sh[0],dy=hd[1]-sh[1],D=Math.min(L1+L2-1,Math.hypot(dx,dy)),
-          hgt=Math.sqrt(Math.max(0,L1*L1-D*D/4)),mx=(sh[0]+hd[0])/2,my=(sh[1]+hd[1])/2,px_=-dy/Math.hypot(dx,dy),py_=dx/Math.hypot(dx,dy),sg=(px_*s>0)?1:-1,el=[mx+px_*hgt*sg,my+py_*hgt*sg];   // the elbow always bends out to its own side
+      if(!up)[-1,1].forEach(s=>{ // the arms: a chain of five joints from the shoulder to the hand. While it hauls, the hand grips the
+        // floor and the elbow bends out; while it settles, every joint moves to exactly where the standing picture has it,
+        // so nothing jumps when the picture's own arms take over
+        const U=(x,y)=>[gx+g2.ox+x*1.5,gy+g2.oy+y*1.5], CX=150;
+        const sh=s<0?U(CX-54,111):U(CX+54,124), hd=[CXs+s*190,FL-4], dx=hd[0]-sh[0], dy=hd[1]-sh[1], D=Math.min(299,Math.hypot(dx,dy)), hgt=Math.sqrt(Math.max(0,150*150-D*D/4)),
+          px_=-dy/Math.hypot(dx,dy), py_=dx/Math.hypot(dx,dy), sg=(px_*s>0)?1:-1, el=[(sh[0]+hd[0])/2+px_*hgt*sg,(sh[1]+hd[1])/2+py_*hgt*sg];
+        const lerp=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+        const haul=[sh,el,lerp(el,hd,0.33),lerp(el,hd,0.7),hd];
+        const rest=s<0?[U(CX-54,111),U(CX-94,196),U(CX-84,258),U(CX-98,316),U(CX-98-38,318)]:[U(CX+54,124),U(CX+82,226),U(CX+96,272),U(CX+80,316),U(CX+80+38,318)];
+        const P=haul.map((q,k)=>{const m=lerp(q,rest[k],se);return k===4?[m[0],m[1]-Math.sin(se*Math.PI)*24]:m;});
         const bone=(A,B,w)=>{const n2=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/2);for(let pass=0;pass<2;pass++)for(let q=0;q<=n2;q++){const u=q/n2,x=Math.round(A[0]+(B[0]-A[0])*u),y=Math.round(A[1]+(B[1]-A[1])*u),ww=pass?w:w+2;g.fillStyle=pass?(q%14<2?'#837b66':'#cfc6a8'):'#07080c';g.fillRect(x-ww/2,y-ww/2,ww,ww);}};
-        if(sh[1]<FL){g.save();g.beginPath();g.rect(0,0,900,FL);g.clip();bone(sh,el,9);bone(el,hd,7);g.fillStyle='#07080c';g.fillRect(el[0]-7,el[1]-7,14,14);g.fillStyle='#cfc6a8';g.fillRect(el[0]-5,el[1]-5,10,10);g.fillStyle='#e8e0c8';g.fillRect(el[0]-4,el[1]-4,4,4);
-          for(let k=0;k<6;k++){const u=0.15+k*0.14,A=k<3?sh:el,B=k<3?el:hd,uu=k<3?u*2:(u-0.42)*2;const x=A[0]+(B[0]-A[0])*uu,y=A[1]+(B[1]-A[1])*uu;g.fillStyle='#07080c';g.fillRect(x-5,y-3,10,6);g.fillStyle='#383842';g.fillRect(x-4,y-2,8,4);}   // the chains wound round it
-          g.restore();}});
+        g.save();g.beginPath();g.rect(0,0,900,FL);g.clip();
+        for(let k=0;k<4;k++)bone(P[k],P[k+1],[9,7,6,5][k]);
+        [P[1],P[2]].forEach((J,k)=>{const r=k?5:7;g.fillStyle='#07080c';g.fillRect(J[0]-r,J[1]-r,r*2,r*2);g.fillStyle='#cfc6a8';g.fillRect(J[0]-r+2,J[1]-r+2,r*2-4,r*2-4);g.fillStyle='#e8e0c8';g.fillRect(J[0]-r+2,J[1]-r+2,r-1,r-1);});
+        for(let k=0;k<8;k++){const seg=k>>1,u=(k%2)*0.5+0.25,x=P[seg][0]+(P[seg+1][0]-P[seg][0])*u,y=P[seg][1]+(P[seg+1][1]-P[seg][1])*u;g.fillStyle='#07080c';g.fillRect(x-5,y-3,10,6);g.fillStyle='#383842';g.fillRect(x-4,y-2,8,4);}   // the chains wound round it
+        // the hand: a fist of bone at the end, claws spread while gripping, closing as it settles
+        const h=P[4];g.fillStyle='#07080c';g.fillRect(h[0]-8,h[1]-8,16,14);g.fillStyle='#cfc6a8';g.fillRect(h[0]-6,h[1]-6,12,10);
+        for(let f2=0;f2<4;f2++){const a=(s>0?0:Math.PI)+s*(-0.6+f2*0.35)*(1-se*0.5),L=16;bone([h[0],h[1]],[h[0]+Math.cos(a)*L,h[1]+Math.sin(a)*L+6],3);}
+        g.restore();});
+      // in the last few frames the standing picture's own arms fade in over the drawn ones, at the same places
+      if(n>=T6-4&&!up){g.save();g.globalAlpha=(n-(T6-4))/4;g.beginPath();g.rect(0,0,900,FL);g.clip();g.drawImage(g2,gx,gy);g.restore();}
       if(fr<0.45&&u<1&&n%2===0)for(let q=0;q<5;q++)bits.push({x:CXs+(rnd()-0.5)*260,y:FL,vx:(rnd()-0.5)*4,vy:-2-rnd()*5,l:1,c:rnd()<0.5?'#cfc6a8':'#8a8470'});}
     const cu=Math.min(1,(n-T3)/10),grip=n>=T4;if(n<T5){claw(CXs-190,cu,-1,grip);claw(CXs+190,cu,1,grip);}}
   if(rocks)rocks.forEach(r=>{if(n-T1<r.delay){g.save();g.translate(r.x,r.y);g.drawImage(r.cv,-r.S/2,-r.S/2);g.restore();return;}

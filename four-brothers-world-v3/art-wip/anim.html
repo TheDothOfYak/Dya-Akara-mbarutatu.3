@@ -23,18 +23,20 @@ function opts(step,name){
 }
 window.draw=(name,step)=>{
  rockBg(ROCK[name],99);
- const {f,o}=opts(step,name);
- if(name==='frondwraith'){o.phase=step*0.2618; if(step>=24) o.moving=1;}
+ const mv=step>=36, ms=step-36, {f,o}=mv?{f:ms%12,o:{}}:opts(step,name);   // (3.30) steps 36-59: swimming about
+ if(name==='frondwraith'){o.phase=step*0.2618; if(step>=24) o.moving=1; if(mv){o.unwind=Math.min(1,ms/6,(24-ms)/6);}}   // (3.30) it uncoils as it swims, and coils back up as it slows
  const cv=name==='gravekeeper_risen'?BA.gravekeeper(f,Object.assign({risen:true},o)):BA[name](f,o);
  const Z=Math.max(1,Math.floor(Math.min((c.width-120)/cv.width,(c.height-60)/cv.height)*2)/2);
  const w=Math.round(cv.width*Z),h=Math.round(cv.height*Z);
- g.drawImage(cv,Math.round((c.width-w)/2-20),Math.round(c.height-30-h),w,h);
+ if(!mv) g.drawImage(cv,Math.round((c.width-w)/2-20),Math.round(c.height-30-h),w,h);
+ else { const u=ms/24, dx=Math.sin(u*6.283)*70, dy=Math.sin(u*12.566)*18, tilt=Math.cos(u*12.566)*0.12;   // a figure-eight swim, gently tilting into the turns
+   g.save(); g.translate(Math.round((c.width)/2-20+dx),Math.round(c.height-30-h/2+dy)); g.rotate(tilt); g.drawImage(cv,-Math.round(w/2),-Math.round(h/2),w,h); g.restore(); }
  // the hero, to scale
  const hw=6*Z,hh=14*Z,hx=c.width-70;
  g.fillStyle='#6b7384';g.fillRect(hx,c.height-30-hh,hw,hh);
  g.fillStyle='#8b93a4';g.fillRect(hx,c.height-30-hh,hw,Math.round(hh*0.45));
  g.fillStyle='#4ad0ff';g.fillRect(hx+Z,c.height-30-hh+3*Z,Z,Z);g.fillRect(hx+4*Z,c.height-30-hh+3*Z,Z,Z);
  g.fillStyle='#c8cedd';g.font='15px ui-sans-serif,system-ui,sans-serif';g.textBaseline='top';
- g.fillText(step<24?'idle':(step<33?'winding up':'strike'),14,c.height-24);
+ g.fillText(mv?'swimming':step<24?'idle':(step<33?'winding up':'strike'),14,c.height-24);
 };
 </script>
