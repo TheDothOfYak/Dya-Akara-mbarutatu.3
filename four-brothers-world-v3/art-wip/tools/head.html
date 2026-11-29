@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. --><meta charset="utf-8"><meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>body{margin:0;background:#141012;color:#ccc;font:14px sans-serif}</style>
+<script src="../bossart.js"></script>
+<canvas id="a" width="1500" height="560"></canvas>
+<script>
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#1e1a1c';g.fillRect(0,0,1500,560);
+[[{},'idle'],[{charge:0.7},'winding up'],[{charge:1,open:true},'bite']].forEach(([o,l],i)=>{
+ const cv=BOSSART.scaldjaw(0,o); const sx=148,sy=20,sw=62,sh=80,Z=7.4;
+ g.drawImage(cv,sx,sy,sw,sh,10+i*495,30,sw*Z,sh*Z); g.fillStyle='#ccc';g.fillText(l,14+i*495,12);});
+</script>

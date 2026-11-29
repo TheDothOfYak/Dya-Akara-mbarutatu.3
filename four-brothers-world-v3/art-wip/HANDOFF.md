@@ -33,6 +33,31 @@ How the previews are run:
 - The Leviathan scripts serve the repo from disk through `page.route('http://game.local/**')`. A background http.server was blocked in my session.
 - They set `window.__v3direct = true; window.__v3rings = true;` and block fonts, peerjs, supabase, config.js, account.js and broadcast.js.
 
+## Where we stopped (saved 2026-11-28 22:40, live version 3.29.2)
+McKay said: "once you finish this task don't move on, save everything". So the next session **starts by asking McKay**, not by building.
+
+**Waiting on McKay (ask first):**
+1. **Pick attacks** from `art-wip/ATTACK-OPTIONS.md`: 8 basic (+2 new per later phase), 8 special, 8 ultimate and 8 status options for each boss, tagged by phase.
+   - Ask too whether Grindmaw, the Frondwraith and Scaldjaw should get a second phase below 50% (I marked one as "P2").
+2. **Approve or tweak** the latest Gravekeeper art: phase 2 is `previews/gravekeeper-phase2.png`; phase 1 and 2 side by side are `previews/gravekeeper-phase1-and-2.png`.
+3. **Scaldjaw's new jaw and bite** (`previews/scaldjaw-jaw.png`, `previews/scaldjaw-bite.png`) were never clearly approved.
+4. **The Gravekeeper's two hands** (lantern and anchor) for phase 1 are drawn simply; ask whether he wants them redesigned.
+
+**Done tonight:**
+- Art (art-wip only): Scaldjaw jaw and bite; triple frames; Leviathan 2→3 blood-cloud shed, 3→4 inward spiral and heart; Gravekeeper phase 1 and phase 2 rebuilt. All of it is described below.
+- Live in the game:
+  - **3.29.0** (`v3s37.js`): smooth town bridges; boss chambers hold only bosses and their summons; less lag (`RW.v3pix`, cached seam specks, v3s30 lookup tables).
+  - **3.29.2:** water drawn in runs in `index.html` (McKay OK'd editing it).
+
+**Still to do after McKay answers:** wire the approved art into the game (new `v3s38.js`, wrapping v3s25/v3s4/v3s20); the fight changes (faster cadence, wind-ups, staggers every 30%, no health bar, damage numbers, death animations, turning); the chosen attacks per phase; the Leviathan stage changes and heart in game; blink trinkets; keybinds menu; then the polish list.
+- Known lag left: v3s30's per-block variation (about 1,250 fillRects per frame at normal zoom) could be cached per chunk like the specks.
+
+**Tools saved in `art-wip/tools/`** (run with `NODE_PATH=$(npm root -g) node …` from that folder):
+- `shot.js page.html out.png [w] [h]` screenshots a preview page (gk, idol, bite, head).
+- `gkgif.js` makes the Gravekeeper GIF.
+- `game.js` opens the real game headless. With it: `t1.js` (bridges and chambers test), `prof.js` (CPU profile), `gid.js` (per-frame readbacks), `calls.js` (draw calls per frame), `shotg.js` (screenshot).
+- The art-wip GIF scripts render 3 drawings per old frame. `STILLS=20,40` renders just those frames.
+
 ## The big job: all 5 bosses (Grindmaw, Frondwraith, Scaldjaw, Gravekeeper, Leviathan)
 Boss code today:
 - `v3s25.js` holds behaviour `E.behaviors.v3rb`, per-boss `AI`, the defs, `e.cd`/`e.scd` cooldowns, `spawnBoss`, `e.v3immune`/`e.v3vuln` and the bar `#v3rbbar`.

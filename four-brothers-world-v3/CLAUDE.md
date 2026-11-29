@@ -138,7 +138,7 @@ Read this first. It says where everything lives, so a change doesn't need the wh
 - v3s37 (3.29.0): town bridges step up/down a row like stairs (walkway, ropebridge, woodplat: E.move wrap), boss chambers hold only bosses and their summons (`RW.v3chamberAt(tx, ty)`: v3lairs ellipses + Heart Chamber; natural spawns there are tagged `v3out`, spawns while a boss is awake `v3summon`; a sweep every 0.5 s removes the rest), less lag: `RW.v3pix` redefined (skips frames where nothing was drawn, layer canvas is willReadFrequently) and v3s30's seam specks cached per 16x16 chunk (`RW.v3dbg.noblend` turns v3s30's per-frame ones off). v3s30's tile checks are lookup tables now. 3.29.2: index.html's base `WD.drawWater` draws deep cells in runs (four wide fillRects per run of same-depth cells; ripples queued and drawn after), McKay OK'd editing it for lag.
 
 ## Boss overhaul in progress (saved 2026-11-28)
-- Read `art-wip/HANDOFF.md` first: every decision McKay has made on the 5 bosses (art approved, fight changes, Leviathan stages and transformations, belly-plate armour) and the polish list after. Approved art source is in `art-wip/` (not loaded by the game).
+- Read `art-wip/HANDOFF.md` first (its "Where we stopped" part says what to ask McKay before building), and `art-wip/ATTACK-OPTIONS.md` (attack options waiting for his picks): every decision McKay has made on the 5 bosses (art approved, fight changes, Leviathan stages and transformations, belly-plate armour) and the polish list after. Approved art source is in `art-wip/` (not loaded by the game).
 
 ## Next up (saved 2026-11-27)
 - Layer monsters (v3s36), 3 per deep layer, each with an ambusher and a school or pack, own drops. Proposed roster, not yet approved by McKay:

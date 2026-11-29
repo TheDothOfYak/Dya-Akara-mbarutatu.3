@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. --><meta charset="utf-8"><meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved."><style>body{margin:0;background:#000;font:15px sans-serif}</style>
+<canvas id="a" width="640" height="700"></canvas>
+<script src="../bossart.js"></script>
+<script>
+const c=document.getElementById('a'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+const bg=()=>{let s=99;const r=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};g.fillStyle='#4e4a42';g.fillRect(0,0,640,700);for(let i=0;i<9000;i++){g.fillStyle=r()<0.5?'#6a665a':'#3e3a32';g.fillRect(r()*640,r()*700,3+r()*4,3+r()*4);}};
+// 0-35 idle, 36-59 attack (halo breaks apart and comes back), 60-89 chains snap one by one
+window.draw=(n)=>{bg();let o={},l='idle (chained)';
+ if(n>=36&&n<60){const k=(n-36)/23,sc=k<0.35?k/0.35:k<0.6?1:1-(k-0.6)/0.4;o={charge:Math.min(1,k*3),scatter:sc};l='attack: the halo ghosts break apart, then come back';}
+ if(n>=60){const st=n<75?1:0;o={chains:st};l=st?"40% health: the left wrist chain snaps":"20%: both chains gone, it can walk free";}
+ const h=BOSSART.gravekeeper(n,Object.assign({risen:true},o)),Z=1.2;g.drawImage(h,Math.round((640-h.width*Z)/2),40,h.width*Z,h.height*Z);
+ g.fillStyle='#000a';g.fillRect(0,0,640,28);g.fillStyle='#eee';g.fillText(l,10,19);
+ const hw=12*Z/4*2/2,hh=28*Z/4*2/2;g.fillStyle='#8b93a4';g.fillRect(590,40+h.height*Z-12*Z/4*3-hh,6,hh);};
+</script>
