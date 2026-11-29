@@ -8,10 +8,14 @@
    - The VYRENALUR: on the Carpenter's land only, deep in the forest
      across the lake, and only at night — light and shadow among the
      trunks. Come near and it is somewhere else.
+   - A LÚTUT: on the Carpenter's land, always one up there somewhere,
+     wheeling high over the fields, the house and the lake. It never
+     comes down to you; it is just part of the sky over his place.
    None of them fight. They are just there, and the world is bigger
    for it. The models live in creatures2.js and load on their own.
    ============================================================ */
 import * as THREE from 'three';
+import { buildLututActor } from './lutut3d.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
@@ -52,8 +56,51 @@ export function createAmbient(ctx) {
   const VYR_SPOTS = [V3(-1040, 0, 60), V3(-1010, 0, -120), V3(-1060, 0, 220), V3(-980, 0, 320)];
   let vyrI = Math.floor(Math.random() * VYR_SPOTS.length);
 
+  /* ---------------- the Lútut over the Carpenter's land ---------------- */
+  // places over his land it wheels between: the house, the yard, the tower, the fields, the lake, the far forest
+  const LUT_SPOTS = [V3(210, 0, -24), V3(236, 0, 18), V3(150, 0, -96), V3(150, 0, 82), V3(60, 0, -140), V3(40, 0, 160),
+    V3(-200, 0, 0), V3(-500, 0, -220), V3(-660, 0, 40), V3(-620, 0, 320), V3(-900, 0, 100), V3(380, 0, -120), V3(420, 0, 120)];
+  let lut = null;
+  function startLutut() {
+    const a = buildLututActor({ seed: 7, age: 0.55 });
+    if (a.lutut) a.lutut.driven = true;
+    const s = LUT_SPOTS[Math.floor(Math.random() * LUT_SPOTS.length)];
+    lut = { a, pos: V3(s.x, 0, s.z), yaw: Math.random() * TAU, alt: 90, wantAlt: 90, to: 0, glideT: 0 };
+    lut.to = (LUT_SPOTS.indexOf(s) + 1) % LUT_SPOTS.length;
+    scene.add(a.root);
+  }
+  function updateLutut(dt, t, focus, night) {
+    if (!lut) startLutut();
+    const L = lut, s = LUT_SPOTS[L.to], dx = s.x - L.pos.x, dz = s.z - L.pos.z, d = Math.hypot(dx, dz);
+    if (d < 45) { L.to = (L.to + 1 + Math.floor(Math.random() * (LUT_SPOTS.length - 1))) % LUT_SPOTS.length; L.wantAlt = 70 + Math.random() * 60; }
+    // a wide, lazy turn toward where it's going, never a sharp one
+    let dy = Math.atan2(dx, dz) - L.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const turn = Math.max(-0.35, Math.min(0.35, dy * 0.6));
+    L.yaw += turn * dt;
+    const gliding = Math.sin(t * 0.17 + 1.3) > 0.4, speed = gliding ? 13 : 17;
+    L.pos.x += Math.sin(L.yaw) * speed * dt; L.pos.z += Math.cos(L.yaw) * speed * dt;
+    L.alt += (L.wantAlt - L.alt) * Math.min(1, dt * 0.25);
+    const g = Math.max(world.heightAt(L.pos.x, L.pos.z), 0);
+    const r = L.a.root;
+    r.position.set(L.pos.x, g + L.alt + Math.sin(t * 0.6) * 1.5, L.pos.z);
+    r.rotation.set(0, L.yaw, -turn * 0.9);   // leans into the turn
+    r.visible = true;
+    const far = Math.hypot(r.position.x - focus.x, r.position.y - focus.y, r.position.z - focus.z);
+    if (L.a.lutut) {
+      const want = gliding ? 'Glide' : 'Fly';
+      if (L.a.lutut.clip !== want && L.a.lutut.acts[want]) L.a.lutut.play(want, 0.6);
+      L.a.lutut.setLodByDistance(far);
+      L.a.animate(dt, {});
+    } else L.a.animate(dt, { speed, t, airborne: true });
+    if (L.a.glow) L.a.glow(night);
+    if (!seen.lutut && far < 260 && ctx.bark) { seen.lutut = true; ctx.persist && ctx.persist(); ctx.bark('tale', 'High over the Carpenter’s fields, a Lútut wheels on its wide bat wings, round and round. It has always been up there, as long as you can remember.', 6); }
+  }
+
   function update(dt, t, focus, night) {
-    if (!C || ctx.inside && ctx.inside()) { if (vyr) vyr.a.root.visible = false; return; }
+    const inside = ctx.inside && ctx.inside();
+    if (region === 'property' && !inside) updateLutut(dt, t, focus, night);
+    else if (lut) lut.a.root.visible = false;
+    if (!C || inside) { if (vyr) vyr.a.root.visible = false; return; }
     // the Aerolhorn
     aeroT -= dt;
     if (!aero && aeroT <= 0 && C.buildAerolhorn) { startAero(focus); aeroT = 240 + Math.random() * 300; }
