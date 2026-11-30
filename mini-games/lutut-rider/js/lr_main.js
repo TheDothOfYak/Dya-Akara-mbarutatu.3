@@ -83,7 +83,7 @@
   };
 
   /* a buzz in the hand, on phones that can */
-  function buzz(p) { try { if (D.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no */ } }
+  function buzz(p) { try { if (D.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no */ } try { if (D.sound && window.FlakePad) FlakePad.rumble([].concat(p).reduce((a, b, i) => i % 2 ? a : a + b, 0), 0.7); } catch (e) { /* no */ } }
 
   /* ================= the screen ================= */
   /* quality: phones start a step down (and never paint the paper grain); any device steps down by itself if it
@@ -184,12 +184,12 @@
   /* the first rides teach the two pedals */
   const TIPS = [
     { text: 'Off the cliff! Gliding is free, but you sink: <b>height is precious</b>', done: r => r.t > 5 },
-    { text: 'Hold <b>BEAT</b> (→ or D) to beat the wings. Each beat costs meat', done: r => r.t > 10 },
-    { text: 'Hold <b>TUCK</b> (← or A) to dive, then let go: it <b>swoops</b> back up. Dive down slopes, swoop over the next rise', done: r => (r.tally.swoops || 0) > 0 || r.t > 22 },
+    { text: 'Hold <b>BEAT</b> (→ or D, R2 on a controller) to beat the wings. Each beat costs meat', done: r => r.t > 10 },
+    { text: 'Hold <b>TUCK</b> (← or A, L2 on a controller) to dive, then let go: it <b>swoops</b> back up. Dive down slopes, swoop over the next rise', done: r => (r.tally.swoops || 0) > 0 || r.t > 22 },
     { text: 'Fly into prey to suck it in. Meat is what keeps you flying', done: r => r.eaten > 0 || r.t > 24 },
     { text: 'Land along the slope. Nose up and the tail strikes first and cracks', done: r => r.t > 32 },
-    { text: '<b>SMACK</b> (F) swings the spiked tail ball: it breaks small stones, flips Shellbacks, and off the ground it vaults you up', done: r => r.tally.smacks > 0 || r.t > 44 },
-    { text: '<b>SCREECH</b> (E) lures Byrds to your mouth, flips Shellbacks and scares off what hunts up high', done: r => r.t > 54 },
+    { text: '<b>SMACK</b> (F or □) swings the spiked tail ball: it breaks small stones, flips Shellbacks, and off the ground it vaults you up', done: r => r.tally.smacks > 0 || r.t > 44 },
+    { text: '<b>SCREECH</b> (E or △) lures Byrds to your mouth, flips Shellbacks and scares off what hunts up high', done: r => r.t > 54 },
   ];
 
   /* what happened in the sim this frame: pops, sounds, bits flying */
@@ -386,7 +386,7 @@
     else if (!D.tamed.young && !D.rides) body = '<div class="card welcome"><h2>Every rider starts with a wild one</h2>' +
       '<p>A young Lútut has come down in Beuhk Downs. Creep up on it, leap on its back and hold on until it gives in. Then it is yours to ride.</p>' +
       '<canvas id="heroPic" width="300" height="200"></canvas><div class="row center"><button class="btn primary big" data-tame="young" type="button">🦇 Tame your first Lútut</button></div>' +
-      '<p class="muted small">The taming is in 3D. Lean with ◀ ▶ (← →), grab with Space.</p></div>';
+      '<p class="muted small">The taming is in 3D. Lean with ◀ ▶ (← →), grab with Space (on a controller: the left stick and ✕).</p></div>';
     else if (tab === 'ride') {
       body = '<div class="card hero"><div class="grow"><div class="muted small">Riding out over</div><div class="pname">' + esc(S.name) + '</div>' +
         '<div class="muted">' + esc(S.blurb) + '</div><div class="row">' + medalDots(S.id) + '<span class="muted small">best ' + fmt(D.best[S.id] || 0) + ' m</span></div>' +
