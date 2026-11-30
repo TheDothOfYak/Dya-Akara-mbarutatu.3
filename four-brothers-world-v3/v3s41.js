@@ -53,9 +53,9 @@
       if (!k || !WD.def || WD.def.id !== 'rock' || x == null || !WD.fg) return baseDecor.apply(this, arguments);
       const dir = fromLeft(x, y), next = fromLeft(x + 1, y + (dir || 0));
       if (dir) {
-        steps(g, k, sx, sy, dir);
-        // the stairs carry on into the next column the same way: no flat plank here (that was the little ledge)
-        if (next === dir && at(x + 1, y + dir)) return;
+        // a column with stairs never shows its flat plank too: that made a ledge behind the steps (McKay 3.30.5); the last step
+        // lands exactly at the next piece's height, so the walkway carries straight on
+        steps(g, k, sx, sy, dir); void next; return;
       }
       return baseDecor.apply(this, arguments);
     };
