@@ -343,3 +343,7 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - **Hero maker Back (done, 3.30):** v3s41 + RW.v3creatorBack in v3s14.
 - **Field guide:** a fixed box about 60% of the screen; the tabs and title stay put, only the cards scroll. New **Bosses** tab: each boss card shows its picture (every phase/stage once defeated), where it lives, what it drops, times defeated and best time (from when it wakes to when it dies), and a small description. The Gravekeeper's hands are part of its card. Unbeaten bosses are hidden (you must beat them first), but with the F9 test menu open you can see everything.
 - **F9 test menu:** god mode must really work (it still takes damage and still dies from falls, lava, pressure); add noclip: fly through everything with WASD, no gravity, 15 blocks/s, Shift for 60 blocks/s.
+- **3.30.0 pushed live 2026-11-29 23:09** (McKay asked to check the bridges).
+- **Lighting:** simpler and faster: blocky per-block lighting, keep the shading and seam blending; the old fancy lighting stays as a Settings option, off by default.
+- **Rock animations (rocks first):** idle: slow breathing, blinks, looks around, dozes off (eyes close) after a while; mining: headbutts the block; hurt: flinches, flashes, chips fly off; death: crumbles into a heap of gravel; landing: just a dust puff; climbing/swimming/sitting: design them and send a preview GIF.
+- **Fish (done 3.30):** smoother shapes + 8 swim frames (v3s44).

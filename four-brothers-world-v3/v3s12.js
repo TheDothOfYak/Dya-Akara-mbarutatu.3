@@ -11,9 +11,13 @@
   'use strict';
   const WD = RW.world, E = RW.ent, P = RW.player, U = RW.ui, TS = RW.TILE;
   if (!WD || !E) return;
-  const KEY = 'v3_fancylight';
-  let pref = RW.store ? RW.store.get(KEY, true) !== false : true, level = 2; // 2 full, 1 smooth only, 0 off
-  const on = () => pref && level > 0 && WD.def && WD.def.id === 'rock';
+  // 3.30 (McKay): simpler, faster lighting by default: blocky per-block light, the block shading and seam blending kept,
+  // the shading layer worked out less often, no floor shadows. "Fancy lighting" in Settings is the old full version (off by default).
+  const KEY = 'v3_fancylight2';
+  let pref = RW.store ? RW.store.get(KEY, false) === true : false, level = 2; // 2 full, 1 smooth only, 0 off
+  const rock = () => WD.def && WD.def.id === 'rock';
+  const on = () => rock() && (pref ? level > 0 : true);
+  const fancy = () => pref && level >= 2;
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.ctx = c.getContext('2d'); return c; };
   const SUB = 2;
   let A1 = mk(4, 4), A2 = mk(4, 4), SH = mk(4, 4), HL = mk(4, 4), shImg = null, hlImg = null, frame = 0;
@@ -22,7 +26,7 @@
   const baseDrawLight = WD.drawLight;
   WD.drawLight = function (g, cam) {
     if (!on()) return baseDrawLight.apply(this, arguments);
-    try { if (level >= 2) shade(g, cam); } catch (e) { /* only a look */ }
+    try { if (level >= 2 || !pref) shade(g, cam); } catch (e) { /* only a look */ }
     const raw = g.drawImage; let caught = false;
     g.drawImage = function (img, x, y, w, h) {
       if (!caught && arguments.length === 5 && img && img.width < 400) {
@@ -43,7 +47,7 @@
     const tx0 = Math.floor(cam.x / TS) - 1, ty0 = Math.floor(cam.y / TS) - 1, tw = Math.ceil(RW.view.w / TS) + 3, th = Math.ceil(RW.view.h / TS) + 3;
     const W2 = tw * SUB, H2 = th * SUB;
     if (SH.width !== W2 || SH.height !== H2) { SH = mk(W2, H2); HL = mk(W2, H2); shImg = SH.ctx.createImageData(W2, H2); hlImg = HL.ctx.createImageData(W2, H2); frame = 0; }
-    if ((frame++ % 3) === 0 || SH.__x !== tx0 || SH.__y !== ty0) {
+    if ((frame++ % (pref ? 3 : 8)) === 0 || SH.__x !== tx0 || SH.__y !== ty0) {
       SH.__x = tx0; SH.__y = ty0;
       const s = shImg.data, h = hlImg.data; s.fill(255); for (let i = 3; i < h.length; i += 4) h[i] = 0;
       const put = (px, py, v, hl) => { if (px < 0 || py < 0 || px >= W2 || py >= H2) return; const o = (py * W2 + px) * 4; const m = Math.max(0, Math.min(255, Math.round(255 * v))); if (m < s[o]) { s[o] = s[o + 1] = s[o + 2] = m; } if (hl) { h[o] = 255; h[o + 1] = 245; h[o + 2] = 225; h[o + 3] = Math.max(h[o + 3], Math.round(hl * 255)); } };
@@ -81,7 +85,7 @@
       SH.ctx.putImageData(shImg, 0, 0); HL.ctx.putImageData(hlImg, 0, 0);
     }
     const dx = tx0 * TS - cam.x, dy = ty0 * TS - cam.y;
-    g.save(); g.imageSmoothingEnabled = true;
+    g.save(); g.imageSmoothingEnabled = !!pref;
     g.globalCompositeOperation = 'multiply'; g.drawImage(SH, dx, dy, tw * TS, th * TS);
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.drawImage(HL, dx, dy, tw * TS, th * TS);
     g.restore();
@@ -91,7 +95,7 @@
   const baseTiles = WD.drawTiles;
   WD.drawTiles = function (g, cam) {
     const r = baseTiles.apply(this, arguments);
-    if (on() && level >= 2) try { shadows(g, cam); } catch (e) { /* only a look */ }
+    if (on() && fancy()) try { shadows(g, cam); } catch (e) { /* only a look */ }
     return r;
   };
   function floorBelow(x, y) { const tx = Math.floor(x / TS); let ty = Math.floor(y / TS); for (let k = 0; k < 7; k++, ty++) if (solidAt(tx, ty)) return ty * TS; return null; }
@@ -121,7 +125,7 @@
     try {
       const box = document.getElementById('optbody'); if (!box) return r;
       const h = document.createElement('div'); h.className = 'label opt-h'; h.textContent = 'Lighting';
-      const row = document.createElement('label'); row.className = 'opt-row'; const t = document.createElement('span'); t.textContent = 'Fancy lighting in Rock World: smooth coloured light, shaded blocks and soft shadows' + (pref && level < 2 ? ' (turned down to keep the game smooth)' : '');
+      const row = document.createElement('label'); row.className = 'opt-row'; const t = document.createElement('span'); t.textContent = 'Fancy lighting in Rock World: finer shading updated more often and soft shadows under everyone (slower)' + (pref && level < 2 ? ' (turned down to keep the game smooth)' : '');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = pref;
       cb.onchange = () => { pref = cb.checked; level = 2; slow = 0; if (RW.store) RW.store.set(KEY, pref); U.toast(pref ? 'Fancy lighting on.' : 'Fancy lighting off.'); };
       row.append(t, cb);
@@ -134,7 +138,7 @@
   const tick = (t) => {
     if (lastT) { const dt = Math.min(0.25, (t - lastT) / 1000); if (dt > 0) avg = avg * 0.95 + (1 / dt) * 0.05; }
     lastT = t;
-    if (on() && RW.game && RW.game.playing && !document.hidden) {
+    if (on() && pref && RW.game && RW.game.playing && !document.hidden) {
       if (avg < 45) slow += 1 / 60; else slow = Math.max(0, slow - 1 / 120);
       if (slow > 3 && level > 0) { level--; slow = 0; avg = 60; if (!told) { told = true; U.toast('Lighting turned down to keep the game smooth. You can switch it in Settings.'); } }
     }
