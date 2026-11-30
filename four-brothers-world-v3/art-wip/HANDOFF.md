@@ -306,3 +306,11 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Order: health / legs / dash first, then push everything together.
 - Bug: rock arms cover the eyes in the hero maker preview.
 - Lag (all four approved): tile chunk caching, pre-turned Leviathan sprites (32 angles, skip every other length far out), cheaper glows/particles, performance mode (75% resolution) + F3 meter.
+- **Legs (decided 2026-11-29):** leggings defence between the set's helm and chest; recipe about 3/4 of the chest's materials, made where the rest of the set is made; on rocks they show as bands round the lower half; only real sets get leggings (not Kipsu Hood, Scute Mail, Keilia Guard Helm, Livingwood Mail, Memory Circlet).
+- **Abyssal Shield Plate set:** helm 14, chest 18, legs 16 defence; the shield (trinket) blocks 15% of all damage; full set (all 4) lets you breathe and move freely under pressure.
+
+## Where we paused (2026-11-29, 18:21)
+- Saved on branch `wip/leviathan-3.30` (NOT on main, nothing is live). Main is untouched since 3.29.x.
+- Done in that branch: v3s38 (Leviathan body in game, stage changes, heart, glow record), v3s39 (all picked moves + statuses), v3s40 (void chamber: dark water, own glow, specks), swim 0.42/0.62 of original, head limited to 60°.
+- Next, in order: health (heart-stones + etching), legs slot + leggings + Abyssal set, dash trinkets, pressure + Pressure Pendant, then push everything together. After that: rock arms over eyes in the hero maker, growths on every face, the four lag fixes.
+- Was reading: P.wear (index.html ~6442, v3s7.js:139), armour items (`AR(...)` in index.html ~1133, recipes ~1144), rock armour drawing (v3s6.js `look.v3armor` [head, body]).
