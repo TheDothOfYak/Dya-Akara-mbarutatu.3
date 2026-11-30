@@ -19,6 +19,9 @@
   const arena = () => { const c = WD.meta && WD.meta.arena, T = RW.TILE; return c ? { cx: c.cx * T + 8, cy: c.cy * T + 8, rx: c.rx * T, ry: c.ry * T } : null; };
   const floorAt = (x) => { const a = arena(); if (!a) return x; const u = clamp((x - a.cx) / a.rx, -0.98, 0.98); return a.cy + a.ry * Math.sqrt(1 - u * u) - 30; };
   const roofAt = (x) => { const a = arena(); if (!a) return x; const u = clamp((x - a.cx) / a.rx, -0.98, 0.98); return a.cy - a.ry * Math.sqrt(1 - u * u) + 30; };
+  // (3.30.2) you are in the fight only while alive and inside the Heart Chamber (a little past its edge)
+  const away = () => { if (P.dead || !inRock()) return true; const a = arena(); if (!a) return true; const p = pc(), dx = (p.x - a.cx) / (a.rx + 500), dy = (p.y - a.cy) / (a.ry + 500); return dx * dx + dy * dy > 1; };
+  function clearAll(b) { if (b) { (b.fx || []).forEach((f) => { if (f.type === 'v3z') f.z.length = 0; if (f.type === 'v3bm') f.l.length = 0; if (f.type === 'v3col') f.l.length = 0; }); b.fx = (b.fx || []).filter((f) => f.type !== 'v3dark' && f.type !== 'v3hide'); } for (let i = E.shots.length - 1; i >= 0; i--) if (E.shots[i].v3mine) E.shots.splice(i, 1); }
   const inside = (x, y, m) => { const a = arena(); if (!a) return { x, y }; const rx = a.rx - m, ry = a.ry - m; let dx = (x - a.cx) / rx, dy = (y - a.cy) / ry; const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; } return { x: a.cx + dx * rx, y: a.cy + dy * ry }; };
 
   // ---- damage (raw, before armour: 100/(100 + 8 x defence)) ----
@@ -72,7 +75,7 @@
   { const bDef = P.defense; P.defense = function () { const d = bDef.apply(this, arguments); return has('scorched') ? Math.floor(d * 0.5) : d; }; }
   let lastHp = null, bleedT = 0, pushT = 0;
   function tickSt(dt) {
-    if (P.dead) { P.v3st = {}; lastHp = null; return; }
+    if (P.dead) { P.v3st = {}; lastHp = null; lockN = 0; return; }
     for (const k in P.v3st) if (P.v3st[k] > 0) P.v3st[k] = Math.max(0, P.v3st[k] - dt);
     // bleeding and burning: damage over time, straight past armour
     bleedT += dt;
@@ -350,6 +353,7 @@
     for (let i = 0; i < l.length; i++) { r -= w[i]; if (r <= 0) return l[i]; } return l[0];
   }
   function start(b) {
+    if (away()) return false;
     const id = choose(b); if (!id) return false;
     const mv = M[id]; b.state = 'v3m'; b.st = 0; b.v3mv = { id, t: 0 }; b.v3last = id;
     if (mv.c === 'u') { b.v3uT = 0; b.v3sT = Math.max(0, (b.v3sT || 0) - 4); } else if (mv.c === 's') b.v3sT = 0;
@@ -366,6 +370,7 @@
   }
   function run(b, dt, kk) {
     const m = b.v3mv; if (!m || !M[m.id]) { end(b, kk); return; }
+    if (away()) { clearAll(b); end(b, kk); return; }   // you died or left: it stops, and what it left behind goes
     b.t = (b.t || 0) + dt; b.hitT = (b.hitT || 0) - dt; (b.fx || []).forEach((f) => { f.t += dt; });
     m.t += dt;
     let done = false; try { done = M[m.id].run(b, m, dt, { k: Math.min(1.6, kk) }); } catch (e) { done = true; if (window.console) console.warn('lev move', m.id, e); }
@@ -381,6 +386,7 @@
   // ---- what every hero feels from the zones, beams and columns (also on a friend's screen) ----
   let zcd = 0, bcd = 0, ccd = 0;
   function feel(b, dt) {
+    if (away()) { clearAll(b); return; }
     const p = pc(); zcd -= dt; bcd -= dt; ccd -= dt;
     const Z = zones(b);
     for (let i = Z.length - 1; i >= 0; i--) { const z = Z[i]; z.t += dt; if (z.vx) { z.x += z.vx * dt; z.y += z.vy * dt; z.vx *= 1 - dt * 0.6; z.vy *= 1 - dt * 0.6; }
@@ -409,7 +415,7 @@
   E.updateBoss = function (dt) {
     const r = baseUp.apply(this, arguments), b = E.boss;
     if (RW.game && RW.game.playing) tickSt(dt);
-    if (!isLev(b) || b.dead || !b.segs) return r;
+    if (!isLev(b) || b.dead || !b.segs) { if (away()) clearAll(b && b.sp === LEV ? b : null); return r; }
     if (!b.v3xf && b.state !== 'emerge') { b.v3sT = (b.v3sT || 0) + dt; b.v3uT = (b.v3uT || 0) + dt; }
     if (b.v3wind > 0 && !b.v3brandW) { b.v3brandW = 1; brandFlare(); } if (!(b.v3wind > 0)) b.v3brandW = 0;
     feel(b, dt);

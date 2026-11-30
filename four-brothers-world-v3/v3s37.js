@@ -120,7 +120,7 @@
           const b = T2[G(x + dx, y + dy)]; if (!natural(b) || b === a) continue;
           if (shp(x, y) || shp(x + dx, y + dy)) continue;
           const sx = (x + dx - x0) * TS, sy = (y + dy - y0) * TS;
-          for (let k = 0; k < 16; k++) {
+          for (let k = 0; k < 10; k++) {   // 3.30 (McKay): about 40% less blending
             const h = RW.hash2(x * 7 + k, y * 3 + dx, 601), h2 = RW.hash2(x + k * 13, y, 602), along = Math.floor(h * 8) * 2, deep = Math.floor(h2 * h2 * 5) * 1.6;
             const into = k % 2, sz = h2 < 0.3 ? 3 : 2;
             g.fillStyle = colOf(into ? b : a, k);

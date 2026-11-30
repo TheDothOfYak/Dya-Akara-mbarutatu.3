@@ -89,12 +89,17 @@
     if (s === 1) { g.rect(x, y + TS / 2, TS, TS / 2); return; }
     // stepped diagonals, so the cut stays pixelated
     const pts = [];
+    // 3.30 (McKay): slopes more natural: each one bows a little in or out and has small bumps, still stepped like pixels
+    const wx = Math.round((x + (RW.cam ? Math.round(RW.cam.x) : 0)) / TS), wy = Math.round((y + (RW.cam ? Math.round(RW.cam.y) : 0)) / TS);
+    const hsh = (n) => { let h = (wx * 374761393 + wy * 668265263 + n * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const bow = (hsh(1) - 0.5) * 0.5;
+    const off = (k) => { if (k <= 0 || k >= 8) return 0; const v = bow * Math.sin(Math.PI * k / 8) * TS + (hsh(10 + k) < 0.3 ? STEP * (hsh(30 + k) < 0.5 ? 1 : -1) : 0); return Math.round(v / STEP) * STEP; };
     for (let k = 0; k <= 8; k++) {
-      const a = k * STEP;
-      if (s === 2) pts.push([x + a, y + TS - a], [x + a + STEP, y + TS - a]);       // floor rising right
-      if (s === 3) pts.push([x + TS - a, y + TS - a], [x + TS - a - STEP, y + TS - a]); // floor rising left
-      if (s === 4) pts.push([x + a, y + a], [x + a + STEP, y + a]);                 // ceiling, open below-left
-      if (s === 5) pts.push([x + TS - a, y + a], [x + TS - a - STEP, y + a]);
+      const a = k * STEP, h = Math.max(0, Math.min(TS, a + off(k)));   // a: across, h: how high the surface is there
+      if (s === 2) pts.push([x + a, y + TS - h], [x + a + STEP, y + TS - h]);       // floor rising right
+      if (s === 3) pts.push([x + TS - a, y + TS - h], [x + TS - a - STEP, y + TS - h]); // floor rising left
+      if (s === 4) pts.push([x + a, y + h], [x + a + STEP, y + h]);                 // ceiling, open below-left
+      if (s === 5) pts.push([x + TS - a, y + h], [x + TS - a - STEP, y + h]);
     }
     if (s === 2) { g.moveTo(x, y + TS); pts.forEach(([a, b]) => g.lineTo(Math.min(a, x + TS), Math.max(b, y))); g.lineTo(x + TS, y + TS); }
     if (s === 3) { g.moveTo(x + TS, y + TS); pts.forEach(([a, b]) => g.lineTo(Math.max(a, x), Math.max(b, y))); g.lineTo(x, y + TS); }

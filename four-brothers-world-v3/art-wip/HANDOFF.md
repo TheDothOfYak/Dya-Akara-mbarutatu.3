@@ -347,3 +347,6 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - **Lighting:** simpler and faster: blocky per-block lighting, keep the shading and seam blending; the old fancy lighting stays as a Settings option, off by default.
 - **Rock animations (rocks first):** idle: slow breathing, blinks, looks around, dozes off (eyes close) after a while; mining: headbutts the block; hurt: flinches, flashes, chips fly off; death: crumbles into a heap of gravel; landing: just a dust puff; climbing/swimming/sitting: design them and send a preview GIF.
 - **Fish (done 3.30):** smoother shapes + 8 swim frames (v3s44).
+- **Rock animations (approved):** frames 12-93 in v3s6 (blended key poses, triple frames, 4-stage jump), controller v3s45. Arms must be the same length (McKay).
+- **Slopes:** each bows in/out a little with small bumps (v3s30 shapePath, visual only). **Blending:** 40% fewer seam specks (v3s37: 10 per seam).
+- **Hats (to do):** all hats, head toppers and helmets less round and not wrapping round the rock: they rest on top, sunk about 3 px into the head. Mushroom cap: same height, bell-shaped, with a straight brim that curves down at the edges.

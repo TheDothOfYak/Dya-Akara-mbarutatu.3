@@ -44,7 +44,7 @@
   const BAYER = [[0, 0.5], [0.75, 0.25]];
   const mix = (a, b, k) => RW.mix(a, b, k);
   // the boulder itself (face, cracks, topper) at twice the detail, facing right, centred at (40, 52) on an 80x84 sheet
-  function boulder(look, P0) {
+  function boulder(look, P0, es) {   // es (3.30): eye state for the new animations: 'closed', 'look', 'squint'
     const c = mk(80, 84), g = c.ctx, C = A.rockColors(look), rt = C.rt;
     const mid = mix(C.base, C.dark, 0.5), deep = RW.shade(C.dark, -0.3);
     const { body } = P0, cx = 40, cy = 52;
@@ -87,8 +87,13 @@
       [[-0.55, 9], [-0.2, 12], [-0.82, 7]].forEach(([fx, len], k) => { const x0 = cx + Math.round(fx * rx); let y = cy - ry + 2 + Math.round(Math.abs(fx) * 4); for (let j = 0; j < len; j++) { const x = x0 + Math.round(Math.sin(j * 0.6 + k) * 1); if (inside(x - cx, y - cy) > 0) { A.rect(g, x, y, 2, 1, j % 3 ? '#2f5a26' : '#4a7a36'); } if (j % 4 === 2) { A.px(g, x + 2, y, '#6ab04a'); A.px(g, x + 3, y - 1, '#6ab04a'); } y++; } }); }
     // face: three-quarters to the right
     const glow = RW.GLOWS[look.glow] || look.glow || RW.GLOWS.amber, eyes = look.eyes || 'round';
-    const ex = Math.round(rx * 0.34), ey = Math.round(-ry * 0.2);
-    A.rect(g, cx + ex - 9, cy + ey - 1, 16, 6, RW.shade(C.dark, -0.25));
+    const ex = Math.round(rx * 0.34) + (es === 'look' ? -2 : 0), ey = Math.round(-ry * 0.2);
+    A.rect(g, cx + ex - 9 + (es === 'look' ? 2 : 0), cy + ey - 1, 16, 6, RW.shade(C.dark, -0.25));
+    if (es === 'closed' || es === 'squint') {   // 3.30: shut (blinking, dozing) or squeezed (hurt): a thin glowing line under a heavy lid
+      const lid = RW.shade(C.dark, -0.25), th = es === 'squint' ? 2 : 1, wy = cy + ey + (es === 'squint' ? 1 : 2);
+      if (eyes === 'cyclops') A.rect(g, cx + ex - 3, wy, 6, th, glow); else { A.rect(g, cx + ex - 7, wy, 4, th, glow); A.rect(g, cx + ex + 1, wy, 4, th, glow); }
+      if (es === 'squint') A.rect(g, cx + ex - 8, cy + ey - 1, 15, 2, lid);
+    } else
     if (eyes === 'cyclops') { A.rect(g, cx + ex - 3, cy + ey, 6, 4, glow); A.rect(g, cx + ex - 1, cy + ey, 2, 2, '#ffffff'); }
     else if (eyes === 'narrow') { A.rect(g, cx + ex - 7, cy + ey + 2, 4, 2, glow); A.rect(g, cx + ex + 1, cy + ey + 2, 4, 2, glow); }
     else if (eyes === 'sleepy') { A.rect(g, cx + ex - 7, cy + ey + 2, 4, 2, glow); A.rect(g, cx + ex + 1, cy + ey + 2, 4, 2, glow); A.rect(g, cx + ex - 8, cy + ey, 15, 2, C.dark); }
@@ -110,52 +115,70 @@
     const T2 = (x) => TOPY[RW.clamp(Math.round(x), 0, 79)];
     const hcx = cx - 2, top = T2(hcx);
     const along = (x0, x1, d, col) => { for (let x = x0; x <= x1; x++) { const y = T2(x); if (y < 84) A.px(g, x, y + d, col); } };
-    const span = (x0, x1) => { let l = x0, r = x1; while (l < r && T2(l) > top + 14) l++; while (r > l && T2(r) > top + 14) r--; return [l, r]; };
+    const span = (x0, x1, lim) => { const m = lim == null ? 14 : lim; let l = x0, r = x1; while (l < r && T2(l) > top + m) l++; while (r > l && T2(r) > top + m) r--; return [l, r]; };
+    // 3.30 (McKay): headwear rests on top, sunk about 3 px into the crown, on a flat base, instead of wrapping down the sides.
+    // Each piece below used to sit at T2(x) + its own drop d; flat(d) makes T2 return the same row everywhere so the bottom lands at top + 3.
+    const HB = top + 3, flat = (d) => () => HB - d;
     const hat = look.v3hat !== undefined ? look.v3hat : look.hat;
     const wearsHat = hat && hat !== 'none' && RW.HATS && RW.HATS[hat];
     const helmOn = !!(look.v3armor && look.v3armor[0] && RW.ITEMS[look.v3armor[0]]);
     const tp = wearsHat || helmOn ? 'bare' : (look.topper || 'mushroom');
-    if (tp === 'mushroom') { // a domed cap pulled down on the crown: shaded bands, gills under the rim, raised spots
-      const [l, r] = span(hcx - 19, hcx + 17);
-      for (let x = l - 2; x <= r + 2; x++) { const y0 = T2(RW.clamp(x, l, r)) + 3, k = (x - (l - 2)) / (r - l + 4), dome = Math.round(Math.sin(k * Math.PI) * 10) + 2;
-        for (let y = y0 - dome; y <= y0; y++) { const t = (y - (y0 - dome)) / (dome + 1); A.px(g, x, y, t < 0.18 ? '#d88a68' : t < 0.55 ? '#b0644a' : t < 0.85 ? '#8a4a36' : '#6a3626'); }
-        A.px(g, x, y0 + 1, (x & 1) ? '#c8b898' : '#a8987a'); }
-      [[-9, -8, 3], [-1, -10, 3], [7, -7, 2], [-5, -4, 2], [12, -4, 2], [-14, -4, 2], [2, -5, 2]].forEach(([dx, dy, rr]) => { const x = hcx + dx, y = T2(x) + 3 + dy; A.ell(g, x, y, rr, rr - 0.5, '#efe2c8'); A.px(g, x - 1, y - 1, '#ffffff'); A.px(g, x + rr - 1, y + 1, '#c8b494'); });
-    } else if (tp === 'moss') { // layered strands following the head, a few tiny flowers
-      const [l, r] = span(hcx - 16, hcx + 15);
+    if (tp === 'mushroom') { // 3.30: a bell, lit from the upper left so it reads round: steep sides, a straight brim whose ends curve down, gills under it, spots that squash round the sides
+      const [l0, r0] = span(hcx - 19, hcx + 17, 6), L = l0 - 7, R = r0 + 7, Hm = 12;   // McKay: wider
+      const RAMP = ['#f4b894', '#e09a74', '#c8785a', '#a85c44', '#874632', '#663222', '#4a2216'];
+      const brimY = (x) => HB + (x - L < 2 || R - x < 2 ? 2 : x - L < 4 || R - x < 4 ? 1 : 0);
+      const hOf = (x) => { const k = (x - L) / (R - L); return Math.max(1, Math.round(Math.pow(1 - Math.pow(Math.abs(2 * k - 1), 2.6), 0.55) * Hm)); };
+      for (let x = L; x <= R; x++) { const k = (x - L) / (R - L), y0 = brimY(x), h = hOf(x);
+        for (let y = HB - h; y <= y0; y++) {
+          const t = (y - (HB - h)) / (y0 - (HB - h) + 1);                       // 0 at the top of this column, 1 at the brim
+          const lx = (k - 0.36) * 2.2, ly = (t - 0.15) * 1.6, d = Math.sqrt(lx * lx + ly * ly);
+          let i = Math.round(d * 2.4 + 0.2); if (y === HB - h) i = Math.max(0, i - 2); // a lit rim along the top edge
+          A.px(g, x, y, RAMP[Math.max(0, Math.min(6, i))]); }
+        // underside: the gills seen from just below the brim, darker toward the edges
+        const gy = y0 + 1, edge = Math.min(k, 1 - k) < 0.12;
+        A.px(g, x, gy, edge ? '#8a7a60' : (x & 1) ? '#e0d2b2' : '#b8a888'); if (!edge && k > 0.1 && k < 0.9) A.px(g, x, gy + 1, (x % 3) ? '#a89876' : '#7a6a52'); }
+      [[-11, -6, 3], [-2, -9, 3], [8, -6, 2.5], [-6, -3, 2], [14, -3, 2], [-17, -2, 2], [3, -4, 2]].forEach(([dx, dy, rr]) => {
+        const x = hcx + dx, k = (x - L) / (R - L); if (k < 0.06 || k > 0.94) return; const sq = Math.max(0.45, Math.cos((k - 0.45) * Math.PI)), y = HB + dy, rx = Math.max(1, rr * sq);
+        A.ell(g, x, y, rx, rr - 0.6, k > 0.6 ? '#cfc2a6' : '#efe2c8'); A.px(g, Math.round(x - rx * 0.4), y - 1, '#ffffff'); A.px(g, Math.round(x + rx * 0.6), y + 1, '#a89a7e'); });
+    } else if (tp === 'moss') { // layered strands on top of the head, a few tiny flowers
+      const T2 = flat(3); const [l, r] = span(hcx - 16, hcx + 15, 6);
       for (let x = l; x <= r; x++) { const y0 = T2(x) + 3, h = 4 + Math.round(RW.hash2(x, 3, 11) * 5) + (Math.abs(x - hcx) < 8 ? 2 : 0);
         for (let k = 0; k < h; k++) A.px(g, x + (k > h - 3 ? (x % 2 ? 1 : -1) : 0), y0 - k, k < 2 ? '#3a5a2a' : k < h - 2 ? (x % 3 ? '#5f7d42' : '#4f6f36') : '#86a85a'); }
       [[-8, 0], [3, 0], [10, 0]].forEach(([dx]) => { const x = hcx + dx, y = T2(x) - 6; A.px(g, x, y, '#f0e080'); A.px(g, x - 1, y, '#e8f0ff'); A.px(g, x + 1, y, '#e8f0ff'); A.px(g, x, y - 1, '#e8f0ff'); });
-    } else if (tp === 'crystal') { // faceted crystals growing out of the crown
+    } else if (tp === 'crystal') { // faceted crystals growing out of the crown (they grow from the head itself, not a flat base)
       [[-8, 10, -0.25], [0, 15, 0], [7, 9, 0.28], [-14, 6, -0.5], [13, 6, 0.5]].forEach(([dx, h, lean]) => { const bx = hcx + dx, by = T2(bx) + 4;
         for (let k = 0; k < h; k++) { const w = Math.max(0, Math.round(2.6 * (1 - k / h) + 0.5)), x = Math.round(bx + lean * k); for (let j = -w; j <= w; j++) A.px(g, x + j, by - k, j < 0 ? '#9ad8ff' : j === 0 ? '#6fb8e8' : '#3e7ab0'); }
         A.px(g, Math.round(bx + lean * (h - 1)), by - h, '#e8faff'); A.px(g, bx - 1, by - 2, '#e8faff'); });
-    } else if (tp === 'lichen') { // a crusty ring of lichen round the crown
-      const [l, r] = span(hcx - 15, hcx + 14);
+    } else if (tp === 'lichen') { // a crusty band of lichen on the crown
+      const T2 = flat(2); const [l, r] = span(hcx - 15, hcx + 14, 6);
       for (let x = l; x <= r; x++) { const y0 = T2(x) + 2; for (let k = -1; k < 3; k++) { const h = RW.hash2(x, k + 5, 21); if (h < 0.8) A.px(g, x, y0 + k, h < 0.25 ? '#e0e08a' : h < 0.55 ? '#c0c060' : '#949440'); } if (x % 4 === 0) A.px(g, x, y0 - 2, '#d8d870'); }
     } else if (tp === 'pebbles') { // a crown of little pebbles, set in a row
+      const T2 = flat(1);
       for (let k = 0; k < 6; k++) { const x = hcx - 13 + k * 5.2, y = T2(x) + 1 - (k % 2), cols = ['#8a8a96', C.light, '#a09484', '#7a7a86']; A.ell(g, x, y, 2.6, 2.3, '#3a3840'); A.ell(g, x, y, 2, 1.8, cols[k % 4]); A.px(g, x - 1, y - 1, '#e8e8f0'); }
     }
     // hats, pulled down snug, at twice the detail
     if (wearsHat) {
-      const [l, r] = span(hcx - 17, hcx + 16), W2 = r - l;
+      const [l, r] = span(hcx - 17, hcx + 16, 6), W2 = r - l;
       if (hat === 'cap') { // a cloth cap in panels, a stitched seam, a button, the bill facing forward
+        const T2 = flat(5);
         for (let x = l; x <= r; x++) { const y0 = T2(x) + 5, k = (x - l) / W2, h = Math.round(Math.sin(k * Math.PI) * 7) + 4;
           for (let y = y0 - h; y <= y0; y++) { const t = (y - y0 + h) / (h + 1); A.px(g, x, y, Math.abs(x - hcx) % 9 === 0 ? '#7a2424' : t < 0.25 ? '#e0625a' : t < 0.7 ? '#c0423a' : '#962e28'); } }
         for (let x = l + 2; x < r; x += 2) A.px(g, x, T2(x) + 3, '#f0d0c0');
         for (let x = r - 6; x <= r + 9; x++) { const y = T2(RW.clamp(x, l, r)) + 5; A.px(g, x, y, '#5a1a18'); A.px(g, x, y + 1, '#7a2420'); if (x > r) A.px(g, x, y - 1, '#a83430'); }
         const by = T2(hcx) - 6; A.ell(g, hcx, by, 2, 1.5, '#f0e0d0'); A.px(g, hcx - 1, by - 1, '#ffffff');
       } else if (hat === 'crown') { // a gold band with five points, engraved, set with gems
+        const T2 = flat(4);
         const by = (x) => T2(x) + 4;
         for (let x = l + 1; x <= r - 1; x++) for (let y = by(x) - 5; y <= by(x); y++) A.px(g, x, y, y === by(x) - 5 ? '#fff0a0' : y === by(x) ? '#8a6418' : (x + y) % 5 === 0 ? '#c89428' : '#e8b838');
         for (let k = 0; k < 5; k++) { const x = Math.round(l + 3 + k * (W2 - 6) / 4), h = k === 2 ? 9 : k % 2 ? 6 : 7; for (let j = 0; j < h; j++) { const w = Math.max(0, Math.round((1 - j / h) * 2)); for (let i = -w; i <= w; i++) A.px(g, x + i, by(x) - 6 - j, i < 0 ? '#fff0a0' : '#d8a430'); } A.ell(g, x, by(x) - 7 - h, 1.4, 1.4, '#ffe878'); }
         [[-6, '#d0384a'], [1, '#3a78d8'], [8, '#4ab87a']].forEach(([dx, col]) => { const x = hcx + dx, y = by(x) - 3; A.rect(g, x - 1, y - 1, 3, 3, col); A.px(g, x - 1, y - 1, '#ffffff'); });
-      } else if (hat === 'flowers') { // a woven vine with flowers all the way round
+      } else if (hat === 'flowers') { // a woven vine with flowers across the top
+        const T2 = flat(2);
         for (let x = l; x <= r; x++) { const y = T2(x) + 2; A.px(g, x, y, x % 2 ? '#3a6a2a' : '#4a8a3a'); A.px(g, x, y + 1, '#2a4a1e'); if (x % 5 === 0) { A.px(g, x + 1, y - 1, '#6ab04a'); A.px(g, x + 2, y - 2, '#6ab04a'); } }
         const FL = [['#e85a6a', '#ffd0d8'], ['#f0d040', '#fff4b0'], ['#f4f4f8', '#ffffff'], ['#6a8ae8', '#c8d8ff'], ['#e88a3a', '#ffd0a0']];
         for (let k = 0; k < 6; k++) { const x = Math.round(l + 2 + k * (W2 - 4) / 5), y = T2(x) + 1, [c1, c2] = FL[k % 5]; [[0, -2], [2, 0], [0, 2], [-2, 0]].forEach(([a2, b2]) => A.ell(g, x + a2, y + b2 - 1, 1.5, 1.5, c1)); A.px(g, x - 1, y - 3, c2); A.px(g, x, y - 1, '#f8e070'); A.px(g, x, y, '#c8a030'); }
       } else if (hat === 'wizard') { // a tall bent hat on a flat round brim, a buckled band, stars and a moon
-        const base = top + 6, H2 = 22, bw = Math.round(W2 / 2) + 6, br = 3;
+        const base = HB, H2 = 22, bw = Math.round(W2 / 2) + 6, br = 3;
         A.ell(g, hcx, base + 1, bw + 1, br + 1, '#140c30'); A.ell(g, hcx, base, bw, br, '#3a2278'); A.ell(g, hcx - 1, base - 1, bw - 2, br - 1.2, '#4f2f98');
         for (let x = hcx - bw + 2; x <= hcx + bw - 2; x++) A.px(g, x, base + Math.round(Math.sqrt(Math.max(0, 1 - Math.pow((x - hcx) / bw, 2))) * br), '#6a48b0');
         for (let j = 0; j < H2; j++) { const k = j / H2, w = Math.round((W2 / 2 - 3) * (1 - k) + 1), off = -Math.round(k * k * 7); for (let i = -w; i <= w; i++) A.px(g, hcx + off + i, base - 1 - j, i < -w * 0.4 ? '#6a48b0' : i < w * 0.3 ? '#4f2f98' : '#3a2278'); }
@@ -164,11 +187,13 @@
         A.rect(g, hcx - 2, base - 4, 4, 3, '#e8c050'); A.px(g, hcx - 1, base - 3, '#2a1a4a');
         [[-3, -9], [2, -14], [-4, -18]].forEach(([dx, dy]) => { const x = hcx + dx, y = base + dy; A.px(g, x, y, '#ffe878'); A.px(g, x - 1, y, '#c8a030'); A.px(g, x + 1, y, '#c8a030'); A.px(g, x, y - 1, '#c8a030'); A.px(g, x, y + 1, '#c8a030'); });
         A.ell(g, hcx + 3, base - 8, 2, 2, '#f0e8b0'); A.ell(g, hcx + 4, base - 9, 1.6, 1.6, '#4f2f98');
-      } else if (hat === 'bandana') { // cloth wrapped over the crown, dotted, knotted at the back with two tails
+      } else if (hat === 'bandana') { // cloth over the crown, dotted, knotted at the back with two tails
+        const T2 = flat(6);
         for (let x = l; x <= r; x++) { const y0 = T2(x) + 6, h = Math.round(Math.sin((x - l) / W2 * Math.PI) * 3) + 5; for (let y = y0 - h; y <= y0; y++) A.px(g, x, y, y === y0 ? '#1e3e88' : y < y0 - h + 2 ? '#5a8ae8' : '#3a6ad0'); }
         for (let x = l + 2; x < r; x += 4) for (let y = T2(x) + 2; y < T2(x) + 6; y += 3) A.px(g, x + ((y >> 1) & 1), y, '#f0f4ff');
         const kx = l + 1, ky = T2(l + 3) + 5; A.ell(g, kx - 1, ky, 2.5, 2, '#2a52b0'); for (let k = 0; k < 7; k++) { A.px(g, kx - 3 - k * 0.7, ky + 1 + k, '#3a6ad0'); A.px(g, kx - 1 - k * 0.4, ky + 2 + k, '#2a52b0'); }
-      } else if (hat === 'bow') { // a big ribbon bow, folded loops and a knot, tied on the side of the head
+      } else if (hat === 'bow') { // a big ribbon bow, folded loops and a knot, sitting on top of the head
+        const T2 = flat(1);
         const bx = hcx - 6, byy = T2(hcx - 6) + 1;
         [-1, 1].forEach((sd) => { for (let j = 0; j < 9; j++) for (let i = 0; i < 9 - Math.abs(j - 4); i++) A.px(g, bx + sd * (2 + i), byy - 4 + j, i > 6 - Math.abs(j - 4) ? '#a02838' : j < 4 ? '#e85a6a' : '#d04a5a'); A.line(g, bx + sd * 3, byy - 1, bx + sd * 6, byy, '#8a1e2e'); });
         A.rect(g, bx - 1, byy - 1, 3, 3, '#b83444'); A.px(g, bx - 1, byy - 1, '#ff9aa8');
@@ -239,12 +264,50 @@
     fist(g, fx, fy, kind === 'long' ? 5 : 5, col, lt, dk); return { x: fx, y: fy };
   }
   // one frame: 0 idle, 1-4 walk, 5 jump, 6 swing, 7 swim, 8-11 run. Returns the 2x sheet (56x72) and the hand (1x)
+  // 3.30 (McKay: triple the frames): frames 27+ are blended between the key poses below, so every motion is smooth.
+  //  27-38 walk, 39-50 run, 51-62 breathing, 63-68 climbing, 69-74 swimming, 75-80 headbutt, 81 crouch, 82 rise,
+  //  83 top of a jump, 84 falling, 85-87 hurt, 88-93 dozing
+  const SMOOTH = [[27, 12, [1, 2, 3, 4]], [39, 12, [8, 9, 10, 11]], [51, 12, [12, 13, 14, 15]], [63, 6, [23, 24]], [69, 6, [7, 25]], [75, 6, [20, 21]], [88, 6, [18, 19]]];
+  const LERPK = ['bob', 'tilt', 'sx', 'sy', 'lift', 'armB', 'armF', 'lean', 'low', 'dx'];
+  function mixPose(a, b, t) {
+    const q = Object.assign({}, a);
+    LERPK.forEach((k) => { const x = a[k] || 0, y = b[k] || 0; q[k] = x + (y - x) * t; });
+    let r0 = a.rot || 0, r1 = b.rot || 0; if (r1 < r0 - Math.PI) r1 += Math.PI * 2; q.rot = r0 + (r1 - r0) * t;
+    q.legs = a.legs.map(([x, y], i) => { const o = b.legs[i] || [x, y]; return [x + (o[0] - x) * t, y + (o[1] - y) * t]; });
+    q.eyes = t < 0.5 ? a.eyes : b.eyes; q.limbs = a.limbs && b.limbs; q.blur = a.blur || b.blur;
+    return q;
+  }
   function pose(move, frame) {
+    if (frame >= 27) {
+      for (const [f0, n, keys] of SMOOTH) if (frame >= f0 && frame < f0 + n) { const u = (frame - f0) / n * keys.length, i = Math.floor(u), t = u - i; return mixPose(pose(move, keys[i % keys.length]), pose(move, keys[(i + 1) % keys.length]), t); }
+      const j = pose(move, 5);
+      if (frame === 81) return Object.assign(pose(move, 0), { sy: 0.86, sx: 1.1, low: 4, armF: 1.6, armB: 1.6 });
+      if (frame === 82) return Object.assign(j, { sy: 1.08, sx: 0.94, lift: 4, legs: [[-6, -4], [6, -4]], armF: -1.2, armB: 4.2 });
+      if (frame === 83) return j;
+      if (frame === 84) return Object.assign(j, { sy: 1.03, sx: 0.98, lift: 1, legs: [[-8, 1], [8, 1]], armF: -1.6, armB: 4.5 });
+      if (frame >= 85 && frame <= 87) return mixPose(pose(move, 0), pose(move, 22), [0.5, 1, 0.45][frame - 85]);
+    }
     const walk = frame >= 1 && frame <= 4, run = frame >= 8, k = walk ? frame - 1 : run ? frame - 8 : 0;
     const q = { bob: 0, tilt: 0, rot: 0, sx: 1, sy: 1, lift: 0, legs: [[-8, 0], [8, 0]], armB: 1.9, armF: 1.25, limbs: true, lean: 0, low: 0, blur: false };
     if (frame === 6) { q.armF = -0.15; q.armB = 2.3; q.lean = 0.08; }
     if (frame === 7) { q.armF = -0.5; q.armB = 3.6; q.bob = -1; }
     if (frame === 5) { q.lift = 3; q.legs = [[-7, -3], [7, -2]]; q.armF = -0.9; q.armB = 3.9; }
+    // 3.30 (McKay): more rock animations. 12-15 breathing, 16 blink, 17 looking round, 18-19 dozing, 20-21 headbutt,
+    // 22 hurt, 23-24 climbing, 25 second swim stroke, 26 sitting
+    if (frame >= 12) {
+      const br = [0, 1, 2, 1][(frame - 12) % 4];
+      if (frame <= 15) { q.sy = 1 - 0.025 * br; q.sx = 1 + 0.012 * br; q.bob = br > 1 ? 1 : 0; }
+      else if (frame === 16) q.eyes = 'closed';
+      else if (frame === 17) { q.eyes = 'look'; q.tilt = -0.03; }
+      else if (frame === 18 || frame === 19) { q.eyes = 'closed'; q.low = 2; q.sy = frame === 19 ? 0.96 : 0.99; q.sx = frame === 19 ? 1.03 : 1.01; q.tilt = 0.04; q.armF = 1.5; q.armB = 1.7; }
+      else if (frame === 20) { q.lean = -0.22; q.dx = -3; q.armF = 1.9; q.armB = 2.4; q.eyes = 'squint'; }
+      else if (frame === 21) { q.lean = 0.32; q.dx = 4; q.armF = 0.9; q.armB = 1.4; q.sx = 1.06; q.sy = 0.95; }
+      else if (frame === 22) { q.sx = 1.07; q.sy = 0.92; q.tilt = -0.14; q.dx = -2; q.eyes = 'squint'; q.armF = -0.3; q.armB = 3.4; }
+      else if (frame === 23 || frame === 24) { const a = frame === 23; q.armF = a ? -1.9 : -1.2; q.armB = a ? -1.2 : -1.9; q.legs = a ? [[-6, -3], [7, 0]] : [[-7, 0], [6, -3]]; q.lift = 2; }
+      else if (frame === 25) { q.armF = 2.6; q.armB = 0.2; q.bob = 1; }
+      else if (frame === 26) { q.low = 6; q.legs = [[2, 0], [12, 0]]; q.armF = 1.3; q.armB = 1.6; q.sy = 0.97; }
+      return q;
+    }
     if (move === 'trundle') {
       if (walk || run) { const s = run ? 5 : 3; const st = [[s, 0, -s, 1], [s / 2, 1, -s / 2, 0], [-s, 1, s, 0], [-s / 2, 0, s / 2, 1]][k]; q.legs = [[-8 + st[0], -st[1] * (run ? 3 : 2)], [8 + st[2], -st[3] * (run ? 3 : 2)]]; q.bob = k % 2 ? (run ? -2 : -1) : 0; q.armF = 1.25 + (k < 2 ? 0.5 : -0.5) * (run ? 1.6 : 1); q.armB = 1.9 - (k < 2 ? 0.5 : -0.5) * (run ? 1.6 : 1); if (run) q.lean = 0.16; }
     } else if (move === 'tumble') {
@@ -261,24 +324,27 @@
     }
     return q;
   }
+  // 3.30: the boulder only changes with the look and the eye state, so it is painted once per set of frames, not 94 times
+  let memoLook = null, memo = {};
+  function boulderMemo(look, P0, es) { if (memoLook !== look) { memoLook = look; memo = {}; } const k = es || 'open'; return memo[k] || (memo[k] = boulder(look, P0, es)); }
   function frameHD(look, frame) {
     const P0 = parse(look.shape), C = A.rockColors(look), q = pose(P0.move, frame);
-    const c = mk(56, 72), g = c.ctx, B = boulder(look, P0), G = 71;
+    const c = mk(56, 72), g = c.ctx, B = boulderMemo(look, P0, q.eyes), G = 71;
     const legH = q.limbs ? 9 - Math.min(4, q.low) : 0;
     const bodyCY = q.limbs ? Math.min(G - legH - B.ry * q.sy + 6 - q.lift + q.bob + q.low * 0.4, G - 2 - B.ry * q.sy - legH * 0.45 - q.lift) : G - B.ry - 1 - q.lift;
-    const cx = 28, sh = { x: cx, y: Math.round(bodyCY - B.ry * q.sy * 0.15) };
+    const cx = 28 + (q.dx || 0), sh = { x: cx, y: Math.round(bodyCY - B.ry * q.sy * 0.15) };
     // legs (behind the body)
     if (q.limbs) q.legs.forEach(([lx, ly], i) => { if (q.blur && P0.move === 'scuttle') { g.globalAlpha = 0.35; leg(g, cx + lx - 4, G - legH + 1 + ly, legH, C.dark, RW.shade(C.dark, -0.3)); g.globalAlpha = 1; } leg(g, cx + lx, G - legH + 1 + ly - Math.round(q.lift), legH, i ? C.dark : RW.shade(C.dark, -0.12), RW.shade(C.dark, -0.35)); });
     // the back arm
     const armLen = Math.round(B.ry * 0.9);
     // 3.30 (McKay): the arms keep their places but swap layers: the right one (the hand that holds things) is behind the body, the left one in front
     let hand = { x: cx + B.rx * 0.6, y: sh.y + 6 };
-    if (q.limbs) hand = arm(g, P0.arms, cx + Math.round(B.rx * 0.5), sh.y + Math.round(B.ry * 0.45), q.armF, armLen, C, false);
+    if (q.limbs) hand = arm(g, P0.arms, cx + Math.round(B.rx * 0.62), sh.y + Math.round(B.ry * 0.3), q.armF, armLen, C, false);   // 3.30: both arms from the same height at the body's edges, so they show the same length
     // the boulder, turned and squashed as the move needs
     if (q.blur) { g.save(); g.globalAlpha = 0.25; g.translate(cx - 5, bodyCY); g.rotate(q.rot - 0.5); g.scale(q.sx, q.sy); g.drawImage(B.c, -40, -52); g.restore(); }
     g.save(); g.translate(cx, Math.round(bodyCY)); g.rotate(q.rot + q.tilt + q.lean); g.scale(q.sx, q.sy); g.drawImage(B.c, -40, -52); g.restore();
     // the front arm and its fist (where held things go)
-    if (q.limbs) arm(g, P0.arms, cx - Math.round(B.rx * 0.55), sh.y, q.armB, armLen, C, true);
+    if (q.limbs) arm(g, P0.arms, cx - Math.round(B.rx * 0.62), sh.y + Math.round(B.ry * 0.3), q.armB, armLen, C, true);
     else hand = { x: cx + 10, y: bodyCY };
     if (q.blur && P0.move === 'tumble') { g.fillStyle = 'rgba(220,210,190,0.35)'; for (let k = 0; k < 4; k++) g.fillRect(cx - B.rx - 10 - k * 3, Math.round(bodyCY) - 8 + k * 5, 8, 1); }
     A.outline(c, '#141218');
@@ -291,7 +357,7 @@
     look = look || A.DEFAULT_LOOK;
     const key = JSON.stringify(look); if (cache[key]) return cache[key];
     const frames = [];
-    for (let f = 0; f < 12; f++) {
+    for (let f = 0; f < 94; f++) {
       const r = frameHD(look, f), lo = half(r.c); lo.hand = r.hand; lo.__hd2 = r.c;
       const fl = flipC(lo); fl.hand = r.hand; fl.__hd2 = flipC(r.c);
       frames.push([lo, fl]);
