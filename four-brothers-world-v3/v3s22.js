@@ -140,7 +140,7 @@
       lairs.push({ boss, ring: RING[j], x, y, rx, ry });
     };
     lair('v3b_grindmaw', 5, 0.72, 34, 16);
-    lair('v3b_frondwraith', 4, 0.22, 26, 22);
+    lair('v3b_frondwraith', 4, 0.22, 39, 33);   // 3.32 (McKay): 1.5x bigger
     lair('v3b_scaldjaw', 3, 0.62, 28, 16);
     lair('v3b_gravekeeper', 2, 0.35, 44, 20);
     meta.v3lairs = lairs;

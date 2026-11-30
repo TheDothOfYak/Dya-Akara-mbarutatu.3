@@ -253,13 +253,14 @@
     const r = rng(900);
     // --- under it all, faintly, a coiled sea dragon: tail out at the left, a loop round, and the
     //     neck rising out of the middle to the mask. The kelp lies along its coils. ---
-    const CP = [[-70, 40, 2], [-42, 58, 7], [8, 64, 12], [56, 44, 15], [72, 4, 16], [52, -28, 15], [10, -36, 15], [-36, -26, 15],
+    const CP = [[-70, 40, 0.3], [-42, 58, 2.5], [8, 64, 6], [56, 44, 10.5], [72, 4, 15],   // 3.32 (McKay): the back third thins to a whip-thin point
+                [52, -28, 15], [10, -36, 15], [-36, -26, 15],
                 [-62, 4, 15], [-46, 32, 14], [-10, 32, 13], [14, 10, 12], [12 + lunge * 8, -22 - lunge * 2, 11], [2 + lunge * 18, -50 - lunge * 4, 10], [0 + lunge * 26, -64 - lunge * 6, 9]];
     // (3.30) o.unwind 0..1: when it swims it uncoils into a long serpent, the mask leading out to the right and the body
     // trailing behind in a travelling S wave; the kelp, tendrils and streams all ride along its body as it straightens
     { const uw = Math.max(0, Math.min(1, o.unwind || 0)), e = uw * uw * (3 - 2 * uw); if (e > 0) for (let i = 0; i < CP.length; i++) {
         const k = i / (CP.length - 1), tx = -205 + k * 290, ty = 40 - k * 84 + Math.sin(k * 9.4 - t * 1.4) * 26 * (1 - k * 0.55);   // longer, a deeper S
-        CP[i] = [CP[i][0] + (tx - CP[i][0]) * e, CP[i][1] + (ty - CP[i][1]) * e, CP[i][2] + ((3 + k * 9) - CP[i][2]) * e]; } }   // an even taper from a thin tail to the neck, no fat middle
+        CP[i] = [CP[i][0] + (tx - CP[i][0]) * e, CP[i][1] + (ty - CP[i][1]) * e, CP[i][2] + ((k < 1 / 3 ? 0.3 + 5.7 * Math.pow(k * 3, 1.4) : 3 + k * 9) - CP[i][2]) * e]; } }   // 3.32: the back third whips down to a sharp point
     const cr = (a, b, c2, d, u) => 0.5 * (2 * b + (-a + c2) * u + (2 * a - 5 * b + 4 * c2 - d) * u * u + (-a + 3 * b - 3 * c2 + d) * u * u * u);
     const path = [];
     for (let i = 0; i < CP.length - 1; i++) for (let k = 0; k < 8; k++) {
@@ -276,7 +277,8 @@
         path[i][0] = raw[i][0] + Math.cos(nrm) * off; path[i][1] = raw[i][1] + Math.sin(nrm) * off;
       } }
     const tangent = (i) => { const a2 = path[Math.max(0, i - 1)], b2 = path[Math.min(path.length - 1, i + 1)]; return Math.atan2(b2[1] - a2[1], b2[0] - a2[0]); };
-    const onBody = () => { const i = Math.floor(r() * (path.length - 4)), [x, y, w] = path[i], a2 = tangent(i) + 1.57, d = (r() * 2 - 1) * w * 0.9; return [x + Math.cos(a2) * d, y + Math.sin(a2) * d, tangent(i)]; };
+    const onBody = () => { let i = Math.floor(r() * (path.length - 4)); for (let k = 0; k < 6 && path[i][2] < 8 && r() > path[i][2] / 8; k++) i = Math.floor(r() * (path.length - 4));   // 3.32: little kelp on the thin tail
+      const [x, y, w] = path[i], a2 = tangent(i) + 1.57, d = (r() * 2 - 1) * w * 0.9; return [x + Math.cos(a2) * d, y + Math.sin(a2) * d, tangent(i)]; };
 
     // far back: long kelp streaming off the coils
     for (let i = 0; i < Math.round(80 * cover); i++) { const [x, y] = onBody(), a2 = Math.atan2(y - CY, x - CX); stream(x, y, a2, 36 + r() * 36, 2.2 + r() * 2, 910 + i, false); }
@@ -285,7 +287,7 @@
     const TIP = ['hook', 'blade', 'lure', 'blade', 'hook', 'blade', 'blade', 'hook', 'blade', 'lure', 'hook', 'blade'];
     const wave = (u, ph) => Math.sin(t * 1.1 + ph - u * 2.6);
     for (let i = 0; i < 12; i++) {
-      const pi = Math.round(6 + (i / 11) * (path.length - 40)), [bx, by, bw] = path[pi];
+      const pi = Math.round(36 + (i / 11) * (path.length - 70)), [bx, by, bw] = path[pi];
       const out = Math.atan2(by - (CY + 14), bx - CX), ph = i * 0.73, L = 34 + (i * 7) % 14 + ch * 8 + (o.open ? 5 : 0), curl = (i % 2 ? -1 : 1) * 0.6, pts = [];
       for (let k = 0; k <= 8; k++) { const u = k / 8, a2 = out + curl * u + wave(u, ph) * 0.25 * u; pts.push([bx + Math.cos(out) * bw * 0.7 + Math.cos(a2) * L * u, by + Math.sin(out) * bw * 0.7 + Math.sin(a2) * L * u, Math.max(0.5, 2.8 - u * 2.2)]); }
       taper(g, pts, i % 2 ? FW[3] : FW[4]);
@@ -297,10 +299,10 @@
     }
 
     // the serpent's body: dark coils with a crest of spines along the outside
-    taper(g, path.map(([x, y, w]) => [x, y, w + 1]), FW[1]);
+    taper(g, path.map(([x, y, w]) => [x, y, w + Math.min(1, w)]), FW[1]);
     taper(g, path.map(([x, y, w]) => [x, y - w * 0.25, w * 0.7]), FW[2]);
     for (let i = 4; i < path.length - 6; i += 4) {
-      const [x, y, w] = path[i], out = Math.atan2(y - (CY + 14), x - CX), n = tangent(i) - 1.57, side = Math.cos(n - out) > 0 ? n : n + Math.PI;
+      if (path[i][2] < 4) continue; const [x, y, w] = path[i], out = Math.atan2(y - (CY + 14), x - CX), n = tangent(i) - 1.57, side = Math.cos(n - out) > 0 ? n : n + Math.PI;
       const bx = x + Math.cos(side) * w, by = y + Math.sin(side) * w, L = 4 + w * 0.3;
       poly(g, [[bx + Math.cos(tangent(i)) * 2, by + Math.sin(tangent(i)) * 2], [bx - Math.cos(tangent(i)) * 2, by - Math.sin(tangent(i)) * 2], [bx + Math.cos(side) * L - Math.cos(tangent(i)) * 2, by + Math.sin(side) * L - Math.sin(tangent(i)) * 2]], mix(FW[3], FW[5], show));
     }

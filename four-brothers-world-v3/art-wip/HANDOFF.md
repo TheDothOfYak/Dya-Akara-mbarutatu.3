@@ -357,3 +357,32 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - **Stalagmere routes down (decided):** 3 routes, left / middle / right, one of each kind: chains from house bridges to walkway landings then more chains; zig-zag walkways with stairs, chains only for the last drop; long chains straight down to the cavern floor.
 - **Loot chests inside Stalagmere:** just remove them (world creation). **Slopes:** no slope on top of a slope (a slope only where the block under it is full).
 - **Bugs (McKay 23:31):** the Gravekeeper's first-stage body isn't visible; there's a rib cage inside the (Gravekeeper's?) arena.
+- **3.31.0 live:** the Gravekeeper rebuilt (approved by McKay; phase 2 drawn 1.4x, fists 2,500 HP, phase 1 stays on the flat floor). The rib cage was the old art (gone).
+- **Band boss health:** Grindmaw 2,000, Frondwraith 6,000, Scaldjaw 11,000 (Gravekeeper 16,000). All stagger every 30% and get angrier. Pace slower than the Leviathan; damage 5-10 basic hits (more hits the higher up).
+- **Frondwraith (next):** approved unwinding serpent art; status Blindness (dark kelp-green fog closing in, only a small circle round you visible, 5 s) from The Drowned Shrine only.
+- **Moon Guardian fixes (McKay 00:13):** left hand is just the lantern on its chain (no fist); right is a fist. Random chains reaching across the room must go (leftover chain lines).
+- **Frondwraith fixes:** bigger lair; no red warning areas for its attacks; better, more intimidating movement. Drawn 1.5x bigger (done in v3s48). Grindmaw: Dizzy = controls wobble, 8 s.
+- **No red warning areas for any boss's attacks** (McKay). Frondwraith lair 1.5x bigger; movement: slow sinuous S-curves then sudden surges, body tilts/bends with its swim, circles closer before striking, rears back (head up) before every strike. Moon Guardian's lantern hand = the same cold lantern, bigger, on its chain (no fist).
+
+## 3.32.0 saved (2026-11-30, 00:35)
+- **Frondwraith in (v3s48):** approved unwinding art at 1.5x, 6,000 HP, staggers at 70/40/10%, McKay's moves, Blindness from The Drowned Shrine only, no red warnings, S-curve swimming with surges, the ring tightens before a strike, rears back, tilts as it swims. Lair 1.5x (v3s22, new worlds).
+- **Frondwraith tail + coiling (McKay 00:22):** the back third thins to a whip-thin sharp point (v3s46). Coils up over about 1 s (in-between frames u1/u2 at 1/3 and 2/3) when it stops to wait or hide, before a big strike (special/ultimate wind-up is 1.05 s so the coil finishes, then it springs out 4x faster), and during Silent Coil and Tendril Cage. Uncoils to swim.
+- **Moon Guardian fixes:** left hand is the bigger cold lantern on its chain (S*2.2, no fist; McKay: right size), right a fist. Leftover beams/chain lines/gate cleared when a move ends or it staggers (the "random chains across the room"). No red warnings for any boss (v3s39, v3s47, v3s48).
+- **Zoom lag (v3s49):** at 2x and 3x out the blocks are drawn into a cached picture with an 8-block margin, redrawn when you move past it, a block changes (WD.setTile), the zoom changes, or every 0.25 s. Measured: 3x 47 → 22 ms/frame, 2x 24 → 19. 1.5x gained nothing so it is off there. `RW.v3tileCache.on = false` turns it off.
+- **Scaldjaw decided:** keep the shell + geyser flip as part of Molten Shell (shut in its shell until a vent flips it, then double damage). Statuses: Scalded 12 s (burn), Steamed 4 s (fog), Pinned until you mash Space.
+- **Videos:** McKay can only watch mp4s by downloading them, so send GIFs (ffmpeg palettegen, 560 wide, 10 fps, ≤16 s each).
+
+## Still to finish (in order)
+1. **Grindmaw** (2,000 HP): Mill Bite, Ram, Brow Bash / Grinding Charge, Mill Spin-up / Vortex Suck-in, Last Gnash; Dizzy (controls wobble, 8 s); about 10 hits to kill you. Ask: a real first test or easy? (asked twice, unanswered).
+2. **Scaldjaw** (11,000 HP): Flipper Slash, Tail Blade, Cinder Spit, Neck Lunge / Magma Wake, Ram Charge, Furnace Roar / Molten Shell (+ flip), Last Furnace.
+3. Boss death animations (after the fights).
+4. Health: heart-stones (+30) and the Hollow Sage etching (+10 for rupees).
+5. Legs slot + leggings for every real set; Abyssal Shield Plate set + shield trinket.
+6. Dash trinkets (Wisp / Geyser / Null Sigil anklets).
+7. Pressure in the Void + Heart Chamber, Pressure Pendant.
+8. Deep abandoned towns, the Sage's cellar room, layer ghosts, Grave Dust.
+9. Furniture + Carpenter's Bench + Misc tab; 40-slot chests with the creaky opening; stations read chests within 8 blocks.
+10. Rope-like chains; growths on every face; Stalagmere's 3 routes down; no loot chests in Stalagmere; no slope on a slope; plants on slopes, chests never.
+11. Weapons: sword/hammer/spear, arrows, bow and staff animations (preview sheet first).
+12. More lag work: tile chunk caching at normal zoom, pre-turned Leviathan sprites, cheaper glows, performance mode + F3 meter.
+13. Gill Pendants + air pockets; helmets (still to ask how they should change); layer monsters roster (not yet approved).

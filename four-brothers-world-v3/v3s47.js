@@ -202,7 +202,7 @@
     if (G.phase === 1 && frac <= 0.5 && !G.xf) { G.xf = { t: 0 }; G.mv = null; G.beams = []; G.chainLines = []; handsOf(e).forEach((h) => { h.hp = 0; h.dead = true; }); e.v3immune = true; say('The Moon Guardian shudders...'); }
     if (G.xf) { transition(e, dt); return; }
     // stagger every 30% lost, and angrier after
-    if (G.stagN < 3 && frac <= [0.85, 0.55, 0.25][G.stagN]) { G.stagN++; G.angry++; G.stag = 1; G.mv = null; RW.fx.shake(8, 0.5); say('The Gravekeeper reels... and comes back angrier.'); }
+    if (G.stagN < 3 && frac <= [0.85, 0.55, 0.25][G.stagN]) { G.stagN++; G.angry++; G.stag = 1; G.mv = null; G.beams = []; G.chainLines = []; G.gate = null; G.warn = null; G.air = 0; G.hidden = false; G.pose = 'stand'; settle(e); RW.fx.shake(8, 0.5); say('The Gravekeeper reels... and comes back angrier.'); }
     if (G.stag > 0) { G.stag -= dt; return; }
     // phase 1: can't be hurt while a fist is whole
     if (G.phase === 1) {
@@ -215,7 +215,7 @@
     if (G.mv) {
       G.mv.t += dt * k; let done = false; const L = G.phase === 1 ? M1 : M2;
       try { done = !L[G.mv.id] || L[G.mv.id].run(e, G.mv, dt * k); } catch (err) { done = true; if (window.console) console.warn('gk move', G.mv.id, err); }
-      if (done) { G.mv = null; G.pose = 'stand'; G.air = 0; G.hidden = false; G.warn = null; G.slash = null; G.stare = 0; G.sink = 0; if (!G.air) settle(e); G.gap = 4 / k; }
+      if (done) { G.beams = []; G.chainLines = []; G.gate = null; G.mv = null; G.pose = 'stand'; G.air = 0; G.hidden = false; G.warn = null; G.slash = null; G.stare = 0; G.sink = 0; if (!G.air) settle(e); G.gap = 4 / k; }
     } else if (G.wind > 0) { G.wind -= dt; if (G.wind <= 0 && G.next) G.mv = { id: G.next, t: 0 }; }
     else if ((G.gap -= dt) <= 0 && !P.dead) { G.next = choose(e); G.wind = 0.6 / Math.sqrt(k); RW.audio && RW.audio.sfx('roar'); }
     // contact
@@ -286,7 +286,7 @@
       if (what === 'lantern') { g.fillStyle = '#3a3a42'; g.fillRect(X - 6, y - 16, 12, 14); g.fillStyle = '#7ad8ef'; g.fillRect(X - 4, y - 13, 8, 8); RW.fx.light(x, floorY(x) - 10, 0.15, 0.4, 0.5); } }); }
     G.boulders.forEach((b) => { if (b.t > 0) return; const X = Math.round(b.x + ox), Y = Math.round(b.y + oy); g.fillStyle = '#0c0d12'; g.beginPath(); g.ellipse(X, Y, b.r + 2, b.r * 0.75 + 2, 0, 0, 6.283); g.fill(); g.fillStyle = b.col; g.beginPath(); g.ellipse(X, Y, b.r, b.r * 0.75, 0, 0, 6.283); g.fill(); g.fillStyle = '#5c6376'; g.fillRect(X - b.r * 0.5, Y - b.r * 0.5, b.r * 0.6, 3); });
     // warnings
-    if (G.warn) { g.globalAlpha = 0.45 + 0.35 * Math.sin(time * 20); g.fillStyle = '#ff4a3a'; g.fillRect(Math.round(G.warn.x - G.warn.w / 2 + ox), Math.round(floorY(G.warn.x) - 6 + oy), G.warn.w, 6); g.globalAlpha = 1; }
+    // 3.32 (McKay): no red warning areas for its attacks
     if (G.gate) { g.fillStyle = 'rgba(4,8,14,0.8)'; g.beginPath(); g.ellipse(G.gate.x + ox, floorY(G.gate.x) + oy, G.gate.r, 30, 0, 0, 6.283); g.fill(); }
     if (!G.hidden) {
       if (G.phase === 1) {
@@ -296,9 +296,12 @@
         const b = body(e, f).c; drawImg(g, b, c.x - b.cx * S + ox + shake, fy - b.feet * S + oy, S);
         if (G.wind > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 * (0.5 + 0.5 * Math.sin(time * 30)); drawImg(g, b, c.x - b.cx * S + ox, fy - b.feet * S + oy, S); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
         [0, 1].forEach((i) => { if (!hs.some((h) => (h.sp === LAN ? 0 : 1) === i && !h.v3free)) chain(g, ox, oy, sk[i].x, sk[i].y, sk[i].x + (i ? 8 : -8), sk[i].y + 30); });   // snapped chain ends
-        hs.forEach((h) => { const hc = ctr(h), s = h.sp === ANC ? 1 : -1, fist = BA.moonFist(s, G.wind > 0); drawImg(g, fist, hc.x - fist.ax * S + ox, h.y - fist.ay * S + oy, S);
-          if (h.sp === LAN) { const L = BA.moonLantern(true); drawImg(g, L, hc.x - L.width * S / 2 + ox + Math.sin(time * 2) * 3, h.y + (fist.height - 10) * S + oy, S); RW.fx.light(hc.x, h.y + fist.height * S, 0.25, 0.6, 0.75); }
-          if (h.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.4; drawImg(g, fist, hc.x - fist.ax * S + ox, h.y - fist.ay * S + oy, S); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } });
+        hs.forEach((h) => { const hc = ctr(h);
+          // McKay: the left hand is just the cold lantern (bigger) hanging on its chain; the right is a fist
+          const img = h.sp === LAN ? BA.moonLantern(true) : BA.moonFist(1, G.wind > 0), sc = h.sp === LAN ? S * 2.2 : S, ax = h.sp === LAN ? img.width / 2 : img.ax, ay = h.sp === LAN ? 0 : img.ay;
+          const sw = h.sp === LAN ? Math.sin(time * 2) * 4 : 0; drawImg(g, img, hc.x - ax * sc + ox + sw, h.y - ay * sc + oy, sc);
+          if (h.sp === LAN) RW.fx.light(hc.x, h.y + img.height * sc * 0.6, 0.3, 0.65, 0.8);
+          if (h.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.4; drawImg(g, img, hc.x - ax * sc + ox + sw, h.y - ay * sc + oy, sc); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } });
         if (!hs.length) RW.fx.light(c.x, e.y + e.h * 0.45, 0.4, 0.6, 0.8);   // the open moon
         RW.fx.light(c.x, e.y + 60, 0.2, 0.35, 0.45);
       } else if (G.phase === 2) {
@@ -315,8 +318,8 @@
     }
     // beams, chains across the room, columns, shockwaves
     G.beams.forEach((l) => { g.globalCompositeOperation = 'lighter'; g.globalAlpha = l.warn ? 0.3 + 0.2 * Math.sin(time * 25) : 0.9; g.strokeStyle = l.col; g.lineWidth = l.warn ? 3 : 14; g.beginPath(); g.moveTo(l.ax + ox, l.ay + oy); g.lineTo(l.bx + ox, l.by + oy); g.stroke(); if (!l.warn) { g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.stroke(); for (let k = 0; k <= 8; k++) RW.fx.light(l.ax + (l.bx - l.ax) * k / 8, l.ay + (l.by - l.ay) * k / 8, 0.5, 0.6, 0.7); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; });
-    G.chainLines.forEach((l) => { if (l.warn) { g.globalAlpha = 0.4; g.strokeStyle = '#ff6a5a'; g.lineWidth = 2; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(l.ax + ox, l.ay + oy); g.lineTo(l.bx + ox, l.by + oy); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } else chain(g, ox, oy, l.ax, l.ay, l.bx, l.by); });
-    G.cols.forEach((q) => { const fl = floorY(q.x), rf = roofY(q.x), X = Math.round(q.x + ox); if (q.t < q.warn) { g.globalAlpha = 0.35 + 0.3 * Math.sin(time * 22); g.fillStyle = q.up ? '#ff6a5a' : '#d6f8ff'; if (q.up) g.fillRect(X - q.w / 2, fl - 8 + oy, q.w, 8); else g.fillRect(X - 2, rf + oy, 4, fl - rf); g.globalAlpha = 1; return; }
+    G.chainLines.forEach((l) => { if (!l.warn) chain(g, ox, oy, l.ax, l.ay, l.bx, l.by); });
+    G.cols.forEach((q) => { const fl = floorY(q.x), rf = roofY(q.x), X = Math.round(q.x + ox); if (q.t < q.warn) { if (!q.up) { g.globalAlpha = 0.25 + 0.2 * Math.sin(time * 22); g.fillStyle = '#d6f8ff'; g.fillRect(X - 2, rf + oy, 4, fl - rf); g.globalAlpha = 1; } return; }
       const k = clamp((q.t - q.warn) / 0.15, 0, 1), fade = clamp((q.life - q.t) / 0.4, 0, 1); g.globalAlpha = fade;
       if (q.up) { for (let i = 0; i < 4; i++) { const hgt = (40 + i * 22) * k; g.fillStyle = i % 2 ? BONE[1] : BONE[2]; g.fillRect(X - q.w / 2 + i * q.w / 4, Math.round(fl - hgt + oy), q.w / 4 - 2, Math.round(hgt)); } }
       else { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(214,248,255,0.8)'; g.fillRect(X - q.w / 2, rf + oy, q.w, (fl - rf) * k); g.fillStyle = '#ffffff'; g.fillRect(X - q.w / 6, rf + oy, q.w / 3, (fl - rf) * k); g.globalCompositeOperation = 'source-over'; RW.fx.light(q.x, (fl + rf) / 2, 0.5, 0.6, 0.7); }

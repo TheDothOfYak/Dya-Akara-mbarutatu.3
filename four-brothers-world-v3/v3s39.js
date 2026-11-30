@@ -434,7 +434,7 @@
     const px = 6, sq = (x, y, s, c) => { g.fillStyle = c; g.fillRect(Math.round((x + ox) / px) * px - s / 2, Math.round((y + oy) / px) * px - s / 2, s, s); };
     g.save();
     zones(b).forEach((z) => { const life = 1 - z.t / z.life, n = Math.max(4, Math.round(z.r / 14));
-      if (z.kind === 'warn') { g.globalAlpha = 0.5 + 0.4 * Math.sin(time * 20); g.strokeStyle = '#ff3a2a'; g.lineWidth = 6; g.strokeRect(Math.round(z.x + ox - z.r), Math.round(z.y + oy - 24), z.r * 2, 24); g.globalAlpha = 1; return; }
+      if (z.kind === 'warn') return;   // 3.32 (McKay): no red warning areas for bosses' attacks
       const C = z.kind === 'fire' ? COL.fire : z.kind === 'ice' ? COL.ice : z.kind === 'blood' ? COL.blood : z.kind === 'fog' ? ['#3a0a10', '#5a1418', '#2a0408'] : z.kind === 'smoke' ? ['#2a2626', '#3a3434', '#1a1818'] : COL.gem;
       g.globalAlpha = Math.min(1, life * 2) * (z.kind === 'fog' || z.kind === 'smoke' ? 0.55 : z.kind === 'blood' ? 0.7 : 0.85);
       if (z.kind === 'fire') g.globalCompositeOperation = 'lighter';

@@ -23,5 +23,5 @@ const { open } = require('./game.js'); const fs = require('fs'), path = require(
   console.log('immune after fists:', imm, '| phase/dead/inlist/ghosts:', st.slice(0, 4).join(' '), '\nmoves seen:', st[4]);
   console.log('errors:', errs.slice(0, 5).join('\n') || 'none'); console.log('warnings:', [...new Set(warns)].slice(0, 6).join('\n'));
   const vp = await p.video().path(); await p.context().close(); await b.close();
-  execSync(`ffmpeg -y -loglevel error -i ${vp} -ss 3 -c:v libx264 -preset veryfast -crf 27 -pix_fmt yuv420p ${out}.mp4`);
+  execSync(`ffmpeg -y -loglevel error -i ${vp} -ss 3 -c:v libx264 -profile:v baseline -level 3.1 -preset veryfast -crf 28 -pix_fmt yuv420p -movflags +faststart -vf scale=960:-2 -an ${out}.mp4`);
 })();
