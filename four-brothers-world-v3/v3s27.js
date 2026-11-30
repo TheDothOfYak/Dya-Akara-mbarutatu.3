@@ -15,7 +15,7 @@
 
   // ---------------- the labels in Controls ----------------
   const label = (id, txt) => { const a = RW.ACTIONS.find((q) => q[0] === id); if (a) a[1] = txt; };
-  label('attack', 'Mine, swing, shoot; use doors, chests and waystones; talk (left click)');
+  label('attack', 'Mine, swing, shoot; use doors and waystones; talk (left click). Chests open with right click');
   label('use', 'Place blocks; eat, wear or use the held item; otherwise your crystal magic (right click)');
   label('interact', 'Talk, read carvings, use rifts and altars (also left click on them)');
 
@@ -24,18 +24,21 @@
   const tileAt = (x, y) => RW.TILES[WD.get(x, y)] || {};
   const usable = (t) => !!(t.toggle || t.use || t.loot || t.storage || t.key === 'runestone' || t.key === 'runestone_lit');
   let leftLock = false, placeT = 0;
+  const chesty = (t) => !!(t.storage || t.loot || /chest/.test(t.key || ''));
 
   function leftInteract(tx, ty, m, reach) {
     if (!reach) return false;
     const n = E.npcs.find((q) => m.x >= q.x - 4 && m.x <= q.x + q.w + 4 && m.y >= q.y - 6 && m.y <= q.y + q.h + 4);
     if (n && U.talk) { const pc = P.center(); if (Math.hypot(n.x + n.w / 2 - pc.x, n.y + n.h / 2 - pc.y) < 6 * TS) { U.talk(n); return true; } }
     const t = tileAt(tx, ty);
-    if (usable(t) && P.useTile && P.useTile(tx, ty)) return true;
+    if (usable(t) && !chesty(t) && P.useTile && P.useTile(tx, ty)) return true;   // 3.30.3 (McKay): chests open with right click only
     if (t.read || t.altar || t.decor === 'rift') { P.interact(); return true; }
     if (P.useTile && !t.solid && P.useTile(tx, ty)) return true; // a pet, a fishing spot
     return false;
   }
   function rightUse(held, tx, ty, m, reach, dt, hit) {
+    // a chest under the mouse opens on right click, whatever you're holding
+    if (hit && reach && chesty(tileAt(tx, ty)) && P.useTile && P.useTile(tx, ty)) return;
     if (placeable(held)) {
       if (!hit && (placeT -= dt) > 0) return;
       placeT = 0.14;

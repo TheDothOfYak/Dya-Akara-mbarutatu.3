@@ -352,3 +352,8 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - **Hats (to do):** all hats, head toppers and helmets less round and not wrapping round the rock: they rest on top, sunk about 3 px into the head. Mushroom cap: same height, bell-shaped, with a straight brim that curves down at the edges.
 - 3.30.3: stairs 6 steps per block, no ledges, walked smoothly; mushroom brim dips 3-4 px at the ends (wraps round the head).
 - **Next (McKay 23:28):** chests open with right click only (left click mines/hits); loot chests (old/legendary) must not spawn inside Stalagmere; all the furniture now (table, chair/stool, bed, shelf with pots/jars, rug, lamp, crate, barrel, chest) for every misc mineral at the new Carpenter's Bench (wood 20 + stone 10 by hand; one placed in Stalagmere).
+- **Chests open with right click only (done 3.30.4, v3s27).**
+- **More (McKay 23:30):** slopes don't fully connect because neighbouring full blocks have worn/textured edges; slopes stacked on top of slopes. Connect the ground below Stalagmere to the town with climbable chains and pathways. Mushrooms and any plants can grow on slopes; chests never sit on slopes.
+- **Stalagmere routes down (decided):** 3 routes, left / middle / right, one of each kind: chains from house bridges to walkway landings then more chains; zig-zag walkways with stairs, chains only for the last drop; long chains straight down to the cavern floor.
+- **Loot chests inside Stalagmere:** just remove them (world creation). **Slopes:** no slope on top of a slope (a slope only where the block under it is full).
+- **Bugs (McKay 23:31):** the Gravekeeper's first-stage body isn't visible; there's a rib cage inside the (Gravekeeper's?) arena.

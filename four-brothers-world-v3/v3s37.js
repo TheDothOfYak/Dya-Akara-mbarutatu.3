@@ -43,7 +43,8 @@
     return null;
   };
   RW.v3chamberAt = chamberAt;
-  const isBoss = (e) => !!e && typeof e.id === 'string' && (/^v3b_|^v3g_/.test(e.id) || e.isBoss);
+  // 3.30.4: enemies keep their species in e.sp (not e.id): checking e.id swept every band boss away every half second
+  const isBoss = (e) => !!e && (e.isRingBoss || e.isBoss || /^v3b_|^v3g_/.test(String(e.sp || e.id || '')));
   const bossAwake = () => !!E.boss || E.enemies.some((e) => !e.dead && isBoss(e));
   let natural = false;
   const baseTry = E.trySpawn;
