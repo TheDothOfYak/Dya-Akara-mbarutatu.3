@@ -286,3 +286,17 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Town floating bridges connect smoothly.
 - You spawn with a couple of Portkeys.
 - The rune keeper and teleport portals show on maps.
+
+## Decisions 2026-11-29 (evening)
+- Leviathan in game (v3s38, 3.30.0): body drawn at full size (the ×K fix), approved preview heart, stage 4 body darker (no stacking body flash), off-screen lengths skipped. Stages 1–3 swim at half speed; stage 4 much faster.
+- **Moves:** only McKay's picks (LEVIATHAN-MOVES.md); every old unpicked attack removed. Pace: basic ~3 s, special ~12 s, ultimate ~60 s. No name shown for ultimates, just the wind-up.
+- **Balance:** "same as Terraria": a fully grown, well-armoured hero dies to about 7 basic hits; weaker heroes fewer.
+- **Status times:** blinding ones (Snow-Blind, Red Sight, Smoke-Blind) 2–6 s; most others 10–15 s. Bone-Locked: mash Space 30 times. Red Tide: nearly black-red, only its eyes and your glow. Cold Swarm: about 24 ice-fish.
+- **More health (cap 400):** heart-stones, +30 max health on each boss's first kill (5 bosses = 150); rune keeper etching, +10 each for rupees, 200 then +50 each time, any time you can pay (14 etchings = 140). 110 + 150 + 140 = 400.
+- **Legs:** add a legs slot and a legs piece to every armour set. Abyssal Shield Plate set: helm 2 plates, chest 3, legs 2 (+ shield/trinket), plus 10 Abyssite each.
+- **Dash:** double-tap A or D, only while wearing a dash trinket, no dodge (just movement). Trinkets from layer chests/vaults, any layer, rarer deeper; higher tiers keep lower traits:
+  - Wisp: 6 blocks, 4 s cooldown, works in mid-air (once per jump).
+  - Geyser: 6 blocks, 2 s, + steam burst (pushes nearby enemies away at the start).
+  - Null Sigil: 8 blocks, 1 s, + void step (passes through 1-block-thin walls).
+  - Overheated (Leviathan stage 4 status) blocks dashing.
+- **Growths on every face:** every crystal growth, moss/lichen, glow plant and sea plant (everything) can grow on slopes, sides and undersides of blocks.
