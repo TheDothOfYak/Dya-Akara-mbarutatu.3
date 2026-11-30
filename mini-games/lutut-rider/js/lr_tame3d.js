@@ -126,9 +126,9 @@ function hud(host) {
     <div class="t3near hidden"><div class="t3lab">Closer</div><div class="t3prog"><i></i></div></div>
     <div class="t3msg"></div>
     <div class="t3pads">
-      <button class="t3pad" data-k="left" type="button"><span>◀</span>LEAN<small>← / A</small></button>
-      <button class="t3pad big" data-k="grab" type="button"><span>✊</span>GRAB<small>Space</small></button>
-      <button class="t3pad" data-k="right" type="button"><span>▶</span>LEAN<small>→ / D</small></button>
+      <button class="t3pad" data-k="left" type="button"><span>◀</span>LEAN<small class="kb-hint">← / A</small><small class="ps-hint">◀ stick</small></button>
+      <button class="t3pad big" data-k="grab" type="button"><span>✊</span>GRAB<small class="kb-hint">Space</small><small class="ps-hint">✕</small></button>
+      <button class="t3pad" data-k="right" type="button"><span>▶</span>LEAN<small class="kb-hint">→ / D</small><small class="ps-hint">stick ▶</small></button>
     </div>
     <button class="t3skip" type="button">Skip ⏭</button>
     <div class="t3end hidden"></div>`;
@@ -255,7 +255,7 @@ export async function runTame(opts = {}) {
       S.padsFor = ph;
       const riding = ph === 'takeoff' || ph === 'buck';
       U.pad('left').style.visibility = riding ? 'visible' : 'hidden';
-      U.pad('right').innerHTML = riding ? '<span>▶</span>LEAN<small>→ / D</small>' : '<span>▶</span>CREEP<small>→ / D</small>';
+      U.pad('right').innerHTML = riding ? '<span>▶</span>LEAN<small class="kb-hint">→ / D</small><small class="ps-hint">stick ▶</small>' : '<span>▶</span>CREEP<small>→ / D</small>';
       U.pad('right').style.visibility = ph === 'creep' || riding ? 'visible' : 'hidden';
       U.pad('grab').style.visibility = ph === 'creep' || riding ? 'visible' : 'hidden';
     }

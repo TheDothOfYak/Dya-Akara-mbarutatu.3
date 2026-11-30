@@ -36,6 +36,16 @@ The git history is Isaac's dated proof of when every idea, file and change was m
 - `backups/` is git-ignored on purpose: backups are kept off GitHub, on a USB drive and a cloud drive.
 - Never delete an old backup.
 
+## Controllers (always)
+- Every game should play with a PS4 controller. Whenever you work on a game that doesn't support one yet,
+  add it in the same session (Isaac, 2026-11-29).
+- Use the shared `js/flake/pad.js` (`FlakePad.init({ keys, menus, menuKeys, back })`): it turns controller
+  buttons into the keys the game already reads, moves a highlight through menus (✕ press, ○ back), shows
+  `.ps-hint` labels instead of `.kb-hint` ones while a controller is in use, and has `FlakePad.rumble()`.
+  Torcain's Run has its own full controller code in `rpg/js/controls.js`.
+- Done so far: Torcain's Run, Lútut Rider.
+- **Not the 4 Brothers Worlds** (`four-brothers-world*/`): those are McKay's. Leave them alone (Isaac, 2026-11-30).
+
 ## Where things are
 - Each game folder has its own notes: `four-brothers-world-v3/CLAUDE.md`, `four-brothers-world-v2/CLAUDE.md`,
   `skaar-uverkhron/DESIGN.md`, `rpg/ROADMAP.md`.
