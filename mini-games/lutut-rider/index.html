@@ -268,15 +268,15 @@
     </div>
     <div id="hMid"><div id="hDist">0 m</div><div id="hBest"></div><div id="track"></div></div>
     <div id="hTeeth">🦷 0</div>
-    <button id="pauseBtn" type="button" title="Pause (Esc)">❚❚</button>
+    <button id="pauseBtn" type="button" title="Pause (Esc, or OPTIONS on a controller)">❚❚</button>
     <div id="hTip" class="hidden"></div>
     <div id="banner"></div>
   </div>
   <div id="pedals" class="hidden">
-    <button class="pedal" id="pTuck" type="button"><span>⤵</span>TUCK<small>← / A</small></button>
-    <button class="pedal" id="pBeat" type="button"><span>🦇</span>BEAT<small>→ / D</small></button>
-    <button class="pedal act" id="pScreech" type="button"><span>📣</span>SCREECH<small>E</small></button>
-    <button class="pedal act" id="pSmack" type="button"><span>💥</span>SMACK<small>F</small></button>
+    <button class="pedal" id="pTuck" type="button"><span>⤵</span>TUCK<small class="kb-hint">← / A</small><small class="ps-hint">L2 / ○</small></button>
+    <button class="pedal" id="pBeat" type="button"><span>🦇</span>BEAT<small class="kb-hint">→ / D</small><small class="ps-hint">R2 / ✕</small></button>
+    <button class="pedal act" id="pScreech" type="button"><span>📣</span>SCREECH<small class="kb-hint">E</small><small class="ps-hint">△ / L1</small></button>
+    <button class="pedal act" id="pSmack" type="button"><span>💥</span>SMACK<small class="kb-hint">F</small><small class="ps-hint">□ / R1</small></button>
   </div>
   <div id="pausebox" class="hidden"><div class="card"><h2>Paused</h2>
     <div class="row center"><button class="btn primary" id="resume" type="button">Ride on</button><button class="btn" id="homeBtn" type="button">Turn for home (keep the teeth)</button></div>
@@ -296,5 +296,19 @@
   <script src="img/model/frames.js"></script><!-- where things are in the model sprites -->
   <script src="js/lr_art_tw.js"></script><!-- the look: Tuftwood's clarity, the real models' shapes -->
   <script src="js/lr_main.js"></script>
+  <script src="../../js/flake/pad.js"></script><!-- PS4 / standard controllers -->
+  <script>
+    FlakePad.init({
+      hint: 'R2 beat, L2 tuck, □ smack, △ screech, OPTIONS pause',
+      keys: {
+        cross: 'Space', r2: 'KeyW', right: 'ArrowRight', up: 'ArrowUp', lsRight: 'ArrowRight', lsUp: 'ArrowUp',
+        circle: 'KeyS', l2: 'KeyS', left: 'ArrowLeft', down: 'ArrowDown', lsLeft: 'ArrowLeft', lsDown: 'ArrowDown',
+        square: 'KeyF', r1: 'KeyF', triangle: 'KeyE', l1: 'KeyE', options: 'Escape',
+      },
+      menus: ['#pausebox', '#results', '#tame .t3end', '#ui'],
+      menuKeys: { options: 'Escape' },
+      back: 'Escape',
+    });
+  </script>
 </body>
 </html>
