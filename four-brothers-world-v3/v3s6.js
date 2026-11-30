@@ -271,13 +271,14 @@
     if (q.limbs) q.legs.forEach(([lx, ly], i) => { if (q.blur && P0.move === 'scuttle') { g.globalAlpha = 0.35; leg(g, cx + lx - 4, G - legH + 1 + ly, legH, C.dark, RW.shade(C.dark, -0.3)); g.globalAlpha = 1; } leg(g, cx + lx, G - legH + 1 + ly - Math.round(q.lift), legH, i ? C.dark : RW.shade(C.dark, -0.12), RW.shade(C.dark, -0.35)); });
     // the back arm
     const armLen = Math.round(B.ry * 0.9);
-    if (q.limbs) arm(g, P0.arms, cx - Math.round(B.rx * 0.55), sh.y, q.armB, armLen, C, false);
+    // 3.30 (McKay): the arms keep their places but swap layers: the right one (the hand that holds things) is behind the body, the left one in front
+    let hand = { x: cx + B.rx * 0.6, y: sh.y + 6 };
+    if (q.limbs) hand = arm(g, P0.arms, cx + Math.round(B.rx * 0.5), sh.y + Math.round(B.ry * 0.45), q.armF, armLen, C, false);
     // the boulder, turned and squashed as the move needs
     if (q.blur) { g.save(); g.globalAlpha = 0.25; g.translate(cx - 5, bodyCY); g.rotate(q.rot - 0.5); g.scale(q.sx, q.sy); g.drawImage(B.c, -40, -52); g.restore(); }
     g.save(); g.translate(cx, Math.round(bodyCY)); g.rotate(q.rot + q.tilt + q.lean); g.scale(q.sx, q.sy); g.drawImage(B.c, -40, -52); g.restore();
     // the front arm and its fist (where held things go)
-    let hand = { x: cx + B.rx * 0.6, y: sh.y + 6 };
-    if (q.limbs) { const f = arm(g, P0.arms, cx + Math.round(B.rx * 0.5), sh.y + Math.round(B.ry * 0.45), q.armF, armLen, C, true); hand = f; } // 3.19: the shoulder sits below the eyes, so the arm never covers them
+    if (q.limbs) arm(g, P0.arms, cx - Math.round(B.rx * 0.55), sh.y, q.armB, armLen, C, true);
     else hand = { x: cx + 10, y: bodyCY };
     if (q.blur && P0.move === 'tumble') { g.fillStyle = 'rgba(220,210,190,0.35)'; for (let k = 0; k < 4; k++) g.fillRect(cx - B.rx - 10 - k * 3, Math.round(bodyCY) - 8 + k * 5, 8, 1); }
     A.outline(c, '#141218');

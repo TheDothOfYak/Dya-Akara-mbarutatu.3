@@ -132,7 +132,7 @@
   const guide = { v3b_grindmaw: () => shark(0, 1, 0), v3b_frondwraith: () => dragon(0, 1), v3b_scaldjaw: () => shell(1, 0, 0), v3b_gravekeeper: () => titan(0, 0), v3b_gk_lantern: () => lanternHand(1), v3b_gk_anchor: () => anchorHand() };
   Object.keys(B).forEach((id) => {
     const b = B[id];
-    D['v3rb_' + id] = () => { const s = guide[id](), f = mk(s.width, s.height); f.ctx.translate(s.width, 0); f.ctx.scale(-1, 1); f.ctx.drawImage(s, 0, 0); return [[s, f]]; };
+    D['v3rb_' + id] = () => [guide[id]()];   // 3.30: one picture per frame (A.species makes the flipped one); a pair here broke the Field Guide
     R.species({ id, type: 'monsters', name: b.name, world: 'rock', role: 'enemy', status: 'active', art: { draw: 'v3rb_' + id }, w: b.w, h: b.h, hp: b.hp, dmg: b.dmg, speed: 140, behavior: 'v3rb', drops: [], blurb: b.title ? b.name + ', ' + b.title + '. Lives in its lair in ' + ((RW.v3ringsLib && RW.v3ringsLib.NAMES[b.ring]) || 'the rings') + '.' : 'Part of the Gravekeeper.' });
   });
   if (RW.SPECIES.creepy_fish && !RW.SPECIES.v3_skelfish) R.species(Object.assign({}, RW.SPECIES.creepy_fish, { id: 'v3_skelfish', name: 'Skeleton Fish', hp: 140, dmg: 18, spawn: null, drops: [['bone', 0.5, 1, 2]], blurb: 'Old fish bones the Boneyard will not let rest.' }));

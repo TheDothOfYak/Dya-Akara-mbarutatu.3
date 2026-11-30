@@ -83,11 +83,18 @@
     const s = S.get('save_rock', null); if (s && s.look) { RW.game.load(s); RW.game.hasSave = true; }
     worldScreen();
   }
+  let prevC = null;
   function newChar() {
-    close(); creating = true;
+    close(); creating = true; prevC = curC;
     curC = uid('c'); raw.set('v3_curchar', curC);
     U.showCreator(true);
   }
+  // (3.30) the hero maker's Back button / Esc: back to the character list (v3s41 asks "Discard changes?" first)
+  RW.v3creatorBack = function () {
+    creating = false; if (prevC != null) { curC = prevC; raw.set('v3_curchar', curC); prevC = null; }
+    const cr = document.getElementById('creator'); if (cr) cr.classList.add('hidden-ui');
+    if (U.showTitle) U.showTitle(); charScreen();
+  };
   let creating = false, chosen = false;
   // a freshly made character goes on to the world list instead of straight into play
   const G0 = () => RW.game;

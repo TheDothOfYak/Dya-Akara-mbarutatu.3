@@ -22,6 +22,8 @@
     e.stopImmediatePropagation(); e.preventDefault();
     if (RW.typing && RW.typing()) return;
     const was = zi; zi = Math.max(0, Math.min(Z.length - 1, zi + (out ? 1 : -1)));
+    // (3.30) keep the middle of the screen where it was (the camera used to start from the old corner and slide back)
+    if (zi !== was && RW.cam && RW.view) { const v = RW.view, k = Z[zi] / Z[was], w1 = v.w * k, h1 = v.h * k; RW.cam.x += (v.w - w1) / 2; RW.cam.y += (v.h - h1) / 2; v.w = Math.ceil(w1); v.h = Math.ceil(h1); }
     if (zi !== was) { RW.store.set('v3_zoomf', f()); if (U && U.toast) U.toast(f() === 1 ? 'Normal zoom' : f() < 1 ? 'Zoomed in' : 'Zoomed out ' + f() + 'x' + (far() ? ' (map view: explored places only)' : '')); }
   }, true);
 

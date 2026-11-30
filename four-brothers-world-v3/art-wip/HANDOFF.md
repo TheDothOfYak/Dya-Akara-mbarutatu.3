@@ -337,3 +337,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - **Heart-stones** stack in the bag; absorb any time.
 - **Build order (McKay):** quick fixes first (zoom camera jump, hero-maker Back button, rock arms over the eyes, bridges with stairs), then health, legs, dash, pressure, push; then the rest (deep abandoned towns + Hollow Sage, furniture + Carpenter's Bench + Misc tab, rope-like chains, growths, weapons/arrows/animations, lag fixes).
 - **Chests:** chest crafting moves to the Carpenter's Bench. Every misc mineral makes a full furniture set, chest included. All new chests are 40 slots (looks differ, size doesn't); old chests already placed keep their size. Opening: fast and creaky, and the lid stays open while you browse (all chests). Every crafting station counts the items in chests within about 8 blocks of you.
+- **Rock arms (done, 3.30):** same places, layers swapped (right/face-side arm behind the body, left arm in front). McKay approved arms3 preview.
+- **Bridges (done, 3.30):** little stairs drawn in the corner gaps (v3s41).
+- **Zoom jump (done, 3.30):** the screen centre stays put when zooming (v3s21).
+- **Hero maker Back (done, 3.30):** v3s41 + RW.v3creatorBack in v3s14.
+- **Field guide:** a fixed box about 60% of the screen; the tabs and title stay put, only the cards scroll. New **Bosses** tab: each boss card shows its picture (every phase/stage once defeated), where it lives, what it drops, times defeated and best time (from when it wakes to when it dies), and a small description. The Gravekeeper's hands are part of its card. Unbeaten bosses are hidden (you must beat them first), but with the F9 test menu open you can see everything.
+- **F9 test menu:** god mode must really work (it still takes damage and still dies from falls, lava, pressure); add noclip: fly through everything with WASD, no gravity, 15 blocks/s, Shift for 60 blocks/s.

@@ -28,7 +28,7 @@
   }
   function render() {
     box.innerHTML = ''; box.append(el('h3', 'Test menu (F9)'));
-    box.append(row(el('button', (P.god ? 'God mode: ON' : 'God mode: off'), () => { P.god = !P.god; render(); }), el('button', 'Full heal', () => { P.hp = P.maxhp || P.hp; if (P.stamina != null) P.stamina = 999; }), el('button', 'Reveal map', () => { if (WD.explored) WD.explored.fill(1); if (RW.v3map) { const m = RW.v3map.state(); if (m) { m.img = null; } } say('Map revealed'); })));
+    box.append(row(el('button', (P.god ? 'God mode: ON' : 'God mode: off'), () => { P.god = !P.god; render(); }), el('button', (P.noclip ? 'Noclip: ON' : 'Noclip: off'), () => { P.noclip = !P.noclip; render(); say(P.noclip ? 'Noclip: WASD to fly, Shift for fast' : 'Noclip off'); }), el('button', 'Full heal', () => { P.hp = P.maxhp || P.hp; if (P.stamina != null) P.stamina = 999; }), el('button', 'Reveal map', () => { if (WD.explored) WD.explored.fill(1); if (RW.v3map) { const m = RW.v3map.state(); if (m) { m.img = null; } } say('Map revealed'); })));
     box.append(lab('Rune (mining strength): now ' + ((P.flags && P.flags.rune) | 0)));
     const rs = el('select'); for (let i = 0; i <= 14; i++) { const o = el('option', i + (RW.v2runes ? '' : '')); o.value = i; if (((P.flags && P.flags.rune) | 0) === i) o.selected = true; rs.append(o); }
     rs.onchange = () => { P.flags.rune = +rs.value; P.flags.v3runeMig = 1; say('Rune set to ' + rs.value); render(); };
