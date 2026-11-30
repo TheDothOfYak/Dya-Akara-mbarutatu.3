@@ -300,3 +300,9 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
   - Null Sigil: 8 blocks, 1 s, + void step (passes through 1-block-thin walls).
   - Overheated (Leviathan stage 4 status) blocks dashing.
 - **Growths on every face:** every crystal growth, moss/lichen, glow plant and sea plant (everything) can grow on slopes, sides and undersides of blocks.
+- (later) Leviathan swim +25% (stages 1–3 at 0.42 of the original, stage 4 at 0.62); its head can't turn more than 60° from its body.
+- Void chamber look: the whole Leviathan faintly visible (dark plates); only its glowing parts (eyes, seams, gems, cracks, heart) shine, lighting just the water right around them. Near-black water, sparse light-blue specks (some drift, some twinkle, faint glow).
+- **Pressure (Void layer + Heart Chamber):** moon-like gravity pulls every hero down, rocks too, so the fight is mostly on the ground (no floating the whole time). No flight trinkets. Non-rock heroes without a Pressure Pendant are sucked down and crushed almost instantly when they hit the floor. Pressure Pendant: one item, trinket slot, forge 10 Nullstone bars + 1 Gravesteel, also in chests/vaults.
+- Order: health / legs / dash first, then push everything together.
+- Bug: rock arms cover the eyes in the hero maker preview.
+- Lag (all four approved): tile chunk caching, pre-turned Leviathan sprites (32 angles, skip every other length far out), cheaper glows/particles, performance mode (75% resolution) + F3 meter.

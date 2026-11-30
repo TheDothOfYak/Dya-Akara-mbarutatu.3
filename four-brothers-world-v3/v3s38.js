@@ -276,7 +276,9 @@
 
   // ---- drawing (replaces v3s20's): the same order and ripple, our body, and the stage changes drawn length by length ----
   let swell = 1;
+  let REC = null;   // (3.30) every sprite drawn this frame, so v3s40 can redraw its glowing parts over the dark
   function drawRot(g, img, x, y, ang, ax, ay, flip, alpha) {
+    if (REC) REC.push([img, x, y, ang, ax, ay, flip, alpha == null ? 1 : alpha, PX * swell]);
     g.save(); if (alpha != null) g.globalAlpha *= alpha; g.translate(x, y); g.rotate(ang); if (flip) g.scale(1, -1); g.scale(PX * swell, PX * swell); g.drawImage(img, -ax, -ay); g.restore();
   }
   // how far a stage change has got along the body: for length i, 0 = still the old stage, 1 = the new one
@@ -286,7 +288,9 @@
     const front = (x.t / (x.dur * 0.85)) * (NSEG + 8); return clamp((front - i) / 4, 0, 1);                                     // head to tail
   }
   function draw(g, b, ox, oy, time) {
+    REC = RW.v3levRec = []; RW.v3levRecHeart = null;
     if ((b.fx || []).some((f) => f.type === 'v3hide') && !b.dead) { if (RW.v3levFxDraw) try { RW.v3levFxDraw(g, b, ox, oy, time); } catch (e) { /* effects only */ } return; }
+    REC = RW.v3levRec = []; RW.v3levRecHeart = null;
     const stage = stageOf(b), x = b.v3xf, from = x ? x.from : stage; swell = stage === 4 && !x ? 1.06 : 1;
     const dead = b.dead, dt0 = dead ? (b.deadT || 0) : 0, segs = b.segs, n = segs.length;
     const flash = Math.max(b.hitT > 0 ? Math.min(1, b.hitT / 0.15) : 0, b.v3wind > 0 ? 0.55 + 0.35 * Math.sin(time * 40) : 0);
@@ -338,7 +342,7 @@
       const u = heart.R * PX * 1.6, hb = b.v3heart || 0, bared = b.v3bare > 0;
       const show = x && x.to === 4 ? 1 - clamp((heart.m - 0.45) / 0.45, 0, 1) : bared ? 1 : 0.35 + 0.65 * hb;
       const heat = x && x.to === 4 ? clamp(x.t / (x.dur * 0.2), 0, 1) : 1;
-      drawHeart(g, heart.p.x + ox, heart.p.y + oy, heart.a, u, heat, hb, show);
+      drawHeart(g, heart.p.x + ox, heart.p.y + oy, heart.a, u, heat, hb, show); RW.v3levRecHeart = [heart.p.x + ox, heart.p.y + oy, heart.a, u, heat, hb, show];
       if (!bared && stage === 4 && !x) { g.save(); g.globalCompositeOperation = 'lighter'; const r = u * (1.6 + hb), gr = g.createRadialGradient(heart.p.x + ox, heart.p.y + oy, 2, heart.p.x + ox, heart.p.y + oy, r); gr.addColorStop(0, `rgba(255,140,60,${0.25 + 0.5 * hb})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(heart.p.x + ox - r, heart.p.y + oy - r, r * 2, r * 2); g.restore(); }
     }
     // the head
@@ -361,17 +365,20 @@
     if (RW.v3levFxDraw) try { RW.v3levFxDraw(g, b, ox, oy, time); } catch (e) { /* effects only */ }
     g.restore(); g.imageSmoothingEnabled = sm;
   }
-  RW.v3levDraw = draw;
+  RW.v3levDraw = draw; RW.v3levHeart = drawHeart; RW.v3levT4D = T4D;
 
   // ---- moving it ourselves (while it changes stage, staggers or winds up the base fight is paused) ----
   function follow(b) { let x0 = b.x + b.w / 2, y0 = b.y + b.h / 2; for (const s of b.segs) { const dx = s.x - x0, dy = s.y - y0, d = Math.hypot(dx, dy) || 1; s.x = x0 + dx / d * GAPW; s.y = y0 + dy / d * GAPW; x0 = s.x; y0 = s.y; } }
   function steer(b, dt, tx, ty, speed, turn) {
     const h = head(b); let want = Math.atan2(ty - h.y, tx - h.x), da = want - (b.ang || 0);
     while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
-    b.ang = (b.ang || 0) + clamp(da, -turn * dt, turn * dt);
+    b.ang = (b.ang || 0) + clamp(da, -turn * dt, turn * dt); neck(b);
     b.x += Math.cos(b.ang) * speed * dt; b.y += Math.sin(b.ang) * speed * dt; b.v3spd = speed; follow(b);
   }
   const target = () => P;
+  // (3.30) McKay: its head can't turn more than 60 degrees from its body (measured against the neck, head minus first length)
+  function neck(b) { const s = b.segs && b.segs[0]; if (!s) return; const h = head(b), n = Math.atan2(h.y - s.y, h.x - s.x); let d = (b.ang || 0) - n; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; if (Math.abs(d) > 1.047) b.ang = n + Math.sign(d) * 1.047; }
+  RW.v3levNeck = neck;
 
   // ---- the stage changes ----
   // 1 -> 2 and 2 -> 3: it doesn't attack, slows down and circles wide at the chamber's edge while the change runs
@@ -423,7 +430,7 @@
 
   // ---- the fight's pace: faster as it's hurt, a stagger every 30% lost, a wind-up before every attack ----
   const STAG = [0.7, 0.4, 0.1];
-  const SWIM = (b) => (b.stage === 4 ? 0.5 : 1 / 3);
+  const SWIM = (b) => (b.stage === 4 ? 0.625 : 0.4167);   // McKay: 1/3 and 1/2 of the original, then +25%
   RW.v3levSwim = SWIM;
   const baseUp = E.updateBoss;
   E.updateBoss = function (dt) {
@@ -441,7 +448,7 @@
     if (b.state === 'v3m' && MV) { MV.run(b, dt, kk); const h1 = head(b); b.v3spd = Math.max(b.v3spd || 0, Math.hypot(h1.x - h0.x, h1.y - h0.y) / Math.max(1e-3, dt)); stagger(b, frac, angry); return; }
     const r = baseUp.call(this, dt * k);
     // (3.30) McKay: swimming only (not attack timing): stages 1-3 at a third of the original speed, stage 4 at half
-    if (b.state !== 'emerge' && !b.dead) { const f = SWIM(b), h1 = head(b); b.x = h0.x + (h1.x - h0.x) * f - b.w / 2; b.y = h0.y + (h1.y - h0.y) * f - b.h / 2; follow(b); }
+    if (b.state !== 'emerge' && !b.dead) { neck(b); const f = SWIM(b), h1 = head(b); b.x = h0.x + (h1.x - h0.x) * f - b.w / 2; b.y = h0.y + (h1.y - h0.y) * f - b.h / 2; follow(b); }
     const h1 = head(b); b.v3spd = Math.hypot(h1.x - h0.x, h1.y - h0.y) / Math.max(1e-3, dt);
     if (b.stage !== st0 && b.stage > st0) { startXf(b, st0, b.stage); return r; }
     if (s0 === 'cruise' && b.state !== 'cruise' && b.state !== 'roar') {

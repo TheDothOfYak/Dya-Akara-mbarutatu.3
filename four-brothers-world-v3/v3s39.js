@@ -124,7 +124,7 @@
   function steer(b, dt, tx, ty, spd, turn, free) {
     const h = head(b); let da = Math.atan2(ty - h.y, tx - h.x) - (b.ang || 0);
     while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
-    b.ang = (b.ang || 0) + clamp(da, -turn * dt, turn * dt);
+    b.ang = (b.ang || 0) + clamp(da, -turn * dt, turn * dt); if (RW.v3levNeck) RW.v3levNeck(b);
     spd *= RW.v3levSwim ? RW.v3levSwim(b) : 1;   // McKay: 1/3 of the original speed in stages 1-3, 1/2 in stage 4
     let nx = h.x + Math.cos(b.ang) * spd * dt, ny = h.y + Math.sin(b.ang) * spd * dt;
     if (!free) { const q = inside(nx, ny, 34 * K); nx = nx + (q.x - nx) * 0.5; ny = ny + (q.y - ny) * 0.5; }
@@ -148,7 +148,7 @@
     steer(b, dt, p.x, p.y, spd * 0.3, 2); return m.t > (o.dur || 0.9) + 0.3;
   };
   const snap = (o) => (b, m, dt, c) => {   // whips round and snaps behind itself
-    if (m.t < 0.4) { b.ang += (m.dir || (m.dir = Math.random() < 0.5 ? 1 : -1)) * 7.8 * dt; const h = head(b); steer(b, dt, h.x + Math.cos(b.ang) * 50, h.y + Math.sin(b.ang) * 50, 260 * swim(b), 20); headHit(b, m, D(b, BASIC), o.st, 68 * K * 0.9); return false; }
+    if (m.t < 0.4) { b.ang += (m.dir || (m.dir = Math.random() < 0.5 ? 1 : -1)) * 7.8 * dt; if (RW.v3levNeck) RW.v3levNeck(b); const h = head(b); steer(b, dt, h.x + Math.cos(b.ang) * 50, h.y + Math.sin(b.ang) * 50, 260 * swim(b), 20); headHit(b, m, D(b, BASIC), o.st, 68 * K * 0.9); return false; }
     if (!m.after) { m.after = 1; const h = head(b); if (o.ring) for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; zone(b, o.ring, h.x + Math.cos(a) * 260, h.y + Math.sin(a) * 260, 70, 4); } }
     steer(b, dt, pc().x, pc().y, 200 * swim(b), 2); return m.t > 0.8;
   };
@@ -189,7 +189,7 @@
   };
   const inhale = (o) => (b, m, dt, c) => {   // draws the water in, then blows it out
     const p = pc(), mo = mouth(b);
-    if (m.t < 1.6) { steer(b, dt, p.x + (head(b).x < p.x ? -700 : 700), p.y, 120 * swim(b), 3); b.ang = Math.atan2(p.y - mo.y, p.x - mo.x);
+    if (m.t < 1.6) { steer(b, dt, p.x + (head(b).x < p.x ? -700 : 700), p.y, 120 * swim(b), 3); b.ang = Math.atan2(p.y - mo.y, p.x - mo.x); if (RW.v3levNeck) RW.v3levNeck(b);
       const dx = mo.x - p.x, dy = mo.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < 1800) { const pull = Math.min(700, 500000 / (d + 300)); P.vx += dx / d * pull * dt * 2; P.vy += dy / d * pull * dt * 2; }
       if (Math.random() < dt * 30) RW.fx.spawn({ x: p.x + rnd(-200, 200), y: p.y + rnd(-200, 200), vx: dx * 0.6, vy: dy * 0.6, life: 0.6, color: '#bfeaff', add: true, kind: 'bubble' }); return false; }
     if (!m.f) { m.f = 1; o.blow(b, m, mo, Math.atan2(p.y - mo.y, p.x - mo.x)); RW.fx.shake(5, 0.4); }

@@ -25,14 +25,44 @@
   // in case v3pix isn't there, the Leviathan's own drawing does it
   if (RW.v3levDraw) { const bd = RW.v3levDraw; RW.v3levDraw = function (g, b) { if (pend && pend.g === g) { const p = pend; pend = null; darkFill(g, p.cam); } const r = bd.apply(this, arguments); glow(b); return r; }; }
 
-  // ---- the Leviathan lit by its own glow (stage colours; brighter at the head and, in stage 4, the heart) ----
-  const GLOW = { 1: [0.32, 0.62, 0.56], 2: [0.5, 0.66, 0.84], 3: [0.62, 0.6, 0.52], 4: [0.5, 0.3, 0.22] };   // stage 4 dimmer and less red (McKay: darker)
+  // ---- the Leviathan lit by its own glow (McKay): the whole body faintly visible, its glowing parts (eyes, seams, gems,
+  // cracks, the heart) shine over the dark, and they light only the water right around them ----
+  const GLOW = { 1: [0.32, 0.62, 0.56], 2: [0.5, 0.66, 0.84], 3: [0.45, 0.7, 0.66], 4: [0.6, 0.28, 0.14] };
   function glow(b) {
     if (!b || !b.segs || b.dead || !RW.fx || (b.fx || []).some((f) => f.type === 'v3hide')) return;
     const c = GLOW[b.stage] || GLOW[1];
-    for (let i = 0; i < b.segs.length; i += 3) { const s = b.segs[i], k = 0.75 - 0.25 * (i / b.segs.length); RW.fx.light(s.x, s.y, c[0] * k, c[1] * k, c[2] * k); }
-    const h = { x: b.x + b.w / 2, y: b.y + b.h / 2 }; RW.fx.light(h.x, h.y, c[0] * 0.9, c[1] * 0.9, c[2] * 0.9);
-    if (b.stage === 4) { const s = b.segs[HC], hb = b.v3heart || 0; RW.fx.light(s.x, s.y, 0.7 + 0.3 * hb, 0.3 + 0.2 * hb, 0.12); }
+    for (let i = 0; i < b.segs.length; i += 3) { const s = b.segs[i], k = 0.3 - 0.12 * (i / b.segs.length); RW.fx.light(s.x, s.y, c[0] * k, c[1] * k, c[2] * k); }
+    const h = { x: b.x + b.w / 2, y: b.y + b.h / 2 }; RW.fx.light(h.x, h.y, 0.4, 0.12, 0.1);
+    if (b.stage === 4) { const s = b.segs[HC], hb = b.v3heart || 0; RW.fx.light(s.x, s.y, 0.6 + 0.4 * hb, 0.25 + 0.2 * hb, 0.1); }
+  }
+  // the glowing colours of each stage (the sprites are painted from fixed palettes, so the match is exact)
+  let hot = null;
+  const rgbKey = (h) => { h = String(h || ''); if (h[0] !== '#' || h.length < 7) return null; return (parseInt(h.slice(1, 3), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(5, 7), 16); };
+  function hotSet() {
+    if (hot) return hot; hot = new Set(); const LA = RW.v3levArt; if (!LA) return hot;
+    const add = (c) => { [].concat(c || []).forEach((x) => { const k = rgbKey(x); if (k != null) hot.add(k); }); };
+    [1, 2, 3, 4].forEach((st) => { const T = LA.THEMES[st] || {}; add(T.seam); add(T.gems); add(T.eye); add(T.crack); });
+    if (RW.v3levT4D) { const T = RW.v3levT4D(); add(T.seam); add(T.crack); }
+    return hot;
+  }
+  const emis = new WeakMap();
+  function emissive(img) {
+    let c = emis.get(img); if (c !== undefined) return c;
+    c = null;
+    try { const w = img.width, h = img.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const q = cv.getContext('2d', { willReadFrequently: true }); q.drawImage(img, 0, 0);
+      const d = q.getImageData(0, 0, w, h), D = d.data, H = hotSet(); let any = 0;
+      for (let i = 0; i < D.length; i += 4) { if (D[i + 3] > 0 && H.has((D[i] << 16) | (D[i + 1] << 8) | D[i + 2])) any = 1; else D[i + 3] = 0; }
+      if (any) { q.putImageData(d, 0, 0); c = cv; } } catch (e) { c = null; }
+    emis.set(img, c); return c;
+  }
+  function drawGlow(g) {
+    const R = RW.v3levRec, b = E.boss; if (!R || !R.length || !b || b.sp !== LEV || b.dead) return;
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+    for (const [img, x, y, ang, ax, ay, flip, alpha, sc] of R) { const e = emissive(img); if (!e) continue;
+      g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(ang); if (flip) g.scale(1, -1); g.scale(sc, sc); g.drawImage(e, -ax, -ay);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha * 0.35; g.drawImage(e, -ax, -ay); g.restore(); }
+    const H = RW.v3levRecHeart; if (H && RW.v3levHeart) RW.v3levHeart(g, ...H);
+    g.imageSmoothingEnabled = sm;
   }
 
   // ---- its attacks give off light ----
@@ -56,7 +86,7 @@
   }
   let lastT = 0, seedKey = null;
   if (RW.fx && RW.fx.drawOver) { const bo = RW.fx.drawOver; RW.fx.drawOver = function (g, cam, time) {
-    const r = bo.apply(this, arguments); const a = inRock() && arena(); if (!a || !cam) return r;
+    const r = bo.apply(this, arguments); if (inRock()) try { drawGlow(g); } catch (e) { /* glow only */ } const a = inRock() && arena(); if (!a || !cam) return r;
     const key = WD.def.store + ':' + a.cx; if (key !== seedKey) { seedKey = key; specks = make(); }
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (lastT || now)); lastT = now;
     const vx0 = cam.x - 200, vy0 = cam.y - 200, vx1 = cam.x + (cam.w || 2400) + 200, vy1 = cam.y + (cam.h || 1600) + 200;
