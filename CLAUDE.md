@@ -44,6 +44,7 @@ The git history is Isaac's dated proof of when every idea, file and change was m
   `.ps-hint` labels instead of `.kb-hint` ones while a controller is in use, and has `FlakePad.rumble()`.
   Torcain's Run has its own full controller code in `rpg/js/controls.js`.
 - Done so far: Torcain's Run, Lútut Rider.
+- **Not the 4 Brothers Worlds** (`four-brothers-world*/`): those are McKay's. Leave them alone (Isaac, 2026-11-30).
 
 ## Where things are
 - Each game folder has its own notes: `four-brothers-world-v3/CLAUDE.md`, `four-brothers-world-v2/CLAUDE.md`,
