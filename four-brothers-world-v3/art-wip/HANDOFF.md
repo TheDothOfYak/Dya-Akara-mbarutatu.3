@@ -350,3 +350,5 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - **Rock animations (approved):** frames 12-93 in v3s6 (blended key poses, triple frames, 4-stage jump), controller v3s45. Arms must be the same length (McKay).
 - **Slopes:** each bows in/out a little with small bumps (v3s30 shapePath, visual only). **Blending:** 40% fewer seam specks (v3s37: 10 per seam).
 - **Hats (to do):** all hats, head toppers and helmets less round and not wrapping round the rock: they rest on top, sunk about 3 px into the head. Mushroom cap: same height, bell-shaped, with a straight brim that curves down at the edges.
+- 3.30.3: stairs 6 steps per block, no ledges, walked smoothly; mushroom brim dips 3-4 px at the ends (wraps round the head).
+- **Next (McKay 23:28):** chests open with right click only (left click mines/hits); loot chests (old/legendary) must not spawn inside Stalagmere; all the furniture now (table, chair/stool, bed, shelf with pots/jars, rug, lamp, crate, barrel, chest) for every misc mineral at the new Carpenter's Bench (wood 20 + stone 10 by hand; one placed in Stalagmere).

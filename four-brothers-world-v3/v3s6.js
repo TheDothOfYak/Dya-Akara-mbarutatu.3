@@ -126,7 +126,7 @@
     if (tp === 'mushroom') { // 3.30: a bell, lit from the upper left so it reads round: steep sides, a straight brim whose ends curve down, gills under it, spots that squash round the sides
       const [l0, r0] = span(hcx - 19, hcx + 17, 6), L = l0 - 7, R = r0 + 7, Hm = 12;   // McKay: wider
       const RAMP = ['#f4b894', '#e09a74', '#c8785a', '#a85c44', '#874632', '#663222', '#4a2216'];
-      const brimY = (x) => HB + (x - L < 2 || R - x < 2 ? 2 : x - L < 4 || R - x < 4 ? 1 : 0);
+      const brimY = (x) => { const e = Math.min(x - L, R - x); return HB + (e < 1 ? 4 : e < 2 ? 3 : e < 4 ? 2 : e < 6 ? 1 : 0); };   // McKay: the ends dip 3-4 px over the sides, as if it wraps round the head
       const hOf = (x) => { const k = (x - L) / (R - L); return Math.max(1, Math.round(Math.pow(1 - Math.pow(Math.abs(2 * k - 1), 2.6), 0.55) * Hm)); };
       for (let x = L; x <= R; x++) { const k = (x - L) / (R - L), y0 = brimY(x), h = hOf(x);
         for (let y = HB - h; y <= y0; y++) {
