@@ -391,7 +391,7 @@
     const r = baseWater.apply(this, arguments);
     const ox = -Math.round(cam.x), oy = -Math.round(cam.y), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
     E.enemies.forEach((e) => {
-      const b = B[e.sp]; if (!b || e.dead || e.hidden) return;
+      const b = B[e.sp]; if (!b || e.dead || e.hidden || e.v3own) return;   // 3.31: v3s47 draws the Gravekeeper and its fists itself
       const c = ctr(e), f = Math.floor((e.t || 0) * 4) % 2; let s, scale = (e.scale || 1);
       if (e.sp === 'v3b_grindmaw') s = spr('gm' + f + (e.open ? 1 : 0) + (e.frenzy ? 1 : 0), () => shark(f, e.open, e.frenzy));
       else if (e.sp === 'v3b_frondwraith') s = spr('fw' + f + (e.open ? 1 : 0), () => dragon(f, e.open));

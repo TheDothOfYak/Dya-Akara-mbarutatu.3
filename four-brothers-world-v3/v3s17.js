@@ -124,10 +124,20 @@
     const img = refreshMap(3), g = el.getContext('2d'), z = 2, vw = el.width / z, vh = el.height / z, cx = (P.x + 6) / TS, cy = (P.y + 14) / TS;
     g.imageSmoothingEnabled = false; g.fillStyle = '#08070b'; g.fillRect(0, 0, el.width, el.height);
     g.drawImage(img, Math.round(cx - vw / 2), Math.round(cy - vh / 2), vw, vh, 0, 0, el.width, el.height);
-    g.fillStyle = '#ffb347'; g.fillRect(el.width / 2 - 2, el.height / 2 - 3, 4, 4);
+    // 3.31 (McKay): you are much easier to spot: a pulsing ring, a dark-edged bright marker and an arrow the way you face
+    const mx = Math.round(el.width / 2), my = Math.round(el.height / 2), ph = (performance.now() / 600) % 1, fc = P.face || 1;
+    g.strokeStyle = `rgba(255,236,150,${(1 - ph).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(mx, my, 4 + ph * 12, 0, 6.283); g.stroke();
+    g.fillStyle = '#000000'; g.fillRect(mx - 4, my - 4, 8, 8); g.fillStyle = '#fff2a8'; g.fillRect(mx - 3, my - 3, 6, 6); g.fillStyle = '#ff7a2a'; g.fillRect(mx - 1, my - 1, 2, 2);
+    g.fillStyle = '#fff2a8'; for (let k = 0; k < 4; k++) g.fillRect(mx + fc * (5 + k), my - 3 + k, 1, 7 - k * 2);
     if (RW.net && RW.net.peers) { g.fillStyle = '#9ad8ff'; RW.net.peers.forEach((q) => { const x = (q.x / TS - cx) * z + el.width / 2, y = (q.y / TS - cy) * z + el.height / 2; if (x > 0 && y > 0 && x < el.width && y < el.height) g.fillRect(x - 1.5, y - 1.5, 3, 3); }); }
   }
-  setInterval(() => { try { drawMini(); } catch (e) { /* only a picture */ } }, 250);
+  setInterval(() => { try { drawMini(); } catch (e) { /* only a picture */ } }, 100);
+  // a button for it too (N still works)
+  const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'btn small'; mb.textContent = 'Minimap (N)'; mb.id = 'v3minibtn';
+  Object.assign(mb.style, { position: 'fixed', left: '16px', top: '200px', zIndex: 6, fontSize: '11px', padding: '2px 6px' });
+  mb.onclick = (e) => { e.stopPropagation(); miniOn = !miniOn; if (RW.store) RW.store.set('v3_minimap', miniOn); drawMini(); };
+  document.body.appendChild(mb);
+  setInterval(() => { const playing = RW.game && RW.game.playing && !(U.blocking && U.blocking()); mb.style.display = playing ? 'block' : 'none'; mb.style.top = miniOn ? '200px' : '92px'; mb.textContent = miniOn ? 'Hide minimap (N)' : 'Show minimap (N)'; }, 300);
   window.addEventListener('keydown', (e) => { if (e.code === 'KeyN' && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { miniOn = !miniOn; if (RW.store) RW.store.set('v3_minimap', miniOn); drawMini(); U.toast && U.toast(miniOn ? 'Minimap on (N to hide).' : 'Minimap off (N to show).'); } });
 
   // ---------------- a quieter far-off world ----------------
