@@ -437,3 +437,10 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Flames: a little dimmer underwater (McKay: good otherwise). Performance mode turns itself on if the game keeps running below 30 fps, and says so.
 - Sleeping pose: A (curled, lying flat: art-wip/tools/sjcurl.js). When it wakes it uncurls over about 1 s as the geyser erupts.
 - (McKay 23:57) Fire ring on flat ground: level the floor under it into a flat rock shelf about 20 blocks wide. Geyser about 3x (a huge column to the lair ceiling); the hole is a big glowing crater.
+
+## Next requests (McKay 2026-11-30 23:59 - 12-01 00:01), not started; ask the details first
+- Make ALL boss attacks about 3x more grand, and boss rooms busier: attacks more often.
+- Every boss shows signs that it's dying, like the Moon Guardian/golem does (cracks, crumbling, etc.).
+- Trinkets that upgrade stamina, and trinkets that upgrade movement speed.
+- God mode: stamina doesn't drain.
+- Noclip: you can attack and use any item while flying.
