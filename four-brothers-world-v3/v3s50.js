@@ -67,20 +67,23 @@
         // McKay: you can see inside: the cave's rock going back, seen slightly from the side; it gets darker toward the back (right, a
         // little low), the ceiling and back wall catch some light from the lair
         const ux = (x - HX) / HRX, uy = (y - HY) / HRY, back = Math.hypot((ux - 0.45) * 1.1, uy - 0.1), k = Math.max(0, Math.min(1, back / 0.95));
-        const shades = ['#040507', '#0a0d11', '#12171c', RK[1], RK[2], RK[3]]; let si = Math.floor(k * 4.2) + (uy < -0.5 ? 1 : 0); if (r() < 0.1) si += r() < 0.5 ? -1 : 1;
+        const shades = ['#040507', '#0a0d11', '#12171c', RK[1], RK[2], RK[3]]; let si = Math.floor(k * 4.2);   /* (no lighter band at the top: McKay) */ if (r() < 0.1) si += r() < 0.5 ? -1 : 1;
         px(x, y, shades[Math.max(0, Math.min(5, si))]);
       }
       // --- chunky stones round the top, back and bottom of the opening (open on the left) ---
       const stones = []; for (let a = -1.75; a <= 1.75; a += 0.2 + r() * 0.06) { const rr = 1.04 + r() * 0.06, sx = HX + Math.cos(a) * HRX * rr, sy = HY + Math.sin(a) * HRY * rr; if (sx < left(sy) - 2) continue; stones.push([sx, sy, 7 + r() * 6, 6 + r() * 5, a]); }
-      stones.forEach(([sx, sy, w, hh]) => { const x = sx - w / 2, y = sy - hh / 2; rect(x - 1, y - 1, w + 2, hh + 2, RK[0]); rect(x, y, w, hh, RK[4]); rect(x, y, w - 1, 1, RK[6]); rect(x, y, 1, hh - 1, RK[5]); rect(x + 1, y + 1, w - 3, 1, RK[5]);
-        rect(x + 1, y + hh - 1, w - 1, 1, RK[2]); rect(x + w - 1, y + 1, 1, hh - 1, RK[3]); if (r() < 0.5) px(x + w * 0.5, y + hh * 0.6, RK[3]); });
+      stones.forEach(([sx, sy, w, hh]) => {   // McKay: natural rock, not blocks: lumpy rounded shapes in the mound's own colours
+      const rx = w / 2, ry = hh / 2, ph = r() * 6.28, sh = r() < 0.5 ? 0 : 1;
+      for (let y = -ry - 1; y <= ry + 1; y++) for (let x = -rx - 1; x <= rx + 1; x++) { const a = Math.atan2(y, x), rr = 1 + 0.18 * Math.sin(a * 3 + ph) + 0.1 * Math.sin(a * 5 + ph * 2), d = Math.hypot(x / rx, y / ry) / rr; if (d > 1.08) continue;
+        let col = d > 0.92 ? RK[1] : (x + y) < -rx * 0.5 ? RK[3 + sh] : (x + y) > rx * 0.6 ? RK[2] : RK[3]; if (r() < 0.07) col = RK[2]; px(sx + x, sy + y, col); }
+    });
       // --- coral instead of moss: clumps on the stones and along the top of the mound ---
       const coral = (x, y, n) => { for (let i = 0; i < n; i++) { const cx = x + (r() - 0.5) * 8, cy = y + (r() - 0.5) * 3; rect(cx, cy, 2 + r() * 3, 2, CO[1 + Math.floor(r() * 3)]); if (r() < 0.4) px(cx, cy - 1, CO[3]); if (r() < 0.15) px(cx + 1, cy - 2, CO[4]); } };
       stones.forEach(([sx, sy, w, hh, a]) => { if (r() < 0.22 && Math.sin(a) < 0.6) coral(sx, sy - hh / 2, 2); });   /* McKay: less coral */
       for (let x = 0; x < W; x += 7 + r() * 8) { let y = 0; while (y < H && left(y) > x) y++; if (y < H && r() < 0.3) coral(x, y + 1, 2); }
       // --- rubble spilling from the bottom lip ---
       for (let i = 0; i < 22; i++) { const a = 0.9 + r() * 0.9, d = 1.05 + r() * 0.35, x = HX + Math.cos(a) * HRX * d - r() * 14, y = HY + Math.sin(a) * HRY * d + r() * 6, s = 2 + r() * 3;
-        rect(x - 1, y - 1, s + 2, s + 1, RK[0]); rect(x, y, s, s - 1, r() < 0.5 ? RK[3] : RK[4]); px(x, y, RK[5]); }
+        for (let yy = -1; yy <= s; yy++) for (let xx = -1; xx <= s + 1; xx++) { const d = Math.hypot((xx - s / 2) / (s / 2 + 0.6), (yy - s / 2) / (s / 2 + 0.3)); if (d > 1.05) continue; px(x + xx, y + yy, d > 0.85 ? RK[1] : xx + yy < s * 0.6 ? RK[3] : RK[2]); } }   /* natural pebbles, not squares */
       return c;
     }
     root.denArt = denArt;

@@ -412,3 +412,4 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Den v6 (McKay 18:20): not that deep: about 12 blocks; stones top and bottom only; inside fading from blue to black; lit inner wall kept; stones as they are.
 - Den v7 (McKay 18:30): not box-like: an uneven rounded hole like a bite taken out of the wall, the cave going BEHIND the wall into a second (background) layer of the world, not rigid; no stones or coral on the edges, darker worn rock round the rim instead.
 - Den v8 (McKay 18:45): STOP changing it so much; show it in game. A dark doorway in the wall, slightly angled so you can see inside the opening (the rock going back), based on the denart.js preview (opening facing left, mound bulging out of the wall, stones round it); no wavy lines on the mound; less coral.
+- Den v9 (McKay 19:00): the stones round the opening should look more natural (not square blocks); remove the lighter rock band inside the top of the opening.
