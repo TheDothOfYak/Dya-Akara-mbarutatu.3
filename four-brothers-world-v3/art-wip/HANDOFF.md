@@ -406,3 +406,5 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - F9 noclip: bosses must still wake and come at you.
 - Den v3 (McKay 17:20): the cave should look like it goes BEHIND the blocks (into the screen): about 15 blocks, same height the whole way, you can't swim in (only the look of depth); the back must be close to the lair. Built as solid rock with a painted opening (stepped frames shrinking to a black vanishing point); Grindmaw waits deep inside drawn small and dark, and grows to full size as it creeps out.
 - Scaldjaw: about 7 hits kill you; about 20x10 blocks; entrance cutscene: bursts up through the floor in a geyser.
+- Den v4 (McKay 17:40): the tunnel bends away from the chamber as it gets deeper and goes 15 blocks deeper to the right (30 deep); no rock lip/rim and no brow, the lair water flows straight in (same blue, fading to black deeper in); mouth stays 15 tall; a few (5-8) coral bits and bumps on the inner walls, glowing faintly.
+- Scaldjaw cutscene: 8 s, first time only; the geyser bursts up right under where you are standing.
