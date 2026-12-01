@@ -62,6 +62,13 @@
   const GLOW = document.createElement('canvas'), gg = GLOW.getContext('2d');
   function glowOf(img, k) { if (GLOW.width !== img.width || GLOW.height !== img.height) { GLOW.width = img.width; GLOW.height = img.height; } gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, GLOW.width, GLOW.height); gg.drawImage(img, 0, 0); gg.globalCompositeOperation = 'source-atop'; gg.fillStyle = `rgba(255,${Math.round(90 + 60 * k)},30,${(0.35 + 0.25 * k).toFixed(2)})`; gg.fillRect(0, 0, GLOW.width, GLOW.height); return GLOW; }
 
+  // asleep, only the seams along its body glow with each breath (McKay): the art's own warm (red/orange) pixels, brightened
+  const SEAM = new WeakMap();
+  function seamOf(img) { let s2 = SEAM.get(img); if (s2) return s2; s2 = document.createElement('canvas'); s2.width = img.width; s2.height = img.height; const q = s2.getContext('2d'); q.drawImage(img, 0, 0); const d = q.getImageData(0, 0, s2.width, s2.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2]; if (a[i + 3] && r > 60 && r > g * 1.45 && r > b * 1.6) { a[i] = 255; a[i + 1] = Math.min(255, 90 + g); a[i + 2] = 30; } else a[i + 3] = 0; }
+    q.putImageData(d, 0, 0); SEAM.set(img, s2); return s2; }
+  const flick = (t, i) => 0.62 + 0.22 * Math.sin(t * 11 + i * 2.3) + 0.16 * Math.sin(t * 23.7 + i * 5.1);   // fire flicker
+
   // ---- the 5 vents across the lair floor (McKay) ----
   function vents(l) { if (l._sjv) return l._sjv; l._sjv = [-0.7, -0.35, 0, 0.35, 0.7].map((k, i) => { const x = Math.round((l.x + k * l.rx * 0.9)) * TS + 8; return { x, y: floorY(x, l.y * TS), t: 1 + i * 0.9, on: 0 }; }); return l._sjv; }
   const VENT_H = 10 * TS, VENT_T = 0.9;
@@ -227,21 +234,22 @@
     const G = e.v3sj; if (!G) return; const c = ctr(e), l = lair();
     g.save(); g.imageSmoothingEnabled = false;
     // vents and their eruptions
-    if (l) vents(l).forEach((v) => { const X = Math.round(v.x + ox), Y = Math.round(v.y + oy); g.fillStyle = '#2a1a14'; g.fillRect(X - 14, Y - 6, 28, 6); g.fillStyle = HOT[0]; g.fillRect(X - 6, Y - 4, 12, 3); RW.fx.light(v.x, v.y - 6, 0.6, 0.25, 0.05);
+    if (l) vents(l).forEach((v) => { const X = Math.round(v.x + ox), Y = Math.round(v.y + oy); g.fillStyle = '#2a1a14'; g.fillRect(X - 14, Y - 6, 28, 6); const fk = flick(time, v.x); g.fillStyle = HOT[0]; g.globalAlpha = fk; g.fillRect(X - 6, Y - 4, 12, 3); g.globalAlpha = 1; RW.fx.light(v.x, v.y - 6, 0.65 * fk, 0.26 * fk, 0.05 * fk);
       if (v.on > 0) { const k = v.on / VENT_T; for (let i = 0; i < 26; i++) { const yy = Y - ((i * 37 + time * 900) % VENT_H), w2 = 10 + (Y - yy) * 0.08; g.globalAlpha = 0.55 * k; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i + time * 9) * 6), Math.round(yy), Math.round(w2), 6); } g.globalAlpha = 1; } });
     // the Magma Wake
     G.wake.forEach((w) => { const a = 1 - w.t / w.life; g.globalAlpha = 0.45 * a; g.fillStyle = HOT[(Math.floor(w.t * 10 + w.x) % 3)]; g.fillRect(Math.round(w.x + ox - 10), Math.round(w.y + oy - 6 + Math.sin(time * 5 + w.x) * 3), 20, 12); g.globalAlpha = 1; if (w.t < 1) RW.fx.light(w.x, w.y, 0.25 * a, 0.1 * a, 0.02); });
     // its ring of glowing magma and the big geyser in the middle (just looks)
-    if (l) { const R0 = ringOf(l); for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283, x = R0.x + Math.cos(a) * R0.r, y = R0.y - 3 + Math.sin(a) * 1.4 * TS, fl = 0.6 + 0.4 * Math.sin(time * 5 + i * 1.7), back = Math.sin(a) < 0;
-        g.fillStyle = back ? '#5a1a0a' : '#8a2a10'; g.fillRect(Math.round(x + ox - 6), Math.round(y + oy - 3), 12, 6); g.fillStyle = HOT[i % 3]; g.globalAlpha = fl; g.fillRect(Math.round(x + ox - 3), Math.round(y + oy - 4 - fl * 4), 6, 4 + Math.round(fl * 4)); g.globalAlpha = 1; if (i % 4 === 0) RW.fx.light(x, y - 6, 0.5 * fl, 0.18 * fl, 0.04); }
-      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); RW.fx.light(R0.x, R0.y - 8, 0.7, 0.28, 0.06); }
+    if (l) { const R0 = ringOf(l); for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283, x = R0.x + Math.cos(a) * R0.r, y = R0.y - 3 + Math.sin(a) * 1.4 * TS, fl = flick(time, i), back = Math.sin(a) < 0;
+        g.fillStyle = back ? '#5a1a0a' : '#8a2a10'; g.fillRect(Math.round(x + ox - 6), Math.round(y + oy - 3), 12, 6); g.fillStyle = HOT[i % 3]; g.globalAlpha = fl; g.fillRect(Math.round(x + ox - 3), Math.round(y + oy - 4 - fl * 4), 6, 4 + Math.round(fl * 4)); g.globalAlpha = 1; if (i % 3 === 0) RW.fx.light(x, y - 6, 0.6 * fl, 0.22 * fl, 0.05 * fl); }
+      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); { const fk = flick(time, 99); RW.fx.light(R0.x, R0.y - 8, 0.75 * fk, 0.3 * fk, 0.06); } }
     // the geyser erupting from the middle of the ring
     if (G.geyser > 0 && l) { const R0 = ringOf(l), X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy); for (let i = 0; i < 40; i++) { const yy = Y - ((i * 29 + time * 1100) % (11 * TS)), w2 = 16 + (Y - yy) * 0.12; g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 8), Math.round(yy), Math.round(w2), 8); } g.globalAlpha = 1; }
     // the body
     const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
     let img = null, flip = G.flip > 0;
-    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); else if (img && G.sleep) { const br = 0.5 + 0.5 * Math.sin((G.breath || 0) * 1.6); img = glowOf(img, br * 0.15 - 0.35); } }
+    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
     if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08); g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
+      if (G.sleep && !flip && !G.shell) { const br = 0.5 + 0.5 * Math.sin((G.breath || 0) * 1.6); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.6 * br; g.drawImage(seamOf(img), -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; RW.fx.light(c.x, c.y, 0.35 * br, 0.12 * br, 0.04); }
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } g.restore(); }
     // throat glow, cracked glowing shell, the Furnace Roar's cone of boiling water
     if (G.throat > 0) { const mo = mouth(e); RW.fx.light(mo.x - G.face * 30, mo.y + 10, 0.9 * G.throat, 0.4 * G.throat, 0.1 * G.throat); }
