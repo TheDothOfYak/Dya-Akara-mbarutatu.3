@@ -105,7 +105,7 @@
   const VENT_H = 10 * TS, VENT_T = 0.9;
   // its resting place (McKay): a ring of glowing magma about 15 blocks across on the floor at the far end of the lair, the big
   // geyser in the middle; it sleeps there. Just looks: the ring doesn't hurt.
-  function ringOf(l) { if (l._sjr) return l._sjr; const x = (l.ring ? l.ring.x : Math.round(l.x + l.rx * 0.55)) * TS + 8, fy = l.ring ? l.ring.y * TS : floorY(x, l.y * TS); let cy = fy - TS; while (cy > (l.y - l.ry - 4) * TS && !WD.solid(Math.floor(x / TS), Math.floor(cy / TS))) cy -= TS; l._sjr = { x, y: fy, top: cy + TS, r: 7.5 * TS }; return l._sjr; }
+  function ringOf(l) { if (l._sjr) return l._sjr; const x = (l.ring ? l.ring.x : Math.round(l.x + l.rx * 0.55)) * TS + 8, fy = l.ring ? l.ring.y * TS : floorY(x, l.y * TS); let cy = fy - TS; while (cy > (l.y - l.ry - 4) * TS && !WD.solid(Math.floor(x / TS), Math.floor(cy / TS))) cy -= TS; l._sjr = { x, y: fy, top: cy + TS, r: 13 * TS }; return l._sjr; }
   const WAKE_R = 20 * TS;
   // McKay 23:57: the ring sits on flat ground: the floor under it is levelled into a flat rock shelf about 20 blocks wide, with
   // the water cleared above it. Done when a world is made, after every other generator (new worlds).
@@ -115,8 +115,8 @@
       const l = out.meta.v3lairs.find((q) => q.boss === SJ); if (!l) return; const W = L.W, fg = out.fg, ROCK = L.ROCK[3], WATER = RW.T.water, solid = (x, y) => { const t = RW.TILES[fg[y * W + x]]; return !!(t && t.solid); };
       const set = (x, y, t) => { if (x > 2 && y > 2 && x < W - 3 && y < L.H - 4) { const r = L.regionAt(x, y); if (r.j === 3 && !r.seal) fg[y * W + x] = t; } };
       const cx = Math.round(l.x + l.rx * 0.55); let fy = l.y; while (fy < l.y + l.ry + 10 && !solid(cx, fy)) fy++;   // the floor under the ring's middle
-      for (let x = cx - 10; x <= cx + 10; x++) { for (let y = fy; y <= fy + 3; y++) set(x, y, ROCK); for (let y = fy - 14; y < fy; y++) set(x, y, WATER); }
-      for (let x = cx - 13; x <= cx + 13; x++) if (Math.abs(x - cx) > 10) { const k = Math.abs(x - cx) - 10; for (let y = fy - 14 + k * 3; y < fy; y++) if (y < fy - k) set(x, y, WATER); for (let y = fy; y <= fy + 3 - k; y++) set(x, y, ROCK); }   // ramps down at the ends
+      for (let x = cx - 16; x <= cx + 16; x++) { for (let y = fy; y <= fy + 3; y++) set(x, y, ROCK); for (let y = fy - 14; y < fy; y++) set(x, y, WATER); }
+      for (let x = cx - 19; x <= cx + 19; x++) if (Math.abs(x - cx) > 16) { const k = Math.abs(x - cx) - 16; for (let y = fy - 14 + k * 3; y < fy; y++) if (y < fy - k) set(x, y, WATER); for (let y = fy; y <= fy + 3 - k; y++) set(x, y, ROCK); }   // ramps down at the ends
       l.ring = { x: cx, y: fy };
     }
   }
@@ -275,6 +275,12 @@
   E.behaviors.v3rb = function (e, dt) { if (e.sp === SJ) { ai(e, dt); return; } return baseB.apply(this, arguments); };
 
   // ---- drawing ----
+  let RING_FRONT = null, RING_TIME = 0;
+  function ringFlame(g, ox, oy, time, x, y, i) { const fl = flick(time, i), X = Math.round(x + ox), Y = Math.round(y + oy);
+    g.fillStyle = '#3a0e06'; g.fillRect(X - 7, Y - 3, 14, 6); g.fillStyle = '#ff5a1a'; g.fillRect(X - 5, Y - 3, 10, 3);
+    g.globalCompositeOperation = 'lighter'; const FF = flameFrames(), fr = FF[(Math.floor(time * 10) + i * 2) % FF.length], sc2 = 0.75 + 0.45 * fl;
+    g.globalAlpha = 0.62 + 0.12 * fl; g.drawImage(fr, X - Math.round(8 * sc2), Y - 2 - Math.round(34 * sc2), Math.round(16 * sc2), Math.round(34 * sc2)); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    if (i % 2 === 0) RW.fx.light(x, y - 10, 0.72 * fl, 0.32 * fl, 0.09 * fl); }
   function draw(g, e, ox, oy, time) {
     const G = e.v3sj; if (!G) return; const c = ctr(e), l = lair();
     g.save(); g.imageSmoothingEnabled = false;
@@ -288,14 +294,9 @@
       // a warm glow over the whole ring
       { const fk = flick(time, 7), gr = g.createRadialGradient(R0.x + ox, R0.y - 20 + oy, 10, R0.x + ox, R0.y - 20 + oy, R0.r * 1.5); gr.addColorStop(0, `rgba(255,140,40,${(0.22 * fk).toFixed(2)})`); gr.addColorStop(0.6, `rgba(255,80,20,${(0.1 * fk).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,60,10,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(R0.x - R0.r * 1.6 + ox, R0.y - R0.r * 1.3 + oy, R0.r * 3.2, R0.r * 1.6); g.globalCompositeOperation = 'source-over'; }
       // the ring of burning magma: back half first, then the front; each a lump of magma with real flame tongues on it
-      const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; pts.push([R0.x + Math.cos(a) * R0.r, R0.y - 3 + Math.sin(a) * 1.4 * TS, i, Math.sin(a)]); } pts.sort((p1, p2) => p1[3] - p2[3]);
-      pts.forEach(([x, y, i]) => { const fl = flick(time, i), X = Math.round(x + ox), Y = Math.round(y + oy);
-        g.fillStyle = '#3a0e06'; g.fillRect(X - 7, Y - 3, 14, 6); g.fillStyle = '#ff5a1a'; g.fillRect(X - 5, Y - 3, 10, 3);
-        g.globalCompositeOperation = 'lighter';
-        const FF = flameFrames(), fr = FF[(Math.floor(time * 10) + i * 2) % FF.length], sc2 = 0.75 + 0.45 * fl;   // a pixel flame, flickering taller and shorter
-        g.globalAlpha = 0.62 + 0.12 * fl; g.drawImage(fr, X - Math.round(8 * sc2), Y - 2 - Math.round(34 * sc2), Math.round(16 * sc2), Math.round(34 * sc2)); g.globalAlpha = 1;
-        g.globalCompositeOperation = 'source-over';
-        if (i % 2 === 0) RW.fx.light(x, y - 10, 0.72 * fl, 0.32 * fl, 0.09 * fl); });
+      const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; pts.push([R0.x + Math.cos(a) * R0.r, R0.y - 3 + Math.sin(a) * 2.6 * TS, i, Math.sin(a)]); } pts.sort((p1, p2) => p1[3] - p2[3]);
+      RING_FRONT = pts.filter((q) => q[3] >= 0); RING_TIME = time;   // McKay: the ring goes round the boss: the front half is drawn after its body
+      pts.filter((q) => q[3] < 0).forEach(([x, y, i]) => ringFlame(g, ox, oy, time, x, y, i));
       // embers rising off it
       if ((ringOf.e = (ringOf.e || 0) - 1) <= 0) { ringOf.e = 3; const a = Math.random() * 6.283; RW.fx.burst && RW.fx.burst(R0.x + Math.cos(a) * R0.r, R0.y - 10, ['#ffd070', '#ff8a3a', '#ff4a1a'], 2, 60, { life: 1.4, kind: 'glow', add: true }); }
       { const X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy), fk = flick(time, 55);   // the big glowing crater the geyser comes out of
@@ -318,6 +319,7 @@
     if (G.cone) { const mo = mouth(e); for (let i = 0; i < 40; i++) { const d = (i * 47 + time * 700) % 360, sp = (Math.sin(i * 7.3) * 0.6) * d; g.globalAlpha = 0.6 * (1 - d / 360); g.fillStyle = i % 2 ? STEAM[0] : HOT[2]; g.fillRect(Math.round(mo.x + G.face * d + ox), Math.round(mo.y + sp + oy), 7, 7); } g.globalAlpha = 1; RW.fx.light(mo.x + G.face * 120, mo.y, 0.6, 0.3, 0.1); }
     if (!G.hide) { const mo = mouth(e); RW.fx.light(c.x, c.y, 0.55, 0.26, 0.12); RW.fx.light(c.x - G.face * 60 * SC, c.y, 0.4, 0.18, 0.08); RW.fx.light(mo.x, mo.y, 0.5, 0.22, 0.1); }   // a faint glow of its own in the dark (like Grindmaw): head, throat and body
     g.restore();
+    if (RING_FRONT) { g.save(); RING_FRONT.forEach(([x, y, i]) => ringFlame(g, ox, oy, time, x, y, i)); g.restore(); }
     const bar = document.getElementById('v3rbbar'); if (bar) { const fl = bar.querySelector('.f'); if (fl && fl.parentElement) fl.parentElement.style.display = 'none'; }
   }
   const bWater = WD.drawWater;
