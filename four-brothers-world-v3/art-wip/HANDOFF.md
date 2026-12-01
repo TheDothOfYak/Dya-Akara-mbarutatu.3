@@ -485,3 +485,16 @@ Lag
 25. Keep developing everything in general.
 26. The F9 testing menu in every mode (ask what "every mode" covers).
 (00:30) DONE: 20 god mode stamina, 21 noclip attack/use items (V3 3.35.5), 26 F9 test menu in V1 and V2 (and V3's works in multiplayer for everyone: nothing blocks it).
+
+## Boss answers (McKay 2026-12-01 15:25)
+- Grand: bigger (hit areas/shockwaves/beams ~3x), louder (shake/flashes/roars), 3x particles/debris/sparks, longer showier wind-ups and finishes. Same damage. Attacks ~1.5x as often.
+- Progressive, both ways: each later boss grander (Grindmaw as is < Frondwraith < Scaldjaw < Gravekeeper < Leviathan), and inside each fight grander/busier/crazier as its health drops.
+- Grindmaw "projectiles that make sense": Brow Bash shockwave = cracks racing along the floor with rocks jumping up (not grey bars); Vortex pulls in bits of coral, shells and small fish (not squares); hits/charges throw sparks from its stone hide (not gravel).
+- Dying signs (every boss): cracks spreading across its body, bits breaking off and falling away, its glow flickering/dimming; they appear at each stagger (70/40/10%).
+- Death animations: about 8 s mini cutscenes.
+- Death cutscenes: you can't move, camera on the boss; then a big themed chest appears where it died (coral, kelp, magma, grave, void), vanishes after you open it.
+  - Grindmaw: the mill grinds to a stop, it sinks and cracks apart.
+  - Frondwraith: its kelp wilts and turns grey, it unravels and drifts down in pieces.
+  - Scaldjaw: it overheats, steam bursts from every crack, then it crumbles.
+  - Gravekeeper (the god): its souls tear free and fly up, its body crumbles to dust.
+  - Leviathan (all combined, longer than 8 s): the void tears open, it roars, heart blazes white, cracks of light split every segment, it thrashes through the chamber, segments shattering one by one, the heart left floating collapses into a black hole that pulls everything in and blinks out... then it coils round you, light pours from eyes and mouth, the chamber floods blue, it explodes into a storm of void particles that rain down, and only its skeleton is left drifting.
