@@ -427,3 +427,4 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Molten Shell look: same pose, the shell glowing. Flipped: on its side, belly showing (new pose, preview). Tells: Flipper Slash raises a flipper first; Neck Lunge pulls its neck back, jaw glowing; Ram Charge scrapes the floor and steam blows from its nostrils; Cinder Spit: throat glows orange. Ram Charge into a wall: dazed 2 s.
 - Flipped look: C (rolled belly-up, flippers up) but more natural; flippers flail and it slowly sinks; after 8 s a quick roll back with a roar and a burst of steam.
 - Flipped look approved (sj-flip2: belly-up, head curled up, flippers flailing, from the approved art). Molten Shell: red-hot orange pulsing glow; it still takes 20% damage, and hitting it Scalds you.
+- Scaldjaw pushed 3.34.0 (McKay OK). Vent hits (push + Steamed + a little damage) OK. Next (McKay 23:00): its lair gets a ring of fire where it rests, combined with the geyser (ask the details).
