@@ -146,19 +146,7 @@
     lair('v3b_frondwraith', 4, 0.22, big(26), bigY(22));
     lair('v3b_scaldjaw', 3, 0.62, big(28), bigY(16));
     lair('v3b_gravekeeper', 2, 0.35, big(44), bigY(20));
-    // Grindmaw's den: a dark tunnel in the far (right) wall of its lair, low down, ending in a round pocket; it comes out of
-    // here in its first-meeting cutscene (v3s50)
-    // (kept inside the lair's own box: everything generated later keeps out of that box)
-    { const ty = gm.y + Math.round(gm.ry * 0.68), ew = Math.round(gm.rx * Math.sqrt(1 - 0.68 * 0.68)), x0 = gm.x + ew - 4, x1 = gm.x + gm.rx - 10;
-      // first solid Coral rock outside the lair round the den: from above the den down to the bottom of the layer, and thick
-      // behind it (McKay: the back must not be thin) - the layer is mostly open water there
-      for (let yy = ty - 14; yy < H - 4; yy++) { if (regionAt(gm.x, yy).j !== 5 && yy > ty) break; for (let xx = gm.x + ew - 8; xx <= gm.x + gm.rx + 14; xx++) { if (((xx - gm.x) / gm.rx) ** 2 + ((yy - gm.y) / gm.ry) ** 2 <= 1 && !(xx >= x0 && Math.abs(yy - ty) <= 14)) continue;   /* a straight wall round the mouth */ const rr = regionAt(xx, yy); if (rr.j === 5 && !rr.seal) set(xx, yy, ROCK[5]); } }
-      // the tunnel, a little jagged, and a round pocket at the back
-      for (let xx = x0; xx <= x1; xx++) { const hh = 5 + Math.round(Math.sin((xx - x0) * 0.4) * 0.8); for (let dy = -hh; dy <= hh; dy++) { const rr = regionAt(xx, ty + dy); if (rr.j === 5 && !rr.seal) set(xx, ty + dy, Tt.water); } }
-      for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) { if (dx * dx + dy * dy > 49) continue; const rr = regionAt(x1 - 3 + dx, ty + dy); if (rr.j === 5 && !rr.seal) set(x1 - 3 + dx, ty + dy, Tt.water); }
-      // a big brow of rock overhanging the mouth, 3-4 blocks out, jagged underneath
-      for (let k = 1; k <= 4; k++) { const deep = k <= 2 ? 3 : k === 3 ? 2 : 1; for (let d = 0; d < deep; d++) { const xx = x0 - k + 1, yy = ty - 6 + d - (k === 4 ? 1 : 0), rr = regionAt(xx, yy); if (rr.j === 5 && !rr.seal) set(xx, yy, ROCK[5]); } }
-      gm.cave = { x: x1 - 3, y: ty, mx: x0 }; }
+    void gm;   // Grindmaw's den is carved last, after every other generator (v3s50)
     meta.v3lairs = lairs;
     // 4. each ring's features
     const kelp = [], vents = [], bones = [], fans = [];

@@ -40,6 +40,25 @@
   (function tick() { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 400 }); })();
   function frame(look, f) { const k = look + f; if (!(k in FR)) paintKey(k); return FR[k] || FR['n' + f] || null; }
 
+  // ---- Grindmaw's den (McKay): a cave inside the right wall of its lair, at mid-height where that wall is upright (nothing
+  // sticks out of the floor), about 15 blocks tall at the mouth, a tunnel about 24 blocks back to a round pocket; solid Coral
+  // rock round it from above down to the bottom of the layer and thick behind; a big brow of rock overhanging the mouth.
+  // Carved after every other generator has run, so nothing cuts into it. New worlds only. ----
+  { const def = RW.WORLDS && RW.WORLDS.rock, L = RW.v3ringsLib;
+    if (def && def.generate && L) { const prevGen = def.generate; def.generate = function () { const out = prevGen.apply(this, arguments); try { if (out && out.meta && out.meta.v3rings && out.fg && out.meta.v3lairs) carveDen(out); } catch (err) { console.warn('gm den', err); } return out; }; }
+    function carveDen(out) {
+      const gm = out.meta.v3lairs.find((l) => l.boss === GM); if (!gm) return; const W = L.W, fg = out.fg, ROCK = L.ROCK[5], WATER = RW.T.water;
+      const set = (x, y, t) => { if (x > 2 && y > 2 && x < W - 3 && y < L.H - 4) { const r = L.regionAt(x, y); if (r.j === 5 && !r.seal) fg[y * W + x] = t; } };
+      const inE = (x, y) => ((x - gm.x) / gm.rx) ** 2 + ((y - gm.y) / gm.ry) ** 2 <= 1;
+      const ty = gm.y, x0 = gm.x + gm.rx - 1, x1 = x0 + 24;
+      for (let y = ty - 18; y < L.H - 4; y++) { if (y > ty + 20 && L.regionAt(x0, y).j !== 5) break; for (let x = gm.x + Math.round(gm.rx * 0.8); x <= x1 + 18; x++) if (!inE(x, y)) set(x, y, ROCK); }
+      for (let x = x0 - 2; x <= x1; x++) { const hh = 7 + Math.round(Math.sin((x - x0) * 0.45) * 0.9); for (let dy = -hh; dy <= hh; dy++) set(x, ty + dy, WATER); }
+      for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) if (dx * dx + dy * dy <= 81) set(x1 - 3 + dx, ty + dy, WATER);
+      for (let k = 1; k <= 4; k++) { const deep = k <= 2 ? 3 : k === 3 ? 2 : 1; for (let d = 0; d < deep; d++) set(x0 - 2 - k, ty - 8 + d - (k === 4 ? 1 : 0), ROCK); }   // the brow
+      gm.cave = { x: x1 - 3, y: ty, mx: x0 };
+    }
+  }
+
   // ---- small helpers for the moves ----
   // dart toward a point for a while; true when it reached it or the time ran out
   const dartTo = (e, q, sp, dt) => { const c = ctr(e), dx = q.x - c.x, dy = q.y - c.y, d = Math.hypot(dx, dy); if (d < 8) return true; const s = Math.min(sp * dt, d); e.x += dx / d * s; e.y += dy / d * s; e.v3gm.face = dx >= 0 ? 1 : -1; return false; };
