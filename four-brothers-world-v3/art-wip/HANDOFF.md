@@ -450,3 +450,32 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Show portals and other important features on the map (McKay 12-01 00:04). Ask which features and how they should look first.
 - (00:05) The fire circle must not be tied to the boss (it moved when the boss turned): drawn on its own from the lair, fixed in the world.
 - Make the VFX and attacks line up with the bosses' mouths (or wherever they should come from) (McKay 12-01 00:05).
+
+## FULL TO-DO LIST (current, 2026-12-01 00:10; replaces the older lists above). Ask McKay the details of each before building.
+Bosses
+1. All boss attacks about 3x more grand; busier rooms with attacks more often.
+2. Every boss shows signs it's dying (like the Moon Guardian).
+3. Custom, very different projectiles with lots of advanced VFX.
+4. Attacks/VFX line up with the bosses' mouths (or wherever they come from).
+5. Frondwraith + Gravekeeper: moves reach across their 2.5x lairs; their own entrance cutscenes.
+6. Boss death animations (Grindmaw: mill grinds to a stop, sinks and cracks apart).
+Hero
+7. Health: heart-stones (+30) and the Hollow Sage etching (+10 for rupees).
+8. Legs slot + leggings for every real set; Abyssal Shield Plate set + shield trinket.
+9. Dash trinkets (Wisp / Geyser / Null Sigil anklets).
+10. Stamina trinkets and movement-speed trinkets.
+11. Pressure in the Void + Heart Chamber; Pressure Pendant.
+12. Gill Pendants + air pockets; helmets (ask how they should change).
+13. Weapons: sword/hammer/spear, arrows, bow and staff animations (preview sheet first).
+World
+14. Much more void particles in the Void.
+15. Portals and important features shown on the map.
+16. Deep abandoned towns, the Sage's cellar room, layer ghosts, Grave Dust.
+17. Furniture + Carpenter's Bench + Misc tab; 40-slot chests with the creaky opening; stations read chests within 8 blocks.
+18. Rope-like chains; growths on every face; Stalagmere's 3 routes down; no loot chests in Stalagmere; no slope on a slope; plants on slopes, chests never.
+19. Layer monsters roster (not yet approved).
+Testing tools
+20. God mode: stamina doesn't drain.
+21. Noclip: attack and use any item while flying.
+Lag
+22. More: tile chunk caching at normal zoom, pre-turned Leviathan sprites.
