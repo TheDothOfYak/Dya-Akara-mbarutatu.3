@@ -18,8 +18,8 @@
   // ---------------- 1. screen size: a block is 20*k device pixels ----------------
   const cv = document.getElementById('game');
   function want() {
-    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-    const W = Math.round(window.innerWidth * dpr), H = Math.round(window.innerHeight * dpr);
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1)) , rs = RW.v3resScale ? RW.v3resScale(dpr) : dpr;   // 3.35: Settings > Performance > Resolution
+    const W = Math.round(window.innerWidth * rs), H = Math.round(window.innerHeight * rs);
     const k0 = Math.max(2, Math.round(H / 330));
     const k = Math.max(1, Math.min(k0 + 2, k0 - HD.zoom));
     return { W, H, k, scale: (T20 * k) / TS };

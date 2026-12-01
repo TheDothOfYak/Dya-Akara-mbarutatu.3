@@ -12,12 +12,15 @@
   // (3.28) helpers are resolution-aware: a canvas whose ctx carries __res (device pixels per unit, with the ctx scaled
   // to match) is filled at its own fine pixels, so the same painter can draw at 20 pixels per block. __res 1 = as before.
   const RS = (g) => g.__res || 1;
-  const px = (g, x, y, col) => { const R = RS(g); g.fillStyle = col; g.fillRect(Math.round(x * R) / R, Math.round(y * R) / R, 1, 1); };
+  const px = (g, x, y, col) => { const R = RS(g); if (g.fillStyle !== col) g.fillStyle = col; g.fillRect(Math.round(x * R) / R, Math.round(y * R) / R, 1, 1); };   // 3.35: the colour is only set when it changes (faster, same pixels)
+  // 3.35 (lag): the same pixels as calling px for every x in the row, filled as one span per row
+  const span = (g, cx, cy, y, xs, col) => { if (!xs) return; if (g.getTransform().a !== 1) { for (let x = xs[0]; x <= xs[1]; x++) px(g, cx + x, cy + y, col); return; }   /* scaled painters (Scaldjaw) keep their exact per-pixel look */ const x0 = Math.round(cx + xs[0]), x1 = Math.round(cx + xs[1]); if (g.fillStyle !== col) g.fillStyle = col; g.fillRect(x0, Math.round(cy + y), x1 - x0 + 1, 1); };
+  const rowX = (r, inside) => { let a = null, b = null; for (let x = -r; x <= r; x++) if (inside(x)) { if (a === null) a = x; b = x; } return a === null ? null : [a, b]; };
   const rect = (g, x, y, w, h, col) => { const R = RS(g); g.fillStyle = col; g.fillRect(Math.round(x * R) / R, Math.round(y * R) / R, Math.max(1, Math.round(w * R)) / R, Math.max(1, Math.round(h * R)) / R); };
   const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill(); };
-  const disc = (g, cx, cy, r, col) => { const R = RS(g); if (R === 1) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) px(g, cx + x, cy + y, col); return; }
+  const disc = (g, cx, cy, r, col) => { const R = RS(g); if (R === 1) { for (let y = -r; y <= r; y++) span(g, cx, cy, y, rowX(r, (x) => x * x + y * y <= r * r), col); return; }
     g.fillStyle = col; const rr = r * R + 0.5, X = Math.round(cx * R), Y = Math.round(cy * R); for (let y = -Math.ceil(rr); y <= Math.ceil(rr); y++) { const w = Math.floor(Math.sqrt(Math.max(0, rr * rr - y * y))); if (rr * rr - y * y >= 0) g.fillRect((X - w) / R, (Y + y) / R, (2 * w + 1) / R, 1 / R); } };
-  const ell = (g, cx, cy, rx, ry, col) => { const R = RS(g); if (R === 1) { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) px(g, cx + x, cy + y, col); return; }
+  const ell = (g, cx, cy, rx, ry, col) => { const R = RS(g); if (R === 1) { for (let y = -ry; y <= ry; y++) span(g, cx, cy, y, rowX(rx, (x) => (x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1), col); return; }
     g.fillStyle = col; const a = rx * R + 0.5, b = ry * R + 0.5, X = Math.round(cx * R), Y = Math.round(cy * R); for (let y = -Math.ceil(b); y <= Math.ceil(b); y++) { const k = 1 - (y * y) / (b * b); if (k < 0) continue; const w = Math.floor(a * Math.sqrt(k)); g.fillRect((X - w) / R, (Y + y) / R, (2 * w + 1) / R, 1 / R); } };
   const band = (g, cx, cy, r0, r1, col, a0, a1) => {
     const R = RS(g), st = 1 / R; g.fillStyle = col;

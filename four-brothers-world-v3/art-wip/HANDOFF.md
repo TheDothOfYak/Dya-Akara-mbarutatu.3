@@ -433,3 +433,4 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Order: fire ring + geyser first, the sleeping pose after. Sleeping pose = tail wrapped round to the front, neck curled back over, like a sleeping dog; flippers flat out to the sides like lying on its belly.
 - Ring/vents/geyser: the fire glows flickering. Asleep: only the seams along its body glow (with each breath), not the whole body.
 - Fire ring must glow bright like real fire (McKay 23:40).
+- Flames: pixel style, tall and splitting (like Terraria campfires). Lag (McKay 23:50): everywhere, deep layers/big caves, boss fights. Trade-offs allowed: fewer particles, simpler lighting/glows, lower detail zoomed out, plus behind-the-scenes speed-ups; 'add options for all this'. Performance mode switch in Settings + F3 FPS meter.

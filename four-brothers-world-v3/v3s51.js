@@ -43,7 +43,9 @@
   let qi = 0;
   const paintKey = (k) => { const m = /^([a-z]+)(\d+)$/.exec(k); try { FR[k] = BA.scaldjaw(+m[2], opts(m[1])); } catch (err) { FR[k] = null; } };
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
-  (function tick() { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 400 }); })();
+  // 3.35 (lag): frames are painted only near this boss's lair, and only in the browser's spare time
+  const nearLair = () => { const l = lair(); if (!l) return false; const p = pc(); return Math.abs(p.x / TS - l.x) < l.rx + 80 && Math.abs(p.y / TS - l.y) < l.ry + 60; };
+  (function tick(dl) { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length && nearLair() && (!dl || dl.timeRemaining() > 6)) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 1500 }); })();
   function frame(look, f) { const k = look + f; if (!(k in FR)) paintKey(k); return FR[k] || FR['n' + f] || null; }
   // belly-up (McKay's approved preview, art-wip/tools/sjflip2.js): rolled onto its back, the head curling up, lit from above,
   // the flippers flailing (4 frames)
@@ -67,6 +69,16 @@
   function seamOf(img) { let s2 = SEAM.get(img); if (s2) return s2; s2 = document.createElement('canvas'); s2.width = img.width; s2.height = img.height; const q = s2.getContext('2d'); q.drawImage(img, 0, 0); const d = q.getImageData(0, 0, s2.width, s2.height), a = d.data;
     for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2]; if (a[i + 3] && r > 60 && r > g * 1.45 && r > b * 1.6) { a[i] = 255; a[i + 1] = Math.min(255, 90 + g); a[i + 2] = 30; } else a[i + 3] = 0; }
     q.putImageData(d, 0, 0); SEAM.set(img, s2); return s2; }
+  // pixel-art flames (McKay: pixel style, tall and splitting), 6 frames painted once: 16x34 px, two or three tongues that split at
+  // the top, a white-yellow core low down, orange, then red tips
+  const FLAME = [];
+  function flameFrames() { if (FLAME.length) return FLAME; const W = 16, H = 34, cols = ['#fff6c8', '#ffd860', '#ffa030', '#ff6a20', '#e83a14', '#a8200c'];
+    for (let f = 0; f < 6; f++) { const c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d'); const ph = f / 6 * 6.283;
+      const tips = [[4 + Math.round(Math.sin(ph) * 1), 0.78 + 0.18 * Math.sin(ph + 1)], [8 + Math.round(Math.sin(ph + 2) * 1), 1], [12 + Math.round(Math.sin(ph + 4) * 1), 0.7 + 0.2 * Math.sin(ph + 3)]];
+      for (let x = 0; x < W; x++) { let hgt = 0; tips.forEach(([tx, k]) => { const d = Math.abs(x - tx); hgt = Math.max(hgt, H * k * Math.max(0, 1 - Math.pow(d / 4.2, 1.6))); });
+        hgt = Math.round(hgt + Math.sin(x * 1.7 + ph * 2) * 1.5); for (let y = 0; y < hgt; y++) { const k = y / H, cx = Math.abs(x - 8) / 8, band = k + cx * 0.35; const ci = band < 0.18 ? 0 : band < 0.32 ? 1 : band < 0.5 ? 2 : band < 0.66 ? 3 : band < 0.82 ? 4 : 5; q.fillStyle = cols[ci]; q.fillRect(x, H - 1 - y, 1, 1); } }
+      FLAME.push(c); }
+    return FLAME; }
   const flick = (t, i) => 0.62 + 0.22 * Math.sin(t * 11 + i * 2.3) + 0.16 * Math.sin(t * 23.7 + i * 5.1);   // fire flicker
 
   // ---- the 5 vents across the lair floor (McKay) ----
@@ -247,8 +259,8 @@
       pts.forEach(([x, y, i]) => { const fl = flick(time, i), X = Math.round(x + ox), Y = Math.round(y + oy);
         g.fillStyle = '#3a0e06'; g.fillRect(X - 7, Y - 3, 14, 6); g.fillStyle = '#ff5a1a'; g.fillRect(X - 5, Y - 3, 10, 3);
         g.globalCompositeOperation = 'lighter';
-        const H = 12 + 18 * fl + 6 * Math.sin(time * 17 + i * 3.1), sw = Math.sin(time * 9 + i) * 3;   // a flame tongue: red outside, orange, a yellow-white core
-        [[H, 7, 'rgba(255,60,20,0.55)'], [H * 0.75, 5, 'rgba(255,140,40,0.7)'], [H * 0.45, 3, 'rgba(255,230,150,0.85)']].forEach(([hh, ww, col]) => { g.fillStyle = col; g.beginPath(); g.moveTo(X - ww, Y - 2); g.quadraticCurveTo(X - ww * 0.6 + sw * 0.5, Y - hh * 0.55, X + sw, Y - hh); g.quadraticCurveTo(X + ww * 0.6 + sw * 0.5, Y - hh * 0.55, X + ww, Y - 2); g.closePath(); g.fill(); });
+        const FF = flameFrames(), fr = FF[(Math.floor(time * 10) + i * 2) % FF.length], sc2 = 0.75 + 0.45 * fl;   // a pixel flame, flickering taller and shorter
+        g.globalAlpha = 0.85 + 0.15 * fl; g.drawImage(fr, X - Math.round(8 * sc2), Y - 2 - Math.round(34 * sc2), Math.round(16 * sc2), Math.round(34 * sc2)); g.globalAlpha = 1;
         g.globalCompositeOperation = 'source-over';
         if (i % 2 === 0) RW.fx.light(x, y - 10, 1.0 * fl, 0.45 * fl, 0.12 * fl); });
       // embers rising off it

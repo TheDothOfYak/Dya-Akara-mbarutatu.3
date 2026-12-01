@@ -35,7 +35,9 @@
   let qi = 0;
   function paintNext() { if (qi >= KEYS.length) return; const k = KEYS[qi++]; try { FR[k] = BA.frondwraith(+k.slice(-1), opts(k.slice(0, -1))); } catch (e) { FR[k] = null; } }
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
-  (function tick() { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing) paintNext(); if (qi < KEYS.length) idle(tick, { timeout: 400 }); })();
+  // 3.35 (lag): frames are painted only near this boss's lair, and only in the browser's spare time
+  const nearLair = () => { const l = lair(); if (!l) return false; const p = pc(); return Math.abs(p.x / TS - l.x) < l.rx + 80 && Math.abs(p.y / TS - l.y) < l.ry + 60; };
+  (function tick(dl) { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length && nearLair() && (!dl || dl.timeRemaining() > 6)) paintNext(); if (qi < KEYS.length) idle(tick, { timeout: 1500 }); })();
   function frame(kind, f) { const k = kind + f; if (FR[k]) return FR[k]; if (kind === 'u1' && FR['rest' + f]) return FR['rest' + f]; if (kind === 'u2' && FR['swim' + f]) return FR['swim' + f]; if (FR['rest' + f]) return FR['rest' + f]; for (const q of KEYS) if (FR[q]) return FR[q]; FR[k] = BA.frondwraith(f, opts(kind)); return FR[k]; }
 
   // ---- the moves (one phase, slower than the Leviathan) ----

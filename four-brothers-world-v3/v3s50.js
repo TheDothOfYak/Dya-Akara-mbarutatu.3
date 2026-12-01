@@ -37,7 +37,9 @@
   let qi = 0;
   const paintKey = (k) => { const m = /^([a-z]+)(\d+)$/.exec(k); try { FR[k] = BA.grindmaw(+m[2], opts(m[1])); } catch (err) { FR[k] = null; } };
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
-  (function tick() { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 400 }); })();
+  // 3.35 (lag): frames are painted only near this boss's lair, and only in the browser's spare time
+  const nearLair = () => { const l = lair(); if (!l) return false; const p = pc(); return Math.abs(p.x / TS - l.x) < l.rx + 80 && Math.abs(p.y / TS - l.y) < l.ry + 60; };
+  (function tick(dl) { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length && nearLair() && (!dl || dl.timeRemaining() > 6)) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 1500 }); })();
   function frame(look, f) { const k = look + f; if (!(k in FR)) paintKey(k); return FR[k] || FR['n' + f] || null; }
 
   // the den picture's geometry (must match denArt below): art pixels are 4 world units

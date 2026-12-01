@@ -12,7 +12,7 @@
   const M = 8 * TS;                       // margin, world units
   const REFRESH = 0.25;                   // seconds
   const C = { cv: null, g: null, x: 0, y: 0, w: 0, h: 0, scale: 0, t: -1, ok: false, stage: null };
-  const use = () => { const z = RW.v3zoom ? RW.v3zoom.get() : 1; return on && z >= 2 && z < 4; };   // 1.5x gained nothing
+  const use = () => { const z = RW.v3zoom ? RW.v3zoom.get() : 1, low = RW.v3perf && RW.v3perf.zoomLow; return on && z >= (low ? 1.5 : 2) && z < 4; };   // 1.5x gained nothing (but Low zoomed-out detail uses it there too)
   // any block change redraws the picture
   ['set', 'setFg', 'setBg', 'setTile'].forEach((k) => { if (typeof WD[k] === 'function') { const b = WD[k]; WD[k] = function () { C.ok = false; return b.apply(this, arguments); }; } });
   const baseTiles = WD.drawTiles;
@@ -20,7 +20,7 @@
     if (!use() || !RW.view || !cam) return baseTiles.apply(this, arguments);
     const v = RW.view, sc = v.scale || 1, now = time || 0;
     const inside = cam.x >= C.x && cam.y >= C.y && cam.x + vw <= C.x + C.w && cam.y + vh <= C.y + C.h;
-    if (!C.ok || sc !== C.scale || !inside || now - C.t > REFRESH || now < C.t || WD.def !== C.stage) {
+    if (!C.ok || sc !== C.scale || !inside || now - C.t > (RW.v3perf && RW.v3perf.zoomLow ? REFRESH * 2.5 : REFRESH) || now < C.t || WD.def !== C.stage) {
       const w = vw + 2 * M, h = vh + 2 * M, pw = Math.ceil(w * sc), ph = Math.ceil(h * sc);
       if (!C.cv) { C.cv = document.createElement('canvas'); C.g = C.cv.getContext('2d'); }
       if (C.cv.width !== pw || C.cv.height !== ph) { C.cv.width = pw; C.cv.height = ph; } else C.g.clearRect(0, 0, pw, ph);
