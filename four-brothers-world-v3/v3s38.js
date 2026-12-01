@@ -347,7 +347,7 @@
     }
     // the head
     { const a = b.ang || 0, jaw = clamp(Math.round(((b.jaw || 0) - 0.08) / 0.11), 0, 5), sway = Math.floor(time * 2.2) % 2, R = bucket(segR(0) * K * 1.15), hs = x ? (xfMix(b, 0) > 0.5 ? x.to : from) : stage;
-      const s = spr('head', hs, R, (b.v3wind > 0 || (x && x.to === 4 && x.t > x.dur * 0.7) ? 5 : jaw) + sway * 10), fl = flipAt(a), p = Pt[0];
+      const s = spr('head', hs, R, (b.v3wind > 0 || (x && x.to === 4 && x.t > x.dur * 0.7) ? 5 : jaw) + sway * 10 + 20 * (Math.floor(time * 2.5) % 4)), fl = flipAt(a)   /* 3.38: the tongue moves (4 phases) */, p = Pt[0];
       drawRot(g, s, p.x + ox, p.y + oy, a, s.cx, s.cy, fl);
       { const lx = (56 - s.cx) * PX * swell, ly = (38.4 - s.cy) * PX * swell * (fl ? -1 : 1); RW.v3levEye = { x: p.x + Math.cos(a) * lx - Math.sin(a) * ly, y: p.y + Math.sin(a) * lx + Math.cos(a) * ly, t: performance.now(), stage: hs, dead }; }
       if (flash) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45 * flash; drawRot(g, s, p.x + ox, p.y + oy, a, s.cx, s.cy, fl); g.restore(); } }

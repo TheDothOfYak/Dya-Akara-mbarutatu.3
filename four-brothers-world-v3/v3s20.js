@@ -29,7 +29,7 @@
   };
   Object.keys(THEMES).forEach((k) => { const T = THEMES[k]; ['plate', 'belly', 'fin', 'teeth'].forEach((key) => { if (k === '1' && key === 'fin') return; /* the rust fins stay as they are */ T[key] = T[key].map((c) => sh(c, -0.28)); }); if (k !== '1') T.crest = T.crest.map((c) => sh(c, -0.2)); });
   Object.keys(THEMES).forEach((k) => { const T = THEMES[k]; T.gum = sh(T.mouth[1], 0.2); T.tongue = sh(T.mouth[1], 0.5); T.ridge = sh(T.mouth[0], 0.6); T.spit = sh(T.teeth[1], -0.1); });
-  const palOf = (T) => ['#020204', '#ffffff', T.gum, T.tongue, T.ridge, T.spit].concat(T.plate, T.belly, T.gems, T.crest, T.fin, T.mouth, T.teeth, [T.seam, T.eye, sh(T.eye, 0.5)], T.dark || [], T.crack || []);
+  const palOf = (T) => ['#020204', '#ffffff', '#4a3e52', '#2c2434', T.gum, T.tongue, T.ridge, T.spit].concat(T.plate, T.belly, T.gems, T.crest, T.fin, T.mouth, T.teeth, [T.seam, T.eye, sh(T.eye, 0.5)], T.dark || [], T.crack || []);
 
   // ---------------- painters (pixel units, facing right) ----------------
   function ellipse(g, x, y, rx, ry, col) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, 6.283); g.fill(); }
@@ -126,7 +126,7 @@
   // blade spines, cheek blades, a spiked angular lower jaw, and rows of teeth of every length. No round shapes.
   // (The 3.8 pixel-row skull, SKULL above, is kept for reference.) Facing right; jaw 0..5 from half open (how it holds
   // its mouth) to gaping; sway 0/1 moves the spines and the tongue.
-  function paintHead(T, R, jaw, stage, sway) {
+  function paintHead(T, R, jaw, stage, sway, tph) {
     const TALL = 1.2, W0 = 124, H0 = Math.round(92 * TALL), c = mk(W0, H0), g = c.ctx, sw = sway ? 1 : -1;
     g.scale(1, TALL); g.imageSmoothingEnabled = false; // 3.13: the whole head 20% taller
     const P = T.plate, open = [0.24, 0.32, 0.41, 0.5, 0.6, 0.72][jaw] || 0.24;
@@ -148,9 +148,19 @@
     [[36, 48, 2.72, 20, 2], [33, 50, 2.88, 16, 1.8], [40, 52, 2.5, 14, 1.6], [30, 46, 3.02, 18, 1.6]].forEach(([x, y, a, L, w], k) => blade(g, x, y, a - sw * 0.03, L, w, k % 2 ? P[0] : P[1], P[3]));
     // the inside of the mouth: a dark wedge from the hinge to the lips, ridges on the palate, the throat
     const jawPt = (d, off) => [hx + Math.cos(open) * d - Math.sin(open) * (off || 0), hy + Math.sin(open) * d + Math.cos(open) * (off || 0)];
-    poly(g, [[hx - 2, hy - 1], [99, lipY], jawPt(50, -1), jawPt(4, 2)], T.mouth[0]);
-    poly(g, [[hx + 1, hy + 1], [hx + 9, hy - 1], [hx + 13, hy + 4 + open * 8], [hx + 5, hy + 6 + open * 12]], T.mouth[1]); // the throat
-    if (open > 0.4) { const [tx, ty] = jawPt(22, -6); poly(g, [[hx + 6, hy + 1], [tx + 2, ty - 4 - sway], [tx + 8, ty - 3 - sway], [tx + 9, ty + 2], [hx + 12, hy + 9 + open * 10]], T.tongue); poly(g, [[tx + 6, ty - 3 - sway], [tx + 11, ty - 7 - sway], [tx + 9, ty - 1]], T.ridge); poly(g, [[tx + 7, ty + 1], [tx + 12, ty + 2], [tx + 8, ty + 3]], T.ridge); } // the tongue: short, thick and squared, with hooked barbs
+    // (3.36) McKay: no dark inside: the gap between the jaws is cut out, so the water shows through
+    g.save(); g.globalCompositeOperation = 'destination-out'; poly(g, [[hx - 2, hy - 1], [99, lipY], jawPt(50, -1), jawPt(4, 2)], '#000'); g.restore();
+    /* (3.36) the black throat is gone too */
+    // (3.36) McKay: a longer, serpentine tongue: it leaves the throat along the middle of the open mouth in an S-curve, thins
+    // to a forked tip, and lolls past the teeth when the jaw is wide; a dark line along its middle
+    // McKay: dark purple-grey, and it moves (4 phases, `tph`): the tongue lifts and settles and stretches a little, no slithering
+    const TG = '#4a3e52', TGD = '#2c2434';
+    if (open > 0.25) { const mv = Math.sin(((tph || 0) / 4) * 6.283), L = 20 + open * 20 + mv * 2, pts = [];   /* McKay: smaller, and it stays inside the mouth (never pokes through the lower jaw) */
+      for (let k = 0; k <= 24; k++) { const u = k / 24, d = 6 + u * L, w = 2.6 * (1 - u) + 0.6, wv = (1 + Math.sin(u * 7.5)) * (0.6 + 1.6 * u) + mv * 3 * u * u, [x, y] = jawPt(d, -1.5 - w - open * 3 - wv); pts.push([x, y, w]); }
+      pts.forEach(([x, y, w], k) => { if (k < 23) { g.fillStyle = TG; g.beginPath(); g.arc(x, y, w, 0, 6.283); g.fill(); } });
+      pts.forEach(([x, y, w], k) => { if (k > 1 && k < 21) { g.fillStyle = TGD; g.fillRect(Math.round(x), Math.round(y - 0.5), 1, 1); } });
+      const [ax, ay] = pts[22], [bx, by] = pts[24], an = Math.atan2(by - ay, bx - ax);
+      [-0.5, 0.5].forEach((s2) => { g.strokeStyle = TG; g.lineWidth = 1.2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx + Math.cos(an + s2) * 6, by + Math.sin(an + s2) * 6); g.stroke(); }); }
     for (let k = 0; k < 7; k++) { const x = 60 + k * 7; poly(g, [[x, lipY + 1], [x + 4, lipY + 1], [x + 2, lipY + 3]], T.ridge); }
     // the lower jaw, drawn flat then turned about the hinge
     const JL = 0.8, J = mk(Math.ceil(74 * JL), 30), jg = J.ctx, jy = 5; jg.scale(JL, 1); // jy: the inner edge (where the teeth stand); 3.17: the lower jaw 20% shorter
@@ -160,7 +170,7 @@
     [[14, 2.5, 7], [28, 2.2, 6], [42, 2, 5], [56, 1.6, 4]].forEach(([x, w, L]) => { const y0 = jy + 12 - (x - 8) * 3 / 54; poly(jg, [[x - w, y0], [x - 2, y0 + L], [x + w, y0]], P[2]); }); // barbs under the jaw, raked back
     
     poly(jg, [[3, jy - 1], [64, jy - 1], [64, jy + 1], [3, jy + 1]], T.gum); // the gum
-    if (open > 0.3 || sway) { poly(jg, [[6, jy - 2], [20, jy - 4 - (sway ? 1 : 0)], [30, jy - 4], [34, jy - 1], [6, jy]], T.tongue); poly(jg, [[28, jy - 4], [32, jy - 6], [31, jy - 3]], T.ridge); } // a short thick tongue on the floor of the jaw, a barb at its tip
+    /* (3.36) the old short squared tongue on the jaw floor is gone: one long serpentine tongue is drawn in the mouth above */
     // lower teeth: a crooked row, long fangs near the front
     const LT = [[9, 2], [12, 3], [15, 2], [18, 4], [21, 2], [24, 3], [27, 5], [31, 2], [34, 4], [37, 3], [41, 6], [45, 2], [48, 4], [52, 3], [57, 13], [62, 3], [65, 5], [68, 4]]; // 57: a tusk that rises past the upper lip
     LT.forEach(([x, L], k) => { const lean = L > 10 ? 1 : k % 3 === 0 ? 1 : 0, w = L > 10 ? 2.2 : L > 4 ? 1.2 : 0.8; poly(jg, [[x - w, jy - 0.5], [x + lean, jy - L], [x + w, jy - 0.5]], L > 4 ? fang : bone); if (L > 10) poly(jg, [[x + 0.4, jy - 0.5], [x + lean, jy - L], [x + w, jy - 0.5]], bone); });
@@ -240,7 +250,7 @@
   function sprite(kind, stage, R, v) {
     const key = kind + stage + ':' + R + ':' + (v || 0); let c = cache.get(key); if (c) return c;
     const T = THEMES[stage] || THEMES[1];
-    c = kind === 'seg' ? paintSeg(T, R, v, stage) : kind === 'head' ? paintHead(T, R, v % 10, stage, v >= 10 ? 1 : 0) : kind === 'tail' ? paintTail(T, R, stage) : paintFin(T, R);
+    c = kind === 'seg' ? paintSeg(T, R, v, stage) : kind === 'head' ? paintHead(T, R, v % 10, stage, (v % 20) >= 10 ? 1 : 0, Math.floor(v / 20)) : kind === 'tail' ? paintTail(T, R, stage) : paintFin(T, R);
     cache.set(key, c); return c;
   }
   const bucket = (r) => Math.max(3, Math.round(r / PX / 2) * 2); // segment radius in sprite pixels, in steps of 2
