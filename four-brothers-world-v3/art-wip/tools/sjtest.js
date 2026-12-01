@@ -8,6 +8,7 @@ const { open } = require('./game.js'); const fs = require('fs'), path = require(
     const L = RW.world.meta.v3lairs.find((l) => l.boss === 'v3b_scaldjaw'); window.__L = L; P.god = true; P.flags = P.flags || {}; delete P.flags.v3introSJ; RW.v3zoom.set(2);
     P.x = (L.x - 10) * 16; P.y = (L.y + 5) * 16;
     for (let i = 0; i < 60 && !(window.__sj = RW.ent.enemies.find((q) => q.sp === 'v3b_scaldjaw' && !q.dead)); i++) await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 2500)); window.__sleptFirst = !!__sj.v3sj.sleep; const R0 = { x: Math.round(L.x + L.rx * 0.55) * 16 + 8 }; P.x = R0.x - 15 * 16; P.y = (L.y + 5) * 16;   // walk up to its ring: it wakes
     window.__log = []; window.__gives = []; const g0 = RW.v3status.give; RW.v3status.give = function (k) { __gives.push(k); return g0.apply(this, arguments); };
     setInterval(() => { const G = __sj && __sj.v3sj; if (!G) return; const s = G.intro >= 0 ? 'intro' : G.flip > 0 ? 'FLIPPED' : G.pin ? 'PIN' : G.mv ? G.mv.id : '-'; if (__log[__log.length - 1] !== s) __log.push(s); }, 50); });
   await p.waitForTimeout(13000);   // the cutscene (8 s game time)
@@ -23,7 +24,7 @@ const { open } = require('./game.js'); const fs = require('fs'), path = require(
   await p.waitForTimeout(5000); const flipped = await p.evaluate(() => __sj.v3sj.flip > 0 || __log.includes('FLIPPED'));
   await run('last_furnace', 8000);
   const st = await p.evaluate(() => [RW.ent.enemies.includes(__sj), Object.keys(RW.v3sj.FR).length, __log.join(','), [...new Set(__gives)].join(',')]);
-  console.log('alive/frames:', st[0], st[1], '\nseen:', st[2], '\npinned:', pinned, 'freed:', freed, 'flipped:', flipped, '\nstatuses given:', st[3]);
+  console.log('slept first:', await p.evaluate(() => window.__sleptFirst)); console.log('alive/frames:', st[0], st[1], '\nseen:', st[2], '\npinned:', pinned, 'freed:', freed, 'flipped:', flipped, '\nstatuses given:', st[3]);
   console.log('errors:', errs.slice(0, 5).join('\n') || 'none'); console.log('warnings:', [...new Set(warns)].filter((w) => !/willReadFrequently/.test(w)).slice(0, 6).join('\n'));
   const vp = await p.video().path(); await p.context().close(); await b.close();
   execSync(`ffmpeg -y -loglevel error -i ${vp} -ss 3 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -an ${out}.mp4`);

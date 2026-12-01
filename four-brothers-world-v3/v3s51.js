@@ -65,6 +65,10 @@
   // ---- the 5 vents across the lair floor (McKay) ----
   function vents(l) { if (l._sjv) return l._sjv; l._sjv = [-0.7, -0.35, 0, 0.35, 0.7].map((k, i) => { const x = Math.round((l.x + k * l.rx * 0.9)) * TS + 8; return { x, y: floorY(x, l.y * TS), t: 1 + i * 0.9, on: 0 }; }); return l._sjv; }
   const VENT_H = 10 * TS, VENT_T = 0.9;
+  // its resting place (McKay): a ring of glowing magma about 15 blocks across on the floor at the far end of the lair, the big
+  // geyser in the middle; it sleeps there. Just looks: the ring doesn't hurt.
+  function ringOf(l) { if (l._sjr) return l._sjr; const x = Math.round(l.x + l.rx * 0.55) * TS + 8; l._sjr = { x, y: floorY(x, l.y * TS), r: 7.5 * TS }; return l._sjr; }
+  const WAKE_R = 20 * TS;
 
   // ---- moves ----
   const towardWall = (e, dir) => { const l = lair(); return { x: (l.x + dir * l.rx) * TS, y: ctr(e).y }; };
@@ -138,17 +142,17 @@
   // out of the steam below. You can't move; the camera follows it, then settles on you. ----
   const CUT = { on: false, cam: null, t: 0 };
   function intro(e, dt) {
-    const G = e.v3sj, p = pc(), t = (G.intro += dt); CUT.on = true; CUT.t = t; P.invulnT = Math.max(P.invulnT || 0, 0.5);
-    if (!CUT.cam) { CUT.cam = { x: p.x, y: p.y }; CUT.hold = { x: P.x, y: P.y }; CUT.fy = floorY(p.x, p.y); e.x = p.x - e.w / 2; e.y = CUT.fy + 40; G.hide = 1; }
-    let focus = { x: CUT.hold.x + 6, y: CUT.hold.y };
-    if (t < 1.3) { if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.1; RW.fx.shake(1 + t * 2, 0.2); RW.fx.burst && RW.fx.burst(p.x + rnd(-30, 30), CUT.fy - 4, STEAM, 3, 80, { life: 0.7 }); } }
-    else if (t < 2.3) { if (!G.gey) { G.gey = 1; sfx('break'); RW.fx.shake(10, 0.6); } const k = (t - 1.3); CUT.hold.y = CUT.fy - 14 - 28 - Math.sin(Math.min(1, k) * Math.PI * 0.5) * 9 * TS; G.geyser = 1; }   // thrown up by the geyser
-    else { G.geyser = Math.max(0, 1 - (t - 2.3) * 0.7); CUT.hold.y = Math.min(CUT.hold.y + 40 * dt, CUT.fy - 42); }
-    if (t >= 2.3 && t < 5.2) { G.hide = 0; G.steam = 1; const ty = CUT.fy - e.h * 0.75; e.y += (ty - e.y) * Math.min(1, dt * 1.2); G.face = 1; G.look = t > 4.3 ? 'o' : 'n'; RW.v3camZoom = 1 + 0.15 * Math.min(1, (t - 2.3) / 2); focus = ctr(e); }
+    const G = e.v3sj, p = pc(), l = lair(), R0 = ringOf(l), t = (G.intro += dt); CUT.on = true; CUT.t = t; P.invulnT = Math.max(P.invulnT || 0, 0.5);
+    if (!CUT.cam) { CUT.cam = { x: p.x, y: p.y }; CUT.hold = { x: P.x, y: P.y }; }
+    let focus = { x: R0.x, y: R0.y - 5 * TS };
+    if (t < 1.6) { if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.1; RW.fx.shake(1 + t * 2, 0.2); RW.fx.burst && RW.fx.burst(R0.x + rnd(-40, 40), R0.y - 4, STEAM, 3, 80, { life: 0.7 }); } }   // the ring rumbles
+    if (t >= 1.6 && !G.gey) { G.gey = 1; sfx('break'); RW.fx.shake(10, 0.6); G.sleep = false; }
+    if (t >= 1.6) { G.geyser = t < 4.6 ? 1 : Math.max(0, 1 - (t - 4.6) * 0.7); G.steam = t < 5.2 ? 1 : Math.max(0, (G.steam || 0) - dt); }
+    if (t >= 1.9 && t < 5.2) { const ty = R0.y - 8 * TS - e.h / 2; e.y += (ty - e.y) * Math.min(1, dt * 1.1); e.x += (R0.x - e.w / 2 - e.x) * Math.min(1, dt * 2); G.face = p.x >= R0.x ? 1 : -1; G.look = t > 4.3 ? 'o' : 'n'; RW.v3camZoom = 1 + 0.15 * Math.min(1, (t - 1.9) / 2); focus = ctr(e); }   // it rises out of the steam on the geyser
     if (t >= 4.4 && !G.roared) { G.roared = 1; sfx('roar'); RW.fx.shake(12, 0.9); CUT.title = t; RW.v3camZoom = 1; }
-    if (t >= 5.2) { G.steam = Math.max(0, (G.steam || 0) - dt); focus = t < 6.8 ? ctr(e) : p; }
+    if (t >= 5.2) focus = t < 6.8 ? ctr(e) : p;
     CUT.cam.x = RW.lerp(CUT.cam.x, focus.x, Math.min(1, dt * 2.5)); CUT.cam.y = RW.lerp(CUT.cam.y, focus.y, Math.min(1, dt * 2.5));
-    if (t >= 8 || P.dead) { G.intro = -1; G.hide = 0; G.geyser = 0; G.steam = 0; CUT.on = false; CUT.cam = null; RW.v3camZoom = 1; if (P.flags) P.flags.v3introSJ = 1; G.gap = 1.5; }
+    if (t >= 8 || P.dead) { G.intro = -1; G.geyser = 0; G.steam = 0; CUT.on = false; CUT.cam = null; RW.v3camZoom = 1; if (P.flags) P.flags.v3introSJ = 1; G.gap = 1.5; G.sleep = false; }
   }
   if (U.banner) { const bB = U.banner; U.banner = function (name) { if (name === 'Scaldjaw' && P.flags && !P.flags.v3introSJ) return; return bB.apply(this, arguments); }; }
   if (P.update) { const bU0 = P.update; P.update = function (dt) { if (CUT.on && CUT.hold) { P.x = CUT.hold.x; P.y = CUT.hold.y; P.vx = 0; P.vy = 0; return; } return bU0.apply(this, arguments); }; }
@@ -159,8 +163,21 @@
   function ai(e, dt) {
     const G = e.v3sj || (e.v3sj = { wake: [], uT: 25, sT: 6, gap: 2.5, mv: null, angry: 0, stagN: 0, face: 1, look: 'n' });
     if (!G.init) { G.init = 1; e.customDraw = true; e.v3own = true; const fighters = 1 + ((RW.net && RW.net.peers && RW.net.peers.size) || 0); e.hp = e.maxhp = Math.round(HP * (1 + 0.35 * (fighters - 1))); e.w = 300; e.h = 130; }
-    if (G.intro == null) G.intro = P.flags && !P.flags.v3introSJ && lair() ? 0 : -1;
+    // asleep in its ring until you come within about 20 blocks; the first time that starts the cutscene, after that the geyser
+    // erupts and it rises (McKay)
+    if (G.sleep == null) G.sleep = !!lair();
+    if (G.intro == null) G.intro = -1;
+    if (G.sleep) { const R0 = ringOf(lair()), p0 = pc(); e.v3immune = true; e.x += (R0.x - e.w / 2 - e.x) * Math.min(1, dt * 2); e.y += (R0.y - e.h * 0.62 - e.y) * Math.min(1, dt * 2); G.face = -1; G.look = 'n'; G.breath = (G.breath || 0) + dt;
+      if ((G.bub = (G.bub || 0) - dt) <= 0) { G.bub = rnd(0.6, 1.4); const mo = mouth(e); RW.fx.burst && RW.fx.burst(mo.x, mo.y - 6, ['#c8e8f0', '#e8f4ff'], 2, 30, { life: 1.6 }); }
+      if (G.intro < 0 && !P.dead && Math.hypot(p0.x - R0.x, p0.y - R0.y) < WAKE_R) { if (P.flags && !P.flags.v3introSJ) G.intro = 0; else { G.sleep = false; G.wakeT = 2.4; sfx('break'); RW.fx.shake(9, 0.5); } }
+      if (G.intro < 0) return; }
     if (G.intro >= 0) { e.v3immune = true; intro(e, dt); return; }
+    if (G.wakeT > 0) { const R0 = ringOf(lair()); G.wakeT -= dt; G.geyser = 1; e.v3immune = true; e.y += (R0.y - 8 * TS - e.h / 2 - e.y) * Math.min(1, dt * 1.6); if (G.wakeT <= 0) { G.geyser = 0; sfx('roar'); RW.fx.shake(10, 0.6); G.gap = 1.2; } return; }
+    // leaving the lair: it follows you about 20 blocks past the edge, then goes back to sleep in its ring and heals (McKay)
+    { const l0 = lair(), p0 = pc(); if (l0 && !G.pin) { const q = Math.hypot((p0.x / TS - l0.x) / l0.rx, (p0.y / TS - l0.y) / l0.ry), lim = 1 + 20 / l0.rx;
+      if (G.homing) { const R0 = ringOf(l0), c0 = ctr(e), dx = R0.x - c0.x, dy = R0.y - e.h * 0.62 - c0.y, d = Math.hypot(dx, dy) || 1; e.x += dx / d * Math.min(d, 380 * dt); e.y += dy / d * Math.min(d, 380 * dt); G.face = dx >= 0 ? 1 : -1; e.v3immune = true; G.mv = null;
+        if (d < 24) { G.homing = false; G.sleep = true; e.hp = e.maxhp; G.stagN = 0; G.angry = 0; G.lastF = 0; G.cracked = 0; G.shell = 0; G.uT = 25; G.sT = 6; } return; }
+      if (q > 1) { G.outT = (G.outT || 0) + dt; G.mv = null; G.shell = 0; if (q > lim + 0.05 || G.outT > 8 || P.dead) { G.homing = true; return; } const c0 = ctr(e); crawlTo(e, p0.x, 240, dt); e.y += (p0.y - c0.y) * Math.min(1, dt); return; } else G.outT = 0; } }
     const l = lair(), p = pc(), c = ctr(e), frac = e.hp / e.maxhp; e.t = (e.t || 0) + dt; e.v3immune = false; G.uT += dt; G.sT += dt;
     // the vents: each erupts in turn (all of them, over and over, during Last Furnace)
     if (l) vents(l).forEach((v) => { v.t -= dt; if (v.t <= 0) { v.on = VENT_T; v.t = G.cracked ? 1.2 + Math.random() * 0.4 : 4.5; sfx('dust'); }
@@ -198,7 +215,7 @@
   window.addEventListener('keydown', (ev) => { if (ev.code !== 'Space' || ev.repeat) return; const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj && q.v3sj.pin); if (e) { e.v3sj.pin.n++; sfx('punch'); } });
   // damage: 20% in its glowing shell (and hitting it Scalds you), double when flipped
   const bD = E.damage;
-  E.damage = function (e, d) { if (e && e.sp === SJ && e.v3sj) { const G = e.v3sj; if (G.intro >= 0) return; if (G.shell) { d = Math.max(1, Math.round(d * 0.2)); if ((G.sc = (G.sc || 0)) <= 0) { give('scalded'); } arguments[1] = d; } else if (G.flip > 0) { arguments[1] = Math.round(d * 2); } }
+  E.damage = function (e, d) { if (e && e.sp === SJ && e.v3sj) { const G = e.v3sj; if (G.intro >= 0 || G.sleep || G.wakeT > 0 || G.homing) return; if (G.shell) { d = Math.max(1, Math.round(d * 0.2)); if ((G.sc = (G.sc || 0)) <= 0) { give('scalded'); } arguments[1] = d; } else if (G.flip > 0) { arguments[1] = Math.round(d * 2); } }
     const r = bD.apply(this, arguments); if (e && e.sp === SJ) { const c = ctr(e); RW.fx.burst && RW.fx.burst(c.x + rnd(-40, 40), c.y + rnd(-15, 15), e.v3sj && e.v3sj.shell ? HOT : GRIT, 5, 100, { life: 0.35 }); } return r; };
   // its embers Scald you
   if (E.updateShots) { const bS = E.updateShots; E.updateShots = function () { const p = pc(); E.shots.forEach((s) => { if (s.v3sj && s.v3st && s.life > 0 && P.invulnT <= 0 && Math.abs(s.x - p.x) < 10 && Math.abs(s.y - p.y) < 16) give(s.v3st); }); return bS.apply(this, arguments); }; }
@@ -214,13 +231,17 @@
       if (v.on > 0) { const k = v.on / VENT_T; for (let i = 0; i < 26; i++) { const yy = Y - ((i * 37 + time * 900) % VENT_H), w2 = 10 + (Y - yy) * 0.08; g.globalAlpha = 0.55 * k; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i + time * 9) * 6), Math.round(yy), Math.round(w2), 6); } g.globalAlpha = 1; } });
     // the Magma Wake
     G.wake.forEach((w) => { const a = 1 - w.t / w.life; g.globalAlpha = 0.45 * a; g.fillStyle = HOT[(Math.floor(w.t * 10 + w.x) % 3)]; g.fillRect(Math.round(w.x + ox - 10), Math.round(w.y + oy - 6 + Math.sin(time * 5 + w.x) * 3), 20, 12); g.globalAlpha = 1; if (w.t < 1) RW.fx.light(w.x, w.y, 0.25 * a, 0.1 * a, 0.02); });
-    // the cutscene geyser and steam
-    if (G.geyser > 0 && CUT.hold) { const X = Math.round(CUT.hold.x + 6 + ox), Y = Math.round((CUT.fy || c.y) + oy); for (let i = 0; i < 40; i++) { const yy = Y - ((i * 29 + time * 1100) % (11 * TS)), w2 = 16 + (Y - yy) * 0.12; g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 8), Math.round(yy), Math.round(w2), 8); } g.globalAlpha = 1; }
+    // its ring of glowing magma and the big geyser in the middle (just looks)
+    if (l) { const R0 = ringOf(l); for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283, x = R0.x + Math.cos(a) * R0.r, y = R0.y - 3 + Math.sin(a) * 1.4 * TS, fl = 0.6 + 0.4 * Math.sin(time * 5 + i * 1.7), back = Math.sin(a) < 0;
+        g.fillStyle = back ? '#5a1a0a' : '#8a2a10'; g.fillRect(Math.round(x + ox - 6), Math.round(y + oy - 3), 12, 6); g.fillStyle = HOT[i % 3]; g.globalAlpha = fl; g.fillRect(Math.round(x + ox - 3), Math.round(y + oy - 4 - fl * 4), 6, 4 + Math.round(fl * 4)); g.globalAlpha = 1; if (i % 4 === 0) RW.fx.light(x, y - 6, 0.5 * fl, 0.18 * fl, 0.04); }
+      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); RW.fx.light(R0.x, R0.y - 8, 0.7, 0.28, 0.06); }
+    // the geyser erupting from the middle of the ring
+    if (G.geyser > 0 && l) { const R0 = ringOf(l), X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy); for (let i = 0; i < 40; i++) { const yy = Y - ((i * 29 + time * 1100) % (11 * TS)), w2 = 16 + (Y - yy) * 0.12; g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 8), Math.round(yy), Math.round(w2), 8); } g.globalAlpha = 1; }
     // the body
     const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
     let img = null, flip = G.flip > 0;
-    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
-    if (img) { const w = img.width * SC, h = img.height * SC; g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08); g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
+    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); else if (img && G.sleep) { const br = 0.5 + 0.5 * Math.sin((G.breath || 0) * 1.6); img = glowOf(img, br * 0.15 - 0.35); } }
+    if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08); g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } g.restore(); }
     // throat glow, cracked glowing shell, the Furnace Roar's cone of boiling water
     if (G.throat > 0) { const mo = mouth(e); RW.fx.light(mo.x - G.face * 30, mo.y + 10, 0.9 * G.throat, 0.4 * G.throat, 0.1 * G.throat); }
