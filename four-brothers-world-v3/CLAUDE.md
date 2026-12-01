@@ -167,3 +167,4 @@ Read this first. It says where everything lives, so a change doesn't need the wh
 - 3.35.2: Scaldjaw's fire ring on a levelled flat rock shelf (~20 blocks, made at world creation, meta lair.ring), a big glowing crater, the geyser ~3x up to the lair ceiling. Next requests are listed in art-wip/HANDOFF.md 'Next requests'.
 - 3.35.3: Scaldjaw's fire ring goes round the boss (~26 blocks across, front half drawn over its body; shelf ~32 blocks).
 - 3.35.4: Scaldjaw's fire ring is drawn on its own from the lair (v3s51 drawRing in the drawWater wrap: back half, boss, front half), so it never moves with the boss.
+- 3.35.5: v3s42 noclip runs the normal update (attack and use items while flying), then sets your position; god mode keeps stamina full. V1/V2 got an F9 test menu (v2s30.js / four-brothers-world/test-menu.js).

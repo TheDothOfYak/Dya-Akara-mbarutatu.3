@@ -119,3 +119,4 @@ Everything below is in Acorn World.
 - The final boss: the possessed reflections, which fuse into Apophis. Legendary gear for each hero. The sixth world is a locked teaser.
 - Everyone in a world fights the same monsters and bosses.
 - Room codes: play together outside Claude. One player hosts, the others join with the code.
+- 2026-12-01: F9 test menu (god mode, noclip, teleport, give items, call the boss, time of day) in test-menu.js, loaded at the end of index.html.

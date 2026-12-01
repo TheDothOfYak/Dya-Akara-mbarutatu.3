@@ -214,3 +214,4 @@ V2 is built on the main game (v1.8), so it has everything the main game has (acc
 - Cyitors, the Empire's elite peacekeepers.
 - Fuzzy World's mountains are broad slopes, with long joined-up caves and lava underneath.
 - The fuzzy is back to his original main-game sprite and size (the 1.5x side-on one is gone).
+- 2026-12-01: F9 test menu (god mode, noclip, teleport, give items, call the boss, time, weather), in solo and multiplayer (v2s30.js).

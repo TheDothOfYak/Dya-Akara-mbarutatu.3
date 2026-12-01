@@ -484,3 +484,4 @@ Lag
 24. Add much more to the non-boss parts of each layer so they don't feel repetitive.
 25. Keep developing everything in general.
 26. The F9 testing menu in every mode (ask what "every mode" covers).
+(00:30) DONE: 20 god mode stamina, 21 noclip attack/use items (V3 3.35.5), 26 F9 test menu in V1 and V2 (and V3's works in multiplayer for everyone: nothing blocks it).
