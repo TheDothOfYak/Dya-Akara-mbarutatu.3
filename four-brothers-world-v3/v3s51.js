@@ -1,0 +1,244 @@
+// © 2026 Isaac Flake. All Rights Reserved.
+// v3s51 (3.34.0): Scaldjaw rebuilt with McKay's approved art (v3s46 BOSSART.scaldjaw: the long-necked boiling-shell beast) and
+// his picked moves (art-wip/HANDOFF.md "Scaldjaw answers"). 11,000 health, about 7 hits kill a Kelp-geared hero, one phase,
+// staggers every 30% and comes back angrier. No health bar, only its name. No red warnings: every attack has a tell.
+//  * Basic: Flipper Slash (raises a flipper first), Tail Blade (stabs you into the floor: Pinned, mash Space 15 times),
+//    Cinder Spit (throat glows orange, then a stream of embers for 1 s).
+//  * Special: Neck Lunge (pulls its neck back, jaw glowing), Ram Charge (scrapes the floor, steam from its nostrils; charges
+//    across the lair leaving a Magma Wake of hot water that Scalds you; dazed 2 s if it hits a wall), Magma Wake (a fast
+//    sweep past you leaving hot water).
+//  * Ultimate: Furnace Roar (a cone of boiling water in front of it: Scalded), Molten Shell (the shell glows red-hot: it only
+//    takes 20% damage and hitting it Scalds you; lure it over one of the 5 floor vents and the vent's next blast flips it
+//    belly-up: double damage for 8 s, flailing and slowly sinking, then it rolls back with a roar and a burst of steam).
+//    Last Furnace (below 15%): its shell cracks and glows, all vents keep erupting, and it charges again and again.
+//  * Statuses: Scalded 12 s (burn), Steamed 4 s (fog), Pinned until you mash Space 15 times.
+//  * Between attacks it crawls along the lair floor, sometimes swimming up at you.
+//  * First meeting (8 s, first time only): a geyser bursts up right under you and throws you up (no damage), then it rises out
+//    of the steam below.
+(function (RW) {
+  'use strict';
+  const E = RW.ent, P = RW.player, WD = RW.world, U = RW.ui, TS = RW.TILE, BA = window.BOSSART;
+  if (!E || !P || !BA || !BA.scaldjaw || !E.behaviors || !E.behaviors.v3rb) return;
+  const SJ = 'v3b_scaldjaw', SC = 1.65;   // world units per art pixel: about 20 blocks long
+  const BASIC = 36, SPECIAL = 50, ULT = 66, CONTACT = 26, HP = 11000, MASH = 15;   // Kelp set (def 16, 44% gets through), 110 health: about 7 basic hits
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
+  const pc = () => ({ x: P.x + 6, y: P.y + 14 }), ctr = (e) => ({ x: e.x + e.w / 2, y: e.y + e.h / 2 });
+  const lair = () => ((WD.meta && WD.meta.v3lairs) || []).find((l) => l.boss === SJ);
+  const say = (t) => U.toast && U.toast(t), sfx = (n) => RW.audio && RW.audio.sfx && RW.audio.sfx(n);
+  const ST = RW.v3status && RW.v3status.ST, give = (k) => RW.v3status && RW.v3status.give(k), has = (k) => RW.v3status && RW.v3status.has(k);
+  if (ST) { ST.scalded = { name: 'Scalded', t: 12, col: '#ff7a3a', bleed: 3 }; ST.steamed = { name: 'Steamed', t: 4, col: '#e8e8f0' }; }
+  const scaldFor = (s) => { if (!P.v3st) return; if (!has('scalded')) give('scalded'); P.v3st.scalded = Math.max(P.v3st.scalded || 0, s); };   // the Magma Wake only Scalds you for 4 s
+  const HOT = ['#ff4a1a', '#ff8a3a', '#ffc070', '#fff0c0'], STEAM = ['#e8e8f0', '#c8d0d8', '#ffffff'], GRIT = ['#5a4038', '#8a6a56', '#3a2a24'];
+  function hurt(d, x, st) { if (P.dead) return false; const b0 = P.hp, inv = P.invulnT > 0; P.hurt(Math.round(d), Math.sign(pc().x - x) || 1, 'Scaldjaw'); if (st && !inv && P.hp < b0) give(st); return P.hp < b0; }
+  const inLair = (x, y, m) => { const l = lair(); if (!l) return { x, y }; const cx = l.x * TS + 8, cy = l.y * TS + 8, rx = l.rx * TS - (m || 0), ry = l.ry * TS - (m || 0); let dx = (x - cx) / rx, dy = (y - cy) / ry; const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; } return { x: cx + dx * rx, y: cy + dy * ry }; };
+  const floorY = (x, y0) => { const l = lair(); const tx = Math.floor(x / TS); for (let ty = Math.max(0, Math.floor(y0 / TS)); ty < (l ? l.y + l.ry + 8 : y0 / TS + 60); ty++) { const t = RW.TILES[WD.get(tx, ty)]; if (t && t.solid) return ty * TS; } return l ? (l.y + l.ry) * TS : y0 + 400; };
+  // the art: 230x155 px (scale 1.25 built in); the head/mouth is at about (200, 72), the tail tip at about (8, 80), the middle (115, 77)
+  const mouth = (e) => { const c = ctr(e), G = e.v3sj, f = G ? G.face : 1, lu = G ? (G.lunge || 0) : 0; return { x: c.x + f * (85 + 20 * lu) * SC, y: c.y - 5 * SC }; };
+  const tailAt = (e) => { const c = ctr(e), f = e.v3sj ? e.v3sj.face : 1; return { x: c.x - f * 105 * SC, y: c.y + 3 * SC }; };
+
+  // ---- frames: 12 per look, painted ahead in spare moments ----
+  const FR = {}, KEYS = [], LOOKS = ['n', 'o', 'c', 'l', 'p'];
+  LOOKS.forEach((k) => { for (let f = 0; f < 12; f++) KEYS.push(k + f); });
+  const opts = (k) => ({ open: k === 'o' || k === 'l' ? 1 : 0, gape: k === 'o' ? 1 : 0, charge: k === 'c' || k === 'l' ? 1 : 0, lunge: k === 'l' ? 1 : 0, push: k === 'p' ? 1 : 0 });
+  let qi = 0;
+  const paintKey = (k) => { const m = /^([a-z]+)(\d+)$/.exec(k); try { FR[k] = BA.scaldjaw(+m[2], opts(m[1])); } catch (err) { FR[k] = null; } };
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
+  (function tick() { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 400 }); })();
+  function frame(look, f) { const k = look + f; if (!(k in FR)) paintKey(k); return FR[k] || FR['n' + f] || null; }
+  // belly-up (McKay's approved preview, art-wip/tools/sjflip2.js): rolled onto its back, the head curling up, lit from above,
+  // the flippers flailing (4 frames)
+  const BELLY = {};
+  function bellyUp(f4) {
+    if (BELLY[f4]) return BELLY[f4]; const a = BA.scaldjaw(f4 * 3, { push: f4 / 3 }), w = a.width, h = a.height, NX = Math.round(w * 0.52);
+    const c = document.createElement('canvas'); c.width = w + 40; c.height = h + 70; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.save(); g.translate(20, 40 + h); g.scale(1, -1);
+    g.save(); g.beginPath(); g.rect(0, 0, NX + 2, h); g.clip(); g.drawImage(a, 0, 0); g.restore();
+    g.save(); g.translate(NX, h * 0.5); g.rotate(0.5); g.beginPath(); g.rect(-2, -h, w, h * 2); g.clip(); g.drawImage(a, -NX, -h * 0.5); g.restore();
+    g.restore();
+    g.globalCompositeOperation = 'source-atop'; const gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, 'rgba(255,220,190,0.16)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.35)'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+    BELLY[f4] = c; return c;
+  }
+  // the red-hot shell glow (Molten Shell): the frame lit orange, pulsing
+  const GLOW = document.createElement('canvas'), gg = GLOW.getContext('2d');
+  function glowOf(img, k) { if (GLOW.width !== img.width || GLOW.height !== img.height) { GLOW.width = img.width; GLOW.height = img.height; } gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, GLOW.width, GLOW.height); gg.drawImage(img, 0, 0); gg.globalCompositeOperation = 'source-atop'; gg.fillStyle = `rgba(255,${Math.round(90 + 60 * k)},30,${(0.35 + 0.25 * k).toFixed(2)})`; gg.fillRect(0, 0, GLOW.width, GLOW.height); return GLOW; }
+
+  // ---- the 5 vents across the lair floor (McKay) ----
+  function vents(l) { if (l._sjv) return l._sjv; l._sjv = [-0.7, -0.35, 0, 0.35, 0.7].map((k, i) => { const x = Math.round((l.x + k * l.rx * 0.9)) * TS + 8; return { x, y: floorY(x, l.y * TS), t: 1 + i * 0.9, on: 0 }; }); return l._sjv; }
+  const VENT_H = 10 * TS, VENT_T = 0.9;
+
+  // ---- moves ----
+  const towardWall = (e, dir) => { const l = lair(); return { x: (l.x + dir * l.rx) * TS, y: ctr(e).y }; };
+  const crawlTo = (e, x, sp, dt) => { const c = ctr(e), dx = x - c.x; if (Math.abs(dx) < 6) return true; e.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt); e.v3sj.face = dx > 0 ? 1 : -1; return false; };
+  const M = {
+    flipper_slash: { c: 'b', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (m.t < 0.65) { G.look = 'p'; G.face = p.x >= c.x ? 1 : -1; return false; }   // raises a flipper (tell)
+      G.look = 'n'; if (!m.go) { m.go = 1; sfx('swing'); m.d = G.face; } if (m.t < 0.95) e.x += m.d * 520 * dt;
+      if (!m.hit && Math.abs(p.x - (c.x + m.d * 60 * SC)) < 70 * SC && Math.abs(p.y - (c.y + 20 * SC)) < 50 * SC) { m.hit = 1; hurt(BASIC, c.x); }
+      return m.t > 1.2; } },
+    tail_blade: { c: 'b', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (m.t < 0.7) { G.face = p.x >= c.x ? -1 : 1; G.tailUp = Math.min(1, m.t / 0.5); return false; }   // turns its tail to you and lifts it (tell)
+      if (!m.go) { m.go = 1; sfx('lunge'); } G.tailUp = Math.max(-0.6, 1 - (m.t - 0.7) * 8); const t = tailAt(e);
+      if (!m.hit && Math.hypot(p.x - t.x, p.y - t.y) < 70) { m.hit = 1; const inv = P.invulnT > 0; hurt(BASIC, t.x); if (!inv && !P.dead) { G.pin = { n: 0, t: 0, tick: 0.4 }; say('Pinned! Mash SPACE to break free!'); RW.fx.shake(5, 0.3); } }
+      if (m.t > 1.3) { G.tailUp = 0; return true; } return false; } },
+    cinder_spit: { c: 'b', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (m.t < 0.7) { G.look = 'c'; G.face = p.x >= c.x ? 1 : -1; G.throat = m.t / 0.7; return false; }   // its throat glows orange (tell)
+      G.look = 'o'; G.throat = 1; if (m.t < 1.7 && (m.s = (m.s || 0) - dt) <= 0) { m.s = 0.06; const mo = mouth(e), a = Math.atan2(p.y - mo.y, p.x - mo.x) + rnd(-0.2, 0.2), sp = rnd(320, 420);
+        E.shots.push({ x: mo.x, y: mo.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.6, owner: 'e', kind: 'orb', color: pick(HOT), dmg: Math.round(BASIC * 0.22), v3sj: 1, v3st: 'scalded' }); }
+      if (m.t > 2) { G.throat = 0; return true; } return false; } },
+    neck_lunge: { c: 's', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (m.t < 0.9) { G.look = 'c'; G.face = p.x >= c.x ? 1 : -1; G.lunge = -0.5 * Math.min(1, m.t / 0.5); e.x -= G.face * 40 * dt; return false; }   // pulls its neck back, jaw glowing (tell)
+      if (!m.go) { m.go = 1; sfx('lunge'); m.a = Math.atan2(p.y - mouth(e).y, p.x - mouth(e).x); }
+      G.look = 'l'; G.lunge = 1; if (m.t < 1.25) { e.x += Math.cos(m.a) * 700 * dt; e.y += Math.sin(m.a) * 500 * dt; }
+      const mo = mouth(e); if (!m.hit && Math.hypot(p.x - mo.x, p.y - mo.y) < 70) { m.hit = 1; if (hurt(SPECIAL, mo.x)) { sfx('fang'); RW.fx.shake(5, 0.25); } }
+      if (m.t > 1.6) { G.lunge = 0; G.look = 'n'; return true; } return false; } },
+    ram_charge: { c: 's', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (!m.dir) m.dir = p.x >= c.x ? 1 : -1;
+      if (m.t < 1.1) { G.face = m.dir; G.look = 'n'; if ((m.s = (m.s || 0) - dt) <= 0) { m.s = 0.08; const mo = mouth(e); RW.fx.burst && RW.fx.burst(mo.x, mo.y, STEAM, 3, 120, { life: 0.6 }); RW.fx.burst && RW.fx.burst(c.x, floorY(c.x, c.y) - 2, GRIT, 2, 90, { life: 0.5 }); } return false; }   // scrapes the floor, steam from its nostrils (tell)
+      if (!m.go) { m.go = 1; sfx('roar'); }
+      G.look = 'o'; const before = e.x; e.x += m.dir * 760 * dt; const q = inLair(ctr(e).x, ctr(e).y, e.w * 0.45); e.x = q.x - e.w / 2;
+      if ((m.w = (m.w || 0) - dt) <= 0) { m.w = 0.05; G.wake.push({ x: c.x - m.dir * 80 * SC, y: c.y + rnd(-30, 30), t: 0, life: 4 }); }   // the Magma Wake
+      if (!m.hit && Math.abs(p.x - c.x) < e.w * 0.45 && Math.abs(p.y - c.y) < e.h * 0.5) { m.hit = 1; if (hurt(SPECIAL, c.x)) { P.vx = m.dir * 800; P.vy = -300; RW.fx.shake(7, 0.3); } }
+      if (Math.abs(e.x - before) < 1 && m.t > 1.3) { G.stag = 2; G.dazed = 2; sfx('break'); RW.fx.shake(10, 0.5); say('Scaldjaw slams into the wall, dazed!'); return true; }   // hit a wall: dazed 2 s
+      return m.t > 4.5; } },
+    magma_wake: { c: 's', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (!m.path) { const s = c.x < p.x ? 1 : -1; m.path = [{ x: p.x - s * 120, y: p.y - 160 }, { x: p.x + s * 260, y: p.y + 40 }, { x: p.x + s * 420, y: p.y - 60 }]; m.i = 0; }
+      if (m.t < 0.6) { G.look = 'c'; return false; }
+      G.look = 'o'; const q = inLair(m.path[m.i].x, m.path[m.i].y, e.w * 0.45), dx = q.x - c.x, dy = q.y - c.y, d = Math.hypot(dx, dy) || 1; e.x += dx / d * Math.min(d, 620 * dt); e.y += dy / d * Math.min(d, 620 * dt); G.face = dx >= 0 ? 1 : -1;
+      if (d < 20) m.i++; if ((m.w = (m.w || 0) - dt) <= 0) { m.w = 0.05; G.wake.push({ x: c.x - G.face * 80 * SC, y: c.y + rnd(-30, 30), t: 0, life: 4 }); }
+      if (!m.hit && Math.abs(p.x - c.x) < e.w * 0.4 && Math.abs(p.y - c.y) < e.h * 0.45) { m.hit = 1; hurt(SPECIAL * 0.8, c.x); }
+      return m.i >= m.path.length || m.t > 4.5; } },
+    furnace_roar: { c: 'u', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
+      if (m.t < 1.2) { G.look = 'c'; G.face = p.x >= c.x ? 1 : -1; G.throat = m.t / 1.2; if (!m.say) { m.say = 1; say('Scaldjaw draws a furnace breath...'); } return false; }
+      if (!m.go) { m.go = 1; sfx('roar'); RW.fx.shake(8, 1.2); }
+      G.look = 'o'; G.cone = 1; const mo = mouth(e), dx = (p.x - mo.x) * G.face, dy = p.y - mo.y;
+      if (dx > 0 && dx < 360 && Math.abs(dy) < dx * 0.6 + 30 && (m.h = (m.h || 0) - dt) <= 0) { m.h = 0.5; hurt(ULT * 0.35, mo.x, 'scalded'); }
+      if (m.t > 2.8) { G.cone = 0; G.throat = 0; return true; } return false; } },
+    molten_shell: { c: 'u', run(e, m, dt) { const G = e.v3sj, p = pc();
+      if (!m.f) { m.f = 1; G.shell = 1; say('Scaldjaw\'s shell glows red-hot! Lure it over a vent!'); sfx('roar'); }
+      if (G.flip > 0) return false;   // the flip runs from the brain
+      if (!G.shell) return true;
+      crawlTo(e, p.x, 70, dt); G.look = 'n';   // crawls slowly after you, so you can lead it over a vent
+      if (m.t > 14) { G.shell = 0; return true; } return false; } },
+    last_furnace: { c: 'u', low: 1, run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e); G.cracked = 1;
+      if (!m.say) { m.say = 1; say('Scaldjaw\'s shell cracks open, glowing! Every vent erupts!'); sfx('roar'); RW.fx.shake(10, 1); }
+      // charges again and again
+      if (!m.c || m.c.done) { m.n = (m.n || 0) + 1; m.c = { t: 0, dir: p.x >= c.x ? 1 : -1 }; }
+      const ch = m.c; ch.t += dt; G.face = ch.dir;
+      if (ch.t > 0.5) { const before = e.x; e.x += ch.dir * 820 * dt; const q = inLair(ctr(e).x, ctr(e).y, e.w * 0.45); e.x = q.x - e.w / 2; if ((ch.w = (ch.w || 0) - dt) <= 0) { ch.w = 0.05; G.wake.push({ x: c.x - ch.dir * 80 * SC, y: c.y + rnd(-30, 30), t: 0, life: 4 }); }
+        if (!ch.hit && Math.abs(p.x - c.x) < e.w * 0.45 && Math.abs(p.y - c.y) < e.h * 0.5) { ch.hit = 1; if (hurt(SPECIAL, c.x)) { P.vx = ch.dir * 800; P.vy = -300; } }
+        if ((Math.abs(e.x - before) < 1 && ch.t > 0.7) || ch.t > 3) { ch.done = 1; RW.fx.shake(6, 0.3); } }
+      return m.n > 5 && ch.done; } },
+  };
+  function choose(e) { const G = e.v3sj, frac = e.hp / e.maxhp; const cat = G.uT >= 75 ? 'u' : G.sT >= 16 ? 's' : 'b';
+    if (frac <= 0.15 && !G.lastF) { G.lastF = 1; G.uT = 0; return 'last_furnace'; }
+    const l = Object.keys(M).filter((k) => M[k].c === cat && !M[k].low && k !== G.last), id = pick(l.length ? l : Object.keys(M).filter((k) => M[k].c === 'b'));
+    if (cat === 'u') { G.uT = 0; G.sT = Math.max(0, G.sT - 6); } else if (cat === 's') G.sT = 0; G.last = id; return id; }
+
+  // ---- the first meeting: 8 s, first time only. A geyser bursts up right under you and throws you up (no damage), then it rises
+  // out of the steam below. You can't move; the camera follows it, then settles on you. ----
+  const CUT = { on: false, cam: null, t: 0 };
+  function intro(e, dt) {
+    const G = e.v3sj, p = pc(), t = (G.intro += dt); CUT.on = true; CUT.t = t; P.invulnT = Math.max(P.invulnT || 0, 0.5);
+    if (!CUT.cam) { CUT.cam = { x: p.x, y: p.y }; CUT.hold = { x: P.x, y: P.y }; CUT.fy = floorY(p.x, p.y); e.x = p.x - e.w / 2; e.y = CUT.fy + 40; G.hide = 1; }
+    let focus = { x: CUT.hold.x + 6, y: CUT.hold.y };
+    if (t < 1.3) { if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.1; RW.fx.shake(1 + t * 2, 0.2); RW.fx.burst && RW.fx.burst(p.x + rnd(-30, 30), CUT.fy - 4, STEAM, 3, 80, { life: 0.7 }); } }
+    else if (t < 2.3) { if (!G.gey) { G.gey = 1; sfx('break'); RW.fx.shake(10, 0.6); } const k = (t - 1.3); CUT.hold.y = CUT.fy - 14 - 28 - Math.sin(Math.min(1, k) * Math.PI * 0.5) * 9 * TS; G.geyser = 1; }   // thrown up by the geyser
+    else { G.geyser = Math.max(0, 1 - (t - 2.3) * 0.7); CUT.hold.y = Math.min(CUT.hold.y + 40 * dt, CUT.fy - 42); }
+    if (t >= 2.3 && t < 5.2) { G.hide = 0; G.steam = 1; const ty = CUT.fy - e.h * 0.75; e.y += (ty - e.y) * Math.min(1, dt * 1.2); G.face = 1; G.look = t > 4.3 ? 'o' : 'n'; RW.v3camZoom = 1 + 0.15 * Math.min(1, (t - 2.3) / 2); focus = ctr(e); }
+    if (t >= 4.4 && !G.roared) { G.roared = 1; sfx('roar'); RW.fx.shake(12, 0.9); CUT.title = t; RW.v3camZoom = 1; }
+    if (t >= 5.2) { G.steam = Math.max(0, (G.steam || 0) - dt); focus = t < 6.8 ? ctr(e) : p; }
+    CUT.cam.x = RW.lerp(CUT.cam.x, focus.x, Math.min(1, dt * 2.5)); CUT.cam.y = RW.lerp(CUT.cam.y, focus.y, Math.min(1, dt * 2.5));
+    if (t >= 8 || P.dead) { G.intro = -1; G.hide = 0; G.geyser = 0; G.steam = 0; CUT.on = false; CUT.cam = null; RW.v3camZoom = 1; if (P.flags) P.flags.v3introSJ = 1; G.gap = 1.5; }
+  }
+  if (U.banner) { const bB = U.banner; U.banner = function (name) { if (name === 'Scaldjaw' && P.flags && !P.flags.v3introSJ) return; return bB.apply(this, arguments); }; }
+  if (P.update) { const bU0 = P.update; P.update = function (dt) { if (CUT.on && CUT.hold) { P.x = CUT.hold.x; P.y = CUT.hold.y; P.vx = 0; P.vy = 0; return; } return bU0.apply(this, arguments); }; }
+  if (RW.audio && RW.audio.tick) { const bT = RW.audio.tick; RW.audio.tick = function () { if (CUT.on && CUT.cam && RW.view && RW.cam) { RW.cam.x = CUT.cam.x - RW.view.w / 2; RW.cam.y = CUT.cam.y - RW.view.h / 2; } return bT.apply(this, arguments); }; }
+  { const D = RW.art && RW.art.drawers; if (D) { D['v3rb_' + SJ] = () => [BA.scaldjaw(3, { open: 1 })]; if (RW.art._spCache) delete RW.art._spCache[SJ]; } }
+
+  // ---- the brain ----
+  function ai(e, dt) {
+    const G = e.v3sj || (e.v3sj = { wake: [], uT: 25, sT: 6, gap: 2.5, mv: null, angry: 0, stagN: 0, face: 1, look: 'n' });
+    if (!G.init) { G.init = 1; e.customDraw = true; e.v3own = true; const fighters = 1 + ((RW.net && RW.net.peers && RW.net.peers.size) || 0); e.hp = e.maxhp = Math.round(HP * (1 + 0.35 * (fighters - 1))); e.w = 300; e.h = 130; }
+    if (G.intro == null) G.intro = P.flags && !P.flags.v3introSJ && lair() ? 0 : -1;
+    if (G.intro >= 0) { e.v3immune = true; intro(e, dt); return; }
+    const l = lair(), p = pc(), c = ctr(e), frac = e.hp / e.maxhp; e.t = (e.t || 0) + dt; e.v3immune = false; G.uT += dt; G.sT += dt;
+    // the vents: each erupts in turn (all of them, over and over, during Last Furnace)
+    if (l) vents(l).forEach((v) => { v.t -= dt; if (v.t <= 0) { v.on = VENT_T; v.t = G.cracked ? 1.2 + Math.random() * 0.4 : 4.5; sfx('dust'); }
+      if (v.on > 0) { v.on -= dt; if ((v.p = (v.p || 0) - dt) <= 0) { v.p = 0.05; RW.fx.burst && RW.fx.burst(v.x + rnd(-14, 14), v.y - rnd(0, VENT_H), STEAM.concat(HOT.slice(1, 3)), 2, 140, { life: 0.5 }); }
+        if (Math.abs(p.x - v.x) < 26 && p.y > v.y - VENT_H && p.y < v.y + 4 && (v.hc = (v.hc || 0) - dt) <= 0) { v.hc = 0.6; P.vy = Math.min(P.vy, -420); give('steamed'); hurt(BASIC * 0.25, v.x); }
+        // a vent blast under its glowing shell flips it belly-up (McKay)
+        if (G.shell && !(G.flip > 0) && Math.abs(c.x - v.x) < 70 && v.y - (e.y + e.h) < 3 * TS) { G.flip = 8; G.shell = 0; G.mv = null; sfx('break'); RW.fx.shake(10, 0.6); say('The vent flips Scaldjaw onto its back!'); } } });
+    // the Magma Wake: hot water that Scalds you for 4 s
+    for (let i = G.wake.length - 1; i >= 0; i--) { const w = G.wake[i]; w.t += dt; if (Math.hypot(p.x - w.x, p.y - w.y) < 34 && (G.wc = (G.wc || 0) - dt) <= 0) { G.wc = 0.5; scaldFor(4); } if (w.t > w.life) G.wake.splice(i, 1); }
+    // Pinned by its Tail Blade: held to the floor until you mash Space 15 times
+    if (G.pin) { const pn = G.pin, t = tailAt(e); pn.t += dt; P.x = t.x - 6; P.y = Math.min(t.y, floorY(t.x, t.y - 40) - 28); P.vx = 0; P.vy = 0;
+      if ((pn.tick -= dt) <= 0) { pn.tick = 0.6; hurt(BASIC * 0.12, t.x); }
+      if (pn.n >= MASH || pn.t > 10 || P.dead) { G.pin = null; G.tailUp = 0; if (!P.dead) { P.vy = -300; RW.fx.text && RW.fx.text(P.x + 6, P.y - 20, 'Free!', '#ffffff'); } }
+      return; }
+    // flipped belly-up: flails and slowly sinks, takes double damage; after 8 s it rolls back with a roar and a burst of steam
+    if (G.flip > 0) { G.flip -= dt; e.y = Math.min(e.y + 25 * dt, floorY(c.x, e.y) - e.h * 0.6);
+      if (G.flip <= 0) { G.flip = 0; sfx('roar'); RW.fx.shake(8, 0.5); RW.fx.burst && RW.fx.burst(c.x, c.y, STEAM, 50, 300, { life: 1.2 }); if (Math.hypot(p.x - c.x, p.y - c.y) < 260) give('steamed'); G.gap = 1.5; }
+      return; }
+    if (G.stagN < 3 && frac <= [0.7, 0.4, 0.1][G.stagN]) { G.stagN++; G.angry++; G.stag = 1.1; G.mv = null; G.look = 'n'; G.lunge = 0; G.throat = 0; G.cone = 0; G.tailUp = 0; G.shell = 0; RW.fx.shake(6, 0.4); say('Scaldjaw reels... and comes back angrier.'); }
+    if (G.stag > 0) { G.stag -= dt; if (G.dazed > 0) G.dazed -= dt; return; }
+    const k = (1 + 0.4 * (1 - frac)) * (1 + 0.12 * G.angry);
+    if (G.mv) { G.mv.t += dt * k; let done = false; try { done = !M[G.mv.id] || M[G.mv.id].run(e, G.mv, dt * k); } catch (err) { done = true; if (window.console) console.warn('sj move', G.mv.id, err); }
+      if (done) { G.mv = null; G.look = 'n'; G.lunge = 0; G.throat = 0; G.cone = 0; G.tailUp = 0; G.gap = 4.5 / k; } }
+    else {
+      // between attacks: crawls along the lair floor toward you, sometimes swimming up at you when you're high
+      const fy = floorY(c.x, c.y - e.h), high = p.y < fy - 7 * TS;
+      G.swimUp = high ? Math.min(1, (G.swimUp || 0) + dt * 0.6) : Math.max(0, (G.swimUp || 0) - dt * 0.8);
+      const sideX = p.x + (c.x > p.x ? 1 : -1) * 240; crawlTo(e, sideX, 130 * k, dt); G.face = p.x >= c.x ? 1 : -1;
+      const ty = high ? p.y - e.h * 0.4 : fy - e.h * 0.8; e.y += (ty - e.y) * Math.min(1, dt * (high ? 1.2 : 3));
+      if ((G.gap -= dt) <= 0 && !P.dead) G.mv = { id: choose(e), t: 0 };
+    }
+    const q2 = inLair(ctr(e).x, ctr(e).y, e.h * 0.4); e.x = q2.x - e.w / 2; e.y = q2.y - e.h / 2;
+    if (!P.dead && Math.abs(p.x - ctr(e).x) < e.w * 0.42 && Math.abs(p.y - ctr(e).y) < e.h * 0.45 && (G.ccd = (G.ccd || 0) - dt) <= 0) { G.ccd = 0.8; hurt(CONTACT, ctr(e).x); }
+  }
+  window.addEventListener('keydown', (ev) => { if (ev.code !== 'Space' || ev.repeat) return; const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj && q.v3sj.pin); if (e) { e.v3sj.pin.n++; sfx('punch'); } });
+  // damage: 20% in its glowing shell (and hitting it Scalds you), double when flipped
+  const bD = E.damage;
+  E.damage = function (e, d) { if (e && e.sp === SJ && e.v3sj) { const G = e.v3sj; if (G.intro >= 0) return; if (G.shell) { d = Math.max(1, Math.round(d * 0.2)); if ((G.sc = (G.sc || 0)) <= 0) { give('scalded'); } arguments[1] = d; } else if (G.flip > 0) { arguments[1] = Math.round(d * 2); } }
+    const r = bD.apply(this, arguments); if (e && e.sp === SJ) { const c = ctr(e); RW.fx.burst && RW.fx.burst(c.x + rnd(-40, 40), c.y + rnd(-15, 15), e.v3sj && e.v3sj.shell ? HOT : GRIT, 5, 100, { life: 0.35 }); } return r; };
+  // its embers Scald you
+  if (E.updateShots) { const bS = E.updateShots; E.updateShots = function () { const p = pc(); E.shots.forEach((s) => { if (s.v3sj && s.v3st && s.life > 0 && P.invulnT <= 0 && Math.abs(s.x - p.x) < 10 && Math.abs(s.y - p.y) < 16) give(s.v3st); }); return bS.apply(this, arguments); }; }
+  const baseB = E.behaviors.v3rb;
+  E.behaviors.v3rb = function (e, dt) { if (e.sp === SJ) { ai(e, dt); return; } return baseB.apply(this, arguments); };
+
+  // ---- drawing ----
+  function draw(g, e, ox, oy, time) {
+    const G = e.v3sj; if (!G) return; const c = ctr(e), l = lair();
+    g.save(); g.imageSmoothingEnabled = false;
+    // vents and their eruptions
+    if (l) vents(l).forEach((v) => { const X = Math.round(v.x + ox), Y = Math.round(v.y + oy); g.fillStyle = '#2a1a14'; g.fillRect(X - 14, Y - 6, 28, 6); g.fillStyle = HOT[0]; g.fillRect(X - 6, Y - 4, 12, 3); RW.fx.light(v.x, v.y - 6, 0.6, 0.25, 0.05);
+      if (v.on > 0) { const k = v.on / VENT_T; for (let i = 0; i < 26; i++) { const yy = Y - ((i * 37 + time * 900) % VENT_H), w2 = 10 + (Y - yy) * 0.08; g.globalAlpha = 0.55 * k; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i + time * 9) * 6), Math.round(yy), Math.round(w2), 6); } g.globalAlpha = 1; } });
+    // the Magma Wake
+    G.wake.forEach((w) => { const a = 1 - w.t / w.life; g.globalAlpha = 0.45 * a; g.fillStyle = HOT[(Math.floor(w.t * 10 + w.x) % 3)]; g.fillRect(Math.round(w.x + ox - 10), Math.round(w.y + oy - 6 + Math.sin(time * 5 + w.x) * 3), 20, 12); g.globalAlpha = 1; if (w.t < 1) RW.fx.light(w.x, w.y, 0.25 * a, 0.1 * a, 0.02); });
+    // the cutscene geyser and steam
+    if (G.geyser > 0 && CUT.hold) { const X = Math.round(CUT.hold.x + 6 + ox), Y = Math.round((CUT.fy || c.y) + oy); for (let i = 0; i < 40; i++) { const yy = Y - ((i * 29 + time * 1100) % (11 * TS)), w2 = 16 + (Y - yy) * 0.12; g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 8), Math.round(yy), Math.round(w2), 8); } g.globalAlpha = 1; }
+    // the body
+    const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
+    let img = null, flip = G.flip > 0;
+    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
+    if (img) { const w = img.width * SC, h = img.height * SC; g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08); g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
+      if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } g.restore(); }
+    // throat glow, cracked glowing shell, the Furnace Roar's cone of boiling water
+    if (G.throat > 0) { const mo = mouth(e); RW.fx.light(mo.x - G.face * 30, mo.y + 10, 0.9 * G.throat, 0.4 * G.throat, 0.1 * G.throat); }
+    if (G.cracked) RW.fx.light(c.x, c.y, 0.8, 0.3, 0.08);
+    if (G.shell) RW.fx.light(c.x, c.y, 0.9, 0.35, 0.08);
+    if (G.cone) { const mo = mouth(e); for (let i = 0; i < 40; i++) { const d = (i * 47 + time * 700) % 360, sp = (Math.sin(i * 7.3) * 0.6) * d; g.globalAlpha = 0.6 * (1 - d / 360); g.fillStyle = i % 2 ? STEAM[0] : HOT[2]; g.fillRect(Math.round(mo.x + G.face * d + ox), Math.round(mo.y + sp + oy), 7, 7); } g.globalAlpha = 1; RW.fx.light(mo.x + G.face * 120, mo.y, 0.6, 0.3, 0.1); }
+    if (!G.hide) { const mo = mouth(e); RW.fx.light(c.x, c.y, 0.55, 0.26, 0.12); RW.fx.light(c.x - G.face * 60 * SC, c.y, 0.4, 0.18, 0.08); RW.fx.light(mo.x, mo.y, 0.5, 0.22, 0.1); }   // a faint glow of its own in the dark (like Grindmaw): head, throat and body
+    g.restore();
+    const bar = document.getElementById('v3rbbar'); if (bar) { const fl = bar.querySelector('.f'); if (fl && fl.parentElement) fl.parentElement.style.display = 'none'; }
+  }
+  const bWater = WD.drawWater;
+  WD.drawWater = function (g, cam, vw, vh, time) { const r = bWater.apply(this, arguments); const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj); if (e) try { draw(g, e, -Math.round(cam.x), -Math.round(cam.y), time || performance.now() / 1000); } catch (err) { if (window.console) console.warn('sj draw', err); } return r; };
+  // Steamed fog, "MASH SPACE" while pinned, and the cutscene title
+  if (RW.fx && RW.fx.drawOver) { const bO = RW.fx.drawOver; RW.fx.drawOver = function (g, cam) { const r = bO.apply(this, arguments);
+    const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj), W = g.canvas.width, H = g.canvas.height;
+    if (has('steamed') || (e && e.v3sj.steam > 0)) { const k = has('steamed') ? Math.min(1, P.v3st.steamed / 1) : e.v3sj.steam * 0.3; const m = g.getTransform(), sx = m.a * (P.x + 6 - cam.x) + m.e, sy = m.d * (P.y + 14 - cam.y) + m.f; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const gr = g.createRadialGradient(sx, sy, 60, sx, sy, 60 + (1 - k) * 500 + 80); gr.addColorStop(0, 'rgba(230,232,240,0)'); gr.addColorStop(1, `rgba(220,224,232,${(0.85 * k).toFixed(2)})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore(); }
+    if (e && e.v3sj.pin) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ffd0b0'; g.font = 'bold 22px ui-monospace,monospace'; g.textAlign = 'center'; g.fillText(`MASH SPACE  ${e.v3sj.pin.n}/${MASH}`, W / 2, H * 0.3); g.restore(); }
+    if (CUT.on && CUT.title != null) { const tt = CUT.t - CUT.title, a = clamp(Math.min(tt / 0.4, (3.4 - tt) / 0.6), 0, 1); if (a > 0) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a; g.textAlign = 'center'; g.fillStyle = '#000000a0'; g.fillRect(0, H * 0.18, W, H * 0.17); g.fillStyle = '#ffc070'; g.font = 'bold ' + Math.round(H * 0.085) + 'px ui-monospace,monospace'; g.fillText('SCALDJAW', W / 2, H * 0.28); g.fillStyle = '#ff8a3a'; g.font = Math.round(H * 0.03) + 'px ui-monospace,monospace'; g.fillText('the Boiling Shell', W / 2, H * 0.325); g.restore(); } }
+    return r; }; }
+  RW.v3sj = { M, FR, vents };
+})(window.RW);

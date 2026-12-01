@@ -416,3 +416,14 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Grindmaw mill (McKay 19:10): turn it toward the way it swims: an oval about half as wide as tall (preview first). Cave: keep a small bulge round the opening; the big rock part behind must be flat with the wall.
 - Mill: put it more on the front of its face. Cutscene: the cave goes behind the blocks and to the right; Grindmaw comes from back there, out through the middle of the opening (not drawn behind/over the rock), full size.
 - Climactic cutscene (McKay 22:20): camera slowly zooms in 1.3x on the cave while it rumbles, snaps back out when it bursts; its eye lights up red in the dark first; 1 s slow motion as it bursts out; bigger shake with bubbles and rocks blasting out. World: all deep layers (Coral and below) about 50% darker, your own light unchanged, all worlds.
+
+## Scaldjaw answers (McKay 2026-11-30 22:30)
+- 11,000 HP, about 7 hits kill you, about 20x10 blocks. Statuses: Scalded 12 s (burn), Steamed 4 s (fog), Pinned until you mash Space 15 times (from Tail Blade: it stabs you into the floor).
+- Cutscene 8 s, first time only: a geyser bursts up right under you and throws you up (no damage), then it rises out of the steam below.
+- Moves between attacks: crawls on the lair floor, sometimes swims up.
+- Molten Shell + flip: lure it over a vent; the vent's next blast flips it; flipped = double damage for about 8 s. 5 vents spread across the lair floor.
+- Cinder Spit: a stream of embers for 1 s. Magma Wake (its charge): a trail of hot water that Scalds you for 4 s. Furnace Roar: a cone of boiling water in front of it (Scalded).
+- Last Furnace (below 15%): its shell cracks and glows; all vents keep erupting and it charges again and again.
+- Molten Shell look: same pose, the shell glowing. Flipped: on its side, belly showing (new pose, preview). Tells: Flipper Slash raises a flipper first; Neck Lunge pulls its neck back, jaw glowing; Ram Charge scrapes the floor and steam blows from its nostrils; Cinder Spit: throat glows orange. Ram Charge into a wall: dazed 2 s.
+- Flipped look: C (rolled belly-up, flippers up) but more natural; flippers flail and it slowly sinks; after 8 s a quick roll back with a roar and a burst of steam.
+- Flipped look approved (sj-flip2: belly-up, head curled up, flippers flailing, from the approved art). Molten Shell: red-hot orange pulsing glow; it still takes 20% damage, and hitting it Scalds you.
