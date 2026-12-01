@@ -240,7 +240,7 @@
     G.waves.forEach((w) => { const h = WAVEH * (1 - 0.6 * w.t / WAVET); g.fillStyle = GRIT[1]; g.fillRect(Math.round(w.x - 10 + ox), Math.round(w.y - h + oy), 20, Math.round(h)); g.fillStyle = GRIT[0]; g.fillRect(Math.round(w.x - 16 + ox), Math.round(w.y - 6 + oy), 32, 6); });
     if (G.glow > 0 && G.reveal != null) { const mo = mouth(e), pul = 0.75 + 0.25 * Math.sin(time * 9), r = (10 + 18 * G.glow) * pul; [[r * 1.9, 0.12], [r * 1.3, 0.25], [r, 0.5], [r * 0.5, 0.8]].forEach(([rr, a], i) => { g.globalAlpha = a * G.glow; g.fillStyle = i === 3 ? CORAL[2] : CORAL[i % 2]; g.beginPath(); g.arc(Math.round(mo.x + ox), Math.round(mo.y + oy), rr, 0, 6.283); g.fill(); }); g.globalAlpha = 1; RW.fx.light(mo.x, mo.y, 0.9 * G.glow, 0.45 * G.glow, 0.3 * G.glow); }
     const pic = img && G.reveal != null ? lit(img, G.reveal) : img, dz = G.depth || 0, l0 = lair();
-    if (dz > 0.02 && l0 && l0.cave && l0.cave.painted) { const hx = l0.cave.mx * TS + ox, hy = (l0.cave.y - 7.5) * TS + oy; g.beginPath(); g.rect(hx - 4000, hy - 4000, 4000, 8000 + 15 * TS); g.rect(hx, hy, (l0.cave.deep || 15) * TS, 15 * TS); g.clip(); }   // inside the hole, or out in the lair
+    if (dz > 0.02 && l0 && l0.cave && l0.cave.painted) { const hx = l0.cave.mx * TS + ox, hy = (l0.cave.y - 7.5) * TS + oy; g.beginPath(); g.rect(hx - 4000, hy - 4000, 4000, 8000 + 15 * TS); g.rect(hx, hy - 5 * TS, (l0.cave.deep || 15) * TS, 25 * TS); g.clip(); }   // inside the hole, or out in the lair
     if (pic && !(G.reveal === 0)) { const w = pic.width * SC, h = pic.height * SC; g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); if (dz > 0) g.scale(1 - 0.35 * dz, 1 - 0.35 * dz); g.rotate(G.tilt || 0); g.drawImage(pic, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } }
     g.restore();
@@ -327,30 +327,48 @@
   // the side-on version (McKay: not so 3D, like a sideways cave, not getting deep so fast): about 30 blocks going right, nearly the
   // same height all the way, rough bumpy floor and ceiling, the lair water blue at the mouth fading to black at the back
   function sideDen(g, l, ox, oy) {
-    const c = l.cave, DP = c.deep || 30, X0 = c.mx * TS, CY = c.y * TS + 8, HH = 7.5 * TS, Wd = DP * TS;
-    if (X0 + Wd + ox < -50 || X0 + ox > 8000) return;
-    if (!PD || PD.l !== l) { let h = 13; const r = (n) => { h = (h * 9301 + 49297) % 233280; return h / 233280 * n; }; const teeth = [], coral = [], bt = [], bb = [];
-      for (let i = 0; i <= DP * 4; i++) { bt.push(Math.round((r(10) - 5) / 4) * 4); bb.push(Math.round((r(10) - 5) / 4) * 4); }
-      for (let i = 1; i < bt.length - 1; i++) { bt[i] = Math.round((bt[i - 1] + bt[i] * 2 + bt[i + 1]) / 16) * 4; bb[i] = Math.round((bb[i - 1] + bb[i] * 2 + bb[i + 1]) / 16) * 4; }
+    const c = l.cave, DP = c.deep || 30, X0 = c.mx * TS, CY = c.y * TS + 8, HH = 7.5 * TS, Wd = DP * TS, RK = ['#1a2026', '#2e3840', '#3e4a52', '#56646a', '#748085'];
+    if (!PD || PD.l !== l) { let h = 13; const r = (n) => { h = (h * 9301 + 49297) % 233280; return h / 233280 * n; }; const teeth = [], coral = [], bt = [], bb = [], stones = [], bones = [];
+      const n = DP * 4 + 1; let jt = 0, jb = 0;
+      for (let i = 0; i < n; i++) { const t = i / (n - 1), flare = (1 - Math.min(1, t / 0.18)) * 1.6 * TS;   // the mouth flares wider at the entrance
+        if (i % 4 === 0) { jt = Math.round((r(12) - 6) / 4) * 4; jb = Math.round((r(12) - 6) / 4) * 4; }   // chunky steps
+        const wt = 3 * TS * (0.6 * Math.sin(i * 0.05 + 1.3) + 0.4 * Math.sin(i * 0.13 + 0.4)), wb = 3 * TS * (0.6 * Math.sin(i * 0.045 + 3.1) + 0.4 * Math.sin(i * 0.12 + 2.2));   // big slow waves, about 3 blocks
+        bt.push(Math.round((wt * 0.5 - flare + jt) / 4) * 4); bb.push(Math.round((wb * 0.5 + flare + jb) / 4) * 4); }
       for (let i = 0; i < 10; i++) teeth.push([X0 + 4 + r(6 * TS), 5 + r(8), r(1) < 0.3, r(1) < 0.5 ? 1 : -1]);
       for (let i = 0; i < 6; i++) coral.push([X0 + (3 + r(DP - 8)) * TS, r(1) < 0.5, 6 + r(8)]);
-      PD = { l, teeth, coral, bt, bb, wall: denOf(l).wall }; }
+      // chunky stones lining the top and bottom edges near the mouth, some with coral on them
+      for (const up of [1, 0]) { let x = X0 + r(6); while (x < X0 + Wd * 0.55) { const w = 12 + Math.round(r(10) / 4) * 4, hgt = 10 + Math.round(r(8) / 2) * 2; stones.push([x, up, w, hgt, r(1) < 0.45, r(1)]); x += w + 2 + r(6); } }
+      // bones and teeth all round the lair floor
+      { const q = (x, y) => Math.hypot((x - l.x) / l.rx, (y - l.y) / l.ry); for (let k = 0; k < 400 && bones.length < 18; k++) { const x = Math.round(l.x + (r(2) - 1) * l.rx), y0 = Math.round(l.y); let y = y0; while (y < l.y + l.ry + 4 && !WD.solid(x, y)) y++; if (WD.solid(x, y) && !WD.solid(x, y - 1) && q(x, y - 1) <= 1 && !bones.some((b2) => Math.abs(b2[0] - x * TS) < 40)) bones.push([x * TS + r(12), y * TS, 5 + r(7), r(1) < 0.4, r(1) < 0.5 ? 1 : -1]); } }
+      PD = { l, teeth, coral, bt, bb, stones, bones, wall: denOf(l).wall }; }
+    const tooth = ([x, Y0, L, bone, s2]) => { const X = Math.round(x + ox), Y = Math.round(Y0 + oy); if (bone) { g.fillStyle = '#d8cfc0'; g.fillRect(X - 6, Y - 2, 12, 2); g.fillRect(X - 7, Y - 4, 3, 4); g.fillRect(X + 5, Y - 4, 3, 4); return; }
+      g.fillStyle = '#2a1c18'; g.beginPath(); g.moveTo(X - 3, Y); g.lineTo(X + 3, Y); g.lineTo(X + s2 * 2, Y - L - 1); g.closePath(); g.fill(); g.fillStyle = '#c8b09a'; g.beginPath(); g.moveTo(X - 2, Y); g.lineTo(X + 2, Y); g.lineTo(X + s2 * 2, Y - L); g.closePath(); g.fill(); };
     g.save();
-    PD.wall.forEach(([x, y, f]) => { if (Math.abs(y - c.y) <= 9 && x >= c.mx - 3 && x <= c.mx + DP) return; const X = x * TS + ox, Y = y * TS + oy; f.forEach((s2) => { if (s2 === 'l') { g.fillStyle = 'rgba(150,200,225,0.28)'; g.fillRect(X, Y, 2, TS); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(X + 2, Y, 4, TS); } if (s2 === 't') { g.fillStyle = 'rgba(150,200,225,0.32)'; g.fillRect(X, Y, TS, 2); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(X, Y + 2, TS, 4); } if (s2 === 'b') { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(X, Y + TS - 4, TS, 4); } }); });
-    for (let i = 0; i < PD.bt.length; i++) { const X = X0 + i * 4, t = i / (PD.bt.length - 1), fk = Math.pow(1 - t, 1.25), shrink = Math.round(t * 0.6 * TS / 4) * 4;
-      const top = Math.round((CY - HH) / 4) * 4 + PD.bt[i] + shrink, bot = Math.round((CY + HH) / 4) * 4 + PD.bb[i] - shrink - (t > 0.93 ? Math.round((t - 0.93) / 0.07 * HH / 4) * 4 : 0);
-      const top2 = top + (t > 0.93 ? Math.round((t - 0.93) / 0.07 * HH / 4) * 4 : 0); if (bot <= top2) continue;
-      g.fillStyle = `rgb(${Math.round(3 + 17 * fk)},${Math.round(5 + 38 * fk)},${Math.round(8 + 70 * fk)})`; g.fillRect(X + ox, top2 + oy, 4, bot - top2);
-      g.fillStyle = `rgba(150,200,225,${(0.18 * fk).toFixed(2)})`; g.fillRect(X + ox, top2 + oy, 4, 4);   // the ceiling's edge catches a little light
-      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X + ox, bot - 4 + oy, 4, 4); }
-    PD.coral.forEach(([x, up, sz]) => { const i = Math.round((x - X0) / 4), t = i / (PD.bt.length - 1), shrink = t * 0.6 * TS, a = 0.85 - 0.6 * t, z = Math.max(4, Math.round(sz / 4) * 4), y = up ? CY - HH + PD.bt[i] + shrink : CY + HH + PD.bb[i] - shrink - z;
-      g.fillStyle = `rgba(232,106,90,${a.toFixed(2)})`; g.fillRect(Math.round(x / 4) * 4 + ox, Math.round(y / 4) * 4 + oy, z, z); g.fillStyle = `rgba(255,154,122,${(a * 0.8).toFixed(2)})`; g.fillRect(Math.round(x / 4) * 4 + 4 + ox, Math.round(y / 4) * 4 + (up ? z : -4) + oy, Math.max(4, z - 4), 4); RW.fx.light(x + z / 2, y, 0.18 * a, 0.08 * a, 0.05 * a); });
-    const ly = Math.round((CY + HH) / 4) * 4; PD.teeth.forEach(([x, L, bone, s2]) => { const i = Math.max(0, Math.min(PD.bb.length - 1, Math.round((x - X0) / 4))), X = Math.round(x + ox), Y = Math.round(ly + PD.bb[i] + oy); if (bone) { g.fillStyle = '#d8cfc0'; g.fillRect(X - 6, Y - 2, 12, 2); g.fillRect(X - 7, Y - 4, 3, 4); g.fillRect(X + 5, Y - 4, 3, 4); return; }
-      g.fillStyle = '#2a1c18'; g.beginPath(); g.moveTo(X - 3, Y); g.lineTo(X + 3, Y); g.lineTo(X + s2 * 2, Y - L - 1); g.closePath(); g.fill(); g.fillStyle = '#c8b09a'; g.beginPath(); g.moveTo(X - 2, Y); g.lineTo(X + 2, Y); g.lineTo(X + s2 * 2, Y - L); g.closePath(); g.fill(); });
+    PD.bones.forEach(tooth);
+    if (X0 + Wd + ox < -50 || X0 + ox > 8000) { g.restore(); return; }
+    PD.wall.forEach(([x, y, f]) => { if (Math.abs(y - c.y) <= 13 && x >= c.mx - 3 && x <= c.mx + DP) return; const X = x * TS + ox, Y = y * TS + oy; f.forEach((s2) => { if (s2 === 'l') { g.fillStyle = 'rgba(150,200,225,0.28)'; g.fillRect(X, Y, 2, TS); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(X + 2, Y, 4, TS); } if (s2 === 't') { g.fillStyle = 'rgba(150,200,225,0.32)'; g.fillRect(X, Y, TS, 2); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(X, Y + 2, TS, 4); } if (s2 === 'b') { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(X, Y + TS - 4, TS, 4); } }); });
+    const n = PD.bt.length, edge = (i) => { const t = i / (n - 1), shrink = Math.round(t * 0.6 * TS / 4) * 4, end = t > 0.93 ? Math.round((t - 0.93) / 0.07 * HH / 4) * 4 : 0; return [Math.round((CY - HH) / 4) * 4 + PD.bt[i] + shrink + end, Math.round((CY + HH) / 4) * 4 + PD.bb[i] - shrink - end]; };
+    for (let i = 0; i < n; i++) { const X = X0 + i * 4, t = i / (n - 1), fk = Math.pow(1 - t, 1.25), [top, bot] = edge(i); if (bot <= top) continue;
+      g.fillStyle = `rgb(${Math.round(3 + 17 * fk)},${Math.round(5 + 38 * fk)},${Math.round(8 + 70 * fk)})`; g.fillRect(X + ox, top + oy, 4, bot - top);
+      // the angle (McKay's picture): near the mouth you see the cave's inner wall running back along the top, lit rock, and a
+      // little of its floor; the dark core sits deeper in and lower
+      const wall = Math.round(Math.max(0, 1 - t / 0.4) * 2.6 * TS / 4) * 4, flr = Math.round(Math.max(0, 1 - t / 0.3) * 1.2 * TS / 4) * 4;
+      if (wall > 0) { g.fillStyle = RK[2]; g.fillRect(X + ox, top + oy, 4, wall); g.fillStyle = RK[3]; g.fillRect(X + ox, top + oy, 4, Math.min(wall, 4)); g.fillStyle = RK[1]; g.fillRect(X + ox, top + wall - 4 + oy, 4, 4); }
+      if (flr > 0) { g.fillStyle = RK[1]; g.fillRect(X + ox, bot - flr + oy, 4, flr); g.fillStyle = RK[2]; g.fillRect(X + ox, bot - flr + oy, 4, 4); }
+      g.fillStyle = `rgba(0,0,0,${(0.3 + 0.3 * t).toFixed(2)})`; g.fillRect(X + ox, bot - 4 + oy, 4, 4); }
+    // chunky stones lining the edges, fading deeper in; coral on some
+    PD.stones.forEach(([x, up, w, hgt, cor, sh]) => { const i = Math.max(0, Math.min(n - 1, Math.round((x - X0) / 4))), [top, bot] = edge(i), t = i / (n - 1), a = 1 - t * 1.2; if (a <= 0) return;
+      const X = Math.round(x / 4) * 4 + ox, Y = (up ? top - Math.round(hgt * 0.45) : bot - Math.round(hgt * 0.55)) + oy; g.globalAlpha = a;
+      g.fillStyle = RK[0]; g.fillRect(X - 2, Y - 2, w + 4, hgt + 4); g.fillStyle = RK[2]; g.fillRect(X, Y, w, hgt); g.fillStyle = sh < 0.5 ? RK[3] : RK[4]; g.fillRect(X, Y, w - 4, 4); g.fillRect(X, Y, 4, hgt - 4); g.fillStyle = RK[1]; g.fillRect(X + 4, Y + hgt - 4, w - 4, 4); g.fillRect(X + w - 4, Y + 4, 4, hgt - 4);
+      if (cor) { g.fillStyle = '#e86a5a'; g.fillRect(X + 2, Y - 4, Math.max(6, w - 6), 6); g.fillStyle = '#ff9a7a'; g.fillRect(X + 4, Y - 6, Math.max(4, w - 12), 4); }
+      g.globalAlpha = 1; });
+    PD.coral.forEach(([x, up, sz]) => { const i = Math.max(0, Math.min(n - 1, Math.round((x - X0) / 4))), t = i / (n - 1), [top, bot] = edge(i), a = 0.85 - 0.6 * t, z = Math.max(4, Math.round(sz / 4) * 4), y = up ? top : bot - z;
+      g.fillStyle = `rgba(232,106,90,${a.toFixed(2)})`; g.fillRect(Math.round(x / 4) * 4 + ox, y + oy, z, z); g.fillStyle = `rgba(255,154,122,${(a * 0.8).toFixed(2)})`; g.fillRect(Math.round(x / 4) * 4 + 4 + ox, y + (up ? z : -4) + oy, Math.max(4, z - 4), 4); RW.fx.light(x + z / 2, y, 0.18 * a, 0.08 * a, 0.05 * a); });
+    PD.teeth.forEach(([x, L, bone, s2]) => { const i = Math.max(0, Math.min(n - 1, Math.round((x - X0) / 4))); tooth([x, edge(i)[1], L, bone, s2]); });
     g.restore();
   }
   // the lighting pass leaves the den's rock faces without a lit rim (v3s12)
-  RW.v3noRim = (x, y) => { const l = lair(); if (!l || !l.cave || !l.cave.side) return false; const c = l.cave; return x >= c.mx - 1 && x <= c.mx + (c.deep || 30) && Math.abs(y - c.y) <= 9; };
+  RW.v3noRim = (x, y) => { const l = lair(); if (!l || !l.cave || !l.cave.side) return false; const c = l.cave; return x >= c.mx - 1 && x <= c.mx + (c.deep || 30) && Math.abs(y - c.y) <= 13; };
   // a block changed near the den: work it out again
   if (WD.setTile) { const bS = WD.setTile; WD.setTile = function () { DEN = null; PD = null; return bS.apply(this, arguments); }; }
   WD.drawWater = function (g, cam, vw, vh, time) { const r = bWater.apply(this, arguments); try { if (WD.def && WD.def.id === 'rock') drawDen(g, -Math.round(cam.x), -Math.round(cam.y)); } catch (err) { /* ignore */ } const e = E.enemies.find((q) => q.sp === GM && !q.dead && q.v3gm); if (e) try { draw(g, e, -Math.round(cam.x), -Math.round(cam.y), time || performance.now() / 1000); } catch (err) { if (window.console) console.warn('gm draw', err); } return r; };
