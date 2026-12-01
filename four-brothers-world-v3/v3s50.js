@@ -43,6 +43,7 @@
   // the den picture's geometry (must match denArt below): art pixels are 4 world units
   const DEN_G = { P: 4, W: 112, H: 132, CY: 66, HX: 26, HY: 66, HRX: 30, HRY: 40,
     left: (y) => { const v = (y - 66) / 64; return 3 + 44 * Math.pow(Math.abs(v), 2.8) + 2 * Math.sin(y * 0.31) + 1.5 * Math.sin(y * 0.77); } };
+  DEN_G.bulge = (x, y) => ((x - DEN_G.HX) / (DEN_G.HRX + 10)) ** 2 + ((y - DEN_G.HY) / (DEN_G.HRY + 9)) ** 2 <= 1;
   DEN_G.inHole = (x, y) => x >= DEN_G.left(y) + 1 && ((x - DEN_G.HX) / DEN_G.HRX) ** 2 + ((y - DEN_G.HY) / DEN_G.HRY) ** 2 <= 1 + 0.06 * Math.sin(Math.atan2(y - DEN_G.HY, x - DEN_G.HX) * 5);
   // McKay's cave picture as pixel art (copy of art-wip/denart.js, approved 2026-11-30)
   (function (root) {
@@ -108,7 +109,7 @@
       const AX = (x0 - 5) * TS, AY = ty * TS + 8 - DEN_G.CY * DEN_G.P;
       for (let y = Math.floor(AY / TS); y <= Math.floor((AY + DEN_G.H * DEN_G.P) / TS); y++) for (let x = Math.floor(AX / TS); x <= Math.floor((AX + DEN_G.W * DEN_G.P) / TS); x++) {
         const ax = (x * TS + 8 - AX) / DEN_G.P, ay = (y * TS + 8 - AY) / DEN_G.P; if (ay < 0 || ay >= DEN_G.H || ax < 0) continue;
-        if (DEN_G.inHole(ax, ay)) set(x, y, ax < DEN_G.HX + 6 ? WATER : ROCK); else if (ax >= DEN_G.left(ay)) set(x, y, ROCK); }
+        if (DEN_G.inHole(ax, ay)) set(x, y, ax < DEN_G.HX + 6 ? WATER : ROCK); else if (ax >= DEN_G.left(ay) && DEN_G.bulge(ax, ay)) set(x, y, ROCK); }   /* only a small bulge round the opening sticks out */
       gm.cave = { x: x0 + 9, y: ty, mx: x0, painted: 1, art: 1, ax: AX, ay: AY };   /* painted from one block before the first rock column, so the water runs straight in */   /* the rock face starts at x0 + 2; the hole is painted from there 15 blocks in */
     }
   }
@@ -181,7 +182,7 @@
   // glinting above it, then its head slowly creeps forward; it bursts out and roars, its name big on the screen; the camera
   // follows it as it swims at you, then settles back on you and the fight starts. ----
   const CUT = { on: false, cam: null, t: 0 };
-  const caveOf = (l) => (l.cave && l.cave.art ? { x: l.cave.ax + (DEN_G.HX + 0.45 * DEN_G.HRX) * DEN_G.P, y: l.cave.ay + (DEN_G.HY + 4) * DEN_G.P, mx: l.cave.ax + (DEN_G.left(DEN_G.HY) + 2) * DEN_G.P } : l.cave && l.cave.blob ? (() => { const S = biteShape(l); return { x: S.bx, y: S.by, mx: l.cave.mx * TS + 8 }; })() : l.cave ? { x: l.cave.x * TS + 8, y: l.cave.y * TS + 8, mx: l.cave.mx * TS + 8 } : { x: (l.x + l.rx - 3) * TS, y: (l.y + l.ry * 0.45) * TS, mx: (l.x + l.rx - 8) * TS });
+  const caveOf = (l) => (l.cave && l.cave.art ? { x: l.cave.ax + (DEN_G.HX + 10) * DEN_G.P + 40 * SC, y: l.cave.ay + DEN_G.HY * DEN_G.P - 3 * SC, mx: l.cave.ax + (DEN_G.left(DEN_G.HY) + 2) * DEN_G.P, art: 1 } : l.cave && l.cave.blob ? (() => { const S = biteShape(l); return { x: S.bx, y: S.by, mx: l.cave.mx * TS + 8 }; })() : l.cave ? { x: l.cave.x * TS + 8, y: l.cave.y * TS + 8, mx: l.cave.mx * TS + 8 } : { x: (l.x + l.rx - 3) * TS, y: (l.y + l.ry * 0.45) * TS, mx: (l.x + l.rx - 8) * TS });
   const T_PAN = 3, T_MILL = 3.8, T_CREEP = 7, T_BURST = 8.8, T_FOLLOW = 11.2, T_END = 12;
   function intro(e, dt) {
     const G = e.v3gm, l = lair(), cv = caveOf(l), p = pc(), t = (G.intro += dt); CUT.on = true; CUT.t = t; P.invulnT = Math.max(P.invulnT || 0, 0.5);
@@ -191,7 +192,7 @@
     if (t < T_BURST) {
       G.face = p.x < cv.x ? -1 : 1; G.tilt = 0; G.open = 0;
       const creep = clamp((t - T_CREEP) / (T_BURST - T_CREEP), 0, 1);
-      e.x = home.x - e.w / 2 + G.face * (home.x - (cv.mx - 4 * TS)) * creep; e.y = home.y - e.h / 2; G.depth = 1 - creep;   /* creeps out of the depth toward the mouth, growing */
+      e.x = home.x - e.w / 2 + G.face * (cv.art ? 14 * DEN_G.P : home.x - (cv.mx - 4 * TS)) * creep; e.y = home.y - e.h / 2; G.depth = cv.art ? 0 : 1 - creep;   /* creeps out of the depth toward the mouth, growing */
       G.reveal = t < T_MILL ? 0 : 0.25 + 0.75 * creep; G.glow = clamp((t - T_MILL) / 1.5, 0, 1); G.spin = 1 + 3 * clamp((t - T_MILL) / 3, 0, 1) + 1.5 * creep;
       if (t >= T_PAN * 0.8) {   // rumbling, gravel falling round the den mouth, the mill whirring up in the dark
         if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.12; RW.fx.shake(1 + 0.8 * (t - T_PAN * 0.8), 0.2); RW.fx.burst && RW.fx.burst(cv.mx + rnd(-60, 120), cv.y - rnd(70, 120), GRIT, 3, 50, { life: 0.9 }); }
@@ -216,11 +217,11 @@
     const G = e.v3gm, l = lair(), p = pc(); if (!l) return false;
     const pq = lairQ(p.x, p.y), lim = 1 + 20 / l.rx;   // 20 blocks past the edge (along the long axis)
     if (G.den) {   // waiting in the den
-      const cv = caveOf(l); dartTo(e, { x: cv.x, y: cv.y }, 300, dt); G.face = -1; G.reveal = 0.4; G.depth = Math.min(1, (G.depth || 0) + dt * 2); G.spin = 1.5; G.open = 0; e.v3immune = true;
+      const cv = caveOf(l); dartTo(e, { x: cv.x, y: cv.y }, 300, dt); G.face = -1; G.reveal = 0.4; G.depth = cv.art ? 0 : Math.min(1, (G.depth || 0) + dt * 2); G.spin = 1.5; G.open = 0; e.v3immune = true;
       if (Math.hypot(p.x - cv.mx, p.y - cv.y) < 15 * TS && !P.dead) { G.den = false; G.reveal = null; G.emerge = 1; G.gap = 1.2; sfx('roar'); RW.fx.shake(6, 0.4); }
       return true;
     }
-    if (G.homing) { const cv = caveOf(l), q = { x: cv.x, y: cv.y }; G.depth = clamp(1 - (Math.hypot(ctr(e).x - q.x, ctr(e).y - q.y) - 0) / 260, 0, 1); G.mv = null; G.open = 0; G.spin = 1; e.v3immune = true; if (dartTo(e, q, 420, dt) || Math.hypot(ctr(e).x - q.x, ctr(e).y - q.y) < 30) { G.homing = false; G.den = true; e.hp = e.maxhp; G.stagN = 0; G.angry = 0; G.gnashed = 0; G.frenzy = 0; G.uT = 25; G.sT = 6; } return true; }
+    if (G.homing) { const cv = caveOf(l), q = { x: cv.x, y: cv.y }; G.depth = cv.art ? 0 : clamp(1 - (Math.hypot(ctr(e).x - q.x, ctr(e).y - q.y) - 0) / 260, 0, 1); G.mv = null; G.open = 0; G.spin = 1; e.v3immune = true; if (dartTo(e, q, 420, dt) || Math.hypot(ctr(e).x - q.x, ctr(e).y - q.y) < 30) { G.homing = false; G.den = true; e.hp = e.maxhp; G.stagN = 0; G.angry = 0; G.gnashed = 0; G.frenzy = 0; G.uT = 25; G.sT = 6; } return true; }
     if (pq <= 1) { G.outT = 0; return false; }
     // you're outside: it follows you out, up to about 20 blocks past the edge
     G.outT = (G.outT || 0) + dt; G.mv = null; G.open = 0; G.chg = 0; G.swirl = 0; G.rear = 0;
@@ -294,7 +295,7 @@
     G.waves.forEach((w) => { const h = WAVEH * (1 - 0.6 * w.t / WAVET); g.fillStyle = GRIT[1]; g.fillRect(Math.round(w.x - 10 + ox), Math.round(w.y - h + oy), 20, Math.round(h)); g.fillStyle = GRIT[0]; g.fillRect(Math.round(w.x - 16 + ox), Math.round(w.y - 6 + oy), 32, 6); });
     if (G.glow > 0 && G.reveal != null) { const mo = mouth(e), pul = 0.75 + 0.25 * Math.sin(time * 9), r = (10 + 18 * G.glow) * pul; [[r * 1.9, 0.12], [r * 1.3, 0.25], [r, 0.5], [r * 0.5, 0.8]].forEach(([rr, a], i) => { g.globalAlpha = a * G.glow; g.fillStyle = i === 3 ? CORAL[2] : CORAL[i % 2]; g.beginPath(); g.arc(Math.round(mo.x + ox), Math.round(mo.y + oy), rr, 0, 6.283); g.fill(); }); g.globalAlpha = 1; RW.fx.light(mo.x, mo.y, 0.9 * G.glow, 0.45 * G.glow, 0.3 * G.glow); }
     const pic = img && G.reveal != null ? lit(img, G.reveal) : img, dz = G.depth || 0, l0 = lair();
-    if (dz > 0.02 && l0 && l0.cave && l0.cave.art) { const c0 = l0.cave, hx = c0.ax + DEN_G.HX * DEN_G.P + ox, hy = c0.ay + DEN_G.HY * DEN_G.P + oy; g.beginPath(); g.rect(c0.ax + DEN_G.left(DEN_G.HY) * DEN_G.P + ox - 4000, hy - 4000, 4000, 8000); g.ellipse(hx, hy, DEN_G.HRX * DEN_G.P, DEN_G.HRY * DEN_G.P, 0, 0, 6.283); g.clip(); } else if (dz > 0.02 && l0 && l0.cave && l0.cave.blob) { const S = biteShape(l0); g.beginPath(); g.rect(S.cx + ox - 4000, S.cy + oy - 4000, 4000, 8000); for (let i = 0; i <= 48; i++) { const th = -Math.PI + i / 48 * 2 * Math.PI, rr = S.rad(th) * 0.97; if (i === 0) g.moveTo(S.cx + Math.cos(th) * rr + ox, S.cy + Math.sin(th) * rr + oy); else g.lineTo(S.cx + Math.cos(th) * rr + ox, S.cy + Math.sin(th) * rr + oy); } g.clip(); } else if (dz > 0.02 && l0 && l0.cave && l0.cave.painted) { const hx = l0.cave.mx * TS + ox, hy = (l0.cave.y - 7.5) * TS + oy; g.beginPath(); g.rect(hx - 4000, hy - 4000, 4000, 8000 + 15 * TS); g.rect(hx, hy - 5 * TS, (l0.cave.deep || 15) * TS, 25 * TS); g.clip(); }   // inside the hole, or out in the lair
+    if (l0 && l0.cave && l0.cave.art && c.x + e.w / 2 > l0.cave.ax + DEN_G.left(DEN_G.HY) * DEN_G.P) { const c0 = l0.cave, hx = c0.ax + DEN_G.HX * DEN_G.P + ox, hy = c0.ay + DEN_G.HY * DEN_G.P + oy; g.beginPath(); g.rect(c0.ax + DEN_G.left(DEN_G.HY) * DEN_G.P + ox - 4000, hy - 4000, 4000, 8000); g.ellipse(hx, hy, DEN_G.HRX * DEN_G.P, DEN_G.HRY * DEN_G.P, 0, 0, 6.283); g.clip(); } else if (dz > 0.02 && l0 && l0.cave && l0.cave.blob) { const S = biteShape(l0); g.beginPath(); g.rect(S.cx + ox - 4000, S.cy + oy - 4000, 4000, 8000); for (let i = 0; i <= 48; i++) { const th = -Math.PI + i / 48 * 2 * Math.PI, rr = S.rad(th) * 0.97; if (i === 0) g.moveTo(S.cx + Math.cos(th) * rr + ox, S.cy + Math.sin(th) * rr + oy); else g.lineTo(S.cx + Math.cos(th) * rr + ox, S.cy + Math.sin(th) * rr + oy); } g.clip(); } else if (dz > 0.02 && l0 && l0.cave && l0.cave.painted) { const hx = l0.cave.mx * TS + ox, hy = (l0.cave.y - 7.5) * TS + oy; g.beginPath(); g.rect(hx - 4000, hy - 4000, 4000, 8000 + 15 * TS); g.rect(hx, hy - 5 * TS, (l0.cave.deep || 15) * TS, 25 * TS); g.clip(); }   // inside the hole, or out in the lair
     if (pic && !(G.reveal === 0)) { const w = pic.width * SC, h = pic.height * SC; g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); if (dz > 0) g.scale(1 - 0.35 * dz, 1 - 0.35 * dz); g.rotate(G.tilt || 0); g.drawImage(pic, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } }
     g.restore();
@@ -450,7 +451,11 @@
   }
   let ADEN = null;
   function artDen(g, l, ox, oy) {
-    if (!ADEN) ADEN = window.denArt ? window.denArt(7) : null; if (!ADEN) return; const c = l.cave;
+    const c = l.cave;
+    if (!ADEN || ADEN.l !== l) { const a = window.denArt ? window.denArt(7) : null; if (!a) return; const q = a.getContext('2d'), d = q.getImageData(0, 0, a.width, a.height);
+      // McKay: the big rock part behind is flat with the wall: drawn only where the wall really is; a small bulge round the opening
+      for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) { if (DEN_G.bulge(x, y)) continue; const wx = c.ax + x * DEN_G.P + 2, wy = c.ay + y * DEN_G.P + 2; if (!WD.solid(Math.floor(wx / TS), Math.floor(wy / TS))) d.data[(y * a.width + x) * 4 + 3] = 0; }
+      q.putImageData(d, 0, 0); a.l = l; ADEN = a; }
     g.save(); g.imageSmoothingEnabled = false;
     if (!(c.ax + ADEN.width * DEN_G.P + ox < -50 || c.ax + ox > 8000)) g.drawImage(ADEN, Math.round(c.ax + ox), Math.round(c.ay + oy), ADEN.width * DEN_G.P, ADEN.height * DEN_G.P);
     // bones and teeth all round the lair floor

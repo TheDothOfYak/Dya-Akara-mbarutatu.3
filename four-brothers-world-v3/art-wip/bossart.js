@@ -169,7 +169,9 @@
     fin(46, 1, 8, S[2], S[4], 2);                                    // a small fin under the hips
 
     // --- the face: a round mill set into the front of the head, ringed with armour ---
-    const MX = 110, MY = cyAt(110) + 1.5, R = 12, open = o.open ? 1 : 0;
+    // 3.33 (McKay): the mill turned toward the way it swims: painted round in its own picture, then squeezed to half width
+    const MX0 = 117, MY0 = cyAt(116) + 1.5,   /* on the front of its face (McKay) */ R = 12, open = o.open ? 1 : 0, MILL = mk(32, 32);
+    { const g = MILL.ctx, MX = 16, MY = 16;
     disc(g, MX, MY, R + 2, S[1]);
     band(g, MX, MY, R + 1, R + 2, S[4], 3.4, 5.6);
     // a deep funnel: lighter at the rim, black at the bottom of the hole
@@ -192,6 +194,8 @@
         px(g, p2[0], p2[1], GM_TOOTH[3]);
       }
     });
+    }
+    g.drawImage(MILL, Math.round(MX0 - 8), Math.round(MY0 - 16), 16, 32);
     // the brow: an armour plate hooding the top of the mill, spikes swept back, the eye beneath
     const by = cyAt(104);
     jpoly(g, [[90, by - 15], [102, by - 19], [116, by - 17], [122, by - 12], [114, by - 11], [102, by - 12], [92, by - 9]], S[3], 0.3, 330);
