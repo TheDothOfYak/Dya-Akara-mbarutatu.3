@@ -309,6 +309,8 @@
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } }
     g.restore();
     RW.fx.light(c.x, c.y, 0.2, 0.35, 0.3);
+    // McKay: a faint glow of its own in the dark deep layers: the mill and the red eye light it up a little
+    if (G.reveal == null) { const mo = mouth(e), ex = c.x + (G.face || 1) * 26 * SC, ey = c.y - 7 * SC; RW.fx.light(mo.x, mo.y, 0.55, 0.28, 0.2); RW.fx.light(ex, ey, 0.4, 0.08, 0.06); g.save(); g.globalAlpha = 0.8; g.fillStyle = '#ff3a3a'; g.fillRect(Math.round(ex + ox - 3), Math.round(ey + oy - 1), 6, 2); g.restore(); }
     const bar = document.getElementById('v3rbbar'); if (bar) { const fl = bar.querySelector('.f'); if (fl && fl.parentElement) fl.parentElement.style.display = 'none'; }
   }
   const bWater = WD.drawWater;
