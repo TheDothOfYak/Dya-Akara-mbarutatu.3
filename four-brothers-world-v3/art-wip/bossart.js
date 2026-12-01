@@ -413,7 +413,7 @@
 
     // four long paddle flippers do the swimming, beating up and down like slow wings
     const flipper = (x, ph, len, col, hi) => {
-      const cy = cyAt(x), y = cy + halfAt(x) * 0.7, beat = Math.sin(t + ph), a = 2.2 - beat * 0.35, pts = [];
+      const cy = cyAt(x), y = cy + halfAt(x) * (0.7 + 0.18 * Math.max(0, Math.min(1, o.swim || 0))), beat = Math.sin(t + ph), SW = Math.max(0, Math.min(1, o.swim || 0)), a = (2.2 - beat * 0.35) * (1 - SW) + (2.5 - beat * 0.42) * SW, pts = [];   /* (3.36) swimming: the flippers sweep back like a sea turtle's (McKay: less, and held out from the body) */
       for (let k = 0; k <= 7; k++) {
         const u = k / 7, aa = a + u * 0.3 * (1 + beat * 0.3);
         pts.push([x + Math.cos(aa) * len * u, y + Math.sin(aa) * len * u * 0.9, 0.7 + 6.4 * Math.pow(Math.sin(Math.PI * (0.25 + 0.75 * u)), 0.8)]);

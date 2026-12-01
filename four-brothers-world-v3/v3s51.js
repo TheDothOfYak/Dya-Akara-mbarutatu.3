@@ -47,9 +47,9 @@
   const tailAt = (e) => { const c = ctr(e), f = e.v3sj ? e.v3sj.face : 1; return { x: c.x - f * 105 * SC, y: c.y + 3 * SC }; };
 
   // ---- frames: 12 per look, painted ahead in spare moments ----
-  const FR = {}, KEYS = [], LOOKS = ['n', 'o', 'c', 'l', 'p'];
+  const FR = {}, KEYS = [], LOOKS = ['s', 'n', 'o', 'c', 'l', 'p'];   /* s: swimming, flippers swept back (3.36) */
   LOOKS.forEach((k) => { for (let f = 0; f < 12; f++) KEYS.push(k + f); });
-  const opts = (k) => ({ open: k === 'o' || k === 'l' ? 1 : 0, gape: k === 'o' ? 1 : 0, charge: k === 'c' || k === 'l' ? 1 : 0, lunge: k === 'l' ? 1 : 0, push: k === 'p' ? 1 : 0 });
+  const opts = (k) => ({ open: k === 'o' || k === 'l' ? 1 : 0, gape: k === 'o' ? 1 : 0, charge: k === 'c' || k === 'l' ? 1 : 0, lunge: k === 'l' ? 1 : 0, push: k === 'p' ? 1 : 0, swim: k === 's' ? 1 : 0 });
   let qi = 0;
   const paintKey = (k) => { const m = /^([a-z]+)(\d+)$/.exec(k); try { FR[k] = BA.scaldjaw(+m[2], opts(m[1])); } catch (err) { FR[k] = null; } };
   const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
@@ -133,15 +133,19 @@
 
   // ---- moves ----
   const towardWall = (e, dir) => { const l = lair(); return { x: (l.x + dir * l.rx) * TS, y: ctr(e).y }; };
+  // floor moves (Ram Charge, Molten Shell, Last Furnace) go down to the lair floor first; it levels out as it lands
+  // close moves swoop down from above at you (0.5 s, fast) so they reach
+  const swoop = (e, tx, ty, dt) => { const c = ctr(e), q = inLair(tx, ty, e.w * 0.3); e.x += (q.x - c.x) * Math.min(1, dt * 9); e.y += (q.y - c.y) * Math.min(1, dt * 9); };
+  const toFloor = (e, dt) => { const c = ctr(e), G = e.v3sj, fy = floorY(c.x, c.y - e.h); e.y += (fy - e.h * 0.8 - e.y) * Math.min(1, dt * 3); G.swimUp = (G.swimUp || 0) * Math.max(0, 1 - dt * 4); };
   const crawlTo = (e, x, sp, dt) => { const c = ctr(e), dx = x - c.x; if (Math.abs(dx) < 6) return true; e.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt); e.v3sj.face = dx > 0 ? 1 : -1; return false; };
   const M = {
     flipper_slash: { c: 'b', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
-      if (m.t < 0.65) { G.look = 'p'; G.face = p.x >= c.x ? 1 : -1; return false; }   // raises a flipper (tell)
+      if (m.t < 0.65) { G.look = 'p'; G.face = p.x >= c.x ? 1 : -1; if (m.t < 0.5) swoop(e, p.x - G.face * 60 * SC, p.y - 20 * SC, dt); return false; }   // raises a flipper (tell); 3.36: swoops down at you from above in 0.5 s
       G.look = 'n'; if (!m.go) { m.go = 1; sfx('swing'); m.d = G.face; } if (m.t < 0.95) e.x += m.d * 520 * dt;
       if (!m.hit && Math.abs(p.x - (c.x + m.d * 60 * SC)) < 70 * SC && Math.abs(p.y - (c.y + 20 * SC)) < 50 * SC) { m.hit = 1; hurt(BASIC, c.x); }
       return m.t > 1.2; } },
     tail_blade: { c: 'b', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
-      if (m.t < 0.7) { G.face = p.x >= c.x ? -1 : 1; G.tailUp = Math.min(1, m.t / 0.5); return false; }   // turns its tail to you and lifts it (tell)
+      if (m.t < 0.7) { G.face = p.x >= c.x ? -1 : 1; G.tailUp = Math.min(1, m.t / 0.5); if (m.t < 0.5) { const t0 = tailAt(e), q = ctr(e); swoop(e, q.x + (p.x - t0.x), q.y + (p.y - 10 - t0.y), dt); } return false; }   // turns its tail to you and lifts it (tell)
       if (!m.go) { m.go = 1; sfx('lunge'); } G.tailUp = Math.max(-0.6, 1 - (m.t - 0.7) * 8); const t = tailAt(e);
       if (!m.hit && Math.hypot(p.x - t.x, p.y - t.y) < 70) { m.hit = 1; const inv = P.invulnT > 0; hurt(BASIC, t.x); if (!inv && !P.dead) { G.pin = { n: 0, t: 0, tick: 0.4 }; say('Pinned! Mash SPACE to break free!'); RW.fx.shake(5, 0.3); } }
       if (m.t > 1.3) { G.tailUp = 0; return true; } return false; } },
@@ -153,7 +157,9 @@
       // embers per breath trail steam bubbles and shatter into glowing bits
       G.look = 'o'; G.throat = 1; const T = m.t - 0.7;
       if (m.aimL == null) { const mo = mouth(e), wa = Math.atan2(p.y - mo.y, (p.x - mo.x) * G.face); m.aimL = clamp(wa - tilt(G), -0.5, 0.5); }
-      const jet = Math.min(2, Math.floor(T / 1.4)), ph = T - jet * 1.4, on = T < 4.2 && ph >= 0.3, want = T < 4.2 ? clamp(m.aimL + [0, -0.79, 0.79][jet], -1.2, 1.2) : 0;
+      const jet = Math.min(2, Math.floor(T / 1.4)), ph = T - jet * 1.4, on = T < 4.2 && ph >= 0.3, want0 = T < 4.2 ? clamp(m.aimL + [0, -0.79, 0.79][jet], -1.2, 1.2) : 0;
+      // McKay: close to the floor it fires flatter: never steeper than a line that meets the floor about 14 blocks out
+      const mo0 = mouth(e), fl = floorY(mo0.x + G.face * 10 * TS, mo0.y), maxDn = fl != null ? Math.atan2(Math.max(0, fl - mo0.y - 8), 14 * TS) - tilt(G) : 9, want = Math.min(want0, Math.max(maxDn, -0.2));
       G.headA = (G.headA || 0) + (want - (G.headA || 0)) * Math.min(1, dt * 12);
       if (on && (m.s = (m.s || 0) - dt) <= 0) { m.s = 0.025; const mo = mouth(e), a = headDir(e), sp = 600; G.flames.push({ x: mo.x, y: mo.y, a, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0,   /* McKay: less glitchy: same speed, no jitter */ life: rnd(0.85, 1.05), k: (Math.random() * 6) | 0, j: (m.uid = m.uid || Math.random()) + jet }); }
       if (on && (m.em = (m.em == null ? 0.3 : m.em) - dt) <= 0) { m.em = 1; const mo = mouth(e), a = headDir(e) + rnd(-0.12, 0.12), sp = rnd(330, 420); G.embers.push({ x: mo.x, y: mo.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, rot: rnd(0, 6.3), vr: rnd(-6, 6) }); }
@@ -166,7 +172,7 @@
       if (m.t > 1.6) { G.lunge = 0; G.look = 'n'; return true; } return false; } },
     ram_charge: { c: 's', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
       if (!m.dir) m.dir = p.x >= c.x ? 1 : -1;
-      if (m.t < 1.1) { G.face = m.dir; G.look = 'n'; if ((m.s = (m.s || 0) - dt) <= 0) { m.s = 0.08; const mo = mouth(e); RW.fx.burst && RW.fx.burst(mo.x, mo.y, STEAM, 3, 120, { life: 0.6 }); RW.fx.burst && RW.fx.burst(c.x, floorY(c.x, c.y) - 2, GRIT, 2, 90, { life: 0.5 }); } return false; }   // scrapes the floor, steam from its nostrils (tell)
+      if (m.t < 1.1) { G.face = m.dir; G.look = 'n'; toFloor(e, dt); if ((m.s = (m.s || 0) - dt) <= 0) { m.s = 0.08; const mo = mouth(e); RW.fx.burst && RW.fx.burst(mo.x, mo.y, STEAM, 3, 120, { life: 0.6 }); RW.fx.burst && RW.fx.burst(c.x, floorY(c.x, c.y) - 2, GRIT, 2, 90, { life: 0.5 }); } return false; }   // scrapes the floor, steam from its nostrils (tell)
       if (!m.go) { m.go = 1; sfx('roar'); }
       G.look = 'o'; const before = e.x; e.x += m.dir * 760 * dt; const q = inLair(ctr(e).x, ctr(e).y, e.w * 0.45); e.x = q.x - e.w / 2;
       if ((m.w = (m.w || 0) - dt) <= 0) { m.w = 0.05; G.wake.push({ x: c.x - m.dir * 80 * SC, y: c.y + rnd(-30, 30), t: 0, life: 4 }); }   // the Magma Wake
@@ -190,13 +196,13 @@
       if (!m.f) { m.f = 1; G.shell = 1; say('Scaldjaw\'s shell glows red-hot! Lure it over a vent!'); sfx('roar'); }
       if (G.flip > 0) return false;   // the flip runs from the brain
       if (!G.shell) return true;
-      crawlTo(e, p.x, 70, dt); G.look = 'n';   // crawls slowly after you, so you can lead it over a vent
+      crawlTo(e, p.x, 70, dt); G.look = 'n'; toFloor(e, dt);   // crawls slowly after you, so you can lead it over a vent
       if (m.t > 14) { G.shell = 0; return true; } return false; } },
     last_furnace: { c: 'u', low: 1, run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e); G.cracked = 1;
       if (!m.say) { m.say = 1; say('Scaldjaw\'s shell cracks open, glowing! Every vent erupts!'); sfx('roar'); RW.fx.shake(10, 1); }
       // charges again and again
       if (!m.c || m.c.done) { m.n = (m.n || 0) + 1; m.c = { t: 0, dir: p.x >= c.x ? 1 : -1 }; }
-      const ch = m.c; ch.t += dt; G.face = ch.dir;
+      const ch = m.c; ch.t += dt; G.face = ch.dir; toFloor(e, dt);
       if (ch.t > 0.5) { const before = e.x; e.x += ch.dir * 820 * dt; const q = inLair(ctr(e).x, ctr(e).y, e.w * 0.45); e.x = q.x - e.w / 2; if ((ch.w = (ch.w || 0) - dt) <= 0) { ch.w = 0.05; G.wake.push({ x: c.x - ch.dir * 80 * SC, y: c.y + rnd(-30, 30), t: 0, life: 4 }); }
         if (!ch.hit && Math.abs(p.x - c.x) < e.w * 0.45 && Math.abs(p.y - c.y) < e.h * 0.5) { ch.hit = 1; if (hurt(SPECIAL, c.x)) { P.vx = ch.dir * 800; P.vy = -300; } }
         if ((Math.abs(e.x - before) < 1 && ch.t > 0.7) || ch.t > 3) { ch.done = 1; RW.fx.shake(6, 0.3); } }
@@ -258,8 +264,13 @@
     // the Magma Wake: hot water that Scalds you for 4 s
     for (let i = G.wake.length - 1; i >= 0; i--) { const w = G.wake[i]; w.t += dt; if (Math.hypot(p.x - w.x, p.y - w.y) < 34 && (G.wc = (G.wc || 0) - dt) <= 0) { G.wc = 0.5; scaldFor(4); } if (w.t > w.life) G.wake.splice(i, 1); }
     // the flamethrower: flame puffs burn you (Scalded) while they're hot; embers shatter on you or on rock into glowing bits that fall
-    for (let i = G.flames.length - 1; i >= 0; i--) { const f = G.flames[i]; f.t += dt; if (!f.stuck) { const nx = f.x + f.vx * dt, ny = f.y + f.vy * dt; if (WD.solid(Math.floor(nx / TS), Math.floor(ny / TS))) f.stuck = 1; else { f.x = nx; f.y = ny; } f.vx *= 1 - 0.9 * dt; f.vy *= 1 - 0.9 * dt; }   /* reaches about 20 blocks; McKay: it stops flat against rock instead of bending round it */ const r = 12 + 44 * Math.min(1, f.t / f.life);   /* the thicker sheet */
-      if (f.t < f.life * 0.8 && Math.hypot(p.x - f.x, p.y - f.y) < r && (G.fc = (G.fc || 0) - dt) <= 0) { G.fc = 0.25; hurt(BASIC * 0.14, f.x, 'scalded');   /* McKay: a bit less per touch (the sheet is big) */ }
+    for (let i = G.flames.length - 1; i >= 0; i--) { const f = G.flames[i]; f.t += dt; { const sol = (x, y) => WD.solid(Math.floor(x / TS), Math.floor(y / TS)), nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;   /* reaches about 20 blocks */
+        if (sol(nx, ny)) {   // McKay: it splashes and spreads along the rock (both ways), a few blocks, then dies; just for looks, it doesn't burn
+          if (!f.spl) { f.spl = 1; const hitY = sol(f.x, ny), sp2 = Math.max(260, Math.hypot(f.vx, f.vy) * 0.6), dir = (G.sd = -(G.sd || 1)); f.nrm = hitY ? (f.vy > 0 ? 0 : Math.PI) : (f.vx > 0 ? -Math.PI / 2 : Math.PI / 2);
+            if (hitY) { f.vx = dir * sp2; f.vy = 0; } else { f.vy = dir * sp2; f.vx = 0; } f.life = Math.min(f.life, f.t + 0.4); }
+          else { f.vx = 0; f.vy = 0; } }
+        else { f.x = nx; f.y = ny; } const dr = f.spl ? 3 : 0.9; f.vx *= 1 - dr * dt; f.vy *= 1 - dr * dt; } const r = 12 + 44 * Math.min(1, f.t / f.life);   /* the thicker sheet */
+      if (!f.spl && f.t < f.life * 0.8 && Math.hypot(p.x - f.x, p.y - f.y) < r && (G.fc = (G.fc || 0) - dt) <= 0) { G.fc = 0.25; hurt(BASIC * 0.14, f.x, 'scalded');   /* McKay: a bit less per touch (the sheet is big) */ }
       if (f.t > f.life) G.flames.splice(i, 1); }
     const shatter = (x, y) => { for (let k = 0; k < 9; k++) G.bits.push({ x, y, vx: rnd(-120, 120), vy: rnd(-160, 20), t: 0, life: rnd(0.8, 1.4), c: pick(HOT) }); };
     for (let i = G.embers.length - 1; i >= 0; i--) { const m2 = G.embers[i]; m2.t += dt; m2.x += m2.vx * dt; m2.y += m2.vy * dt; m2.vy += 70 * dt; m2.rot += m2.vr * dt;
@@ -279,16 +290,19 @@
     if (G.stagN < 3 && frac <= [0.7, 0.4, 0.1][G.stagN]) { G.stagN++; G.angry++; G.stag = 1.1; G.mv = null; G.look = 'n'; G.lunge = 0; G.throat = 0; G.cone = 0; G.tailUp = 0; G.shell = 0; RW.fx.shake(6, 0.4); say('Scaldjaw reels... and comes back angrier.'); }
     if (G.stag > 0) { G.stag -= dt; if (G.dazed > 0) G.dazed -= dt; return; }
     const k = (1 + 0.4 * (1 - frac)) * (1 + 0.12 * G.angry);
-    if (G.mv) { G.mv.t += dt * k; let done = false; try { done = !M[G.mv.id] || M[G.mv.id].run(e, G.mv, dt * k); } catch (err) { done = true; if (window.console) console.warn('sj move', G.mv.id, err); }
+    if (G.mv) { G.bend = (G.bend || 0) * Math.max(0, 1 - dt * 5); G.hd0 = null; G.mv.t += dt * k; let done = false; try { done = !M[G.mv.id] || M[G.mv.id].run(e, G.mv, dt * k); } catch (err) { done = true; if (window.console) console.warn('sj move', G.mv.id, err); }
       if (done) { G.mv = null; G.look = 'n'; G.lunge = 0; G.throat = 0; G.cone = 0; G.tailUp = 0; G.gap = 4.5 / k; } }
     else {
-      // between attacks: crawls along the lair floor toward you, sometimes swimming up at you when you're high
-      const fy = floorY(c.x, c.y - e.h), high = p.y < fy - 7 * TS;
-      const spitting = G.mv && G.mv.id === 'cinder_spit';   /* McKay: its body stays still while it breathes fire */
-      if (!spitting) G.swimUp = high ? Math.min(1, (G.swimUp || 0) + dt * 0.6) : Math.max(0, (G.swimUp || 0) - dt * 0.8);
-      if (!spitting && G.headA) { G.headA *= Math.max(0, 1 - dt * 8); if (Math.abs(G.headA) < 0.01) G.headA = 0; }
-      const sideX = p.x + (c.x > p.x ? 1 : -1) * 240; crawlTo(e, sideX, 130 * k, dt); G.face = p.x >= c.x ? 1 : -1;
-      const ty = high ? p.y - e.h * 0.4 : fy - e.h * 0.8; e.y += (ty - e.y) * Math.min(1, dt * (high ? 1.2 : 3));
+      // 3.36 (McKay): between attacks it doesn't sit on the floor: it circles above you like a shark, flippers swept back, gliding
+      // round an oval about 13 blocks out and 9 blocks over you (it goes down to the floor only for its floor moves)
+      if (G.headA) { G.headA *= Math.max(0, 1 - dt * 8); if (Math.abs(G.headA) < 0.01) G.headA = 0; }
+      G.orb = (G.orb == null ? (c.x < p.x ? Math.PI : 0) : G.orb) + dt * 0.45 * (G.orbDir || (G.orbDir = 1));
+      const q0 = inLair(p.x + Math.cos(G.orb) * 13 * TS, p.y - 9 * TS + Math.sin(G.orb) * 2.5 * TS, e.w * 0.5), dx = q0.x - c.x, dy = q0.y - c.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(d * 2, 280 * k);
+      const vx = dx / d * sp, vy = dy / d * sp; e.x += vx * dt; e.y += vy * dt; G.look = 's';
+      if (G.gap < 0.6) G.face = p.x >= c.x ? 1 : -1; else if (Math.abs(vx) > 30) G.face = vx > 0 ? 1 : -1;   // faces where it swims, turns to you just before it attacks
+      G.swimUp = clamp((G.swimUp || 0) + (clamp(-vy / 200, -0.8, 1.2) - (G.swimUp || 0)) * Math.min(1, dt * 3), -0.8, 1.2);   // banks into the turn
+      { const hd = Math.atan2(vy, Math.abs(vx) + 1); if (G.hd0 != null) G.bend = clamp((G.bend || 0) + (clamp(-(hd - G.hd0) / Math.max(dt, 0.001) * 0.8, -1, 1) - (G.bend || 0)) * Math.min(1, dt * 4), -1, 1); G.hd0 = hd; }   // neck and tail follow the curve
+      if (Math.random() < dt * 0.05) G.orbDir = -G.orbDir;   // now and then it turns round
       if ((G.gap -= dt) <= 0 && !P.dead) G.mv = { id: choose(e), t: 0 };
     }
     const q2 = inLair(ctr(e).x, ctr(e).y, e.h * 0.4); e.x = q2.x - e.w / 2; e.y = q2.y - e.h / 2;
@@ -345,9 +359,11 @@
     const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
     let img = null, flip = G.flip > 0;
     if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : G.sleep ? curlPic(0) : G.unc != null && G.unc < 1 ? curlPic(G.unc) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
-    if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08);
-      const hA = !flip && !G.sleep && G.headA ? G.headA : 0, sx = w / img.width, X0 = -Math.round(w / 2), Y0 = -Math.round(h / 2), W0 = Math.round(w), H0 = Math.round(h);
-      if (!hA) g.drawImage(img, X0, Y0, W0, H0);
+    if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); G.faceS = G.faceS == null ? G.face : G.faceS + clamp(G.face - G.faceS, -2 * (1 / 60), 2 * (1 / 60)); { const fs = Math.abs(G.faceS) < 0.08 ? 0.08 * Math.sign(G.faceS || G.face) : G.faceS; g.scale(fs, 1); }   /* 3.36: turns round smoothly over about 1 s */ g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08);
+      const hA = !flip && !G.sleep && G.headA ? G.headA : 0, sx = w / img.width, sx0 = () => sx, X0 = -Math.round(w / 2), Y0 = -Math.round(h / 2), W0 = Math.round(w), H0 = Math.round(h);
+      const bd = !hA && !flip && !G.sleep ? (G.bend || 0) : 0;
+      if (!hA && Math.abs(bd) > 0.03) { const SW2 = 4, half = img.width / 2; for (let sx = 0; sx < img.width; sx += SW2) { const u = (sx + SW2 / 2 - half) / half, dy = -bd * 14 * SC * u * u; g.drawImage(img, sx, 0, SW2, img.height, X0 + sx * sx0(), Y0 + dy, SW2 * sx0() + 0.6, H0); } }   /* McKay: the neck and tail follow the curve as it circles */
+      else if (!hA) g.drawImage(img, X0, Y0, W0, H0);
       else { /* McKay: only the head and the front of the neck turn: body | neck (half the angle) | head (the rest) */
         const x1 = NP1[0] * SC, x2 = NP2[0] * SC, piece = (cx0, cx1, rot) => { g.save(); rot(); g.beginPath(); g.rect(cx0, Y0 - 40, cx1 - cx0, H0 + 80); g.clip(); g.drawImage(img, X0, Y0, W0, H0); g.restore(); };
         const r1 = () => { g.translate(NP1[0] * SC, NP1[1] * SC); g.rotate(hA / 2); g.translate(-NP1[0] * SC, -NP1[1] * SC); }, r2 = () => { r1(); g.translate(NP2[0] * SC, NP2[1] * SC); g.rotate(hA / 2); g.translate(-NP2[0] * SC, -NP2[1] * SC); };
@@ -365,8 +381,9 @@
       const FC = draw.fc || (draw.fc = document.createElement('canvas')); if (FC.width < pw || FC.height < ph) { FC.width = Math.max(FC.width, pw); FC.height = Math.max(FC.height, ph); }
       const q = FC.getContext('2d', { willReadFrequently: true }); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, pw, ph); q.globalAlpha = 1; q.setTransform(1 / PXU, 0, 0, 1 / PXU, -bx0 / PXU, -by0 / PXU); q.imageSmoothingEnabled = false;
       const gS = g, ox0 = ox, oy0 = oy; { const g = q, ox = 0, oy = 0;
+      { const FF0 = flameFrames(); G.flames.forEach((f, i) => { if (!f.spl) return; const k = 1 - Math.max(0, (f.life - f.t) / 0.4), sz = 1.5 - 0.6 * k; g.save(); g.translate(Math.round(f.x), Math.round(f.y)); g.rotate(f.nrm || 0); g.globalAlpha = 1 - k * 0.7; g.drawImage(FF0[(f.k + Math.floor(f.t * 14)) % FF0.length], -Math.round(8 * sz), -Math.round(34 * sz) + 4, Math.round(16 * sz), Math.round(34 * sz)); g.restore(); if (i % 5 === 0) RW.fx.light(f.x, f.y - 8, 0.5, 0.2, 0.05); }); g.globalAlpha = 1; }   /* the splash: fire licking off the rock */
       const jets = {}; G.flames.forEach((f) => { (jets[f.j] = jets[f.j] || []).push(f); });   /* one sheet per jet of the fan */
-    Object.keys(jets).forEach((jk) => { const JL = jets[jk];
+    Object.keys(jets).forEach((jk) => { const JL = jets[jk].filter((f) => !f.spl);
     if (JL.length > 1) { const FF = flameFrames(), L = JL.slice().sort((a, b) => b.t - a.t), n = L.length, sn = (v) => v;
       const side = (sc) => { const lf = [], rt = []; L.forEach((f, i) => { const k = Math.min(1, f.t / f.life), an = f.a != null ? f.a : Math.atan2(f.vy, f.vx), tip = i < 3 ? (i + 1) / 4 : 1, w = (10 + 52 * k) * (1 + 0.3 * Math.sin(time * 9 - f.t * 11) + 0.12 * Math.sin(time * 14 - f.t * 19)) * tip * sc;   /* smooth waves rolling out along the sheet */   /* McKay: wavier edges */
         lf.push([sn(f.x + ox - Math.sin(an) * w), sn(f.y + oy + Math.cos(an) * w)]); rt.push([sn(f.x + ox + Math.sin(an) * w * (1 + 0.3 * Math.sin(time * 8 - f.t * 13 + 2))), sn(f.y + oy - Math.cos(an) * w)]); }); return lf.concat(rt.reverse()); };
