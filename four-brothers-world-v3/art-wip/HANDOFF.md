@@ -498,3 +498,11 @@ Lag
   - Scaldjaw: it overheats, steam bursts from every crack, then it crumbles.
   - Gravekeeper (the god): its souls tear free and fly up, its body crumbles to dust.
   - Leviathan (all combined, longer than 8 s): the void tears open, it roars, heart blazes white, cracks of light split every segment, it thrashes through the chamber, segments shattering one by one, the heart left floating collapses into a black hole that pulls everything in and blinks out... then it coils round you, light pours from eyes and mouth, the chamber floods blue, it explodes into a storm of void particles that rain down, and only its skeleton is left drifting.
+- Projectiles: each boss's own shapes, impact bursts, trails, light; not tiny same-sparks, faint shapes. First: Scaldjaw's Cinder Spit = a wave of flame like a flamethrower, pieces about 1 block, shatter into glowing bits that fall, steam-bubble trails. GIF preview of each. Line up with mouths: Scaldjaw spit/roar, Leviathan breath/beams, Gravekeeper beams, check every boss.
+
+### Cinder Spit answers (12-01 16:10), done in 3.36.0
+- Flamethrower: one solid wavy sheet, bigger and thicker, wavier edges, blue-white at the mouth, chunky pixels (a quarter block), smooth (no glitchy zigzags), about 20 blocks, ~4 s.
+- Pattern: a fan of 3 jets, straight (aimed at you at the start), then high, then low, 45° apart. Body still; head and front of the neck turn 0.3 s before each jet.
+- Embers: about half (≈4 per breath). Damage: a bit less per touch.
+- Scaldjaw's open mouth shows the water behind it.
+- NEXT (asked, not done yet): fire splashes and spreads along rock when it hits; every boss with an open mouth shows the water behind (Grindmaw, Leviathan, others); then Grindmaw's projectile fixes (GIF first).

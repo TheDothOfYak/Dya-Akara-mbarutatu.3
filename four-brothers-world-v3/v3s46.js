@@ -505,11 +505,13 @@
     {
       const up = [], lo = []; for (let x = MH; x <= SNOUT - 1; x++) { up.push([x, lipU(x)]); lo.push(rot(x, lipL(x))); }
       const wedge = up.concat(lo.reverse());
-      poly(g, wedge, '#0a0403');
+      // (3.36) McKay: the open mouth shows the water behind it: the gap between the jaws is cut out (see-through); only the
+      // throat deep by the hinge stays dark, with the furnace glowing in it
+      g.save(); g.globalCompositeOperation = 'destination-out'; poly(g, wedge, '#000'); g.restore();
       const toward = (k, ax, ay) => wedge.map(([x, y]) => [ax + (x - ax) * k, ay + (y - ay) * k]);
-      poly(g, toward(0.62, HX, HY), '#1c0805');                                                   // the throat, deeper in
-      if (furnace) { poly(g, toward(0.42, HX, HY), hot((0.1 + ch * 0.5 + GP * 0.3) * 0.5 + 0.05)); poly(g, toward(0.24, HX, HY), hot(0.2 + ch * 0.5 + GP * 0.3)); }   // the furnace, deep in the throat
-      else poly(g, toward(0.36, HX, HY), mix('#0a0403', SJ_HOT[0], 0.6));
+      poly(g, toward(0.4, HX, HY), '#1c0805');                                                    // the throat, deep by the hinge
+      if (furnace) { poly(g, toward(0.32, HX, HY), hot((0.1 + ch * 0.5 + GP * 0.3) * 0.5 + 0.05)); poly(g, toward(0.2, HX, HY), hot(0.2 + ch * 0.5 + GP * 0.3)); }   // the furnace, deep in the throat
+      else poly(g, toward(0.28, HX, HY), mix('#0a0403', SJ_HOT[0], 0.6));
     }
     const tooth = (G, x, y, len, w, dir, hook) => {
       const tx = x - hook, ty = y + dir * len;

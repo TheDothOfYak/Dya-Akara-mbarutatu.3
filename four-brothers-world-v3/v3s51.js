@@ -33,7 +33,17 @@
   const inLair = (x, y, m) => { const l = lair(); if (!l) return { x, y }; const cx = l.x * TS + 8, cy = l.y * TS + 8, rx = l.rx * TS - (m || 0), ry = l.ry * TS - (m || 0); let dx = (x - cx) / rx, dy = (y - cy) / ry; const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; } return { x: cx + dx * rx, y: cy + dy * ry }; };
   const floorY = (x, y0) => { const l = lair(); const tx = Math.floor(x / TS); for (let ty = Math.max(0, Math.floor(y0 / TS)); ty < (l ? l.y + l.ry + 8 : y0 / TS + 60); ty++) { const t = RW.TILES[WD.get(tx, ty)]; if (t && t.solid) return ty * TS; } return l ? (l.y + l.ry) * TS : y0 + 400; };
   // the art: 230x155 px (scale 1.25 built in); the head/mouth is at about (200, 72), the tail tip at about (8, 80), the middle (115, 77)
-  const mouth = (e) => { const c = ctr(e), G = e.v3sj, f = G ? G.face : 1, lu = G ? (G.lunge || 0) : 0; return { x: c.x + f * (85 + 20 * lu) * SC, y: c.y - 5 * SC }; };
+  // 3.36 (McKay: attacks line up with the mouth): the real snout, measured from the art (art-wip/tools/artmouth.js): tip at +89 px,
+  // jaw gap at -24 px from the middle (+109 lunging); turned with the body's tilt
+  // 3.36 (McKay): for the flamethrower only the head and the front of the neck turn (the body stays still): the neck from art x +10
+  // turns half the angle about NP1, the head from x +30 the other half about NP2 (art px from the middle, measured on the picture)
+  const NP1 = [10, -13.5], NP2 = [30, -22.5], rotAb = (x, y, px, py, a) => { const cs = Math.cos(a), sn = Math.sin(a), dx = x - px, dy = y - py; return [px + dx * cs - dy * sn, py + dx * sn + dy * cs]; };
+  const tilt = (G) => (G ? (G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08 : 0);
+  const mouth = (e) => { const c = ctr(e), G = e.v3sj, f = G ? G.face : 1, lu = G ? Math.max(0, G.lunge || 0) : 0, a = tilt(G), hA = (G && G.headA) || 0;
+    let [dx, dy] = [(84 + 22 * lu) * SC, -24 * SC]; if (hA) { [dx, dy] = rotAb(dx, dy, NP2[0] * SC, NP2[1] * SC, hA / 2); [dx, dy] = rotAb(dx, dy, NP1[0] * SC, NP1[1] * SC, hA / 2); }
+    return { x: c.x + f * (dx * Math.cos(a) - dy * Math.sin(a)), y: c.y + dx * Math.sin(a) + dy * Math.cos(a) }; };
+  // the world direction the head points along when turned by hA (local: + is down, for either facing)
+  const headDir = (e) => { const G = e.v3sj, a = ((G && G.headA) || 0) + tilt(G); return Math.atan2(Math.sin(a), G.face * Math.cos(a)); };
   const tailAt = (e) => { const c = ctr(e), f = e.v3sj ? e.v3sj.face : 1; return { x: c.x - f * 105 * SC, y: c.y + 3 * SC }; };
 
   // ---- frames: 12 per look, painted ahead in spare moments ----
@@ -137,9 +147,17 @@
       if (m.t > 1.3) { G.tailUp = 0; return true; } return false; } },
     cinder_spit: { c: 'b', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
       if (m.t < 0.7) { G.look = 'c'; G.face = p.x >= c.x ? 1 : -1; G.throat = m.t / 0.7; return false; }   // its throat glows orange (tell)
-      G.look = 'o'; G.throat = 1; if (m.t < 1.7 && (m.s = (m.s || 0) - dt) <= 0) { m.s = 0.06; const mo = mouth(e), a = Math.atan2(p.y - mo.y, p.x - mo.x) + rnd(-0.2, 0.2), sp = rnd(320, 420);
-        E.shots.push({ x: mo.x, y: mo.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.6, owner: 'e', kind: 'orb', color: pick(HOT), dmg: Math.round(BASIC * 0.22), v3sj: 1, v3st: 'scalded' }); }
-      if (m.t > 2) { G.throat = 0; return true; } return false; } },
+      // McKay: a wave of flame like a flamethrower from its mouth: one solid wavy sheet, about 20 blocks long, 4 s in a pattern you can
+      // learn: a fan of 3 jets, always straight (at where you were when it started), then high, then low, 45 degrees apart. Its body
+      // stays still; only the head and front of the neck turn, 0.3 s before each jet so you can see where it's going. About 4 burning
+      // embers per breath trail steam bubbles and shatter into glowing bits
+      G.look = 'o'; G.throat = 1; const T = m.t - 0.7;
+      if (m.aimL == null) { const mo = mouth(e), wa = Math.atan2(p.y - mo.y, (p.x - mo.x) * G.face); m.aimL = clamp(wa - tilt(G), -0.5, 0.5); }
+      const jet = Math.min(2, Math.floor(T / 1.4)), ph = T - jet * 1.4, on = T < 4.2 && ph >= 0.3, want = T < 4.2 ? clamp(m.aimL + [0, -0.79, 0.79][jet], -1.2, 1.2) : 0;
+      G.headA = (G.headA || 0) + (want - (G.headA || 0)) * Math.min(1, dt * 12);
+      if (on && (m.s = (m.s || 0) - dt) <= 0) { m.s = 0.025; const mo = mouth(e), a = headDir(e), sp = 600; G.flames.push({ x: mo.x, y: mo.y, a, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0,   /* McKay: less glitchy: same speed, no jitter */ life: rnd(0.85, 1.05), k: (Math.random() * 6) | 0, j: (m.uid = m.uid || Math.random()) + jet }); }
+      if (on && (m.em = (m.em == null ? 0.3 : m.em) - dt) <= 0) { m.em = 1; const mo = mouth(e), a = headDir(e) + rnd(-0.12, 0.12), sp = rnd(330, 420); G.embers.push({ x: mo.x, y: mo.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, rot: rnd(0, 6.3), vr: rnd(-6, 6) }); }
+      if (T > 4.5) { G.throat = 0; return true; } return false; } },
     neck_lunge: { c: 's', run(e, m, dt) { const G = e.v3sj, p = pc(), c = ctr(e);
       if (m.t < 0.9) { G.look = 'c'; G.face = p.x >= c.x ? 1 : -1; G.lunge = -0.5 * Math.min(1, m.t / 0.5); e.x -= G.face * 40 * dt; return false; }   // pulls its neck back, jaw glowing (tell)
       if (!m.go) { m.go = 1; sfx('lunge'); m.a = Math.atan2(p.y - mouth(e).y, p.x - mouth(e).x); }
@@ -213,7 +231,7 @@
 
   // ---- the brain ----
   function ai(e, dt) {
-    const G = e.v3sj || (e.v3sj = { wake: [], uT: 25, sT: 6, gap: 2.5, mv: null, angry: 0, stagN: 0, face: 1, look: 'n' });
+    const G = e.v3sj || (e.v3sj = { flames: [], embers: [], bits: [], wake: [], uT: 25, sT: 6, gap: 2.5, mv: null, angry: 0, stagN: 0, face: 1, look: 'n' });
     if (!G.init) { G.init = 1; e.customDraw = true; e.v3own = true; const fighters = 1 + ((RW.net && RW.net.peers && RW.net.peers.size) || 0); e.hp = e.maxhp = Math.round(HP * (1 + 0.35 * (fighters - 1))); e.w = 300; e.h = 130; }
     // asleep in its ring until you come within about 20 blocks; the first time that starts the cutscene, after that the geyser
     // erupts and it rises (McKay)
@@ -239,6 +257,16 @@
         if (G.shell && !(G.flip > 0) && Math.abs(c.x - v.x) < 70 && v.y - (e.y + e.h) < 3 * TS) { G.flip = 8; G.shell = 0; G.mv = null; sfx('break'); RW.fx.shake(10, 0.6); say('The vent flips Scaldjaw onto its back!'); } } });
     // the Magma Wake: hot water that Scalds you for 4 s
     for (let i = G.wake.length - 1; i >= 0; i--) { const w = G.wake[i]; w.t += dt; if (Math.hypot(p.x - w.x, p.y - w.y) < 34 && (G.wc = (G.wc || 0) - dt) <= 0) { G.wc = 0.5; scaldFor(4); } if (w.t > w.life) G.wake.splice(i, 1); }
+    // the flamethrower: flame puffs burn you (Scalded) while they're hot; embers shatter on you or on rock into glowing bits that fall
+    for (let i = G.flames.length - 1; i >= 0; i--) { const f = G.flames[i]; f.t += dt; if (!f.stuck) { const nx = f.x + f.vx * dt, ny = f.y + f.vy * dt; if (WD.solid(Math.floor(nx / TS), Math.floor(ny / TS))) f.stuck = 1; else { f.x = nx; f.y = ny; } f.vx *= 1 - 0.9 * dt; f.vy *= 1 - 0.9 * dt; }   /* reaches about 20 blocks; McKay: it stops flat against rock instead of bending round it */ const r = 12 + 44 * Math.min(1, f.t / f.life);   /* the thicker sheet */
+      if (f.t < f.life * 0.8 && Math.hypot(p.x - f.x, p.y - f.y) < r && (G.fc = (G.fc || 0) - dt) <= 0) { G.fc = 0.25; hurt(BASIC * 0.14, f.x, 'scalded');   /* McKay: a bit less per touch (the sheet is big) */ }
+      if (f.t > f.life) G.flames.splice(i, 1); }
+    const shatter = (x, y) => { for (let k = 0; k < 9; k++) G.bits.push({ x, y, vx: rnd(-120, 120), vy: rnd(-160, 20), t: 0, life: rnd(0.8, 1.4), c: pick(HOT) }); };
+    for (let i = G.embers.length - 1; i >= 0; i--) { const m2 = G.embers[i]; m2.t += dt; m2.x += m2.vx * dt; m2.y += m2.vy * dt; m2.vy += 70 * dt; m2.rot += m2.vr * dt;
+      if ((m2.b = (m2.b || 0) - dt) <= 0) { m2.b = 0.05; RW.fx.burst && RW.fx.burst(m2.x - m2.vx * 0.02, m2.y - m2.vy * 0.02, ['#c8e8f0', '#e8f4ff', '#a8d0e0'], 1, 30, { life: 0.9 }); }   // steam bubbles behind it
+      if (Math.hypot(p.x - m2.x, p.y - m2.y) < 18) { hurt(BASIC * 0.3, m2.x, 'scalded'); shatter(m2.x, m2.y); G.embers.splice(i, 1); continue; }
+      if (m2.t > 2.2 || WD.solid(Math.floor(m2.x / TS), Math.floor(m2.y / TS))) { shatter(m2.x, m2.y); G.embers.splice(i, 1); } }
+    for (let i = G.bits.length - 1; i >= 0; i--) { const b2 = G.bits[i]; b2.t += dt; b2.x += b2.vx * dt; b2.y += b2.vy * dt; b2.vy += 220 * dt; b2.vx *= 1 - 2 * dt; if (b2.t > b2.life) G.bits.splice(i, 1); }
     // Pinned by its Tail Blade: held to the floor until you mash Space 15 times
     if (G.pin) { const pn = G.pin, t = tailAt(e); pn.t += dt; P.x = t.x - 6; P.y = Math.min(t.y, floorY(t.x, t.y - 40) - 28); P.vx = 0; P.vy = 0;
       if ((pn.tick -= dt) <= 0) { pn.tick = 0.6; hurt(BASIC * 0.12, t.x); }
@@ -256,7 +284,9 @@
     else {
       // between attacks: crawls along the lair floor toward you, sometimes swimming up at you when you're high
       const fy = floorY(c.x, c.y - e.h), high = p.y < fy - 7 * TS;
-      G.swimUp = high ? Math.min(1, (G.swimUp || 0) + dt * 0.6) : Math.max(0, (G.swimUp || 0) - dt * 0.8);
+      const spitting = G.mv && G.mv.id === 'cinder_spit';   /* McKay: its body stays still while it breathes fire */
+      if (!spitting) G.swimUp = high ? Math.min(1, (G.swimUp || 0) + dt * 0.6) : Math.max(0, (G.swimUp || 0) - dt * 0.8);
+      if (!spitting && G.headA) { G.headA *= Math.max(0, 1 - dt * 8); if (Math.abs(G.headA) < 0.01) G.headA = 0; }
       const sideX = p.x + (c.x > p.x ? 1 : -1) * 240; crawlTo(e, sideX, 130 * k, dt); G.face = p.x >= c.x ? 1 : -1;
       const ty = high ? p.y - e.h * 0.4 : fy - e.h * 0.8; e.y += (ty - e.y) * Math.min(1, dt * (high ? 1.2 : 3));
       if ((G.gap -= dt) <= 0 && !P.dead) G.mv = { id: choose(e), t: 0 };
@@ -315,9 +345,42 @@
     const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
     let img = null, flip = G.flip > 0;
     if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : G.sleep ? curlPic(0) : G.unc != null && G.unc < 1 ? curlPic(G.unc) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
-    if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08); g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
+    if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08);
+      const hA = !flip && !G.sleep && G.headA ? G.headA : 0, sx = w / img.width, X0 = -Math.round(w / 2), Y0 = -Math.round(h / 2), W0 = Math.round(w), H0 = Math.round(h);
+      if (!hA) g.drawImage(img, X0, Y0, W0, H0);
+      else { /* McKay: only the head and the front of the neck turn: body | neck (half the angle) | head (the rest) */
+        const x1 = NP1[0] * SC, x2 = NP2[0] * SC, piece = (cx0, cx1, rot) => { g.save(); rot(); g.beginPath(); g.rect(cx0, Y0 - 40, cx1 - cx0, H0 + 80); g.clip(); g.drawImage(img, X0, Y0, W0, H0); g.restore(); };
+        const r1 = () => { g.translate(NP1[0] * SC, NP1[1] * SC); g.rotate(hA / 2); g.translate(-NP1[0] * SC, -NP1[1] * SC); }, r2 = () => { r1(); g.translate(NP2[0] * SC, NP2[1] * SC); g.rotate(hA / 2); g.translate(-NP2[0] * SC, -NP2[1] * SC); };
+        piece(X0 - 4, x1 + 2, () => {}); piece(x1 - 6, x2 + 2, r1); piece(x2 - 6, -X0 + 4, r2); }
       if (G.sleep && !flip && !G.shell) { const br = 0.5 + 0.5 * Math.sin((G.breath || 0) * 1.6); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.6 * br; g.drawImage(seamOf(img), -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; RW.fx.light(c.x, c.y, 0.35 * br, 0.12 * br, 0.04); }
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } g.restore(); }
+    // the flamethrower: pixel flames that grow, turn deep red and fade; burning embers with dark crust and glowing cracks; falling bits
+    // McKay (3.36): one solid, wavy sheet of fire, bigger and thicker: a ribbon through the flame puffs (oldest = furthest), its width
+    // growing with age and rippling, in four layers (deep red edge -> orange -> yellow -> white-hot core), the tail end tapering off,
+    // with pixel flame tongues licking off its edges
+    // McKay (3.36): chunky pixels: the sheets are drawn into a small picture at 1 pixel per quarter block (4 units), the edges made
+    // hard (no soft see-through rim), then blown up without smoothing
+    if (G.flames.length > 1) { let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; G.flames.forEach((f) => { bx0 = Math.min(bx0, f.x); by0 = Math.min(by0, f.y); bx1 = Math.max(bx1, f.x); by1 = Math.max(by1, f.y); });
+      const PXU = 4, MG = 110; bx0 = Math.floor((bx0 - MG) / PXU) * PXU; by0 = Math.floor((by0 - MG) / PXU) * PXU; const pw = Math.ceil((bx1 + MG - bx0) / PXU), ph = Math.ceil((by1 + MG - by0) / PXU);
+      const FC = draw.fc || (draw.fc = document.createElement('canvas')); if (FC.width < pw || FC.height < ph) { FC.width = Math.max(FC.width, pw); FC.height = Math.max(FC.height, ph); }
+      const q = FC.getContext('2d', { willReadFrequently: true }); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, pw, ph); q.globalAlpha = 1; q.setTransform(1 / PXU, 0, 0, 1 / PXU, -bx0 / PXU, -by0 / PXU); q.imageSmoothingEnabled = false;
+      const gS = g, ox0 = ox, oy0 = oy; { const g = q, ox = 0, oy = 0;
+      const jets = {}; G.flames.forEach((f) => { (jets[f.j] = jets[f.j] || []).push(f); });   /* one sheet per jet of the fan */
+    Object.keys(jets).forEach((jk) => { const JL = jets[jk];
+    if (JL.length > 1) { const FF = flameFrames(), L = JL.slice().sort((a, b) => b.t - a.t), n = L.length, sn = (v) => v;
+      const side = (sc) => { const lf = [], rt = []; L.forEach((f, i) => { const k = Math.min(1, f.t / f.life), an = f.a != null ? f.a : Math.atan2(f.vy, f.vx), tip = i < 3 ? (i + 1) / 4 : 1, w = (10 + 52 * k) * (1 + 0.3 * Math.sin(time * 9 - f.t * 11) + 0.12 * Math.sin(time * 14 - f.t * 19)) * tip * sc;   /* smooth waves rolling out along the sheet */   /* McKay: wavier edges */
+        lf.push([sn(f.x + ox - Math.sin(an) * w), sn(f.y + oy + Math.cos(an) * w)]); rt.push([sn(f.x + ox + Math.sin(an) * w * (1 + 0.3 * Math.sin(time * 8 - f.t * 13 + 2))), sn(f.y + oy - Math.cos(an) * w)]); }); return lf.concat(rt.reverse()); };
+      /* McKay: bluer at the mouth: each layer fades from blue-white at the jaw to its fire colour further out */
+      const firing = G.mv && G.mv.id === 'cinder_spit' && L[n - 1].t < 0.1, m0 = firing ? mouth(e) : L[n - 1], m1 = L[0], gx0 = m0.x + ox, gy0 = m0.y + oy, gx1 = m1.x + ox, gy1 = m1.y + oy;
+      g.save(); [[1, '#8a1a0a', '#2a4ab0', 0.8], [0.78, '#e8501a', '#4a8af0', 0.9], [0.52, '#ffa830', '#a0d0ff', 0.95], [0.26, '#fff0b0', '#f0faff', 1]].forEach(([sc, col, blue, al]) => { const pts = side(sc), gr = g.createLinearGradient(gx0, gy0, gx1, gy1); gr.addColorStop(0, firing ? blue : col);   /* the blue only while it's still coming out of the jaw */ gr.addColorStop(0.28, col); gr.addColorStop(1, col); g.globalAlpha = al; g.fillStyle = gr; g.beginPath(); pts.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); });
+      L.forEach((f, i) => { const k = Math.min(1, f.t / f.life); if (i % 4 || k > 0.75 || f.stuck) return; const sz = 0.9 + 1.4 * k, an = f.a != null ? f.a : Math.atan2(f.vy, f.vx), o = (i % 2 ? 1 : -1) * (10 + 44 * k); g.save(); g.translate(Math.round(f.x + ox - Math.sin(an) * o), Math.round(f.y + oy + Math.cos(an) * o)); g.rotate(an + Math.PI / 2 + (i % 2 ? 0.5 : -0.5)); g.globalAlpha = 0.85 * Math.pow(1 - k / 0.75, 1.2); g.drawImage(FF[(f.k + Math.floor(f.t * 14)) % FF.length], -Math.round(8 * sz), -Math.round(20 * sz), Math.round(16 * sz), Math.round(34 * sz)); g.restore(); if (i % 6 === 0) RW.fx.light(f.x, f.y, 0.6, 0.26, 0.06); });
+      g.restore(); } });
+      }
+      const id = q.getImageData(0, 0, pw, ph), d = id.data; for (let k2 = 3; k2 < d.length; k2 += 4) { const al = d[k2]; if (al < 90) d[k2] = 0; else { const m3 = 255 / al; d[k2 - 3] = Math.min(255, d[k2 - 3] * m3); d[k2 - 2] = Math.min(255, d[k2 - 2] * m3); d[k2 - 1] = Math.min(255, d[k2 - 1] * m3); d[k2] = al > 200 ? 255 : 215; } }
+      q.putImageData(id, 0, 0); gS.save(); gS.imageSmoothingEnabled = false; gS.drawImage(FC, 0, 0, pw, ph, Math.round(bx0 + ox0), Math.round(by0 + oy0), pw * PXU, ph * PXU); gS.restore(); }
+    G.embers.forEach((m2) => { const X = Math.round(m2.x + ox), Y = Math.round(m2.y + oy); g.save(); g.translate(X, Y); g.rotate(m2.rot); g.fillStyle = '#2a120a'; g.fillRect(-8, -7, 16, 14); g.fillRect(-6, -9, 12, 18); g.fillStyle = '#5a2010'; g.fillRect(-6, -6, 12, 11);
+      g.fillStyle = '#ff7a20'; g.fillRect(-5, -1, 8, 2); g.fillRect(1, -5, 2, 6); g.fillStyle = '#ffd060'; g.fillRect(-2, -1, 3, 2); g.restore(); RW.fx.light(m2.x, m2.y, 0.6, 0.26, 0.06); });
+    G.bits.forEach((b2) => { const a = 1 - b2.t / b2.life; g.globalAlpha = a; g.fillStyle = b2.c; g.fillRect(Math.round(b2.x + ox - 2), Math.round(b2.y + oy - 2), 4, 4); g.globalAlpha = 1; });
     // throat glow, cracked glowing shell, the Furnace Roar's cone of boiling water
     if (G.throat > 0) { const mo = mouth(e); RW.fx.light(mo.x - G.face * 30, mo.y + 10, 0.9 * G.throat, 0.4 * G.throat, 0.1 * G.throat); }
     if (G.cracked) RW.fx.light(c.x, c.y, 0.8, 0.3, 0.08);
