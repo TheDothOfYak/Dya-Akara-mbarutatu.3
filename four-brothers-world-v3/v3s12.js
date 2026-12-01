@@ -56,7 +56,7 @@
         const sol = solidAt(x, y), bx = i * SUB, by = j * SUB;
         if (sol) {
           const up = !solidAt(x, y - 1), dn = !solidAt(x, y + 1), lf = !solidAt(x - 1, y), rt = !solidAt(x + 1, y);
-          if (!up && !dn && !lf && !rt) { // inside a wall: the deeper, the darker
+          if ((!up && !dn && !lf && !rt) || (RW.v3noRim && RW.v3noRim(x, y))) { // inside a wall: the deeper, the darker (3.33: painted areas such as Grindmaw's den shade like this too, no lit rim)
             let near = 3; for (let r = 2; r <= 3 && near === 3; r++) for (let dy = -r; dy <= r && near === 3; dy++) for (let dx = -r; dx <= r; dx++) if (!solidAt(x + dx, y + dy)) { near = r - 1; break; }
             const v = [0.82, 0.68, 0.55][Math.min(2, near)];
             for (let a = 0; a < SUB; a++) for (let b = 0; b < SUB; b++) put(bx + a, by + b, v); continue;
