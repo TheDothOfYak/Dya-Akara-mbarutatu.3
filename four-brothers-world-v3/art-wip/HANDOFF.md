@@ -444,3 +444,4 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Trinkets that upgrade stamina, and trinkets that upgrade movement speed.
 - God mode: stamina doesn't drain.
 - Noclip: you can attack and use any item while flying.
+- Add much more void particles to the Void (McKay 12-01 00:02). Ask the details first (which areas: the Void layer and/or the Heart Chamber, how many, kinds).
