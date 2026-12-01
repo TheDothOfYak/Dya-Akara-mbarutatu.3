@@ -55,7 +55,7 @@
       /* McKay: you can't swim in; the cave is painted on the rock face, going back into the screen */
       // no brow, and no rock between the lair and the mouth: the lair water flows straight in (McKay)
       for (let x = gm.x + Math.round(gm.rx * 0.8); x <= x0 + 4; x++) { const b1 = Math.round(Math.sin(x * 1.7) * 0.7), b2 = Math.round(Math.cos(x * 1.3) * 0.7); for (let dy = -7 + b1; dy <= 7 + b2; dy++) if (!inE(x, ty + dy)) set(x, ty + dy, WATER); }   /* you can swim 4 blocks in; then dark rock */
-      gm.cave = { x: x0 + 22, y: ty, mx: x0, painted: 1, deep: 30, side: 1 };   /* painted from one block before the first rock column, so the water runs straight in */   /* the rock face starts at x0 + 2; the hole is painted from there 15 blocks in */
+      gm.cave = { x: x0 + 9, y: ty, mx: x0, painted: 1, deep: 12, side: 1 };   /* McKay: about 12 deep, like his picture */   /* painted from one block before the first rock column, so the water runs straight in */   /* the rock face starts at x0 + 2; the hole is painted from there 15 blocks in */
     }
   }
 
