@@ -479,3 +479,8 @@ Testing tools
 21. Noclip: attack and use any item while flying.
 Lag
 22. More: tile chunk caching at normal zoom, pre-turned Leviathan sprites.
+(added 00:13)
+23. Redesign almost every weapon and armour (preview sheets first).
+24. Add much more to the non-boss parts of each layer so they don't feel repetitive.
+25. Keep developing everything in general.
+26. The F9 testing menu in every mode (ask what "every mode" covers).
