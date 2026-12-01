@@ -60,6 +60,25 @@
     g.globalCompositeOperation = 'source-atop'; const gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, 'rgba(255,220,190,0.16)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.35)'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
     BELLY[f4] = c; return c;
   }
+  // asleep, curled up like a dog (McKay's pick A, art-wip/tools/sjcurl.js): the approved picture sliced into 1-pixel strips along
+  // its spine and laid round a low oval on the floor, every strip upright (belly down, flippers out on the floor), the far side
+  // first. u = 0 curled .. 1 straight (it uncurls over about 1 s as the geyser erupts).
+  const CURL = {};
+  function curlPic(u) {
+    const key = Math.round(u * 4); if (CURL[key]) return CURL[key]; const uu = key / 4;
+    const K = 1.25, a = BA.scaldjaw(3, {}), W = a.width, H = a.height;
+    const lift = (x) => { const NECK = 92, HEAD = 134, v = Math.max(0, Math.min(1, (x - (NECK - 6)) / (HEAD - (NECK - 6)))); return 28 * v * v * (3 - 2 * v); };
+    const spineY = (X) => (66 - lift(X / K)) * K; let spineLen = 0; { let py = spineY(0); for (let X = 1; X < W; X++) { const y = spineY(X); spineLen += Math.hypot(1, y - py); py = y; } }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const sweep = Math.PI * 1.5, FL = 0.42, RX = spineLen / sweep * 1.18, RY = RX * FL, CX = W / 2, CY = H * 0.62, a0 = Math.PI * 0.15, pts = [];
+    { let s2 = 0, ang = a0, x0 = CX + Math.cos(ang) * RX, y0 = CY + Math.sin(ang) * RY; for (let k = 0; k < 4000 && s2 < spineLen + 4; k++) { ang -= 0.002; const x1 = CX + Math.cos(ang) * RX, y1 = CY + Math.sin(ang) * RY; s2 += Math.hypot(x1 - x0, y1 - y0); pts.push([x1, y1, s2, Math.atan2(y1 - y0, x1 - x0)]); x0 = x1; y0 = y1; } }
+    const strips = []; let sp = 0, py = spineY(0), j = 0;
+    for (let X = 0; X < W; X++) { const y = spineY(X); sp += Math.hypot(1, y - py); py = y; while (j < pts.length - 1 && pts[j][2] < sp) j++; const [cx, cy, , th] = pts[j];
+      // blend the curled place with the straight one as it uncurls
+      const sx = X, sy = y, px = cx + (sx - cx) * uu, pyy = (cy - 30) + (sy - (cy - 30)) * uu, dx = Math.cos(th) * (1 - uu) + uu; strips.push([X, y, px, pyy, dx]); }
+    strips.sort((p1, p2) => p1[3] - p2[3]).forEach(([X, y, px, pyy, dx]) => { g.save(); g.translate(px, pyy); g.scale(dx < 0 ? -1 : 1, 1); g.drawImage(a, X, 0, 1, H, 0, -y, Math.max(1.6, Math.abs(dx) * 1.6 + 0.6), H); g.restore(); });
+    CURL[key] = c; return c;
+  }
   // the red-hot shell glow (Molten Shell): the frame lit orange, pulsing
   const GLOW = document.createElement('canvas'), gg = GLOW.getContext('2d');
   function glowOf(img, k) { if (GLOW.width !== img.width || GLOW.height !== img.height) { GLOW.width = img.width; GLOW.height = img.height; } gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, GLOW.width, GLOW.height); gg.drawImage(img, 0, 0); gg.globalCompositeOperation = 'source-atop'; gg.fillStyle = `rgba(255,${Math.round(90 + 60 * k)},30,${(0.35 + 0.25 * k).toFixed(2)})`; gg.fillRect(0, 0, GLOW.width, GLOW.height); return GLOW; }
@@ -165,7 +184,8 @@
     if (!CUT.cam) { CUT.cam = { x: p.x, y: p.y }; CUT.hold = { x: P.x, y: P.y }; }
     let focus = { x: R0.x, y: R0.y - 5 * TS };
     if (t < 1.6) { if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.1; RW.fx.shake(1 + t * 2, 0.2); RW.fx.burst && RW.fx.burst(R0.x + rnd(-40, 40), R0.y - 4, STEAM, 3, 80, { life: 0.7 }); } }   // the ring rumbles
-    if (t >= 1.6 && !G.gey) { G.gey = 1; sfx('break'); RW.fx.shake(10, 0.6); G.sleep = false; }
+    if (t >= 1.6 && !G.gey) { G.gey = 1; sfx('break'); RW.fx.shake(10, 0.6); G.sleep = false; G.unc = 0; }
+    if (G.unc != null && G.unc < 1) G.unc = Math.min(1, G.unc + dt);   // uncurls over about 1 s
     if (t >= 1.6) { G.geyser = t < 4.6 ? 1 : Math.max(0, 1 - (t - 4.6) * 0.7); G.steam = t < 5.2 ? 1 : Math.max(0, (G.steam || 0) - dt); }
     if (t >= 1.9 && t < 5.2) { const ty = R0.y - 8 * TS - e.h / 2; e.y += (ty - e.y) * Math.min(1, dt * 1.1); e.x += (R0.x - e.w / 2 - e.x) * Math.min(1, dt * 2); G.face = p.x >= R0.x ? 1 : -1; G.look = t > 4.3 ? 'o' : 'n'; RW.v3camZoom = 1 + 0.15 * Math.min(1, (t - 1.9) / 2); focus = ctr(e); }   // it rises out of the steam on the geyser
     if (t >= 4.4 && !G.roared) { G.roared = 1; sfx('roar'); RW.fx.shake(12, 0.9); CUT.title = t; RW.v3camZoom = 1; }
@@ -191,7 +211,7 @@
       if (G.intro < 0 && !P.dead && Math.hypot(p0.x - R0.x, p0.y - R0.y) < WAKE_R) { if (P.flags && !P.flags.v3introSJ) G.intro = 0; else { G.sleep = false; G.wakeT = 2.4; sfx('break'); RW.fx.shake(9, 0.5); } }
       if (G.intro < 0) return; }
     if (G.intro >= 0) { e.v3immune = true; intro(e, dt); return; }
-    if (G.wakeT > 0) { const R0 = ringOf(lair()); G.wakeT -= dt; G.geyser = 1; e.v3immune = true; e.y += (R0.y - 8 * TS - e.h / 2 - e.y) * Math.min(1, dt * 1.6); if (G.wakeT <= 0) { G.geyser = 0; sfx('roar'); RW.fx.shake(10, 0.6); G.gap = 1.2; } return; }
+    if (G.wakeT > 0) { const R0 = ringOf(lair()); G.wakeT -= dt; G.unc = Math.min(1, (2.4 - G.wakeT) / 1); G.geyser = 1; e.v3immune = true; e.y += (R0.y - 8 * TS - e.h / 2 - e.y) * Math.min(1, dt * 1.6); if (G.wakeT <= 0) { G.geyser = 0; sfx('roar'); RW.fx.shake(10, 0.6); G.gap = 1.2; } return; }
     // leaving the lair: it follows you about 20 blocks past the edge, then goes back to sleep in its ring and heals (McKay)
     { const l0 = lair(), p0 = pc(); if (l0 && !G.pin) { const q = Math.hypot((p0.x / TS - l0.x) / l0.rx, (p0.y / TS - l0.y) / l0.ry), lim = 1 + 20 / l0.rx;
       if (G.homing) { const R0 = ringOf(l0), c0 = ctr(e), dx = R0.x - c0.x, dy = R0.y - e.h * 0.62 - c0.y, d = Math.hypot(dx, dy) || 1; e.x += dx / d * Math.min(d, 380 * dt); e.y += dy / d * Math.min(d, 380 * dt); G.face = dx >= 0 ? 1 : -1; e.v3immune = true; G.mv = null;
@@ -271,7 +291,7 @@
     // the body
     const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
     let img = null, flip = G.flip > 0;
-    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
+    if (!G.hide) { img = flip ? bellyUp(Math.floor(time * 8) % 4) : G.sleep ? curlPic(0) : G.unc != null && G.unc < 1 ? curlPic(G.unc) : frame(G.look || 'n', f); if (img && G.shell) img = glowOf(img, 0.5 + 0.5 * Math.sin(time * 6)); }
     if (img) { const w = img.width * SC, h = img.height * SC * (G.sleep ? 1 + 0.03 * Math.sin((G.breath || 0) * 1.6) : 1); g.save(); g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate((G.swimUp || 0) * -0.25 + (G.tailUp || 0) * 0.08); g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
       if (G.sleep && !flip && !G.shell) { const br = 0.5 + 0.5 * Math.sin((G.breath || 0) * 1.6); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.6 * br; g.drawImage(seamOf(img), -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; RW.fx.light(c.x, c.y, 0.35 * br, 0.12 * br, 0.04); }
       if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } g.restore(); }
