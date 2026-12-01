@@ -432,3 +432,4 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Scaldjaw sleeping pose (McKay 23:15): its whole body coiled up and its flippers spread out on the floor (none of the bent-neck options A/B/C). Needs a new painted pose (preview first). Wakes when you're within about 20 blocks. Asleep: slow breathing (body rises and falls), bubbles drifting up from its nostrils, its shell glowing faintly with each breath.
 - Order: fire ring + geyser first, the sleeping pose after. Sleeping pose = tail wrapped round to the front, neck curled back over, like a sleeping dog; flippers flat out to the sides like lying on its belly.
 - Ring/vents/geyser: the fire glows flickering. Asleep: only the seams along its body glow (with each breath), not the whole body.
+- Fire ring must glow bright like real fire (McKay 23:40).

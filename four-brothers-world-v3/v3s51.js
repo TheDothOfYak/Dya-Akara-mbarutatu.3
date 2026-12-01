@@ -239,9 +239,21 @@
     // the Magma Wake
     G.wake.forEach((w) => { const a = 1 - w.t / w.life; g.globalAlpha = 0.45 * a; g.fillStyle = HOT[(Math.floor(w.t * 10 + w.x) % 3)]; g.fillRect(Math.round(w.x + ox - 10), Math.round(w.y + oy - 6 + Math.sin(time * 5 + w.x) * 3), 20, 12); g.globalAlpha = 1; if (w.t < 1) RW.fx.light(w.x, w.y, 0.25 * a, 0.1 * a, 0.02); });
     // its ring of glowing magma and the big geyser in the middle (just looks)
-    if (l) { const R0 = ringOf(l); for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283, x = R0.x + Math.cos(a) * R0.r, y = R0.y - 3 + Math.sin(a) * 1.4 * TS, fl = flick(time, i), back = Math.sin(a) < 0;
-        g.fillStyle = back ? '#5a1a0a' : '#8a2a10'; g.fillRect(Math.round(x + ox - 6), Math.round(y + oy - 3), 12, 6); g.fillStyle = HOT[i % 3]; g.globalAlpha = fl; g.fillRect(Math.round(x + ox - 3), Math.round(y + oy - 4 - fl * 4), 6, 4 + Math.round(fl * 4)); g.globalAlpha = 1; if (i % 3 === 0) RW.fx.light(x, y - 6, 0.6 * fl, 0.22 * fl, 0.05 * fl); }
-      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); { const fk = flick(time, 99); RW.fx.light(R0.x, R0.y - 8, 0.75 * fk, 0.3 * fk, 0.06); } }
+    if (l) { const R0 = ringOf(l);
+      // a warm glow over the whole ring
+      { const fk = flick(time, 7), gr = g.createRadialGradient(R0.x + ox, R0.y - 20 + oy, 10, R0.x + ox, R0.y - 20 + oy, R0.r * 1.5); gr.addColorStop(0, `rgba(255,140,40,${(0.32 * fk).toFixed(2)})`); gr.addColorStop(0.6, `rgba(255,80,20,${(0.14 * fk).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,60,10,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(R0.x - R0.r * 1.6 + ox, R0.y - R0.r * 1.3 + oy, R0.r * 3.2, R0.r * 1.6); g.globalCompositeOperation = 'source-over'; }
+      // the ring of burning magma: back half first, then the front; each a lump of magma with real flame tongues on it
+      const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; pts.push([R0.x + Math.cos(a) * R0.r, R0.y - 3 + Math.sin(a) * 1.4 * TS, i, Math.sin(a)]); } pts.sort((p1, p2) => p1[3] - p2[3]);
+      pts.forEach(([x, y, i]) => { const fl = flick(time, i), X = Math.round(x + ox), Y = Math.round(y + oy);
+        g.fillStyle = '#3a0e06'; g.fillRect(X - 7, Y - 3, 14, 6); g.fillStyle = '#ff5a1a'; g.fillRect(X - 5, Y - 3, 10, 3);
+        g.globalCompositeOperation = 'lighter';
+        const H = 12 + 18 * fl + 6 * Math.sin(time * 17 + i * 3.1), sw = Math.sin(time * 9 + i) * 3;   // a flame tongue: red outside, orange, a yellow-white core
+        [[H, 7, 'rgba(255,60,20,0.55)'], [H * 0.75, 5, 'rgba(255,140,40,0.7)'], [H * 0.45, 3, 'rgba(255,230,150,0.85)']].forEach(([hh, ww, col]) => { g.fillStyle = col; g.beginPath(); g.moveTo(X - ww, Y - 2); g.quadraticCurveTo(X - ww * 0.6 + sw * 0.5, Y - hh * 0.55, X + sw, Y - hh); g.quadraticCurveTo(X + ww * 0.6 + sw * 0.5, Y - hh * 0.55, X + ww, Y - 2); g.closePath(); g.fill(); });
+        g.globalCompositeOperation = 'source-over';
+        if (i % 2 === 0) RW.fx.light(x, y - 10, 1.0 * fl, 0.45 * fl, 0.12 * fl); });
+      // embers rising off it
+      if ((ringOf.e = (ringOf.e || 0) - 1) <= 0) { ringOf.e = 3; const a = Math.random() * 6.283; RW.fx.burst && RW.fx.burst(R0.x + Math.cos(a) * R0.r, R0.y - 10, ['#ffd070', '#ff8a3a', '#ff4a1a'], 2, 60, { life: 1.4, kind: 'glow', add: true }); }
+      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); { const fk = flick(time, 99); RW.fx.light(R0.x, R0.y - 8, 1.0 * fk, 0.42 * fk, 0.08); } }
     // the geyser erupting from the middle of the ring
     if (G.geyser > 0 && l) { const R0 = ringOf(l), X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy); for (let i = 0; i < 40; i++) { const yy = Y - ((i * 29 + time * 1100) % (11 * TS)), w2 = 16 + (Y - yy) * 0.12; g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 8), Math.round(yy), Math.round(w2), 8); } g.globalAlpha = 1; }
     // the body
