@@ -448,3 +448,5 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - (00:03) The fire circle goes AROUND the boss, not under or inside it: ring ~26 blocks across, back half behind the boss, front half in front; shelf widened to ~32 blocks.
 - Make projectiles custom and much more varied, with a lot of advanced VFX for moves (McKay 12-01 00:03). Ask the details first.
 - Show portals and other important features on the map (McKay 12-01 00:04). Ask which features and how they should look first.
+- (00:05) The fire circle must not be tied to the boss (it moved when the boss turned): drawn on its own from the lair, fixed in the world.
+- Make the VFX and attacks line up with the bosses' mouths (or wherever they should come from) (McKay 12-01 00:05).

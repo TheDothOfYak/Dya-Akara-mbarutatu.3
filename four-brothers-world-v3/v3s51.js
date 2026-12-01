@@ -275,7 +275,27 @@
   E.behaviors.v3rb = function (e, dt) { if (e.sp === SJ) { ai(e, dt); return; } return baseB.apply(this, arguments); };
 
   // ---- drawing ----
-  let RING_FRONT = null, RING_TIME = 0;
+  let RING_FRONT = null;
+  // McKay: the fire ring is its own thing in the world (not tied to the boss): drawn from the lair, the back half before the boss
+  // and the front half after it
+  function drawRing(g, ox, oy, time) { const l = lair(); if (!l || !WD.def || WD.def.id !== 'rock') return;
+    g.save(); g.imageSmoothingEnabled = false;
+    // its ring of glowing magma and the big geyser in the middle (just looks)
+    if (l) { const R0 = ringOf(l); if (R0.x + R0.r + ox < -100 || R0.x - R0.r + ox > g.canvas.width * 2) { g.restore(); return; }
+      // a warm glow over the whole ring
+      { const fk = flick(time, 7), gr = g.createRadialGradient(R0.x + ox, R0.y - 20 + oy, 10, R0.x + ox, R0.y - 20 + oy, R0.r * 1.5); gr.addColorStop(0, `rgba(255,140,40,${(0.22 * fk).toFixed(2)})`); gr.addColorStop(0.6, `rgba(255,80,20,${(0.1 * fk).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,60,10,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(R0.x - R0.r * 1.6 + ox, R0.y - R0.r * 1.3 + oy, R0.r * 3.2, R0.r * 1.6); g.globalCompositeOperation = 'source-over'; }
+      // the ring of burning magma: back half first, then the front; each a lump of magma with real flame tongues on it
+      const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; pts.push([R0.x + Math.cos(a) * R0.r, R0.y - 3 + Math.sin(a) * 2.6 * TS, i, Math.sin(a)]); } pts.sort((p1, p2) => p1[3] - p2[3]);
+      RING_FRONT = pts.filter((q) => q[3] >= 0);   // McKay: the ring goes round the boss: the front half is drawn after its body
+      pts.filter((q) => q[3] < 0).forEach(([x, y, i]) => ringFlame(g, ox, oy, time, x, y, i));
+      // embers rising off it
+      if ((ringOf.e = (ringOf.e || 0) - 1) <= 0) { ringOf.e = 3; const a = Math.random() * 6.283; RW.fx.burst && RW.fx.burst(R0.x + Math.cos(a) * R0.r, R0.y - 10, ['#ffd070', '#ff8a3a', '#ff4a1a'], 2, 60, { life: 1.4, kind: 'glow', add: true }); }
+      { const X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy), fk = flick(time, 55);   // the big glowing crater the geyser comes out of
+        g.fillStyle = '#3a140a'; g.fillRect(X - 52, Y - 8, 104, 8); g.fillStyle = '#1a0806'; g.fillRect(X - 44, Y - 7, 88, 7); g.fillStyle = '#5a1a0a'; g.fillRect(X - 56, Y - 10, 8, 4); g.fillRect(X + 48, Y - 10, 8, 4);
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7 * fk; g.fillStyle = '#ff6a20'; g.fillRect(X - 36, Y - 6, 72, 4); g.fillStyle = '#ffd060'; g.fillRect(X - 20, Y - 5, 40, 3); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; RW.fx.light(R0.x, R0.y - 12, 0.9 * fk, 0.38 * fk, 0.08); }
+      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); { const fk = flick(time, 99); RW.fx.light(R0.x, R0.y - 8, 1.0 * fk, 0.42 * fk, 0.08); } }
+    g.restore(); }
+
   function ringFlame(g, ox, oy, time, x, y, i) { const fl = flick(time, i), X = Math.round(x + ox), Y = Math.round(y + oy);
     g.fillStyle = '#3a0e06'; g.fillRect(X - 7, Y - 3, 14, 6); g.fillStyle = '#ff5a1a'; g.fillRect(X - 5, Y - 3, 10, 3);
     g.globalCompositeOperation = 'lighter'; const FF = flameFrames(), fr = FF[(Math.floor(time * 10) + i * 2) % FF.length], sc2 = 0.75 + 0.45 * fl;
@@ -289,20 +309,6 @@
       if (v.on > 0) { const k = v.on / VENT_T; for (let i = 0; i < 26; i++) { const yy = Y - ((i * 37 + time * 900) % VENT_H), w2 = 10 + (Y - yy) * 0.08; g.globalAlpha = 0.55 * k; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i + time * 9) * 6), Math.round(yy), Math.round(w2), 6); } g.globalAlpha = 1; } });
     // the Magma Wake
     G.wake.forEach((w) => { const a = 1 - w.t / w.life; g.globalAlpha = 0.45 * a; g.fillStyle = HOT[(Math.floor(w.t * 10 + w.x) % 3)]; g.fillRect(Math.round(w.x + ox - 10), Math.round(w.y + oy - 6 + Math.sin(time * 5 + w.x) * 3), 20, 12); g.globalAlpha = 1; if (w.t < 1) RW.fx.light(w.x, w.y, 0.25 * a, 0.1 * a, 0.02); });
-    // its ring of glowing magma and the big geyser in the middle (just looks)
-    if (l) { const R0 = ringOf(l);
-      // a warm glow over the whole ring
-      { const fk = flick(time, 7), gr = g.createRadialGradient(R0.x + ox, R0.y - 20 + oy, 10, R0.x + ox, R0.y - 20 + oy, R0.r * 1.5); gr.addColorStop(0, `rgba(255,140,40,${(0.22 * fk).toFixed(2)})`); gr.addColorStop(0.6, `rgba(255,80,20,${(0.1 * fk).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,60,10,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(R0.x - R0.r * 1.6 + ox, R0.y - R0.r * 1.3 + oy, R0.r * 3.2, R0.r * 1.6); g.globalCompositeOperation = 'source-over'; }
-      // the ring of burning magma: back half first, then the front; each a lump of magma with real flame tongues on it
-      const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; pts.push([R0.x + Math.cos(a) * R0.r, R0.y - 3 + Math.sin(a) * 2.6 * TS, i, Math.sin(a)]); } pts.sort((p1, p2) => p1[3] - p2[3]);
-      RING_FRONT = pts.filter((q) => q[3] >= 0); RING_TIME = time;   // McKay: the ring goes round the boss: the front half is drawn after its body
-      pts.filter((q) => q[3] < 0).forEach(([x, y, i]) => ringFlame(g, ox, oy, time, x, y, i));
-      // embers rising off it
-      if ((ringOf.e = (ringOf.e || 0) - 1) <= 0) { ringOf.e = 3; const a = Math.random() * 6.283; RW.fx.burst && RW.fx.burst(R0.x + Math.cos(a) * R0.r, R0.y - 10, ['#ffd070', '#ff8a3a', '#ff4a1a'], 2, 60, { life: 1.4, kind: 'glow', add: true }); }
-      { const X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy), fk = flick(time, 55);   // the big glowing crater the geyser comes out of
-        g.fillStyle = '#3a140a'; g.fillRect(X - 52, Y - 8, 104, 8); g.fillStyle = '#1a0806'; g.fillRect(X - 44, Y - 7, 88, 7); g.fillStyle = '#5a1a0a'; g.fillRect(X - 56, Y - 10, 8, 4); g.fillRect(X + 48, Y - 10, 8, 4);
-        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7 * fk; g.fillStyle = '#ff6a20'; g.fillRect(X - 36, Y - 6, 72, 4); g.fillStyle = '#ffd060'; g.fillRect(X - 20, Y - 5, 40, 3); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; RW.fx.light(R0.x, R0.y - 12, 0.9 * fk, 0.38 * fk, 0.08); }
-      g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); { const fk = flick(time, 99); RW.fx.light(R0.x, R0.y - 8, 1.0 * fk, 0.42 * fk, 0.08); } }
     // the geyser erupting from the middle of the ring
     if (G.geyser > 0 && l) { const R0 = ringOf(l), X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy), GH = Math.max(11 * TS, R0.y - R0.top); for (let i = 0; i < 110; i++) { const yy = Y - ((i * 29 + time * 1400) % GH), w2 = 48 + (Y - yy) * 0.2;   /* McKay: about 3x, a huge column up to the lair ceiling */ g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 16), Math.round(yy), Math.round(w2), 14); } g.globalAlpha = 1; }
     // the body
@@ -319,11 +325,14 @@
     if (G.cone) { const mo = mouth(e); for (let i = 0; i < 40; i++) { const d = (i * 47 + time * 700) % 360, sp = (Math.sin(i * 7.3) * 0.6) * d; g.globalAlpha = 0.6 * (1 - d / 360); g.fillStyle = i % 2 ? STEAM[0] : HOT[2]; g.fillRect(Math.round(mo.x + G.face * d + ox), Math.round(mo.y + sp + oy), 7, 7); } g.globalAlpha = 1; RW.fx.light(mo.x + G.face * 120, mo.y, 0.6, 0.3, 0.1); }
     if (!G.hide) { const mo = mouth(e); RW.fx.light(c.x, c.y, 0.55, 0.26, 0.12); RW.fx.light(c.x - G.face * 60 * SC, c.y, 0.4, 0.18, 0.08); RW.fx.light(mo.x, mo.y, 0.5, 0.22, 0.1); }   // a faint glow of its own in the dark (like Grindmaw): head, throat and body
     g.restore();
-    if (RING_FRONT) { g.save(); RING_FRONT.forEach(([x, y, i]) => ringFlame(g, ox, oy, time, x, y, i)); g.restore(); }
     const bar = document.getElementById('v3rbbar'); if (bar) { const fl = bar.querySelector('.f'); if (fl && fl.parentElement) fl.parentElement.style.display = 'none'; }
   }
   const bWater = WD.drawWater;
-  WD.drawWater = function (g, cam, vw, vh, time) { const r = bWater.apply(this, arguments); const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj); if (e) try { draw(g, e, -Math.round(cam.x), -Math.round(cam.y), time || performance.now() / 1000); } catch (err) { if (window.console) console.warn('sj draw', err); } return r; };
+  WD.drawWater = function (g, cam, vw, vh, time) { const r = bWater.apply(this, arguments), ox = -Math.round(cam.x), oy = -Math.round(cam.y), tm = time || performance.now() / 1000; RING_FRONT = null;
+    try { drawRing(g, ox, oy, tm); } catch (err) { if (window.console) console.warn('sj ring', err); }
+    const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj); if (e) try { draw(g, e, ox, oy, tm); } catch (err) { if (window.console) console.warn('sj draw', err); }
+    if (RING_FRONT) try { g.save(); RING_FRONT.forEach(([x, y, i]) => ringFlame(g, ox, oy, tm, x, y, i)); g.restore(); } catch (err) { /* ignore */ }
+    return r; };
   // Steamed fog, "MASH SPACE" while pinned, and the cutscene title
   if (RW.fx && RW.fx.drawOver) { const bO = RW.fx.drawOver; RW.fx.drawOver = function (g, cam) { const r = bO.apply(this, arguments);
     const e = E.enemies.find((q) => q.sp === SJ && !q.dead && q.v3sj), W = g.canvas.width, H = g.canvas.height;

@@ -166,3 +166,4 @@ Read this first. It says where everything lives, so a change doesn't need the wh
 - 3.35.1: Scaldjaw sleeps curled up like a dog (v3s51 curlPic: the approved picture in strips round a low oval, upright strips, far side first) and uncurls over 1 s as the geyser erupts.
 - 3.35.2: Scaldjaw's fire ring on a levelled flat rock shelf (~20 blocks, made at world creation, meta lair.ring), a big glowing crater, the geyser ~3x up to the lair ceiling. Next requests are listed in art-wip/HANDOFF.md 'Next requests'.
 - 3.35.3: Scaldjaw's fire ring goes round the boss (~26 blocks across, front half drawn over its body; shelf ~32 blocks).
+- 3.35.4: Scaldjaw's fire ring is drawn on its own from the lair (v3s51 drawRing in the drawWater wrap: back half, boss, front half), so it never moves with the boss.
