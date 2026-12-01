@@ -5,7 +5,7 @@ const { open } = require('./game.js'); const fs = require('fs'), path = require(
   const out = path.resolve(process.argv[2] || 'gmintro'); fs.mkdirSync(out + '_vid', { recursive: true });
   const { b, p, errs } = await open({ width: 1100, height: 680 }, { video: out + '_vid' });
   await p.evaluate(async () => { window.__v3rings = true; const P = RW.player; P.species = 'rock'; P.look = RW.art.defaultLook('rock'); RW.game.newCharacter(); await RW.game.start(); await new Promise((r) => setTimeout(r, 1000));
-    const L = RW.world.meta.v3lairs.find((l) => l.boss === 'v3b_grindmaw'); window.__L = L; P.god = true; RW.world.def.ambientAt = () => 0.6; RW.v3zoom.set(2);
+    const L = RW.world.meta.v3lairs.find((l) => l.boss === 'v3b_grindmaw'); window.__L = L; P.god = true; RW.v3zoom.set(2);
     P.flags = P.flags || {}; delete P.flags.v3introGM; P.x = (L.x - L.rx * 0.4) * 16; P.y = (L.y + L.ry * 0.5) * 16;
     await new Promise((r) => setTimeout(r, 1500)); window.__log = []; const t0 = performance.now();
     setInterval(() => { const e = RW.ent.enemies.find((q) => q.sp === 'v3b_grindmaw' && !q.dead); __log.push(((performance.now() - t0) / 1000).toFixed(1) + ':' + (e && e.v3gm ? (e.v3gm.intro >= 0 ? 'I' + e.v3gm.intro.toFixed(1) : 'fight') : 'none') + ' cam' + Math.round(RW.cam.x / 16) + ',' + Math.round(RW.cam.y / 16) + ' P' + Math.round(P.x / 16)); }, 1000); });

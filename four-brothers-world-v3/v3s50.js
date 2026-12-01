@@ -114,6 +114,10 @@
     }
   }
 
+  // ---- McKay 2026-11-30: all the deep layers (Coral and below) about 50% darker; your own light stays the same ----
+  { const def = RW.WORLDS && RW.WORLDS.rock, L = RW.v3ringsLib;
+    if (def && def.ambientAt && L) { const bA = def.ambientAt; def.ambientAt = function (x, y) { const v = bA.apply(this, arguments); return L.on && y >= L.CUT ? v * 0.5 : v; }; } }
+
   // ---- small helpers for the moves ----
   // dart toward a point for a while; true when it reached it or the time ran out
   const dartTo = (e, q, sp, dt) => { const c = ctr(e), dx = q.x - c.x, dy = q.y - c.y, d = Math.hypot(dx, dy); if (d < 8) return true; const s = Math.min(sp * dt, d); e.x += dx / d * s; e.y += dy / d * s; e.v3gm.face = dx >= 0 ? 1 : -1; return false; };
@@ -185,6 +189,7 @@
   const caveOf = (l) => (l.cave && l.cave.art ? { x: l.cave.ax + (DEN_G.HX + 10) * DEN_G.P + 40 * SC, y: l.cave.ay + DEN_G.HY * DEN_G.P - 3 * SC, mx: l.cave.ax + (DEN_G.left(DEN_G.HY) + 2) * DEN_G.P, art: 1 } : l.cave && l.cave.blob ? (() => { const S = biteShape(l); return { x: S.bx, y: S.by, mx: l.cave.mx * TS + 8 }; })() : l.cave ? { x: l.cave.x * TS + 8, y: l.cave.y * TS + 8, mx: l.cave.mx * TS + 8 } : { x: (l.x + l.rx - 3) * TS, y: (l.y + l.ry * 0.45) * TS, mx: (l.x + l.rx - 8) * TS });
   const T_PAN = 3, T_MILL = 3.8, T_CREEP = 7, T_BURST = 8.8, T_FOLLOW = 11.2, T_END = 12;
   function intro(e, dt) {
+    const G0 = e.v3gm; if (G0.burstReal != null) G0.burstReal += dt; const slow = G0.burstReal != null && G0.burstReal < 1 ? 0.3 : 1; dt *= slow;   // 1 s of slow motion as it bursts out (McKay)
     const G = e.v3gm, l = lair(), cv = caveOf(l), p = pc(), t = (G.intro += dt); CUT.on = true; CUT.t = t; P.invulnT = Math.max(P.invulnT || 0, 0.5);
     if (!CUT.cam) { CUT.cam = { x: p.x, y: p.y }; CUT.hold = { x: P.x, y: P.y }; }
     const home = { x: cv.x, y: cv.y };   // deep in the den, at the vanishing point (it faces out)
@@ -193,6 +198,8 @@
       G.face = p.x < cv.x ? -1 : 1; G.tilt = 0; G.open = 0;
       const creep = clamp((t - T_CREEP) / (T_BURST - T_CREEP), 0, 1);
       e.x = home.x - e.w / 2 + G.face * (cv.art ? 14 * DEN_G.P : home.x - (cv.mx - 4 * TS)) * creep; e.y = home.y - e.h / 2; G.depth = cv.art ? 0 : 1 - creep;   /* creeps out of the depth toward the mouth, growing */
+      G.eye = clamp((t - 6) / 0.8, 0, 1);   // its eye lights up red in the dark before it comes out
+      RW.v3camZoom = 1 + 0.3 * clamp((t - T_PAN * 0.8) / (T_BURST - T_PAN * 0.8), 0, 1);   // the camera slowly pushes in on the cave
       G.reveal = t < T_MILL ? 0 : 0.25 + 0.75 * creep; G.glow = clamp((t - T_MILL) / 1.5, 0, 1); G.spin = 1 + 3 * clamp((t - T_MILL) / 3, 0, 1) + 1.5 * creep;
       if (t >= T_PAN * 0.8) {   // rumbling, gravel falling round the den mouth, the mill whirring up in the dark
         if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.12; RW.fx.shake(1 + 0.8 * (t - T_PAN * 0.8), 0.2); RW.fx.burst && RW.fx.burst(cv.mx + rnd(-60, 120), cv.y - rnd(70, 120), GRIT, 3, 50, { life: 0.9 }); }
@@ -200,7 +207,8 @@
       }
     } else {
       G.reveal = null; G.glow = 0; G.depth = 0;
-      if (!G.burst0) { G.burst0 = 1; sfx('roar'); RW.fx.shake(9, 0.6); CUT.title = t; RW.fx.burst && RW.fx.burst(cv.mx, cv.y, GRIT.concat(CORAL), 40, 300, { life: 0.9 }); }
+      if (!G.burst0) { G.burst0 = 1; G.burstReal = 0; G.eye = 0; RW.v3camZoom = 1; sfx('roar'); sfx('break'); RW.fx.shake(16, 1.1); CUT.title = t;   // bursts out: the camera snaps back, a big shake, bubbles and rocks blasting out
+        if (RW.fx.burst) { for (let i = 0; i < 4; i++) RW.fx.burst(cv.mx - i * 20, cv.y + rnd(-60, 60), GRIT.concat(CORAL), 30, 480, { life: 1.1 }); RW.fx.burst(cv.mx, cv.y, WATER, 60, 360, { life: 1.4, kind: 'glow', add: true }); } }
       G.open = t < T_BURST + 1.6 ? 1 : 0; G.spin = t < T_BURST + 1.6 ? 4 : 1.5;
       if (t < T_BURST + 1.5) dartTo(e, inLair(cv.mx - 300, cv.y - 30, 80), 620, dt);
       else { const s0 = ctr(e).x >= p.x ? 1 : -1; dartTo(e, inLair(p.x + s0 * 280, p.y - 20, 80), 300, dt); }
@@ -208,7 +216,7 @@
     }
     const rate = t < T_PAN ? 1.1 : t >= T_FOLLOW ? 3 : 2.5;
     CUT.cam.x = RW.lerp(CUT.cam.x, focus.x, Math.min(1, dt * rate)); CUT.cam.y = RW.lerp(CUT.cam.y, focus.y, Math.min(1, dt * rate));
-    if (t >= T_END || P.dead) { G.intro = -1; G.reveal = null; G.glow = 0; G.open = 0; G.spin = 1; G.gap = 1.5; CUT.on = false; CUT.cam = null; if (P.flags) P.flags.v3introGM = 1; }
+    if (t >= T_END || P.dead) { RW.v3camZoom = 1; G.intro = -1; G.reveal = null; G.glow = 0; G.open = 0; G.spin = 1; G.gap = 1.5; CUT.on = false; CUT.cam = null; if (P.flags) P.flags.v3introGM = 1; }
   }
   // ---- leaving the lair (McKay): it follows you about 20 blocks past the lair edge, then swims back into its den and heals to
   // full; it waits there in the dark until you come back in, then bursts out again (no cutscene) ----
@@ -293,6 +301,7 @@
     if (G.swirl > 0) { const mo = mouth(e); g.globalAlpha = 0.55 * G.swirl; for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283 + time * 3, r = 40 + ((i * 37 + time * 260) % 360); g.fillStyle = WATER[i % 3]; g.fillRect(Math.round(mo.x + Math.cos(a + r / 90) * r + ox), Math.round(mo.y + Math.sin(a + r / 90) * r * 0.8 + oy), 3, 3); } g.globalAlpha = 1; }
     G.debris.forEach((d) => { g.fillStyle = d.c; g.fillRect(Math.round(d.x + ox - 2), Math.round(d.y + oy - 2), 5, 5); });
     G.waves.forEach((w) => { const h = WAVEH * (1 - 0.6 * w.t / WAVET); g.fillStyle = GRIT[1]; g.fillRect(Math.round(w.x - 10 + ox), Math.round(w.y - h + oy), 20, Math.round(h)); g.fillStyle = GRIT[0]; g.fillRect(Math.round(w.x - 16 + ox), Math.round(w.y - 6 + oy), 32, 6); });
+    if (G.eye > 0 && G.reveal != null) { const a = G.tilt || 0, f2 = G.face || 1, ex = c.x + f2 * 26 * SC, ey = c.y - 7 * SC, pul = 0.8 + 0.2 * Math.sin(time * 6); g.globalAlpha = G.eye * pul; g.fillStyle = '#ff3a3a'; g.fillRect(Math.round(ex + ox - 4), Math.round(ey + oy - 1), 8, 3); g.globalAlpha = 0.35 * G.eye * pul; g.fillRect(Math.round(ex + ox - 9), Math.round(ey + oy - 4), 18, 9); g.globalAlpha = 1; RW.fx.light(ex, ey, 0.9 * G.eye, 0.12 * G.eye, 0.1 * G.eye); void a; }
     if (G.glow > 0 && G.reveal != null) { const mo = mouth(e), pul = 0.75 + 0.25 * Math.sin(time * 9), r = (10 + 18 * G.glow) * pul; [[r * 1.9, 0.12], [r * 1.3, 0.25], [r, 0.5], [r * 0.5, 0.8]].forEach(([rr, a], i) => { g.globalAlpha = a * G.glow; g.fillStyle = i === 3 ? CORAL[2] : CORAL[i % 2]; g.beginPath(); g.arc(Math.round(mo.x + ox), Math.round(mo.y + oy), rr, 0, 6.283); g.fill(); }); g.globalAlpha = 1; RW.fx.light(mo.x, mo.y, 0.9 * G.glow, 0.45 * G.glow, 0.3 * G.glow); }
     const pic = img && G.reveal != null ? lit(img, G.reveal) : img, dz = G.depth || 0, l0 = lair();
     if (l0 && l0.cave && l0.cave.art && c.x + e.w / 2 > l0.cave.ax + DEN_G.left(DEN_G.HY) * DEN_G.P) { const c0 = l0.cave, hx = c0.ax + DEN_G.HX * DEN_G.P + ox, hy = c0.ay + DEN_G.HY * DEN_G.P + oy; g.beginPath(); g.rect(c0.ax + DEN_G.left(DEN_G.HY) * DEN_G.P + ox - 4000, hy - 4000, 4000, 8000); g.ellipse(hx, hy, DEN_G.HRX * DEN_G.P, DEN_G.HRY * DEN_G.P, 0, 0, 6.283); g.clip(); } else if (dz > 0.02 && l0 && l0.cave && l0.cave.blob) { const S = biteShape(l0); g.beginPath(); g.rect(S.cx + ox - 4000, S.cy + oy - 4000, 4000, 8000); for (let i = 0; i <= 48; i++) { const th = -Math.PI + i / 48 * 2 * Math.PI, rr = S.rad(th) * 0.97; if (i === 0) g.moveTo(S.cx + Math.cos(th) * rr + ox, S.cy + Math.sin(th) * rr + oy); else g.lineTo(S.cx + Math.cos(th) * rr + ox, S.cy + Math.sin(th) * rr + oy); } g.clip(); } else if (dz > 0.02 && l0 && l0.cave && l0.cave.painted) { const hx = l0.cave.mx * TS + ox, hy = (l0.cave.y - 7.5) * TS + oy; g.beginPath(); g.rect(hx - 4000, hy - 4000, 4000, 8000 + 15 * TS); g.rect(hx, hy - 5 * TS, (l0.cave.deep || 15) * TS, 25 * TS); g.clip(); }   // inside the hole, or out in the lair
