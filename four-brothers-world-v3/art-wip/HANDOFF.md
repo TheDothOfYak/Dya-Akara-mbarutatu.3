@@ -436,3 +436,4 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 - Flames: pixel style, tall and splitting (like Terraria campfires). Lag (McKay 23:50): everywhere, deep layers/big caves, boss fights. Trade-offs allowed: fewer particles, simpler lighting/glows, lower detail zoomed out, plus behind-the-scenes speed-ups; 'add options for all this'. Performance mode switch in Settings + F3 FPS meter.
 - Flames: a little dimmer underwater (McKay: good otherwise). Performance mode turns itself on if the game keeps running below 30 fps, and says so.
 - Sleeping pose: A (curled, lying flat: art-wip/tools/sjcurl.js). When it wakes it uncurls over about 1 s as the geyser erupts.
+- (McKay 23:57) Fire ring on flat ground: level the floor under it into a flat rock shelf about 20 blocks wide. Geyser about 3x (a huge column to the lair ceiling); the hole is a big glowing crater.

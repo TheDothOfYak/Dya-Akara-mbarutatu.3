@@ -105,8 +105,21 @@
   const VENT_H = 10 * TS, VENT_T = 0.9;
   // its resting place (McKay): a ring of glowing magma about 15 blocks across on the floor at the far end of the lair, the big
   // geyser in the middle; it sleeps there. Just looks: the ring doesn't hurt.
-  function ringOf(l) { if (l._sjr) return l._sjr; const x = Math.round(l.x + l.rx * 0.55) * TS + 8; l._sjr = { x, y: floorY(x, l.y * TS), r: 7.5 * TS }; return l._sjr; }
+  function ringOf(l) { if (l._sjr) return l._sjr; const x = (l.ring ? l.ring.x : Math.round(l.x + l.rx * 0.55)) * TS + 8, fy = l.ring ? l.ring.y * TS : floorY(x, l.y * TS); let cy = fy - TS; while (cy > (l.y - l.ry - 4) * TS && !WD.solid(Math.floor(x / TS), Math.floor(cy / TS))) cy -= TS; l._sjr = { x, y: fy, top: cy + TS, r: 7.5 * TS }; return l._sjr; }
   const WAKE_R = 20 * TS;
+  // McKay 23:57: the ring sits on flat ground: the floor under it is levelled into a flat rock shelf about 20 blocks wide, with
+  // the water cleared above it. Done when a world is made, after every other generator (new worlds).
+  { const def = RW.WORLDS && RW.WORLDS.rock, L = RW.v3ringsLib;
+    if (def && def.generate && L) { const prevGen = def.generate; def.generate = function () { const out = prevGen.apply(this, arguments); try { if (out && out.meta && out.meta.v3rings && out.fg && out.meta.v3lairs) shelf(out); } catch (err) { console.warn('sj shelf', err); } return out; }; }
+    function shelf(out) {
+      const l = out.meta.v3lairs.find((q) => q.boss === SJ); if (!l) return; const W = L.W, fg = out.fg, ROCK = L.ROCK[3], WATER = RW.T.water, solid = (x, y) => { const t = RW.TILES[fg[y * W + x]]; return !!(t && t.solid); };
+      const set = (x, y, t) => { if (x > 2 && y > 2 && x < W - 3 && y < L.H - 4) { const r = L.regionAt(x, y); if (r.j === 3 && !r.seal) fg[y * W + x] = t; } };
+      const cx = Math.round(l.x + l.rx * 0.55); let fy = l.y; while (fy < l.y + l.ry + 10 && !solid(cx, fy)) fy++;   // the floor under the ring's middle
+      for (let x = cx - 10; x <= cx + 10; x++) { for (let y = fy; y <= fy + 3; y++) set(x, y, ROCK); for (let y = fy - 14; y < fy; y++) set(x, y, WATER); }
+      for (let x = cx - 13; x <= cx + 13; x++) if (Math.abs(x - cx) > 10) { const k = Math.abs(x - cx) - 10; for (let y = fy - 14 + k * 3; y < fy; y++) if (y < fy - k) set(x, y, WATER); for (let y = fy; y <= fy + 3 - k; y++) set(x, y, ROCK); }   // ramps down at the ends
+      l.ring = { x: cx, y: fy };
+    }
+  }
 
   // ---- moves ----
   const towardWall = (e, dir) => { const l = lair(); return { x: (l.x + dir * l.rx) * TS, y: ctr(e).y }; };
@@ -285,9 +298,12 @@
         if (i % 2 === 0) RW.fx.light(x, y - 10, 0.72 * fl, 0.32 * fl, 0.09 * fl); });
       // embers rising off it
       if ((ringOf.e = (ringOf.e || 0) - 1) <= 0) { ringOf.e = 3; const a = Math.random() * 6.283; RW.fx.burst && RW.fx.burst(R0.x + Math.cos(a) * R0.r, R0.y - 10, ['#ffd070', '#ff8a3a', '#ff4a1a'], 2, 60, { life: 1.4, kind: 'glow', add: true }); }
+      { const X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy), fk = flick(time, 55);   // the big glowing crater the geyser comes out of
+        g.fillStyle = '#3a140a'; g.fillRect(X - 52, Y - 8, 104, 8); g.fillStyle = '#1a0806'; g.fillRect(X - 44, Y - 7, 88, 7); g.fillStyle = '#5a1a0a'; g.fillRect(X - 56, Y - 10, 8, 4); g.fillRect(X + 48, Y - 10, 8, 4);
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7 * fk; g.fillStyle = '#ff6a20'; g.fillRect(X - 36, Y - 6, 72, 4); g.fillStyle = '#ffd060'; g.fillRect(X - 20, Y - 5, 40, 3); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; RW.fx.light(R0.x, R0.y - 12, 0.9 * fk, 0.38 * fk, 0.08); }
       g.fillStyle = '#1a0a06'; g.fillRect(Math.round(R0.x + ox - 18), Math.round(R0.y + oy - 5), 36, 5); g.fillStyle = HOT[0]; g.fillRect(Math.round(R0.x + ox - 10), Math.round(R0.y + oy - 4), 20, 3); { const fk = flick(time, 99); RW.fx.light(R0.x, R0.y - 8, 1.0 * fk, 0.42 * fk, 0.08); } }
     // the geyser erupting from the middle of the ring
-    if (G.geyser > 0 && l) { const R0 = ringOf(l), X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy); for (let i = 0; i < 40; i++) { const yy = Y - ((i * 29 + time * 1100) % (11 * TS)), w2 = 16 + (Y - yy) * 0.12; g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 8), Math.round(yy), Math.round(w2), 8); } g.globalAlpha = 1; }
+    if (G.geyser > 0 && l) { const R0 = ringOf(l), X = Math.round(R0.x + ox), Y = Math.round(R0.y + oy), GH = Math.max(11 * TS, R0.y - R0.top); for (let i = 0; i < 110; i++) { const yy = Y - ((i * 29 + time * 1400) % GH), w2 = 48 + (Y - yy) * 0.2;   /* McKay: about 3x, a huge column up to the lair ceiling */ g.globalAlpha = 0.6 * G.geyser; g.fillStyle = STEAM[i % 3]; g.fillRect(Math.round(X - w2 / 2 + Math.sin(i * 2 + time * 11) * 16), Math.round(yy), Math.round(w2), 14); } g.globalAlpha = 1; }
     // the body
     const f = Math.floor((G.ph = (G.ph || 0) + 0.12)) % 12;
     let img = null, flip = G.flip > 0;
