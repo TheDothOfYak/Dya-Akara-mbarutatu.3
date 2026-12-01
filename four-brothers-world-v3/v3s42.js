@@ -28,6 +28,7 @@
       P.vx = 0; P.vy = 0; P.ground = false; if (ax) P.face = ax;
       if (W.markExplored) W.markExplored(Math.floor(P.x / TS), Math.floor(P.y / TS), 20);
       if (P.god) { P.hp = full(); if (P.breath != null) P.breath = mb(); }
+      if (RW.v3bossWake) RW.v3bossWake(dt);   // 3.33 (McKay): bosses still wake and come at you with noclip on
       return;
     }
     const r = bUp.apply(this, arguments);

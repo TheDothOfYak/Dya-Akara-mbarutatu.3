@@ -366,8 +366,15 @@
   }
   RW.v3callBoss = (id) => { E.enemies.filter((q) => q.sp === id || (q.body && q.body.sp === id)).forEach((q) => { q.dead = true; }); return spawnBoss(id); };
   const baseUpd = P.update;
+  // 3.33: the wake check on its own, so F9 noclip (which skips the normal update) still wakes bosses (McKay)
+  RW.v3bossWake = function (dt) { wakeCheck(dt); };
   P.update = function (dt) {
     const r = baseUpd.apply(this, arguments);
+    wakeCheck(dt);
+    return r;
+  };
+  function wakeCheck(dt) {
+    const r = undefined;
     if ((checkT -= dt) > 0 || !WD.meta || !WD.meta.v3lairs || P.dead || !(RW.game && RW.game.playing)) return r;
     checkT = 0.5; const p = pc();
     WD.meta.v3lairs.forEach((l) => {
@@ -379,7 +386,7 @@
     });
     if (cur && (cur.dead || !E.enemies.includes(cur))) cur = null;
     return r;
-  };
+  }
 
   // ======================= drawing =======================
   const bar = document.createElement('div'); bar.id = 'v3rbbar';

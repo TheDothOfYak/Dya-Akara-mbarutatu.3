@@ -41,6 +41,7 @@ V3 is a copy of V2 (its `index.html` and `v2*.js` modules, unchanged apart from 
 Read this first. It says where everything lives, so a change doesn't need the whole game re-read.
 
 ## Ground rules (from McKay)
+- **PERMANENT (McKay 2026-11-30): ask more questions on every small thing** (sizes, timings, looks, what happens when, edge cases) before and while building. Never assume; re-ask anything skipped or unanswered.
 - **Ask McKay 300% more questions about every specific thing, even sizes** (art, design, moves, numbers, timing, colours), before and during work, and ask again any he leaves unanswered. Never assume. (Permanent, 2026-11-28.)
 - Only change files in `four-brothers-world-v3/` for V3 work (V2 lives in `four-brothers-world-v2/`). Never touch the main game (repo root) or Dya'Akara, except the home page's Play V3 button (`js/flake/hub.js`).
 - New work goes in a new `v2sNN.js` file loaded after the last one, wrapping existing functions instead of editing `index.html`'s game code. Small fixes to a recent `v2sNN.js` are fine.

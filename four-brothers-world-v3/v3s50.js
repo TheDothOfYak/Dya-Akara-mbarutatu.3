@@ -1,0 +1,280 @@
+// © 2026 Isaac Flake. All Rights Reserved.
+// v3s50 (3.33.0): Grindmaw rebuilt with McKay's approved art (v3s46 BOSSART.grindmaw: the stonehide shark with a spinning mill
+// of hooked teeth in its face) and his picked moves. The first boss, kept easy to teach how boss fights work: 2,000 health,
+// about 15 hits to kill a Coral-geared hero, one phase, staggers every 30% and comes back angrier. No health bar, only its name.
+// No red warnings: every attack has a tell instead (McKay 2026-11-30):
+//  * the mill whirs faster (sound + spin) before bites, it pulls back before Ram / Grinding Charge, rears up before Brow Bash,
+//    and water swirls round it before the Vortex.
+//  * Basic: Mill Bite (Bleed 4 s), Ram (big knockback), Brow Bash (slams its brow down, a short shockwave along the floor).
+//    Special: Grinding Charge (across the lair, no blocks broken), Mill Spin-up (spins up, then 2 lunges; Dizzy if hit).
+//    Ultimate: Vortex Suck-in (pulls for about 6 s; swim/run hard away to escape, a dash stalls it; caught = chewed until you
+//    mash Space 20 times, then spat out Dizzy), Last Gnash (below 15%: 8 fast bites).
+//  * Dizzy: your controls wobble for 8 s. Between attacks it darts round you like a shark. Drawn about 16x8 blocks.
+(function (RW) {
+  'use strict';
+  const E = RW.ent, P = RW.player, WD = RW.world, U = RW.ui, TS = RW.TILE, BA = window.BOSSART;
+  if (!E || !P || !BA || !BA.grindmaw || !E.behaviors || !E.behaviors.v3rb) return;
+  const GM = 'v3b_grindmaw', SC = 2.2;   // world units per art pixel: the body is about 16 blocks long
+  const WAVEH = 48, WAVET = 0.6;   // Brow Bash's shockwave (McKay): taller, harder to jump; 400 a second for 0.6 s = 15 blocks each way
+  const BASIC = 15, SPECIAL = 21, ULT = 28, CONTACT = 11, HP = 2000, MASH = 20;   // full Coral set (def 14, 47% gets through), 110 health: about 15 basic hits
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
+  const pc = () => ({ x: P.x + 6, y: P.y + 14 }), ctr = (e) => ({ x: e.x + e.w / 2, y: e.y + e.h / 2 });
+  const lair = () => ((WD.meta && WD.meta.v3lairs) || []).find((l) => l.boss === GM);
+  const say = (t) => U.toast && U.toast(t), sfx = (n) => RW.audio && RW.audio.sfx && RW.audio.sfx(n);
+  const ST = RW.v3status && RW.v3status.ST, give = (k) => RW.v3status && RW.v3status.give(k), has = (k) => RW.v3status && RW.v3status.has(k);
+  if (ST) { ST.gm_bleed = { name: 'Bleeding', t: 4, col: '#d84a4a', bleed: 3 }; ST.dizzy = { name: 'Dizzy', t: 8, col: '#e0c070' }; }
+  const CORAL = ['#e86a5a', '#ff9a7a', '#ffd0b0'], GRIT = ['#8a6a56', '#c8b09a', '#5a4038'], WATER = ['#9ad8e8', '#d8f4ff', '#5aa8c8'];
+  function hurt(d, x, st) { if (P.dead) return false; const b0 = P.hp, inv = P.invulnT > 0; P.hurt(Math.round(d), Math.sign(pc().x - x) || 1, 'Grindmaw'); if (st && !inv && P.hp < b0) give(st); return P.hp < b0; }
+  const inLair = (x, y, m) => { const l = lair(); if (!l) return { x, y }; const cx = l.x * TS + 8, cy = l.y * TS + 8, rx = l.rx * TS - (m || 0), ry = l.ry * TS - (m || 0); let dx = (x - cx) / rx, dy = (y - cy) / ry; const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; } return { x: cx + dx * rx, y: cy + dy * ry }; };
+  const floorY = (x, y0) => { const l = lair(); if (!l) return y0 + 200; const tx = Math.floor(x / TS); for (let ty = Math.max(l.y - l.ry, Math.floor(y0 / TS)); ty < l.y + l.ry + 6; ty++) { const t = RW.TILES[WD.get(tx, ty)]; if (t && t.solid) return ty * TS; } return (l.y + l.ry) * TS; };
+  // the mill's centre in the world (art: mill at 110,45 in a 140x84 picture, centre 70,42)
+  const mouth = (e) => { const c = ctr(e), G = e.v3gm, f = G ? G.face : 1, a = G ? G.tilt || 0 : 0, dx = 40 * SC, dy = 3 * SC; return { x: c.x + f * (dx * Math.cos(a) - dy * Math.sin(a)), y: c.y + dx * Math.sin(a) + dy * Math.cos(a) }; };
+
+  // ---- frames: 12 swim frames per look, painted ahead in spare moments ----
+  const FR = {}, KEYS = [], LOOKS = ['n', 'o', 'c', 'f', 'fo'];
+  LOOKS.forEach((k) => { for (let f = 0; f < 12; f++) KEYS.push(k + f); });
+  const opts = (k) => ({ open: k === 'o' || k === 'fo' ? 1 : 0, charge: k === 'c' ? 1 : 0, frenzy: k === 'f' || k === 'fo' ? 1 : 0 });
+  let qi = 0;
+  const paintKey = (k) => { const m = /^([a-z]+)(\d+)$/.exec(k); try { FR[k] = BA.grindmaw(+m[2], opts(m[1])); } catch (err) { FR[k] = null; } };
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
+  (function tick() { if (WD.def && WD.def.id === 'rock' && RW.game && RW.game.playing && qi < KEYS.length) paintKey(KEYS[qi++]); if (qi < KEYS.length) idle(tick, { timeout: 400 }); })();
+  function frame(look, f) { const k = look + f; if (!(k in FR)) paintKey(k); return FR[k] || FR['n' + f] || null; }
+
+  // ---- small helpers for the moves ----
+  // dart toward a point for a while; true when it reached it or the time ran out
+  const dartTo = (e, q, sp, dt) => { const c = ctr(e), dx = q.x - c.x, dy = q.y - c.y, d = Math.hypot(dx, dy); if (d < 8) return true; const s = Math.min(sp * dt, d); e.x += dx / d * s; e.y += dy / d * s; e.v3gm.face = dx >= 0 ? 1 : -1; return false; };
+  const bitHit = (e, r) => { const m = mouth(e), p = pc(); return Math.hypot(p.x - m.x, p.y - m.y) < r; };
+  // one bite: whir (tell), dart at you with the mill open, snap
+  function bite(e, m, dt, o) {
+    const G = e.v3gm, p = pc(), T = o.wind;
+    if (m.t < T) { G.spin = 1 + 2.5 * (m.t / T); if ((m.wh = (m.wh || 0) - dt) <= 0) { m.wh = 0.09; sfx('mine'); } G.face = p.x >= ctr(e).x ? 1 : -1; return false; }
+    if (!m.aim) { const c = ctr(e), a = Math.atan2(p.y - c.y, p.x - c.x); const reach = Math.hypot(p.x - c.x, p.y - c.y) + (o.far ? 520 : 60); m.aim = { x: c.x + Math.cos(a) * reach, y: c.y + Math.sin(a) * reach }; sfx('lunge'); }
+    G.open = 1; G.spin = 3.5; const q = inLair(m.aim.x, m.aim.y, 60); const arrived = dartTo(e, q, o.sp, dt);
+    if (!m.hit && bitHit(e, 70)) { m.hit = 1; if (hurt(o.dmg, ctr(e).x, o.st)) { sfx('fang'); RW.fx.shake(3, 0.15); } }
+    return arrived || m.t > T + o.time;
+  }
+
+  // ---- the moves (McKay's picks; slower than the Leviathan) ----
+  const M = {
+    mill_bite: { c: 'b', run(e, m, dt) { const r = bite(e, m, dt, { wind: 0.7, sp: 650, time: 0.45, dmg: BASIC, st: 'gm_bleed' }); if (r) { e.v3gm.open = 0; e.v3gm.spin = 1; } return r && m.t > 0.9; } },
+    ram: { c: 'b', run(e, m, dt) { const G = e.v3gm, p = pc(), c = ctr(e);
+      if (m.t < 0.8) { if (!m.dir) m.dir = p.x >= c.x ? 1 : -1; G.face = m.dir; e.x -= m.dir * 120 * dt; return false; }   // pulls back (tell)
+      if (!m.go) { m.go = 1; sfx('charge'); m.a = Math.atan2(clamp(p.y - c.y, -120, 120), m.dir * 300); }
+      const nx = e.x + Math.cos(m.a) * 720 * dt, ny = e.y + Math.sin(m.a) * 720 * dt, q = inLair(nx + e.w / 2, ny + e.h / 2, 80); if (Math.hypot(q.x - e.w / 2 - nx, q.y - e.h / 2 - ny) > 2 && m.t > 1.1) m.wall = 1; e.x = q.x - e.w / 2; e.y = q.y - e.h / 2;   /* McKay: it rams right across the lair, until it reaches the wall */
+      if (!m.hit && Math.abs(p.x - c.x) < e.w * 0.5 && Math.abs(p.y - c.y) < e.h * 0.6) { m.hit = 1; if (hurt(BASIC * 1.2, c.x)) { P.vx = m.dir * 900; P.vy = -350; RW.fx.shake(5, 0.25); sfx('hit'); } }
+      return m.wall || m.t > 3.6; } },
+    brow_bash: { c: 'b', run(e, m, dt) { const G = e.v3gm, p = pc(), c = ctr(e);
+      if (m.t < 0.85) { G.face = p.x >= c.x ? 1 : -1; G.rear = Math.min(1, m.t / 0.6); e.y -= 70 * dt; return false; }   // rears up (tell)
+      if (!m.fl) m.fl = floorY(c.x, c.y);
+      if (!m.slam) { G.rear = Math.max(-0.4, G.rear - dt * 8); e.y += 900 * dt; if (e.y + e.h * 0.8 >= m.fl || m.t > 1.4) { m.slam = 1; e.y = Math.min(e.y, m.fl - e.h * 0.8); const mx = mouth(e).x; G.waves.push({ x: mx, y: m.fl, d: -1, t: 0 }, { x: mx, y: m.fl, d: 1, t: 0 }); RW.fx.shake(7, 0.35); sfx('break'); RW.fx.burst && RW.fx.burst(mx, m.fl - 4, GRIT, 26, 220, { life: 0.6 }); } return false; }
+      G.rear = Math.min(0, G.rear + dt * 2); return m.t > 2.1; } },
+    grinding_charge: { c: 's', run(e, m, dt) { const G = e.v3gm, p = pc(), c = ctr(e), l = lair();
+      if (!m.side) { m.side = p.x >= c.x ? -1 : 1; m.y = clamp(p.y, l.y * TS - l.ry * TS * 0.5, l.y * TS + l.ry * TS * 0.6); }
+      if (m.t < 1.3) { const q = inLair((l.x + m.side * l.rx) * TS, m.y, 120); dartTo(e, q, 380, dt); G.face = -m.side; G.spin = 1 + m.t * 2; return false; }   // pulls back to one side (tell)
+      if (!m.go) { m.go = 1; sfx('roar'); RW.fx.shake(4, 0.3); }
+      G.open = 1; G.spin = 4; const q = inLair((l.x - m.side * l.rx) * TS, m.y, 120), done = dartTo(e, q, 820, dt);
+      if (!m.hit && Math.abs(p.x - c.x) < e.w * 0.5 && Math.abs(p.y - c.y) < e.h * 0.6) { m.hit = 1; if (hurt(SPECIAL, c.x)) { P.vx = -m.side * 800; P.vy = -300; RW.fx.shake(6, 0.3); } }
+      if ((m.gr = (m.gr || 0) - dt) <= 0) { m.gr = 0.05; const mo = mouth(e); RW.fx.burst && RW.fx.burst(mo.x, mo.y, GRIT, 3, 160, { life: 0.5 }); }
+      if (done || m.t > 3.6) { G.open = 0; G.spin = 1; return true; } return false; } },
+    mill_spin_up: { c: 's', run(e, m, dt) { const G = e.v3gm, p = pc();
+      if (m.t < 1.3) { G.spin = 1 + 4 * (m.t / 1.3); G.chg = m.t / 1.3; G.face = p.x >= ctr(e).x ? 1 : -1; if ((m.wh = (m.wh || 0) - dt) <= 0) { m.wh = 0.13 - 0.08 * m.t / 1.3; sfx('mine'); } return false; }
+      G.chg = 0; m.n = m.n || 0; if (!m.b) m.b = { t: 0 };   /* each lunge: a short whir again, then the dart */
+      m.b.t += dt; const done = bite(e, m.b, dt, { wind: 0.3, sp: 820, time: 0.85, dmg: SPECIAL * 0.8, st: 'dizzy', far: 1 });
+      if (done && m.b.t > 1.5) { m.n++; m.b = null; G.open = 0; } return m.n >= 2; } },
+    vortex: { c: 'u', run(e, m, dt) { const G = e.v3gm, p = pc(), mo = mouth(e);
+      if (m.t < 1.5) { G.swirl = m.t / 1.5; G.spin = 1 + 3 * (m.t / 1.5); { const s0 = ctr(e).x >= p.x ? 1 : -1; m.to = inLair(p.x + s0 * 170, p.y - 10, 90); } dartTo(e, m.to, 300, dt);   /* keeps tracking you through the tell */ G.face = p.x >= ctr(e).x ? 1 : -1; if (!m.say) { m.say = 1; say('The water swirls round Grindmaw\'s mill...'); } return false; }   // tell
+      if (!m.go) { m.go = 1; sfx('roar'); }
+      G.swirl = 1; G.open = 1; G.spin = 5;
+      if (m.t < 7.5 && !G.chew) {
+        const dx = mo.x - p.x, dy = mo.y - p.y, d = Math.hypot(dx, dy) || 1, dash = P.v3dashT > 0;   // a dash stalls the pull (dash trinkets)
+        if (!dash && d < 900) { const v = RW.v3gmPull || 50, nx = P.x + dx / d * v * dt, ny = P.y + dy / d * v * 0.6 * dt; if (!WD.solid(Math.floor((nx + 6) / TS), Math.floor((P.y + 14) / TS))) P.x = nx; if (!WD.solid(Math.floor((P.x + 6) / TS), Math.floor((ny + 14) / TS))) P.y = ny; }   /* drawn in at about 85% of a rock's swim speed, so swimming hard away escapes */
+        if (d < 90) { G.chew = { n: 0, t: 0, tick: 0.2 }; sfx('fang'); say('Chewed! Mash SPACE to break free!'); }
+        if ((m.rk = (m.rk || 0) - dt) <= 0) { m.rk = 0.06; const a = rnd(0, 6.283), r = rnd(200, 500); G.debris.push({ x: mo.x + Math.cos(a) * r, y: mo.y + Math.sin(a) * r, t: 0, c: pick(GRIT) }); }
+        return false;
+      }
+      if (G.chew) return false;   // the chewing ends the move when you break free
+      G.swirl = Math.max(0, G.swirl - dt); G.open = 0; G.spin = 1; return m.t > 8; } },
+    last_gnash: { c: 'u', low: 1, run(e, m, dt) { const G = e.v3gm; G.frenzy = 1; if (!m.say) { m.say = 1; say('Grindmaw gnashes in a frenzy!'); sfx('roar'); }
+      m.n = m.n || 0; if (!m.b) m.b = { t: 0 }; m.b.t += dt; const done = bite(e, m.b, dt, { wind: 0.25, sp: 900, time: 0.35, dmg: BASIC * 0.8, st: 'gm_bleed' });
+      if (done && m.b.t > 0.6) { m.n++; m.b = null; G.open = 0; } return m.n >= 8; } },
+  };
+  function choose(e) { const G = e.v3gm, frac = e.hp / e.maxhp; const cat = G.uT >= 75 ? 'u' : G.sT >= 16 ? 's' : 'b';
+    if (frac <= 0.15 && !G.gnashed) { G.gnashed = 1; G.uT = 0; return 'last_gnash'; }
+    const l = Object.keys(M).filter((k) => M[k].c === cat && !M[k].low && k !== G.last), id = pick(l.length ? l : Object.keys(M).filter((k) => M[k].c === 'b'));
+    if (cat === 'u') { G.uT = 0; G.sT = Math.max(0, G.sT - 6); } else if (cat === 's') G.sT = 0; G.last = id; return id; }
+
+  // ---- the first meeting (McKay 2026-11-30): a 12 s cutscene, first time only, can't be skipped. The camera pans slowly to
+  // the dark den in the far wall and you can't move; rumbling and gravel; deep in the den the mill whirs with the brow and eye
+  // glinting above it, then its head slowly creeps forward; it bursts out and roars, its name big on the screen; the camera
+  // follows it as it swims at you, then settles back on you and the fight starts. ----
+  const CUT = { on: false, cam: null, t: 0 };
+  const caveOf = (l) => (l.cave ? { x: l.cave.x * TS + 8, y: l.cave.y * TS + 8, mx: l.cave.mx * TS + 8 } : { x: (l.x + l.rx - 3) * TS, y: (l.y + l.ry * 0.45) * TS, mx: (l.x + l.rx - 8) * TS });
+  const T_PAN = 3, T_MILL = 3.8, T_CREEP = 7, T_BURST = 8.8, T_FOLLOW = 11.2, T_END = 12;
+  function intro(e, dt) {
+    const G = e.v3gm, l = lair(), cv = caveOf(l), p = pc(), t = (G.intro += dt); CUT.on = true; CUT.t = t; P.invulnT = Math.max(P.invulnT || 0, 0.5);
+    if (!CUT.cam) { CUT.cam = { x: p.x, y: p.y }; CUT.hold = { x: P.x, y: P.y }; }
+    const home = { x: cv.x + 40, y: cv.y };   // deep in the den (it faces out)
+    let focus = { x: (cv.mx + cv.x) / 2, y: cv.y };
+    if (t < T_BURST) {
+      G.face = p.x < cv.x ? -1 : 1; G.tilt = 0; G.open = 0;
+      const creep = clamp((t - T_CREEP) / (T_BURST - T_CREEP), 0, 1);
+      e.x = home.x - e.w / 2 + G.face * 110 * creep;   /* creeps toward the mouth */ e.y = home.y - e.h / 2;
+      G.reveal = t < T_MILL ? 0 : 0.25 + 0.75 * creep; G.glow = clamp((t - T_MILL) / 1.5, 0, 1); G.spin = 1 + 3 * clamp((t - T_MILL) / 3, 0, 1) + 1.5 * creep;
+      if (t >= T_PAN * 0.8) {   // rumbling, gravel falling round the den mouth, the mill whirring up in the dark
+        if ((G.rmb = (G.rmb || 0) - dt) <= 0) { G.rmb = 0.12; RW.fx.shake(1 + 0.8 * (t - T_PAN * 0.8), 0.2); RW.fx.burst && RW.fx.burst(cv.mx + rnd(-60, 120), cv.y - rnd(70, 120), GRIT, 3, 50, { life: 0.9 }); }
+        if (t > T_MILL && (G.wh = (G.wh || 0) - dt) <= 0) { G.wh = Math.max(0.08, 0.34 - 0.05 * (t - T_MILL)); sfx('mine'); }
+      }
+    } else {
+      G.reveal = null; G.glow = 0;
+      if (!G.burst0) { G.burst0 = 1; sfx('roar'); RW.fx.shake(9, 0.6); CUT.title = t; RW.fx.burst && RW.fx.burst(cv.mx, cv.y, GRIT.concat(CORAL), 40, 300, { life: 0.9 }); }
+      G.open = t < T_BURST + 1.6 ? 1 : 0; G.spin = t < T_BURST + 1.6 ? 4 : 1.5;
+      if (t < T_BURST + 1.5) dartTo(e, inLair(cv.mx - 300, cv.y - 30, 80), 620, dt);
+      else { const s0 = ctr(e).x >= p.x ? 1 : -1; dartTo(e, inLair(p.x + s0 * 280, p.y - 20, 80), 300, dt); }
+      focus = t < T_FOLLOW ? ctr(e) : p;
+    }
+    const rate = t < T_PAN ? 1.1 : t >= T_FOLLOW ? 3 : 2.5;
+    CUT.cam.x = RW.lerp(CUT.cam.x, focus.x, Math.min(1, dt * rate)); CUT.cam.y = RW.lerp(CUT.cam.y, focus.y, Math.min(1, dt * rate));
+    if (t >= T_END || P.dead) { G.intro = -1; G.reveal = null; G.glow = 0; G.open = 0; G.spin = 1; G.gap = 1.5; CUT.on = false; CUT.cam = null; if (P.flags) P.flags.v3introGM = 1; }
+  }
+  // ---- leaving the lair (McKay): it follows you about 20 blocks past the lair edge, then swims back into its den and heals to
+  // full; it waits there in the dark until you come back in, then bursts out again (no cutscene) ----
+  const lairQ = (x, y) => { const l = lair(); if (!l) return 0; return Math.hypot((x / TS - l.x) / l.rx, (y / TS - l.y) / l.ry); };
+  function leash(e, dt) {
+    const G = e.v3gm, l = lair(), p = pc(); if (!l) return false;
+    const pq = lairQ(p.x, p.y), lim = 1 + 20 / l.rx;   // 20 blocks past the edge (along the long axis)
+    if (G.den) {   // waiting in the den
+      const cv = caveOf(l); dartTo(e, { x: cv.x + 40, y: cv.y }, 300, dt); G.face = -1; G.reveal = 0.4; G.spin = 1.5; G.open = 0; e.v3immune = true;
+      if (Math.hypot(p.x - cv.mx, p.y - cv.y) < 15 * TS && !P.dead) { G.den = false; G.reveal = null; G.gap = 1.2; sfx('roar'); RW.fx.shake(6, 0.4); }
+      return true;
+    }
+    if (G.homing) { const cv = caveOf(l), q = { x: cv.x + 40, y: cv.y }; G.mv = null; G.open = 0; G.spin = 1; e.v3immune = true; if (dartTo(e, q, 420, dt) || Math.hypot(ctr(e).x - q.x, ctr(e).y - q.y) < 30) { G.homing = false; G.den = true; e.hp = e.maxhp; G.stagN = 0; G.angry = 0; G.gnashed = 0; G.frenzy = 0; G.uT = 25; G.sT = 6; } return true; }
+    if (pq <= 1) { G.outT = 0; return false; }
+    // you're outside: it follows you out, up to about 20 blocks past the edge
+    G.outT = (G.outT || 0) + dt; G.mv = null; G.open = 0; G.chg = 0; G.swirl = 0; G.rear = 0;
+    if (pq > lim + 0.05 || G.outT > 8 || P.dead) { G.homing = true; return true; }
+    const c = ctr(e), cx = l.x * TS + 8, cy = l.y * TS + 8; let tx = p.x, ty = p.y; const q = Math.hypot((tx - cx) / (l.rx * TS * lim), (ty - cy) / (l.ry * TS * lim)); if (q > 1) { tx = cx + (tx - cx) / q; ty = cy + (ty - cy) / q; }
+    dartTo(e, { x: tx, y: ty }, 260, dt); void c; return true;
+  }
+  // the game's own boss banner would show at the start; the cutscene shows the name big when it bursts out instead
+  if (U.banner) { const bB = U.banner; U.banner = function (name) { if (name === 'Grindmaw' && P.flags && !P.flags.v3introGM) return; return bB.apply(this, arguments); }; }
+  // you can't move during it
+  if (P.update) { const bU0 = P.update; P.update = function (dt) { if (CUT.on && CUT.hold) { P.x = CUT.hold.x; P.y = CUT.hold.y; P.vx = 0; P.vy = 0; return; } return bU0.apply(this, arguments); }; }
+  // the camera: the game eases it toward you each frame, then calls audio.tick; this puts it on the cutscene's focus instead
+  if (RW.audio && RW.audio.tick) { const bT = RW.audio.tick; RW.audio.tick = function () { if (CUT.on && CUT.cam && RW.view && RW.cam) { RW.cam.x = CUT.cam.x - RW.view.w / 2; RW.cam.y = CUT.cam.y - RW.view.h / 2; } return bT.apply(this, arguments); }; }
+  // the Field Guide picture (McKay): the approved art, mill open
+  { const D = RW.art && RW.art.drawers; if (D) { D['v3rb_' + GM] = () => [BA.grindmaw(3, { open: 1 })]; if (RW.art._spCache) delete RW.art._spCache[GM]; } }
+
+  // ---- the brain ----
+  function ai(e, dt) {
+    const G = e.v3gm || (e.v3gm = { waves: [], debris: [], uT: 25, sT: 6, gap: 2.5, mv: null, angry: 0, stagN: 0, face: 1, spin: 1, rear: 0, swirl: 0, chew: null });
+    if (!G.init) { G.init = 1; e.customDraw = true; e.v3own = true; const fighters = 1 + ((RW.net && RW.net.peers && RW.net.peers.size) || 0); e.hp = e.maxhp = Math.round(HP * (1 + 0.35 * (fighters - 1))); e.w = 220; e.h = 80; }
+    if (G.intro == null) G.intro = P.flags && !P.flags.v3introGM && lair() ? 0 : -1;
+    if (G.intro >= 0) { e.v3immune = true; intro(e, dt); return; }
+    if (!G.chew && leash(e, dt)) { G.pc = null; return; }
+    const p = pc(), c = ctr(e), frac = e.hp / e.maxhp; e.t = (e.t || 0) + dt; e.v3immune = false; G.uT += dt; G.sT += dt;
+    // swim tilt from its velocity (head up/down along its path), and rearing for Brow Bash
+    if (G.pc) { const vx = (c.x - G.pc.x) / Math.max(dt, 1e-3), vy = (c.y - G.pc.y) / Math.max(dt, 1e-3), want = clamp(Math.atan2(vy, Math.abs(vx) + 80) * 0.7, -0.45, 0.45) - (G.rear || 0) * 0.6; G.tilt = RW.lerp(G.tilt || 0, want, Math.min(1, dt * 6)); G.speed = Math.hypot(vx, vy); } G.pc = { x: c.x, y: c.y };
+    // shockwaves along the floor (Brow Bash) and debris drawn into the mill (Vortex)
+    for (let i = G.waves.length - 1; i >= 0; i--) { const w = G.waves[i]; w.t += dt; w.x += w.d * 400 * dt; if (!w.hit && Math.abs(p.x - w.x) < 34 && p.y > w.y - WAVEH - 16 && p.y < w.y + 10) { w.hit = 1; if (hurt(BASIC, w.x)) P.vy = -320; } if (w.t > WAVET || WD.solid(Math.floor(w.x / TS), Math.floor((w.y - 8) / TS))) G.waves.splice(i, 1); }
+    { const mo = mouth(e); for (let i = G.debris.length - 1; i >= 0; i--) { const d = G.debris[i]; d.t += dt; const dx = mo.x - d.x, dy = mo.y - d.y, L = Math.hypot(dx, dy) || 1, sp = 260 + 500 * d.t; d.x += (dx / L * sp - dy / L * 120) * dt; d.y += (dy / L * sp + dx / L * 120) * dt; if (L < 20 || d.t > 2) G.debris.splice(i, 1); } }
+    // chewed: you are held in the mill until you mash Space 20 times, then spat out Dizzy
+    if (G.chew) { const ch = G.chew, mo = mouth(e); ch.t += dt; G.open = 1; G.spin = 5; P.x = mo.x - 6; P.y = mo.y - 14; P.vx = 0; P.vy = 0;
+      if ((ch.tick -= dt) <= 0) { ch.tick = 0.6; hurt(BASIC * 0.35, mo.x); RW.fx.burst && RW.fx.burst(mo.x, mo.y, CORAL, 5, 120, { life: 0.3 }); }
+      if (ch.n >= MASH || ch.t > 12 || P.dead) { G.chew = null; if (!P.dead) { P.vx = G.face * 700; P.vy = -360; give('dizzy'); say('Spat out! You\'re dizzy.'); RW.fx.text && RW.fx.text(P.x + 6, P.y - 20, 'Free!', '#ffffff'); } if (G.mv && G.mv.id === 'vortex') G.mv.t = 7.5; G.open = 0; }
+      return; }
+    if (G.stagN < 3 && frac <= [0.7, 0.4, 0.1][G.stagN]) { G.stagN++; G.angry++; G.stag = 1.1; G.mv = null; G.open = 0; G.swirl = 0; G.rear = 0; G.spin = 1; G.chg = 0; RW.fx.shake(6, 0.4); say('Grindmaw reels... and comes back angrier.'); }
+    if (G.stag > 0) { G.stag -= dt; G.spin = 0.3; return; }
+    const k = (1 + 0.4 * (1 - frac)) * (1 + 0.12 * G.angry);
+    if (G.mv) { G.mv.t += dt * k; let done = false; try { done = !M[G.mv.id] || M[G.mv.id].run(e, G.mv, dt * k); } catch (err) { done = true; if (window.console) console.warn('gm move', G.mv.id, err); } if (done) { G.mv = null; G.open = 0; G.spin = 1; G.rear = 0; G.chg = 0; G.swirl = 0; G.gap = 4.5 / k; } }
+    else {
+      // between moves: darts round you like a shark: a fast pass to a point beside you, a glide, then the next pass
+      G.passT = (G.passT || 0) - dt;
+      if (G.passT <= 0 || !G.to) { const side = Math.random() < 0.5 ? -1 : 1, r = rnd(200, 330); G.to = inLair(p.x + side * r, p.y + rnd(-120, 90), 110); G.passT = rnd(1.1, 1.8); G.burst = 0.5; }
+      const sp = (G.burst > 0 ? 520 : 150) * k; G.burst -= dt; dartTo(e, G.to, sp, dt);
+      if ((G.gap -= dt) <= 0 && !P.dead) { G.mv = { id: choose(e), t: 0 }; }
+    }
+    const q2 = inLair(ctr(e).x, ctr(e).y, 60); e.x = q2.x - e.w / 2; e.y = q2.y - e.h / 2;
+    if (!P.dead && !G.chew && Math.abs(p.x - ctr(e).x) < e.w * 0.42 && Math.abs(p.y - ctr(e).y) < e.h * 0.45 && (G.ccd = (G.ccd || 0) - dt) <= 0) { G.ccd = 0.8; hurt(CONTACT, ctr(e).x); }
+  }
+  window.addEventListener('keydown', (ev) => { if (ev.code !== 'Space' || ev.repeat) return; const e = E.enemies.find((q) => q.sp === GM && !q.dead && q.v3gm && q.v3gm.chew); if (e) { e.v3gm.chew.n++; sfx('punch'); } });
+  // Dizzy: your controls wobble (like Dazed)
+  if (P.update) { const bU = P.update; let wob = 0; P.update = function (dt) { const r = bU.apply(this, arguments); if (has('dizzy') && !P.dead) { if ((wob -= dt) <= 0) { wob = 0.45; P.vx = -P.vx * 0.8 + rnd(-140, 140); } } return r; }; }
+  const bD = E.damage;
+  E.damage = function (e) { const r = bD.apply(this, arguments); if (e && e.sp === GM) { const c = ctr(e); RW.fx.burst && RW.fx.burst(c.x + rnd(-40, 40), c.y + rnd(-15, 15), GRIT, 5, 100, { life: 0.35 }); } return r; };
+  const baseB = E.behaviors.v3rb;
+  E.behaviors.v3rb = function (e, dt) { if (e.sp === GM) { ai(e, dt); return; } return baseB.apply(this, arguments); };
+
+  // ---- drawing ----
+  // in the dark den only what its own glow lights shows: the mill and the brow/eye above it first, then (k up to 1) its head
+  const LIT = document.createElement('canvas'), lg = LIT.getContext('2d');
+  function lit(img, k) { if (LIT.width !== img.width || LIT.height !== img.height) { LIT.width = img.width; LIT.height = img.height; } lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, LIT.width, LIT.height); lg.drawImage(img, 0, 0);
+    lg.globalCompositeOperation = 'destination-in'; const r0 = 8 + 50 * k, gr = lg.createRadialGradient(108, 38, r0 * 0.35, 108, 38, r0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');   /* unlit parts vanish into the dark */ lg.fillStyle = gr; lg.fillRect(0, 0, LIT.width, LIT.height); lg.globalCompositeOperation = 'source-over'; return LIT; }
+  function draw(g, e, ox, oy, time) {
+    const G = e.v3gm; if (!G) return; const c = ctr(e);
+    G.ph = (G.ph || 0) + Math.min(0.05, Math.max(0, time - (G.lt || time))) * (4 + 3 * (G.spin || 1) + (G.speed || 0) / 60); G.lt = time;   // the mill (and tail) turns faster as it whirs
+    const f = Math.floor(G.ph) % 12, look = G.frenzy ? (G.open ? 'fo' : 'f') : G.open ? 'o' : G.chg > 0.3 ? 'c' : 'n', img = frame(look, f);
+    g.save(); g.imageSmoothingEnabled = false;
+    // the Vortex: water swirling into the mill (the tell, then the pull)
+    if (G.swirl > 0) { const mo = mouth(e); g.globalAlpha = 0.55 * G.swirl; for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283 + time * 3, r = 40 + ((i * 37 + time * 260) % 360); g.fillStyle = WATER[i % 3]; g.fillRect(Math.round(mo.x + Math.cos(a + r / 90) * r + ox), Math.round(mo.y + Math.sin(a + r / 90) * r * 0.8 + oy), 3, 3); } g.globalAlpha = 1; }
+    G.debris.forEach((d) => { g.fillStyle = d.c; g.fillRect(Math.round(d.x + ox - 2), Math.round(d.y + oy - 2), 5, 5); });
+    G.waves.forEach((w) => { const h = WAVEH * (1 - 0.6 * w.t / WAVET); g.fillStyle = GRIT[1]; g.fillRect(Math.round(w.x - 10 + ox), Math.round(w.y - h + oy), 20, Math.round(h)); g.fillStyle = GRIT[0]; g.fillRect(Math.round(w.x - 16 + ox), Math.round(w.y - 6 + oy), 32, 6); });
+    if (G.glow > 0 && G.reveal != null) { const mo = mouth(e), pul = 0.75 + 0.25 * Math.sin(time * 9), r = (10 + 18 * G.glow) * pul; [[r * 1.9, 0.12], [r * 1.3, 0.25], [r, 0.5], [r * 0.5, 0.8]].forEach(([rr, a], i) => { g.globalAlpha = a * G.glow; g.fillStyle = i === 3 ? CORAL[2] : CORAL[i % 2]; g.beginPath(); g.arc(Math.round(mo.x + ox), Math.round(mo.y + oy), rr, 0, 6.283); g.fill(); }); g.globalAlpha = 1; RW.fx.light(mo.x, mo.y, 0.9 * G.glow, 0.45 * G.glow, 0.3 * G.glow); }
+    const pic = img && G.reveal != null ? lit(img, G.reveal) : img;
+    if (pic && !(G.reveal === 0)) { const w = pic.width * SC, h = pic.height * SC; g.translate(Math.round(c.x + ox), Math.round(c.y + oy)); if (G.face < 0) g.scale(-1, 1); g.rotate(G.tilt || 0); g.drawImage(pic, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
+      if (e.hitT > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h)); } }
+    g.restore();
+    RW.fx.light(c.x, c.y, 0.2, 0.35, 0.3);
+    const bar = document.getElementById('v3rbbar'); if (bar) { const fl = bar.querySelector('.f'); if (fl && fl.parentElement) fl.parentElement.style.display = 'none'; }
+  }
+  const bWater = WD.drawWater;
+  // the den (McKay): a cave entrance in the lair's far wall that looks 3D: inside it gets darker in steps going back (black at
+  // the back), its inner walls are shaded darker in the same steps, a pale cave-water-blue rim lights the opening, a brow of
+  // rock overhangs the mouth (real blocks, v3s22), a shadow falls on the floor in front; broken teeth and bones at the
+  // entrance and grind marks on the rock round the mouth. The whole far wall of the lair gets the same depth: each rock face
+  // toward the lair water has a lit edge and a darker band behind it. Worked out once per world from the blocks.
+  let DEN = null;
+  function denOf(l) {
+    if (DEN && DEN.l === l) return DEN; const c = l.cave, cells = [], inner = [], rim = [], teeth = [], marks = [], shadow = [], wall = [];
+    const wet = (x, y) => !WD.solid(x, y) && WD.isWaterAt(x * TS + 8, y * TS + 8), x1 = c.x + 9, q = (x, y) => Math.hypot((x - l.x) / l.rx, (y - l.y) / l.ry);
+    const STEP = (k) => Math.min(4, Math.floor(k * 5)) / 4;   // 5 stepped shades
+    const isDen = {}; for (let y = c.y - 8; y <= c.y + 8; y++) for (let x = c.mx - 1; x <= x1; x++) if (wet(x, y) && (q(x, y) > 0.97 || x >= c.mx + 3)) { const k = STEP(clamp((x - c.mx) / (x1 - c.mx), 0, 1)); cells.push([x, y, k]); isDen[x + ',' + y] = k; }
+    for (let y = c.y - 9; y <= c.y + 9; y++) for (let x = c.mx - 5; x <= x1 + 1; x++) { if (!WD.solid(x, y)) continue; const n = [[1, 0, 'l'], [-1, 0, 'r'], [0, 1, 't'], [0, -1, 'b']].filter(([dx, dy]) => isDen[(x + dx) + ',' + (y + dy)] != null);
+      if (!n.length) continue; const k = Math.max(...n.map(([dx, dy]) => isDen[(x + dx) + ',' + (y + dy)])); if (x > c.mx + 1) inner.push([x, y, k]); else rim.push([x, y, n.map((v) => v[2])]); }
+    for (let x = c.mx - 12; x <= c.mx + 1; x++) for (let y = c.y; y <= c.y + 12; y++) if (wet(x, y) && WD.solid(x, y + 1)) { shadow.push([x, y + 1, 1 - (c.mx + 1 - x) / 13]); break; }
+    let h = 7; const r = (n) => { h = (h * 9301 + 49297) % 233280; return h / 233280 * n; };
+    for (let x = c.mx - 6; x <= c.mx + 9; x++) for (let y = c.y; y <= c.y + 10; y++) if (wet(x, y) && WD.solid(x, y + 1)) { for (let k = 0; k < 2; k++) if (r(1) < 0.7) teeth.push([x * TS + r(14), (y + 1) * TS, 5 + r(7), r(1) < 0.25, r(1) < 0.5 ? 1 : -1]); break; }
+    for (let y = c.y - 10; y <= c.y + 10; y++) for (let x = c.mx - 4; x <= c.mx + 8; x++) if (WD.solid(x, y) && (wet(x - 1, y) || wet(x + 1, y) || wet(x, y - 1) || wet(x, y + 1)) && r(1) < 0.45) marks.push([x * TS + 2 + r(4), y * TS + 2 + r(5)]);
+    // the lair's far wall: rock faces toward the lair water in its far half
+    for (let y = l.y - l.ry - 2; y <= l.y + l.ry + 2; y++) for (let x = Math.round(l.x + l.rx * 0.45); x <= l.x + l.rx + 3; x++) { if (!WD.solid(x, y) || isDen[(x - 1) + ',' + y] != null) continue; const f = []; if (wet(x - 1, y) && q(x - 1, y) <= 1.02) f.push('l'); if (wet(x, y - 1) && q(x, y - 1) <= 1.02) f.push('t'); if (wet(x, y + 1) && q(x, y + 1) <= 1.02) f.push('b'); if (f.length) wall.push([x, y, f]); }
+    DEN = { l, cells, inner, rim, teeth, marks, shadow, wall }; return DEN;
+  }
+  function drawDen(g, ox, oy) { const l = lair(); if (!l || !l.cave) return; const D = denOf(l), c = l.cave;
+    if ((l.x + l.rx + 16) * TS + ox < -50 || (l.x) * TS + ox > 8000) return;
+    g.save();
+    // the far wall's depth: a lit edge on each face toward the water and a darker band just behind it
+    D.wall.forEach(([x, y, f]) => { const X = x * TS + ox, Y = y * TS + oy; f.forEach((s2) => {
+      if (s2 === 'l') { g.fillStyle = 'rgba(150,200,225,0.28)'; g.fillRect(X, Y, 2, TS); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(X + 2, Y, 4, TS); }
+      if (s2 === 't') { g.fillStyle = 'rgba(150,200,225,0.32)'; g.fillRect(X, Y, TS, 2); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(X, Y + 2, TS, 4); }
+      if (s2 === 'b') { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(X, Y + TS - 4, TS, 4); } }); });
+    // the shadow it casts on the floor in front of the mouth
+    D.shadow.forEach(([x, y, k]) => { g.fillStyle = 'rgba(0,0,0,' + (0.5 * k).toFixed(2) + ')'; g.fillRect(x * TS + ox, y * TS - 6 + oy, TS, 10); });
+    // inside: darker in steps going back; inner walls in the same steps
+    D.cells.forEach(([x, y, k]) => { g.fillStyle = 'rgba(1,3,5,' + (0.45 + 0.53 * k).toFixed(2) + ')'; g.fillRect(x * TS + ox, y * TS + oy, TS, TS); });
+    D.inner.forEach(([x, y, k]) => { g.fillStyle = 'rgba(1,2,4,' + (0.35 + 0.6 * k).toFixed(2) + ')'; g.fillRect(x * TS + ox, y * TS + oy, TS, TS); });
+    // the lit rim round the opening (pale cave-water blue), on the faces toward the hole
+    D.rim.forEach(([x, y, f]) => { const X = x * TS + ox, Y = y * TS + oy; g.fillStyle = 'rgba(170,215,235,0.55)';
+      f.forEach((s2) => { if (s2 === 'l') g.fillRect(X + TS - 3, Y, 3, TS); if (s2 === 'r') g.fillRect(X, Y, 3, TS); if (s2 === 't') g.fillRect(X, Y + TS - 3, TS, 3); if (s2 === 'b') g.fillRect(X, Y, TS, 3); }); });
+    g.strokeStyle = 'rgba(20,14,16,0.7)'; g.lineWidth = 1; D.marks.forEach(([x, y]) => { for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(Math.round(x + i * 3 + ox) + 0.5, Math.round(y + oy) + 0.5); g.lineTo(Math.round(x + i * 3 + 5 + ox) + 0.5, Math.round(y + 9 + oy) + 0.5); g.stroke(); } });
+    D.teeth.forEach(([x, y, L, bone, s]) => { const X = Math.round(x + ox), Y = Math.round(y + oy); if (bone) { g.fillStyle = '#d8cfc0'; g.fillRect(X - 6, Y - 2, 12, 2); g.fillRect(X - 7, Y - 4, 3, 4); g.fillRect(X + 5, Y - 4, 3, 4); return; }
+      g.fillStyle = '#2a1c18'; g.beginPath(); g.moveTo(X - 3, Y); g.lineTo(X + 3, Y); g.lineTo(X + s * 2, Y - L - 1); g.closePath(); g.fill(); g.fillStyle = '#c8b09a'; g.beginPath(); g.moveTo(X - 2, Y); g.lineTo(X + 2, Y); g.lineTo(X + s * 2, Y - L); g.closePath(); g.fill(); });
+    g.restore(); }
+  // a block changed near the den: work it out again
+  if (WD.setTile) { const bS = WD.setTile; WD.setTile = function () { DEN = null; return bS.apply(this, arguments); }; }
+  WD.drawWater = function (g, cam, vw, vh, time) { const r = bWater.apply(this, arguments); try { if (WD.def && WD.def.id === 'rock') drawDen(g, -Math.round(cam.x), -Math.round(cam.y)); } catch (err) { /* ignore */ } const e = E.enemies.find((q) => q.sp === GM && !q.dead && q.v3gm); if (e) try { draw(g, e, -Math.round(cam.x), -Math.round(cam.y), time || performance.now() / 1000); } catch (err) { if (window.console) console.warn('gm draw', err); } return r; };
+  // "MASH SPACE n/20" while chewed
+  if (RW.fx && RW.fx.drawOver) { const bO = RW.fx.drawOver; RW.fx.drawOver = function (g) { const r = bO.apply(this, arguments);
+    if (CUT.on && CUT.title != null) { const tt = CUT.t - CUT.title, a = clamp(Math.min(tt / 0.4, (3.4 - tt) / 0.6), 0, 1); if (a > 0) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const W = g.canvas.width, H = g.canvas.height; g.globalAlpha = a; g.textAlign = 'center'; g.fillStyle = '#000000a0'; g.fillRect(0, H * 0.18, W, H * 0.17); g.fillStyle = '#ffd0b0'; g.font = 'bold ' + Math.round(H * 0.085) + 'px ui-monospace,monospace'; g.fillText('GRINDMAW', W / 2, H * 0.28); g.fillStyle = '#e8a890'; g.font = Math.round(H * 0.03) + 'px ui-monospace,monospace'; g.fillText('the Stonehide Shark', W / 2, H * 0.325); g.restore(); } }
+    const e = E.enemies.find((q) => q.sp === GM && !q.dead && q.v3gm && q.v3gm.chew); if (!e) return r;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ffd0b0'; g.font = 'bold 22px ui-monospace,monospace'; g.textAlign = 'center'; g.fillText(`MASH SPACE  ${e.v3gm.chew.n}/${MASH}`, g.canvas.width / 2, g.canvas.height * 0.3); g.restore(); return r; }; }
+  RW.v3gm = { M, FR };
+})(window.RW);

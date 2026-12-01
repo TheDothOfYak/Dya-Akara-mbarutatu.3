@@ -386,3 +386,21 @@ The Leviathan stays far bigger. The band bosses' menace stays below it.
 11. Weapons: sword/hammer/spear, arrows, bow and staff animations (preview sheet first).
 12. More lag work: tile chunk caching at normal zoom, pre-turned Leviathan sprites, cheaper glows, performance mode + F3 meter.
 13. Gill Pendants + air pockets; helmets (still to ask how they should change); layer monsters roster (not yet approved).
+
+## Grindmaw answers (McKay 2026-11-30 15:56)
+- Easy, teaches boss fights: about 15 hits to kill you. Size as the art (about 16x8 blocks). Darts round you like a shark between attacks.
+- Mill Bite: Bleed about 4 s. Ram: damage + big knockback. Brow Bash: rears up and slams its brow down, a short shockwave along the floor. Grinding Charge: charges across the lair (does not break blocks). Mill Spin-up: 2 lunges, Dizzy if hit. Last Gnash (below 15%): 8 fast bites.
+- Vortex Suck-in: pull about 6 s; escape by swimming/running hard away, a dash stalls the pull. Caught = chewed until you mash Space 20 times, then spat out with Dizzy (8 s controls wobble).
+- Tells (no red areas): the mill whirs faster (sound + spin) before bites, pulls back before Ram / Grinding Charge, rears up before Brow Bash, water swirls round it before the Vortex.
+
+## Grindmaw answers (McKay 2026-11-30, 16:10–16:50)
+- Lairs: every band boss's lair 2.5x its ORIGINAL size (not the Heart Chamber). Done in v3s22 (heights capped at 60 to stay in the layer). Bosses now persist up to 220 blocks away (index.html despawn rule).
+- Brow Bash shockwave: taller (harder to jump), 15 blocks each way. Death idea (later): the mill grinds to a stop, it sinks and cracks apart. Field Guide picture: the approved art, mill open.
+- First-meeting cutscene, first time only, cannot be skipped, 12 s: camera pans (slowly) to a dark den in the lair's far wall, you can't move; rumbling + gravel; deep in the den the mill whirs with the brow/eye glinting above it, then its head slowly creeps forward; it bursts out and roars, name big on screen; the camera follows it as it swims at you, then settles on you.
+- The den: a jagged rocky opening of real blocks (no oval), darker deeper in (black at the back), broken teeth / bones at the entrance, claw/grind marks on the rock round the mouth.
+- Leaving the lair: it follows you about 20 blocks past the lair edge, then swims back into its den and heals to full.
+- Charges and dashes go across the whole (bigger) lair.
+- Other bosses get their own entrance cutscenes (ask McKay about each).
+- Den look (McKay 16:55): a real cave entrance that looks 3D: inner walls shaded darker in steps going back, a pale cave-water-blue lit rim round the opening, a big brow of rock overhanging the mouth (3-4 blocks out), a shadow cast on the floor in front. The whole far wall of the lair gets the 3D look. The rock is solid from the den down to the bottom of the layer, and the back of the den is thick.
+- Waiting in the den after you left (healed): it comes out when you get within about 15 blocks of the mouth. After you beat it the den stays empty and dark until it comes back (4 minutes).
+- F9 noclip: bosses must still wake and come at you.

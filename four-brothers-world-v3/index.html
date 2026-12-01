@@ -7019,7 +7019,7 @@ window.RW = window.RW || {};
     const pc = P.center();
     for (let i = E.enemies.length - 1; i >= 0; i--) {
       const e = E.enemies[i]; const sp = RW.SPECIES[e.sp];
-      if (e.dead || RW.dist(e.x, e.y, pc.x, pc.y) > 75 * TS) { E.enemies.splice(i, 1); continue; }
+      if (e.dead || RW.dist(e.x, e.y, pc.x, pc.y) > (/^v3b_/.test(e.sp || "") ? 220 : 75) * TS) { E.enemies.splice(i, 1); continue; }
       e.t += dt; e.frame = Math.floor(e.t * 6) % 2; e.hitT -= dt; e.showBar -= dt;
       (E.behaviors[sp.behavior] || E.behaviors.swimmer)(e, dt, sp);
       if (e.fr != null) e.frame = e.fr;
@@ -9749,7 +9749,7 @@ window.RW = window.RW || {};
       const e = E.enemies[i]; const sp = RW.SPECIES[e.sp]; const c = ec(e);
       const tgt = nearest(pls, c.x, c.y, true) || pls[0];
       const near = nearest(pls, c.x, c.y);
-      if (e.dead || !near || RW.dist(near.x + 6, near.y + 14, c.x, c.y) > 75 * TS) { E.enemies.splice(i, 1); continue; }
+      if (e.dead || !near || RW.dist(near.x + 6, near.y + 14, c.x, c.y) > (/^v3b_/.test(e.sp || "") ? 220 : 75) * TS) { E.enemies.splice(i, 1); continue; }
       e.t += dt; e.frame = Math.floor(e.t * 6) % 2; e.hitT -= dt; e.showBar -= dt;
       asPlayer(tgt, () => { e.friendly = sp.type === 'ghosts' && heroOf(tgt).ghostFriend && !e.provoked; (E.behaviors[sp.behavior] || E.behaviors.swimmer)(e, dt, sp); });
       if (e.fr != null) e.frame = e.fr;
@@ -11220,10 +11220,10 @@ window.RW = window.RW || {};
 <script src="v3s19.js?v=f9b663db25"></script>
 <script src="v3s20.js?v=1bc746174d"></script>
 <script src="v3s21.js?v=803a5cee6c"></script>
-<script src="v3s22.js?v=6708c33e46"></script>
+<script src="v3s22.js?v=3a863bd30a"></script>
 <script src="v3s23.js?v=647f6f15ba"></script>
 <script src="v3s24.js?v=91c0bf6bc9"></script>
-<script src="v3s25.js?v=6d2a20c40f"></script>
+<script src="v3s25.js?v=64c432acbd"></script>
 <script src="v3s26.js?v=3277b1b921"></script>
 <script src="v3s27.js?v=0da45f5fe9"></script>
 <script src="v3s28.js?v=1ccce1cacf"></script>
@@ -11240,7 +11240,7 @@ window.RW = window.RW || {};
 <script src="v3s39.js?v=b3757fb22e"></script>
 <script src="v3s40.js?v=a5cfe87271"></script>
 <script src="v3s41.js?v=6ae9b6827d"></script>
-<script src="v3s42.js?v=1c3e5db020"></script>
+<script src="v3s42.js?v=084b809fdc"></script>
 <script src="v3s43.js?v=9fe15b3aab"></script>
 <script src="v3s44.js?v=dffb79ab42"></script>
 <script src="v3s45.js?v=f6cea9cab7"></script>
@@ -11248,6 +11248,7 @@ window.RW = window.RW || {};
 <script src="v3s47.js?v=5dd93e8db1"></script>
 <script src="v3s48.js?v=449407f11b"></script>
 <script src="v3s49.js?v=83c251a026"></script>
+<script src="v3s50.js?v=65975183c5"></script>
 <script>/* js/engine/main.js */
 // MAIN — boot, game loop, camera, sky (day/night + the ghost moon), saving.
 (function (RW) {
