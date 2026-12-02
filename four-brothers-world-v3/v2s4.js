@@ -26,7 +26,7 @@
   // g: gravity multiplier, fall: fastest fall. up/brake/turn: seconds to reach top speed / to stop / to turn round on the ground.
   // aup/abrake: the same in the air. creep: the first little step you take from standing.
   const MOVE = {
-    rock: { g: 1.35, fall: 640, up: 1.15, brake: 0.7, turn: 0.32, aup: 0.45, abrake: 0.9, creep: 16 }, // V3: steer in the air with A and D
+    rock: { g: 1.35, fall: 640, up: 1.15, brake: 0.7, turn: 0.32, aup: 0.45, aturn: 0.36, abrake: 0.5, creep: 16 }, // V3: steer in the air with A and D (3.41 McKay: a little less than on the ground: aturn, quicker abrake)
     ghost: { g: 0.6, fall: 230, up: 0.5, brake: 0.6, turn: 0.4, aup: 0.85, abrake: 2.6, creep: 20 },
   };
   // swimmers: buoy: how hard the water pushes you up (0 = hangs where you stop). drag: how fast you slow down. stroke: a jump press.
@@ -63,7 +63,7 @@
     const SS = P.sst(), ref = SS.spd * P.spdMul(), want = S.tgt * topSpd(), ground = P.ground;
     let vx = S.vx0; const mag = Math.max(Math.abs(vx), ref);
     if (S.tgt) {
-      if (vx * S.tgt < -8) { vx = approach(vx, 0, mag / (ground ? M.turn : M.aup) * dt); if (ground && Math.abs(S.vx0) > 50 && Math.random() < 0.5) dust(o.x + o.w / 2, o.y + o.h - 1, 1, -S.tgt * 40); }
+      if (vx * S.tgt < -8) { vx = approach(vx, 0, mag / (ground ? M.turn : (M.aturn || M.aup)) * dt); if (ground && Math.abs(S.vx0) > 50 && Math.random() < 0.5) dust(o.x + o.w / 2, o.y + o.h - 1, 1, -S.tgt * 40); }
       else if (Math.abs(vx) < Math.abs(want)) { vx = approach(vx, want, Math.abs(want) / (ground ? M.up : M.aup) * dt); if (ground && Math.abs(vx) < M.creep) vx = S.tgt * Math.min(M.creep, Math.abs(want)); }
       else vx = approach(vx, want, mag / (ground ? M.brake : M.abrake) * dt);
     } else vx = (!P.water && !(performance.now() / 1000 - (P.lastHurt || -9) < 0.3)) ? 0 : approach(vx, 0, mag / (ground ? M.brake : M.abrake) * dt); // V3: full stop when you let go
