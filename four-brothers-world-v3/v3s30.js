@@ -126,7 +126,7 @@
           if (s && t && t.solid) { g.save(); shapePath(g, s, x, y); g.clip(); const r = raw.apply(this, arguments); g.restore(); return r; }
           // 3.23: no two blocks alike. A buried natural block is drawn turned (mirrored either way), a shade lighter or
           // darker, with a couple of flecks of its own colours, so the same block never repeats in a pattern
-          if (t && naturalSolidT(t) && !t.ore && solid4(tx, ty) && !(RW.v3dbg && RW.v3dbg.novar)) {
+          if (t && naturalSolidT(t) && !t.ore && solid4(tx, ty) && !(RW.v3dbg && RW.v3dbg.novar) && !(RW.v3paintCfg && RW.v3paintCfg.on)) {   /* 3.42: painted rock (v3s55) has its own variety */
             const h = RW.hash2(tx, ty, 707), fx = h < 0.5, fy = t.tex !== 'layer' && RW.hash2(tx, ty, 708) < 0.5;
             let r;
             if (fx || fy) { g.save(); g.translate(x + (fx ? TS : 0), y + (fy ? TS : 0)); g.scale(fx ? -1 : 1, fy ? -1 : 1); r = arguments.length === 5 ? raw.call(this, img, 0, 0, TS, TS) : raw.call(this, img, 0, 0); g.restore(); } else r = raw.apply(this, arguments);

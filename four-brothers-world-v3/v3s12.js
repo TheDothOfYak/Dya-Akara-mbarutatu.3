@@ -26,13 +26,14 @@
   const baseDrawLight = WD.drawLight;
   WD.drawLight = function (g, cam) {
     if (!on()) return baseDrawLight.apply(this, arguments);
-    try { if (level >= 2 || !pref) shade(g, cam); } catch (e) { /* only a look */ }
+    const painted = !!(RW.v3paintCfg && RW.v3paintCfg.on);   // 3.42: with v3s55's painted rock the blocky face shading is left out (it paints its own depth)
+    try { if ((level >= 2 || !pref) && !painted) shade(g, cam); } catch (e) { /* only a look */ }
     const raw = g.drawImage; let caught = false;
     g.drawImage = function (img, x, y, w, h) {
       if (!caught && arguments.length === 5 && img && img.width < 400) {
         caught = true;
         // full-block light, like old Terraria: one light level per block, nothing smoothed (the fastest)
-        g.imageSmoothingEnabled = false; raw.call(this, img, x, y, w, h);
+        g.imageSmoothingEnabled = false; raw.call(this, img, x, y, w, h);   /* McKay: everything pixelated */
         return;
       }
       return raw.apply(this, arguments);
@@ -51,14 +52,20 @@
       SH.__x = tx0; SH.__y = ty0;
       const s = shImg.data, h = hlImg.data; s.fill(255); for (let i = 3; i < h.length; i += 4) h[i] = 0;
       const put = (px, py, v, hl) => { if (px < 0 || py < 0 || px >= W2 || py >= H2) return; const o = (py * W2 + px) * 4; const m = Math.max(0, Math.min(255, Math.round(255 * v))); if (m < s[o]) { s[o] = s[o + 1] = s[o + 2] = m; } if (hl) { h[o] = 255; h[o + 1] = 245; h[o + 2] = 225; h[o + 3] = Math.max(h[o + 3], Math.round(hl * 255)); } };
+      // 3.42 (McKay): rock fades slowly to black the more layers of blocks it is from open space: distance (in blocks, up to
+      // 7) from the nearest open cell, found once per refresh over the view plus a margin
+      const MG = 7, DW = tw + MG * 2, DH = th + MG * 2, dist = new Uint8Array(DW * DH).fill(99), q = [];
+      for (let j = 0; j < DH; j++) for (let i = 0; i < DW; i++) { const x = tx0 - MG + i, y = ty0 - MG + j; if (!WD.inb(x, y) || !solidAt(x, y)) { dist[j * DW + i] = 0; q.push(j * DW + i); } }
+      for (let qi = 0; qi < q.length; qi++) { const c = q[qi], ci = c % DW, cj = (c / DW) | 0, nd = dist[c] + 1; if (nd > 7) continue;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= DW || nj >= DH) continue; const n = nj * DW + ni; if (dist[n] > nd) { dist[n] = nd; q.push(n); } } }
+      const depthOf = (i, j) => dist[(j + MG) * DW + i + MG];
       for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) {
         const x = tx0 + i, y = ty0 + j; if (!WD.inb(x, y)) continue;
         const sol = solidAt(x, y), bx = i * SUB, by = j * SUB;
         if (sol) {
           const up = !solidAt(x, y - 1), dn = !solidAt(x, y + 1), lf = !solidAt(x - 1, y), rt = !solidAt(x + 1, y);
           if ((!up && !dn && !lf && !rt) || (RW.v3noRim && RW.v3noRim(x, y))) { // inside a wall: the deeper, the darker (3.33: painted areas such as Grindmaw's den shade like this too, no lit rim)
-            let near = 3; for (let r = 2; r <= 3 && near === 3; r++) for (let dy = -r; dy <= r && near === 3; dy++) for (let dx = -r; dx <= r; dx++) if (!solidAt(x + dx, y + dy)) { near = r - 1; break; }
-            const v = [0.82, 0.68, 0.55][Math.min(2, near)];
+            const dd = Math.min(8, depthOf(i, j)), v = Math.max(0.02, 0.72 * Math.pow(0.42, dd - 1));   // McKay: faster: 1 block in 0.72, 2 in 0.3, 3 in 0.13, then black
             for (let a = 0; a < SUB; a++) for (let b = 0; b < SUB; b++) put(bx + a, by + b, v); continue;
           }
           // faces toward the light get a rim of light, faces away a band of shade
@@ -68,7 +75,7 @@
           face(dn, ld, (a, d, v, hl) => put(bx + a, by + SUB - 1 - d, v * 0.96, hl * 0.6));
           face(lf, ll, (a, d, v, hl) => put(bx + d, by + a, v, hl));
           face(rt, lr, (a, d, v, hl) => put(bx + SUB - 1 - d, by + a, v, hl));
-          if (lc < 0.04) for (let a = 0; a < SUB; a++) for (let b = 0; b < SUB; b++) put(bx + a, by + b, 0.86);
+          for (let a = 0; a < SUB; a++) for (let b = 0; b < SUB; b++) put(bx + a, by + b, lc < 0.04 ? 0.8 : 0.9);   // 3.42: edge blocks no brighter than the rock behind them
         } else {
           // air: soft shadow in corners where walls meet
           const u = solidAt(x, y - 1), d = solidAt(x, y + 1), l = solidAt(x - 1, y), r = solidAt(x + 1, y);
@@ -87,7 +94,7 @@
     const dx = tx0 * TS - cam.x, dy = ty0 * TS - cam.y;
     g.save(); g.imageSmoothingEnabled = !!pref;
     g.globalCompositeOperation = 'multiply'; g.drawImage(SH, dx, dy, tw * TS, th * TS);
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.drawImage(HL, dx, dy, tw * TS, th * TS);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18; g.drawImage(HL, dx, dy, tw * TS, th * TS);   /* 3.42: a much softer lit rim */
     g.restore();
   }
 

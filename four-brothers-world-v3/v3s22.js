@@ -116,7 +116,7 @@
       else if (j === 2) open = fbm(x / 20, y / 20) > 0.52;
       else open = fbm(x / 28, y / 16) > 0.53;
       if (open) fg[i] = Tt.water;
-      else fg[i] = n4(x / 6 + j * 50, y / 6) > 0.8 ? ORE[j] : ROCK[j];
+      else fg[i] = n4(x / 3.5 + j * 50, y / 3.5) > 0.8 ? ORE[j] : ROCK[j];   // 3.42 McKay: ore veins about a third the size (more, smaller veins)
     }
     // 2. a winding tunnel along the middle of every band, end to end, so each band is one connected space
     for (let j = 1; j <= 5; j++) {

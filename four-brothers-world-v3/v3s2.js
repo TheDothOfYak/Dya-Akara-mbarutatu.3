@@ -162,8 +162,8 @@
       const edge = !K(x - 1, y) || !K(x + 1, y) || !K(x, y - 1) || !K(x, y + 1);
       let m = 1;
       if (edge) m = 0.42;
-      else if (!K(x, y - 2) || !K(x - 1, y - 1) || !K(x + 1, y - 1)) m = 1.24;          // the lit rim along the top
-      else if (!K(x, y - 3)) m = 1.1;
+      else if (!K(x, y - 2) || !K(x - 1, y - 1) || !K(x + 1, y - 1)) m = 1.08;          // the lit rim along the top (3.42: softer)
+      else if (!K(x, y - 3)) m = 1.03;
       else if (!K(x, y + 2) || !K(x, y + 3)) m = 0.74;                                   // shade under an overhang
       else if (!K(x - 2, y) || !K(x + 2, y)) m = 0.88;
       if (m !== 1) { d[o] = RW.clamp(d[o] * m + (m > 1 ? 6 : 0), 0, 255); d[o + 1] = RW.clamp(d[o + 1] * m + (m > 1 ? 6 : 0), 0, 255); d[o + 2] = RW.clamp(d[o + 2] * m + (m > 1 ? 5 : 0), 0, 255); }
@@ -185,10 +185,11 @@
           if (!wallSet.has(img) && WD.inb(tx, ty)) {
             const id = WD.get(tx, ty), t = RW.TILES[id];
             if (t && t.solid && !(t.decor) && A.tiles[id] && A.tiles[id].length) {
-              const base = A.tiles[id][(tx * 13 + ty * 7) & 7] || img;
+              const ob = RW.v3oreBase && RW.v3oreBase(tx, ty, id, t);   // 3.42: v3s55's ores, drawn in the stone around them
+              const base = ob || A.tiles[id][(tx * 13 + ty * 7) & 7] || img;
               const w = wornTile(tx, ty, base, t);
               if (w) return raw.call(this, w, x, y, TS, TS);
-              return raw.call(this, twin(img), x, y, TS, TS);
+              return raw.call(this, twin(ob || img), x, y, TS, TS);
             }
           }
           return raw.call(this, twin(img), x, y, TS, TS);
