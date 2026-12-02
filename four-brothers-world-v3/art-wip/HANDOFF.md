@@ -506,3 +506,9 @@ Lag
 - Embers: about half (≈4 per breath). Damage: a bit less per touch.
 - Scaldjaw's open mouth shows the water behind it.
 - NEXT (asked, not done yet): fire splashes and spreads along rock when it hits; every boss with an open mouth shows the water behind (Grindmaw, Leviathan, others); then Grindmaw's projectile fixes (GIF first).
+
+### Leviathan: Terraria-style ideas McKay picked (12-01 evening), NOT built yet
+- Dread build-up, first time only, about 12 s: warning messages, rumbles and growing shakes, the light dies (chamber darker, your light flickers), glimpses of its shape in the far dark.
+- Breakable parts: its eyes, jaw plates/tusks, back blades/sail, side fins. Breaking one: it roars and reels, drops a trophy item for that part, and stays broken (art shows it) all fight.
+- Also picked: new moves per phase (each stage brings new attacks and changes the arena) and big screen moments (screen-wide lunges, blackouts, bullet-hell patterns, calm beats between).
+- Still to ask before building: trophy names/uses, HP of each part, what each broken part changes (blind side, weaker bites, no slash, slower swim were offered), the exact warning lines.
