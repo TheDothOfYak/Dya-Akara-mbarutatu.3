@@ -479,7 +479,7 @@
   WD.computeLight = function (tx0, ty0, tw, th, extra) {
     if (WD.def && WD.def.id === 'rock' && WD.meta && WD.meta.floorY && Array.isArray(extra)) {
       const px = P.x + 6, py = P.y + 6, fy = WD.meta.floorY[RW.clamp(Math.floor(px / TS), 0, WD.meta.floorY.length - 1)];
-      if (py / TS > fy + 2) extra.forEach((e) => { if (Math.abs(e.x - px) < 0.01 && Math.abs(e.y - py) < 0.01 && !e.v3) { const m = Math.max(e.r, e.g, e.b) || 1, k = 0.34 / m; e.r *= k; e.g *= k; e.b *= k; } });
+      if (py / TS > fy + 2) extra.forEach((e) => { if (Math.abs(e.x - px) < 0.01 && Math.abs(e.y - py) < 0.01 && !e.v3) { const m = Math.max(e.r, e.g, e.b) || 1, k = 0.42 / m;   /* 3.39 McKay: a rock's own light a little brighter (was 0.34) */ e.r *= k; e.g *= k; e.b *= k; } });
     }
     return baseLight.apply(this, arguments);
   };

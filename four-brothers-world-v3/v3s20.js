@@ -126,7 +126,8 @@
   // blade spines, cheek blades, a spiked angular lower jaw, and rows of teeth of every length. No round shapes.
   // (The 3.8 pixel-row skull, SKULL above, is kept for reference.) Facing right; jaw 0..5 from half open (how it holds
   // its mouth) to gaping; sway 0/1 moves the spines and the tongue.
-  function paintHead(T, R, jaw, stage, sway, tph) {
+  function paintHead(T, R, jaw, stage, sway, tph, flare) {
+    const FL = flare ? 0.32 : 0, FLL = flare ? 1.15 : 1;   // (3.39) McKay: the mane's blade spines lift when it speeds up or turns
     const TALL = 1.2, W0 = 124, H0 = Math.round(92 * TALL), c = mk(W0, H0), g = c.ctx, sw = sway ? 1 : -1;
     g.scale(1, TALL); g.imageSmoothingEnabled = false; // 3.13: the whole head 20% taller
     const P = T.plate, open = [0.24, 0.32, 0.41, 0.5, 0.6, 0.72][jaw] || 0.24;
@@ -139,8 +140,8 @@
     const hx = 46, hy = 46, lipY = 47; // the hinge, and the line of the upper lip
     // the mane: blade spines swept back from the skull and down the neck, webbed at the root
     const MANE = [[40, 21, -2.55, 38, 2.6], [36, 24, -2.7, 34, 2.4], [32, 28, -2.82, 30, 2.2], [29, 33, -2.94, 26, 2.1], [27, 38, -3.04, 22, 1.9], [26, 43, -3.12, 18, 1.7], [46, 20, -2.35, 24, 1.8], [52, 22, -2.2, 16, 1.4]];
-    g.fillStyle = T.fin[0]; g.beginPath(); g.moveTo(44, 22); MANE.slice(0, 5).forEach(([x, y, a, L]) => g.lineTo(x + Math.cos(a + sw * 0.03) * L * 0.55, y + Math.sin(a + sw * 0.03) * L * 0.55)); g.lineTo(28, 46); g.closePath(); g.fill();
-    MANE.forEach(([x, y, a, L, w], k) => blade(g, x, y, a + sw * 0.03 * (k % 2 ? 1 : -1), L, w, k % 2 ? P[1] : P[0], P[3]));
+    g.fillStyle = T.fin[0]; g.beginPath(); g.moveTo(44, 22); MANE.slice(0, 5).forEach(([x, y, a, L]) => g.lineTo(x + Math.cos(a + FL + sw * 0.03) * L * FLL * 0.55, y + Math.sin(a + FL + sw * 0.03) * L * FLL * 0.55)); g.lineTo(28, 46); g.closePath(); g.fill();
+    MANE.forEach(([x, y, a, L, w], k) => blade(g, x, y, a + FL + sw * 0.03 * (k % 2 ? 1 : -1), L * FLL, w, k % 2 ? P[1] : P[0], P[3]));
     // two horns, long and swept back, lit along the top
     blade(g, 50, 21, -2.5, 44, 3.4, P[2], P[4]); blade(g, 57, 24, -2.35, 30, 2.6, P[1], P[3]);
     if (stage === 4) { blade(g, 60, 29, -2.1, 22, 2.2, T.crack[0], T.crack[1]); blade(g, 66, 30, -1.85, 14, 1.8, P[0], T.crack[0]); }
@@ -250,7 +251,7 @@
   function sprite(kind, stage, R, v) {
     const key = kind + stage + ':' + R + ':' + (v || 0); let c = cache.get(key); if (c) return c;
     const T = THEMES[stage] || THEMES[1];
-    c = kind === 'seg' ? paintSeg(T, R, v, stage) : kind === 'head' ? paintHead(T, R, v % 10, stage, (v % 20) >= 10 ? 1 : 0, Math.floor(v / 20)) : kind === 'tail' ? paintTail(T, R, stage) : paintFin(T, R);
+    c = kind === 'seg' ? paintSeg(T, R, v, stage) : kind === 'head' ? paintHead(T, R, v % 10, stage, (v % 20) >= 10 ? 1 : 0, Math.floor((v % 100) / 20), v >= 100 ? 1 : 0) : kind === 'tail' ? paintTail(T, R, stage) : paintFin(T, R);
     cache.set(key, c); return c;
   }
   const bucket = (r) => Math.max(3, Math.round(r / PX / 2) * 2); // segment radius in sprite pixels, in steps of 2

@@ -16,7 +16,10 @@
 (function (RW) {
   'use strict';
   const VA = RW.v3art, A = RW.v3levArt, THEMES = A.THEMES, sh = (c, k) => RW.shade(c, k);
-  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); c.ctx = c.getContext('2d'); c.ctx.imageSmoothingEnabled = true; return c; };
+  // (3.39) McKay: finer detail: the body's pictures are painted at FINE x the pixels (same shapes, half-size pixels); drawRot
+  // shrinks them back (c.__f)
+  const FINE = 2;
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * FINE)); c.height = Math.max(1, Math.ceil(h * FINE)); c.ctx = c.getContext('2d'); c.ctx.imageSmoothingEnabled = true; c.ctx.scale(FINE, FINE); c.__f = FINE; return c; };
   const hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const mix = (a, b, t) => { const p = hx(a), q = hx(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
   let EXTRA = [];
@@ -119,7 +122,7 @@
     // (3.30) thorns: short, hooked, raked back, in a row; used along the belly on every length and along the back
     // between the fins, so the fins stand apart instead of piling over each other
     const thorns = (side, n, L) => { for (let k = 0; k < n; k++) { const q = -0.75 + k * (1.5 / (n - 1)), bx = cx + q * R, by = cy + side * R * (0.86 - Math.abs(q) * 0.12), len = R * L * (0.8 + ((k * 7 + R0) % 5) * 0.08), tx = bx - len * 0.55, ty = by + side * len;
-        poly(g, [[bx - R * 0.1, by], [tx, ty], [bx + R * 0.1, by]], BLK); poly(g, [[bx - R * 0.07, by], [tx + 0.5, ty - side * 0.5], [bx + R * 0.07, by]], stage === 4 ? T.crack[0] : stage === 3 ? T.teeth[1] : P[4]); poly(g, [[bx - R * 0.02, by], [tx + 0.5, ty - side * 0.5], [bx + R * 0.07, by]], stage === 2 && T.ice ? T.ice[0] : P[5]); } };
+        poly(g, [[bx - R * 0.1, by], [tx, ty], [bx + R * 0.1, by]], BLK); poly(g, [[bx - R * 0.07, by], [tx + 0.5, ty - side * 0.5], [bx + R * 0.07, by]], stage === 4 ? (side > 0 ? P[2] : T.crack[0]) : stage === 3 ? T.teeth[1] : P[4]);   /* stage 4: the belly thorns no longer glow */ poly(g, [[bx - R * 0.02, by], [tx + 0.5, ty - side * 0.5], [bx + R * 0.07, by]], stage === 2 && T.ice ? T.ice[0] : P[5]); } };
     thorns(1, 5, 0.28);                                                             // the belly: a row of short thorns
     if (v !== 0) thorns(-1, 4, 0.22);                                               // the back between the fins
     const tall = SAIL[stage] * (stage === 4 ? 0.95 : 1.15);
@@ -127,7 +130,8 @@
     else sail(g, cx + R * 0.35, cy - R * 0.6, -1.9, -2.8, 5, R * tall * 0.72, R * tall, T, v * 3 + R0, stripped ? 3 : stage === 4 ? 5 : 1, { spiky: stage >= 3, fire: stage === 4 });   // one fin per two lengths, swept back; the burning ones torn through
     // horns: none at stage 1, a few small ones at 2, the great horns from 3, on every length at 4
     if (stage === 2 && v === 0 && R0 >= 18) horn(g, cx + R * 0.15, cy - R * 0.85, R * 1.1, Math.max(2, R * 0.22), T, stage);
-    if (stage >= 3 && (v !== 1 || stage === 4)) horn(g, cx + R * 0.15, cy - R * 0.85, R * (R0 >= 18 ? 2.9 : 1.9), Math.max(2, R * 0.34), T, stage);
+    if (stage >= 3 && (v !== 1 || stage === 4)) { const hk = stage === 4 ? 0.75 : 1;   /* 3.39 McKay: the final phase's bone blades 3/4 the size */
+      horn(g, cx + R * 0.15, cy - R * 0.85, R * (R0 >= 18 ? 2.9 : 1.9) * hk, Math.max(2, R * 0.34 * hk), T, stage); }
     const oct = (k) => [[cx - R * 0.55 * k, cy - R * k], [cx + R * 0.55 * k, cy - R * k], [cx + R * k, cy - R * 0.45 * k], [cx + R * k, cy + R * 0.45 * k], [cx + R * 0.55 * k, cy + R * k], [cx - R * 0.55 * k, cy + R * k], [cx - R * k, cy + R * 0.45 * k], [cx - R * k, cy - R * 0.45 * k]];
     const seam = SEAM[stage] ? M(P[1], T.seam, SEAM[stage]) : P[1];
     if (stripped) {
@@ -149,16 +153,16 @@
     { const pts = [[cx - R * 0.94, cy - R * 0.34], [cx + R * 0.94, cy - R * 0.34]]; for (let k = 0; k <= 6; k++) pts.push([cx + R * 0.94 - k * R * 0.31, cy + R * 0.34 + (k % 2 ? R * 0.1 : 0)]); poly(g, pts, P[2]); }
     poly(g, [[cx - R * 0.94, cy - R * 0.34], [cx + R * 0.94, cy - R * 0.34], [cx + R * 0.94, cy - R * 0.22], [cx - R * 0.94, cy - R * 0.22]], P[3]);
     // belly plates, lit from inside more each stage
-    const bl = M(B[1], T.seam, BELLY[stage]), bl2 = M(B[2], T.seam, BELLY[stage] * 0.7);
+    const BK = stage === 4 ? 0.4 : 1, bl = M(B[1], T.seam, BELLY[stage] * BK), bl2 = M(B[2], T.seam, BELLY[stage] * 0.7 * BK);   /* McKay (3.39): fewer glowing pieces on the stomach in stage 4 */
     for (let k = 0; k < 3; k++) { const x0 = cx - R * 0.9 + k * R * 0.62; poly(g, [[x0, cy + R * 0.44], [x0 + R * 0.56, cy + R * 0.44], [x0 + R * 0.5 - (k === 2 ? R * 0.1 : 0), cy + R * 0.92], [x0 + R * 0.06 + (k === 0 ? R * 0.2 : 0), cy + R * 0.92]], bl); poly(g, [[x0, cy + R * 0.44], [x0 + R * 0.56, cy + R * 0.44], [x0 + R * 0.56, cy + R * 0.52], [x0, cy + R * 0.52]], bl2); }
-    if (stage >= 2) for (let k = 0; k < 3; k++) { const x0 = cx - R * 0.9 + k * R * 0.62; ell(g, x0 + R * 0.28, cy + R * 0.72, R * 0.1, R * 0.08, M(bl, T.seam, 0.4 + stage * 0.12)); }
+    if (stage >= 2 && stage !== 4) for (let k = 0; k < 3; k++) { const x0 = cx - R * 0.9 + k * R * 0.62; ell(g, x0 + R * 0.28, cy + R * 0.72, R * 0.1, R * 0.08, M(bl, T.seam, 0.4 + stage * 0.12)); }
     // black seams on the plate edges
     line(g, [[cx - R * 0.55, cy - R * 0.94], [cx - R * 0.95, cy - R * 0.42]], BLK, u); line(g, [[cx + R * 0.5, cy - R * 0.94], [cx + R * 0.92, cy - R * 0.42]], BLK, u); line(g, [[cx + R * 0.12, cy - R * 0.94], [cx + R * 0.02, cy - R * 0.44]], BLK, u);
     // seams between the plates: dark at 1, faint at 2, bright at 3, blazing at 4
     const sw = Math.max(1, R * (stage === 4 ? 0.08 : 0.05));
-    g.fillStyle = seam; [-0.42, 0.12, 0.38].forEach((y) => g.fillRect(cx - R * 0.92, cy + R * y, R * 1.84, sw));
-    if (stage === 4) [-0.42, 0.12, 0.38].forEach((y, j) => { for (let k = 0; k < 7; k++) { g.fillStyle = (k + j) % 3 ? T.crack[0] : T.crack[2]; g.fillRect(cx - R * 0.92 + k * R * 0.27 + j * R * 0.08, cy + R * y, R * (0.06 + ((k * 7 + j) % 3) * 0.05), sw); } });   // broken up, not one red line
-    for (let k = 0; k < 3; k++) g.fillRect(cx - R * 0.9 + k * R * 0.62 + R * 0.56, cy + R * 0.46, Math.max(1, R * 0.04), R * 0.42);
+    g.fillStyle = seam; (stage === 4 ? [-0.42] : [-0.42, 0.12, 0.38]).forEach((y) => g.fillRect(cx - R * 0.92, cy + R * y, R * 1.84, sw));
+    if (false) [0.12].forEach((y, j) => { for (let k = 0; k < 7; k += 2) {   /* (3.39) off: McKay wanted the whole body less busy */   /* McKay: less jumbled: one broken seam, fewer pieces */ g.fillStyle = (k + j) % 3 ? T.crack[0] : T.crack[2]; g.fillRect(cx - R * 0.92 + k * R * 0.27 + j * R * 0.08, cy + R * y, R * (0.06 + ((k * 7 + j) % 3) * 0.05), sw); } });   // broken up, not one red line
+    if (stage !== 4) for (let k = 0; k < 3; k++) g.fillRect(cx - R * 0.9 + k * R * 0.62 + R * 0.56, cy + R * 0.46, Math.max(1, R * 0.04), R * 0.42);
     if (false) { g.fillStyle = T.crack[2]; [-0.42, 0.12, 0.38].forEach((y) => g.fillRect(cx - R * 0.85, cy + R * y + sw * 0.3, R * 1.7, Math.max(1, sw * 0.4))); }
     if (stage === 2) for (let k = 0; k < 2; k++) { const gx = cx - R * 0.3 + k * R * 0.6, gy = cy - R * 0.62, sz = Math.max(1.2, R * 0.1); poly(g, [[gx, gy - sz], [gx + sz, gy], [gx, gy + sz], [gx - sz, gy]], T.gems[k % T.gems.length]); }
     if (stage === 2 && T.ice) {   // (3.30) frost: a pale crust along the top edges, crystals glinting, icicles hanging under the belly
@@ -177,8 +181,9 @@
     if (v === 0) [[-0.62, 0.22], [-0.5, 0.3], [-0.58, 0.38], [-0.44, 0.2]].forEach(([x, y], k) => { const q = Math.max(1, Math.round(R * 0.09)); g.fillStyle = k % 2 ? SCAR[5] : SCAR[6]; g.fillRect(Math.round(cx + x * R), Math.round(cy + y * R), q, q); });
     if (stage === 4) {
       // molten cracks everywhere
-      const cr = [[[-0.8, -0.5], [-0.45, -0.15], [-0.6, 0.3], [-0.35, 0.7]], [[0.05, -0.85], [0.2, -0.4], [-0.05, 0.05], [0.25, 0.45]], [[0.85, -0.35], [0.5, 0.05], [0.7, 0.55]], [[-0.2, 0.4], [0.1, 0.6], [0.45, 0.85]]];
-      cr.forEach((pts) => { const p = pts.map(([x, y]) => [cx + x * R, cy + y * R]); line(g, p, BLK, Math.max(2, R * 0.1)); line(g, p, T.crack[0], Math.max(1.2, R * 0.06)); line(g, p, T.crack[1], Math.max(0.7, R * 0.025)); });
+      const cr = [[[-0.8, -0.5], [-0.45, -0.15], [-0.6, 0.3]], [[0.05, -0.85], [0.2, -0.4], [-0.05, 0.05], [0.15, 0.3]], [[0.85, -0.35], [0.5, 0.05], [0.65, 0.3]]];   /* McKay (3.39): the cracks stop above the stomach (less busy) */
+      /* (3.39) the extra cracks came out again: McKay wanted the body less jumbled */
+      cr.forEach((pts, j) => { const p = pts.map(([x, y]) => [cx + x * R, cy + y * R]), t = j < 4 ? 1 : 0.6; line(g, p, BLK, Math.max(0.9, R * 0.06 * t)); line(g, p, T.crack[0], Math.max(0.6, R * 0.035 * t)); line(g, p, T.crack[1], Math.max(0.35, R * 0.015 * t)); });
       // extra eyes opening along it
       const eyes = hash % 2 ? [[-0.3, -0.58]] : [[-0.4, -0.58], [0.35, -0.6]];
       eyes.forEach(([x, y]) => { const ex = cx + x * R, ey = cy + y * R, r = Math.max(1.5, R * 0.13); poly(g, [[ex - r * 1.5, ey], [ex, ey - r * 0.8], [ex + r * 1.5, ey], [ex, ey + r * 0.8]], BLK); poly(g, [[ex - r * 1.1, ey], [ex, ey - r * 0.5], [ex + r * 1.1, ey], [ex, ey + r * 0.5]], T.eye); g.fillStyle = BLK; g.fillRect(Math.round(ex - 0.5), Math.round(ey - r * 0.45), Math.max(1, u), Math.round(r * 0.9)); });
@@ -234,13 +239,26 @@
 
   // ---- the new body: our painters for the segments, tail and fins, v3s20's head ----
   const cache = new Map();
+  // (3.39) McKay: darker even in your light: every picture is darkened once when it's made (x DARK), except its glowing
+  // pixels (bright, strongly coloured reds/oranges/yellows: eyes, cracks, the heart), which keep their colour
+  const DARK = 0.58, darkMemo = new WeakMap();
+  // McKay: stage 1 has nothing glowing but its eye (its seams and gems go dark too); later stages keep their glowing colours
+  const eyeSet = () => { const T = (LA.THEMES || {})[1] || {}, S = new Set(); [].concat(T.eye || [], ['#ff2a14', '#ffc0a0', '#7a1008']).forEach((h) => { h = String(h); if (h[0] === '#' && h.length >= 7) S.add(parseInt(h.slice(1, 7), 16)); }); return S; };
+  const darken = (c, stage) => { if (!c || c.__dk || typeof document === 'undefined') return c; const m = darkMemo.get(c); if (m) return m;
+    const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const q = d.getContext('2d'); q.drawImage(c, 0, 0);
+    const HOT = stage === 1 ? eyeSet() : RW.v3levHot ? RW.v3levHot() : null;
+    try { const id = q.getImageData(0, 0, d.width, d.height), px = id.data; for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; const r = px[i], gg = px[i + 1], bb = px[i + 2], mx = Math.max(r, gg, bb), mn = Math.min(r, gg, bb);
+        if ((HOT && HOT.has((r << 16) | (gg << 8) | bb)) || (stage !== 1 && mx > 165 && mx - mn > 95 && r >= bb)) { if (stage !== 1) { px[i] = Math.round(r * 0.6); px[i + 1] = Math.round(gg * 0.6); px[i + 2] = Math.round(bb * 0.6); } continue; }   /* McKay: glow 40% less bright (v3s40 knows these dimmed colours) */ px[i] = r * DARK; px[i + 1] = gg * DARK; px[i + 2] = bb * DARK; } q.putImageData(id, 0, 0); } catch (e) { return c; }
+    Object.keys(c).forEach((k) => { d[k] = c[k]; }); d.__dk = 1; darkMemo.set(c, d); return d; };
   const spr = (kind, stage, R, v) => {
-    if (kind === 'head') return LA.sprite('head', stage, R, v);
+    if (kind === 'head') return darken(LA.sprite('head', stage, R, v), stage);
     const key = kind + stage + ':' + R + ':' + (v || 0); let c = cache.get(key); if (c) return c;
     const T = stage === 4 ? T4D() : LA.THEMES[stage] || LA.THEMES[1];
-    c = kind === 'seg' ? BODY.paintSeg(T, R, v, stage) : kind === 'tail' ? BODY.paintTail(T, R, stage) : BODY.paintFin(T, R);
+    c = darken(kind === 'seg' ? BODY.paintSeg(T, R, v, stage) : kind === 'tail' ? BODY.paintTail(T, R, stage) : BODY.paintFin(T, R), stage);
+    if (kind === 'fin') c.__fin = 1;   // v3s40 lights fins more strongly
     cache.set(key, c); return c;
   };
+  RW.v3levSpr = spr;   // (tests and previews)
   const stageOf = (b) => b.stage || 1;
   // (3.30) McKay: stage 4 darker in the game, like the preview: mostly black, red only at the cracks and edges
   let t4d = null;
@@ -277,9 +295,11 @@
   // ---- drawing (replaces v3s20's): the same order and ripple, our body, and the stage changes drawn length by length ----
   let swell = 1;
   let REC = null;   // (3.30) every sprite drawn this frame, so v3s40 can redraw its glowing parts over the dark
+  let SEGK = 1;   // (3.39) breathing: the lengths swell and settle (set per length while drawing)
   function drawRot(g, img, x, y, ang, ax, ay, flip, alpha) {
-    if (REC) REC.push([img, x, y, ang, ax, ay, flip, alpha == null ? 1 : alpha, PX * swell]);
-    g.save(); if (alpha != null) g.globalAlpha *= alpha; g.translate(x, y); g.rotate(ang); if (flip) g.scale(1, -1); g.scale(PX * swell, PX * swell); g.drawImage(img, -ax, -ay); g.restore();
+    const f = img.__f || 1, k = PX * swell * SEGK / f;
+    if (REC) REC.push([img, x, y, ang, ax * f, ay * f, flip, alpha == null ? 1 : alpha, k]);
+    g.save(); if (alpha != null) g.globalAlpha *= alpha; g.translate(x, y); g.rotate(ang); if (flip) g.scale(1, -1); g.scale(k, k); g.drawImage(img, -ax * f, -ay * f); g.restore();
   }
   // how far a stage change has got along the body: for length i, 0 = still the old stage, 1 = the new one
   function xfMix(b, i) {
@@ -301,7 +321,7 @@
     const pos = (i) => {
       const s = i < 0 ? h : segs[i]; let px = s.x + shake, py = s.y;
       if (dead && i >= 0) { const k = Math.max(0, dt0 - (n - i) * 0.05); px += Math.sin(i * 2.1) * k * 30 * K; py += k * k * 40 * K + Math.cos(i * 1.7) * k * 12 * K; }
-      if (!dead && i >= 2) { const prev = segs[i - 1], ax = s.x - prev.x, ay = s.y - prev.y, L = Math.hypot(ax, ay) || 1, wv = Math.sin(time * 3.4 - i * 0.45) * Math.min(5 * K, i * 0.4 * K); px -= (ay / L) * wv; py += (ax / L) * wv; }
+      if (!dead && i >= 2) { const prev = segs[i - 1], ax = s.x - prev.x, ay = s.y - prev.y, L = Math.hypot(ax, ay) || 1, an0 = b.v3an || {}, wv = Math.sin(time * 3.4 * (an0.wf || 1) - i * 0.45) * Math.min(5 * K * (an0.wave || 1), i * 0.4 * K * (an0.wave || 1));   /* 3.39: stronger S-waves when it turns or bursts */ px -= (ay / L) * wv; py += (ax / L) * wv; }
       return { x: px, y: py };
     };
     const Pt = []; for (let i = -1; i < n; i++) Pt.push(pos(i));
@@ -311,10 +331,13 @@
       vx0 = Math.min(...cs.map((c) => c[0])) - ox; vx1 = Math.max(...cs.map((c) => c[0])) - ox; vy0 = Math.min(...cs.map((c) => c[1])) - oy; vy1 = Math.max(...cs.map((c) => c[1])) - oy; } catch (e) { /* draw everything */ }
     const onScreen = (p, r) => p.x + r > vx0 && p.x - r < vx1 && p.y + r > vy0 && p.y - r < vy1;
     const angAt = (i) => { const a = Pt[i + 1], q = Pt[i]; return Math.atan2(q.y - a.y, q.x - a.x); };
-    const flipAt = (a) => !noflip && Math.cos(a) < 0;
+    // (3.39) McKay: going straight up or down it keeps the way it faces; it only turns over once it is more than 120 degrees from
+    // the side it faces (so past straight up/down by 30 degrees); each length (and the head) remembers its own
+    const FL = b.v3fl || (b.v3fl = {}), wrapA = (v) => { while (v > Math.PI) v -= 6.283; while (v < -Math.PI) v += 6.283; return v; };
+    const flipAt = (a, key) => { if (noflip) return false; if (key == null) return Math.cos(a) < 0; const d = Math.abs(wrapA(a)), was = FL[key]; const now = was ? d > Math.PI / 3 : d > Math.PI * 2 / 3; FL[key] = now; return now; };
     // one length, drawn as the old stage, the new one, or a crossfade between them
     const both = (kind, i, R, v, ax, ay, p, a, extra) => {
-      const m = x ? xfMix(b, i) : 1, st1 = x ? x.to : stage, st0 = from, fl = flipAt(a);
+      const m = x ? xfMix(b, i) : 1, st1 = x ? x.to : stage, st0 = from, fl = flipAt(a, kind + i);
       if (m < 1) { const s0 = spr(kind, st0, R, v); drawRot(g, s0, p.x + ox, p.y + oy, a + (extra || 0), s0[ax], s0[ay] + (kind === 'fin' ? -R * 0.3 : 0), fl); }
       if (m > 0) { const s1 = spr(kind, st1, R, v); drawRot(g, s1, p.x + ox, p.y + oy, a + (extra || 0), s1[ax], s1[ay] + (kind === 'fin' ? -R * 0.3 : 0), fl, m); }
       return m;
@@ -322,17 +345,18 @@
     { const i = n - 1, a = angAt(i), p = Pt[i + 1], R = bucket(segR(i) * K * 0.9); if (onScreen(p, R * PX * 6)) both('tail', i, R, 0, 'cx', 'cy', p, a); }
     let heart = null;
     for (let i = n - 1; i >= 0; i--) {
-      const p = Pt[i + 1], a = angAt(i), R = bucket(segR(i) * K), v = i % 4 === 1 ? 1 : i % 2 === 0 ? 0 : 2;
+      const AN = b.v3an || {}, rip = AN.rip ? Math.floor(time * AN.rip) : 0, ii = i + rip, p = Pt[i + 1], a = angAt(i), R = bucket(segR(i) * K), v = ii % 4 === 1 ? 1 : ii % 2 === 0 ? 0 : 2;   /* 3.39: the sail ripples as it swims (back variants roll down the body) */
+      SEGK = AN.br ? 1 + AN.br * Math.sin(time * (AN.brf || 1.3) - i * 0.12) : 1;   /* breathing */
       if (i !== HC && !onScreen(p, R * PX * 4.5)) continue;
-      const m = both('seg', i, R, v, 'cx', 'cy', p, a);
-      if (i === 3 || i === 9) both('fin', i, Math.round(R * 0.9), 0, 'ox', 'oy', p, a, Math.sin(time * 4 + i) * 0.18);
+      const m = both('seg', i, R, v, 'cx', 'cy', p, a); SEGK = 1;
+      if (i === 3 || i === 9) both('fin', i, Math.round(R * 0.9), 0, 'ox', 'oy', p, a, AN.tuck ? 0.55 * AN.tuck : Math.sin(time * 4 * (AN.ff || 1) + i) * 0.18 * (AN.fa || 1));   /* fins ripple faster and wider with speed; tucked in a burst */
       // (3.30) no flash on the body: the lengths overlap, so added light stacked into a red glow (McKay: darker). The head still flashes.
       if (i === HC) heart = { p, a, R, m };
       // the changes, length by length
       if (x && !dead) {
         const mm = xfMix(b, i), edge = mm > 0.05 && mm < 0.95;
         if (edge && x.to === 2) { g.save(); g.globalCompositeOperation = 'lighter'; const r = R * PX * 2.2, gr = g.createRadialGradient(p.x + ox, p.y + oy, 2, p.x + ox, p.y + oy, r); gr.addColorStop(0, 'rgba(160,210,255,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(p.x + ox - r, p.y + oy - r, r * 2, r * 2); g.restore(); }
-        if (edge && x.to === 3) { g.save(); g.translate(p.x + ox, p.y + oy); g.rotate(a); if (flipAt(a)) g.scale(1, -1); const u = R * PX, k = (mm - 0.05) / 0.9;
+        if (edge && x.to === 3) { g.save(); g.translate(p.x + ox, p.y + oy); g.rotate(a); if (flipAt(a, 'seg' + i)) g.scale(1, -1); const u = R * PX, k = (mm - 0.05) / 0.9;
           g.fillStyle = '#3a0a10'; g.fillRect(-u * 0.9, u * 0.5, u * 1.8, 4); g.rotate(k * 1.0); g.fillStyle = '#020204'; g.fillRect(-u * 1.9, u * 0.55, u * 1.9, u * 0.5); g.fillStyle = '#5a6082'; g.fillRect(-u * 1.85, u * 0.58, u * 1.8, u * 0.25); g.fillStyle = '#c8b8c8'; g.fillRect(-u * 1.85, u * 0.83, u * 1.8, u * 0.18); g.restore(); }
         if (edge && x.to === 4) { g.save(); g.globalCompositeOperation = 'lighter'; const r = R * PX * 2, gr = g.createRadialGradient(p.x + ox, p.y + oy, 2, p.x + ox, p.y + oy, r); gr.addColorStop(0, 'rgba(255,200,120,0.5)'); gr.addColorStop(0.5, 'rgba(255,80,30,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(p.x + ox - r, p.y + oy - r, r * 2, r * 2); g.restore(); }
       }
@@ -346,8 +370,8 @@
       if (!bared && stage === 4 && !x) { g.save(); g.globalCompositeOperation = 'lighter'; const r = u * (1.6 + hb), gr = g.createRadialGradient(heart.p.x + ox, heart.p.y + oy, 2, heart.p.x + ox, heart.p.y + oy, r); gr.addColorStop(0, `rgba(255,140,60,${0.25 + 0.5 * hb})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(heart.p.x + ox - r, heart.p.y + oy - r, r * 2, r * 2); g.restore(); }
     }
     // the head
-    { const a = b.ang || 0, jaw = clamp(Math.round(((b.jaw || 0) - 0.08) / 0.11), 0, 5), sway = Math.floor(time * 2.2) % 2, R = bucket(segR(0) * K * 1.15), hs = x ? (xfMix(b, 0) > 0.5 ? x.to : from) : stage;
-      const s = spr('head', hs, R, (b.v3wind > 0 || (x && x.to === 4 && x.t > x.dur * 0.7) ? 5 : jaw) + sway * 10 + 20 * (Math.floor(time * 2.5) % 4)), fl = flipAt(a)   /* 3.38: the tongue moves (4 phases) */, p = Pt[0];
+    { const AN = b.v3an || {}, a = (b.ang || 0) + (AN.look || 0), jaw = clamp(Math.max(Math.round(((b.jaw || 0) - 0.08) / 0.11), AN.jaw || 0), 0, 5), sway = Math.floor(time * 2.2) % 2, R = bucket(segR(0) * K * 1.15), hs = x ? (xfMix(b, 0) > 0.5 ? x.to : from) : stage;
+      const s = spr('head', hs, R, (b.v3wind > 0 || (x && x.to === 4 && x.t > x.dur * 0.7) ? 5 : jaw) + sway * 10 + 20 * (Math.floor(time * 2.5) % 4) + (AN.flare ? 100 : 0)), fl = flipAt(a, 'head')   /* 3.38: the tongue moves (4 phases) */, p = Pt[0];
       drawRot(g, s, p.x + ox, p.y + oy, a, s.cx, s.cy, fl);
       { const lx = (56 - s.cx) * PX * swell, ly = (38.4 - s.cy) * PX * swell * (fl ? -1 : 1); RW.v3levEye = { x: p.x + Math.cos(a) * lx - Math.sin(a) * ly, y: p.y + Math.sin(a) * lx + Math.cos(a) * ly, t: performance.now(), stage: hs, dead }; }
       if (flash) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45 * flash; drawRot(g, s, p.x + ox, p.y + oy, a, s.cx, s.cy, fl); g.restore(); } }
