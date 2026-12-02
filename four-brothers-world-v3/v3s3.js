@@ -475,7 +475,9 @@
     }
     spots.sort((a, b) => a[2] - b[2]);
     const taken = [];
-    if (T.legendchest != null) { M.legend = []; for (const p of spots) { if (p[1] < 260) continue; if (taken.every((q) => Math.abs(q[0] - p[0]) > Wd / 4)) { fg[p[1] * Wd + p[0]] = T.legendchest; M.legend.push({ x: p[0], y: p[1] }); taken.push(p); } if (M.legend.length >= 3) break; } }
+    // 3.40 McKay: legendary chests at least 200 blocks from Stalagmere
+    const STG = (M.caverns || []).find((c) => c.kind === 'village'), farSt = (p) => !STG || Math.hypot(p[0] - STG.cx, p[1] - STG.cy) >= 200;
+    if (T.legendchest != null) { M.legend = []; for (const p of spots) { if (p[1] < 260 || !farSt(p)) continue; if (taken.every((q) => Math.abs(q[0] - p[0]) > Wd / 4)) { fg[p[1] * Wd + p[0]] = T.legendchest; M.legend.push({ x: p[0], y: p[1] }); taken.push(p); } if (M.legend.length >= 3) break; } }
     if (T.woodchest != null) { let n = 0; for (const p of spots) { if (n >= 24) break; if (taken.some((q) => Math.abs(q[0] - p[0]) < 30 && Math.abs(q[1] - p[1]) < 18)) continue; if (at(p[0], p[1]) !== T.air) continue; fg[p[1] * Wd + p[0]] = T.woodchest; taken.push(p); n++; } M.v2chests = n; }
     // the golden chest: on a floor near where the rift opens, once the Leviathan is beaten
     const r = M.riftAt, GC = T.goldchest, GR = T.goldchestr;
