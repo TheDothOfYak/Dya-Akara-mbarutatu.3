@@ -144,8 +144,11 @@
         if (sol[dj * DW + di]) {
           const up = !S(di, dj - 1), dn = !S(di, dj + 1), lf = !S(di - 1, dj), rt = !S(di + 1, dj);
           if (!up && !dn && !lf && !rt) { const dd = dist[dj * DW + di], d3 = (dd - 1) / 3; put(dd >= 18 ? 0.02 : 0.78 * Math.pow(0.6, d3)); continue; }
-          const lc = Lc(cx, cy), lu = up ? Lc(cx, cy - 1) : 0;
-          if (up && lu > 0.12) put(0.95, Math.min(0.5, (lu - 0.08) * 0.8)); else put(lc < 0.04 ? 0.8 : 0.9);
+          // McKay: edges catch the light like the real V3: faces toward the light get a lit rim, faces away a band of shade
+          const lc = Lc(cx, cy), lu = up ? Lc(cx, cy - 1) : 0, ld = dn ? Lc(cx, cy + 1) : 0, ll = lf ? Lc(cx - 1, cy) : 0, lr = rt ? Lc(cx + 1, cy) : 0, mx = Math.max(lu, ld, ll, lr, 0.001);
+          let v = lc < 0.04 ? 0.8 : 0.9, hl = 0;
+          for (const [open, lv, w] of [[up, lu, 1], [lf, ll, 0.85], [rt, lr, 0.85], [dn, ld, 0.6]]) { if (!open) continue; const k = lv / mx; if (k > 0.75 && lv > 0.12) hl = Math.max(hl, Math.min(0.5, (lv - 0.08) * 0.8) * w); else v = Math.min(v, 0.78); }
+          put(hl ? 1 : v, hl * 2.2);
         } else {
           // open: soft shadow where walls meet
           let v = 1; if (S(di, dj - 1)) v -= 0.1; if (S(di, dj + 1)) v -= 0.14; if (S(di - 1, dj)) v -= 0.08; if (S(di + 1, dj)) v -= 0.08;

@@ -21,7 +21,7 @@
   const WD = RW.world, E = RW.ent, P = RW.player, TS = RW.TILE, C = TS / 3, N = RW.net, A = RW.art;
   if (!WD || !E || !P || !RW.TILES) return;
   const PF = 1 << 20, WET = 1 << 18, ALL = 0x1FF;
-  const F = RW.v3fine = { on: false, internal: 0, C };
+  const F = RW.v3fine = { on: false, internal: 0, C, texMode: 'mini' };   // McKay: each small block a tiny copy of V3's own stone picture
   const H = (a, b, s) => RW.hash2(a, b, s);
   const T = () => RW.T, TL = () => RW.TILES;
 
@@ -585,6 +585,14 @@
   // a natural small block's own pixel: its material's colours, one of 6 little designs, soft light and dark patches
   function colAt(id, cx, cy, lx, ly, cw, ch, wx, wy) {
     const p = palT(id), t = TL()[id];
+    // 'mini': each small block a shrunk copy of V3's own stone picture; 'tile': V3's stone picture running across the small blocks
+    if (F.texMode === 'mini' || F.texMode === 'tile') {
+      const tx = Math.floor(cx / 3), ty = Math.floor(cy / 3), px = builtPal(id, (tx * 13 + ty * 7) & 7);
+      const sx = F.texMode === 'mini' ? Math.min(15, Math.floor((lx + 0.5) * 16 / cw)) : ((wx % 16) + 16) % 16, sy = F.texMode === 'mini' ? Math.min(15, Math.floor((ly + 0.5) * 16 / ch)) : ((wy % 16) + 16) % 16, q = (sy * 16 + sx) * 4;
+      let c = [px[q], px[q + 1], px[q + 2]];
+      if (t && t.tex === 'ore' && H(Math.floor(wx / 2), Math.floor(wy / 2), id) > 0.42) c = hexRgb(t.ore || '#c0a060');
+      return c;
+    }
     const wx2 = wx >> 1, wy2 = wy >> 1; let c = H(wx2, wy2, 9) < 0.07 ? p.d : H(wx2, wy2, 10) > 0.94 ? p.l : p.m;   // chunkier: specks are 2x2
     const kind = Math.floor(H(cx, cy, 47) * 6), bx = 1 + Math.floor(H(cx, cy, 41) * Math.max(1, cw - 3)), by = 1 + Math.floor(H(cx, cy, 43) * Math.max(1, ch - 3));
     if (kind <= 1) { if ((lx === bx || lx === bx + 1) && ly === by) c = p.ll; else if (lx === bx && ly === by + 1) c = p.l; else if ((lx === bx + 2 && ly >= by && ly <= by + 1) || (ly === by + 2 && lx >= bx && lx <= bx + 1) || (lx === bx + 1 && ly === by + 1)) c = p.dd; }
@@ -619,4 +627,5 @@
     try { return bTiles.apply(this, arguments); } finally { for (let q = 0; q < sw.length; q += 3) { fg[sw[q]] = sw[q + 1]; bg[sw[q]] = sw[q + 2]; } }
   };
   F.chunks = chunks;
+  F.retex = () => chunks.clear();
 })(window.RW);
