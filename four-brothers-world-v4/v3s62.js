@@ -73,7 +73,7 @@
     // roll: double-tap S on a long slope
     const dirHeld = free ? (In.act('right') ? 1 : 0) - (In.act('left') ? 1 : 0) : 0;
     if (free && In.actHit('down')) {
-      if (!roll.on && t - lastDown < 0.3 && P.ground && P.species === 'rock') { const dir = dirHeld || P.face || 1; if (slopeAhead(dir) >= 4) { roll.on = true; roll.dir = dir; roll.v = Math.max(Math.abs(P.vx), 140); roll.off = 0; RW.audio.sfx('swing'); } }
+      if (!roll.on && t - lastDown < 0.3 && P.ground && P.species === 'rock') { const dir = dirHeld || P.face || 1; if (slopeAhead(dir) >= 4) { roll.on = true; roll.desc = 1; roll.dir = dir; roll.v = Math.max(Math.abs(P.vx), 140); roll.off = 0; RW.audio.sfx('swing'); } }
       lastDown = t;
     }
     const y0 = P.y; let r; try { r = bUpd.apply(this, arguments); } finally { unfake(); }
@@ -86,7 +86,7 @@
     if (P.v4eggT) P.v4eggT = Math.max(0, P.v4eggT - dt);
     // the roll itself
     if (roll.on) {
-      const ahead = slopeAhead(roll.dir), down = P.y > y0 + 0.2;
+      roll.desc = (roll.desc || 0) * Math.pow(0.02, dt) + (P.y - y0); const ahead = slopeAhead(roll.dir), down = roll.desc > 0.6;   // going down lately (steps make y jump)
       if (P.dead || P.water || P.climbing || (dirHeld && dirHeld !== roll.dir)) roll.on = false;
       else if (free && In.actHit('jump')) { roll.on = false; P.vy = -230; P.vx = roll.dir * roll.v; }
       else {
@@ -118,6 +118,7 @@
 
   // ---------------- doors open when you walk into them ----------------
   if (F.move) { const bm = F.move; F.move = function (o, dt, op) {
+    if (o === P && roll.on) o.vx = roll.dir * roll.v;   // the rock's own steering would stop it otherwise
     if (o === P && o.vx && WD.fg) { const dir = Math.sign(o.vx), tx = Math.floor((dir > 0 ? o.x + o.w + 2 : o.x - 2) / TS), ty0 = Math.floor(o.y / TS), ty1 = Math.floor((o.y + o.h - 1) / TS);
       for (let ty = ty0; ty <= ty1; ty++) { const t = TL()[WD.get(tx, ty)]; if (t && t.door && t.solid && !t.locked && !t.lockedMsg && t.toggle && T()[t.toggle] != null) { WD.setTile(tx, ty, T()[t.toggle]); RW.audio.sfx('place'); } } }
     return bm.apply(this, arguments); }; }
