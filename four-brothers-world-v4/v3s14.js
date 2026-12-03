@@ -15,8 +15,8 @@
   const CHARK = /^(save_rock$|save_backup_)/;
   let curW = raw.get('v3_curworld', null), curC = raw.get('v3_curchar', null);
   const map = (k) => (typeof k !== 'string' ? k : WORLDK.test(k) ? k + '@w' + (curW || 'none') : CHARK.test(k) ? k + '@c' + (curC || 'none') : k);
-  const rm = (k) => { try { localStorage.removeItem('rw3t_' + k); } catch (e) { /* fine */ } };
-  const allKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('rw3t_') === 0) out.push(k.slice(4)); } } catch (e) { /* fine */ } return out; };
+  const rm = (k) => { try { localStorage.removeItem('rw4_' + k); } catch (e) { /* fine */ } };
+  const allKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('rw4_') === 0) out.push(k.slice(4)); } } catch (e) { /* fine */ } return out; };
   const uid = (p) => p + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
   // ---- the old single save becomes character 1 and world 1 ----

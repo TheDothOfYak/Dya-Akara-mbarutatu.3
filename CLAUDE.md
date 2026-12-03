@@ -47,6 +47,6 @@ The git history is Isaac's dated proof of when every idea, file and change was m
 - **Not the 4 Brothers Worlds** (`four-brothers-world*/`): those are McKay's. Leave them alone (Isaac, 2026-11-30).
 
 ## Where things are
-- Each game folder has its own notes: `four-brothers-world-v3/CLAUDE.md`, `four-brothers-world-v2/CLAUDE.md`,
+- Each game folder has its own notes: `four-brothers-world-v4/CLAUDE.md` (V4 = V3 + small blocks, McKay's; work on V4 goes there), `four-brothers-world-v3/CLAUDE.md`, `four-brothers-world-v2/CLAUDE.md`,
   `skaar-uverkhron/DESIGN.md`, `rpg/ROADMAP.md`.
 - Tests: `npm test` (Node, no build step).
