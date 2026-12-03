@@ -71,7 +71,7 @@
 
   // ---------------- dirty chunks (drawing) ----------------
   const CT = 8, CW = CT * TS; const chunks = new Map();
-  const dirtyAround = (tx, ty) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = Math.floor((tx + dx) / CT) + ',' + Math.floor((ty + dy) / CT); const c = chunks.get(k); if (c) c.ok = false; } };
+  const dirtyAround = (tx, ty) => { if (F.onDirty) F.onDirty(tx, ty); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = Math.floor((tx + dx) / CT) + ',' + Math.floor((ty + dy) / CT); const c = chunks.get(k); if (c) c.ok = false; } };
   F.dirty = dirtyAround;
   const changed = (tx, ty) => { dirtyAround(tx, ty); if (F.onChange) try { F.onChange(tx, ty); } catch (e) { /* water only */ } };
 
@@ -509,6 +509,7 @@
               const nb = [[0, -1, ly], [0, 1, ch - 1 - ly], [-1, 0, lx], [1, 0, cw - 1 - lx]];
               for (let n = 0; n < 4; n++) { const [dx, dy, dist] = nb[n]; if (dist > 2) continue; const v = M(cx + dx, cy + dy); if (v === -1 || v === id || !natK[v]) continue; if (H(wx, wy, 71 + n) < (dist === 0 ? 0.45 : dist === 1 ? 0.25 : 0.1)) { cid = v; dcx = cx + dx; dcy = cy + dy; break; } }
               c = colAt(cid, dcx, dcy, lx, ly, cw, ch, wx, wy);
+              if (F.moss) c = F.moss(c, tx, ty, cx, cy, lx, ly, cw, ch, up, dn, lf, rt, wx, wy, shp);   // v3s60: moss on exposed faces
             }
             const outer = (up && ly === 0) || (dn && ly === ch - 1) || (lf && lx === 0) || (rt && lx === cw - 1);
             if (outer || edge) c = [c[0] * 0.36, c[1] * 0.36, c[2] * 0.36];

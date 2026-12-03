@@ -32,19 +32,23 @@
   F.platSolid = (s, u, v) => (s === 11 ? v >= (u < 0.5 ? 0.5 : 0) : s === 12 ? v >= (u < 0.5 ? 0 : 0.5) : true);
   F.shapeAt = (cx, cy) => shapes.get(key(cx, cy)) || 0;
   F.platAt = (cx, cy) => plats.get(key(cx, cy)) || null;
-  F.floorShape = (cx, cy) => { const s = shapes.get(key(cx, cy)); return !!s && FLOOR.has(s) && F.cellAt(cx, cy) !== -1; };
+  // McKay: every step of one small block is a slope you walk up smoothly (natural rock: open above and on one side)
+  const op = (x, y) => F.cellAt(x, y) === -1;
+  const autoSlope = (cx, cy) => { const id = F.cellAt(cx, cy); if (id === -1 || !F.isNat(id) || !op(cx, cy - 1) || op(cx, cy + 1)) return 0; const lf = op(cx - 1, cy), rt = op(cx + 1, cy); return lf === rt ? 0 : lf ? 1 : 2; };
+  const effShape = (cx, cy) => shapes.get(key(cx, cy)) || autoSlope(cx, cy);
+  F.effShape = effShape;
+  F.floorShape = (cx, cy) => { const s = effShape(cx, cy); return !!s && FLOOR.has(s) && F.cellAt(cx, cy) !== -1; };
   // the top of a shape at u (0 top of the small block .. 1 bottom), by sampling
   const topOf = (fn, u) => { for (let k = 0; k <= 12; k++) { const v = k / 12; if (fn(u, Math.min(0.999, v + 0.02))) return v; } return 1; };
   F.cellChanged = (cx, cy) => { const k = key(cx, cy); if (shapes.has(k) || plats.has(k)) { shapes.delete(k); plats.delete(k); queue(Math.floor(cy / 3) * WD.W + Math.floor(cx / 3)); } };
 
   // ---------------- standing on shapes and platforms ----------------
   F.surfaceFix = function (o, opts, res, feetBefore) {
-    if (!shapes.size && !plats.size) return;
     const feet = o.y + o.h, drop = !!(opts && opts.drop), grounded = !!(opts && opts.grounded), c0 = Math.floor(o.x / C), c1 = Math.floor((o.x + o.w - 0.01) / C);
     const r0 = Math.floor((Math.min(feet, feetBefore) - C) / C), r1 = Math.floor((feet + 1) / C);
     let best = null;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      const k = key(c, r), sh = shapes.get(k) || 0, pl = plats.get(k);
+      const k = key(c, r), pl = plats.get(k), sh = pl ? (shapes.get(k) || 0) : effShape(c, r);
       const floorS = sh && FLOOR.has(sh) && F.cellAt(c, r) !== -1; if (!floorS && !pl) continue;
       const x0 = Math.max(o.x, c * C), x1 = Math.min(o.x + o.w, (c + 1) * C); if (x1 <= x0) continue;
       let top = 1; for (let q = 0; q < 3; q++) { const u = ((x0 + (x1 - x0) * (q + 0.5) / 3) - c * C) / C; top = Math.min(top, pl ? (sh === 11 ? (u < 0.5 ? 0.5 : 0) : sh === 12 ? (u < 0.5 ? 0 : 0.5) : 0) : topOf(SOLID[sh], u)); }
