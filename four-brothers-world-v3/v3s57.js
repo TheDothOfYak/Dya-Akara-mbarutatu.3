@@ -28,7 +28,7 @@
   // ---------------- which worlds ----------------
   RW.v3fineOn = () => {
     if (N && N.transport === 'p2p' && !N.isHost && RW.v3fineHost != null) return !!RW.v3fineHost;
-    if (window.__v3fine) return true;
+    if (window.__v3fine || window.__v4) return true;   // V4: every world has small blocks
     const w = RW.v3slots && RW.v3slots.world; return !!(w && RW.store.get('v3_fine@w' + w, 0));
   };
   if (N && N.send) {
@@ -212,7 +212,7 @@
     const g0 = def.generate; def.generate = function () {
       const out = g0.apply(this, arguments);
       F.pend = null;
-      try { if (RW.v3fineOn()) F.pend = roughen(out); } catch (e) { console.warn('v3s57 roughen', e); F.pend = null; }
+      try { if (RW.v3fineOn()) { if (F.preRoughen) try { F.preRoughen(out); } catch (e) { console.warn('v3s61 caves', e); } F.pend = roughen(out); } } catch (e) { console.warn('v3s57 roughen', e); F.pend = null; }
       return out;
     };
   }
