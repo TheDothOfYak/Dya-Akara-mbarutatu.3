@@ -33,7 +33,7 @@
   WD.drawBackdrop = function (g) {
     const r = baseBackdrop.apply(this, arguments);
     const v = RW.view, k = f() / (RW.v3camZoom || 1);   // 3.33: cutscenes can push the camera in (RW.v3camZoom > 1)
-    if (k !== 1 && cv) {
+    if (k !== 1 && cv && !(RW.v3pixMode && RW.v3pixMode())) {   // (3.44: the pixel mode sizes the canvas for the zoom itself)
       v.scale = HD.scale / k; v.w = Math.ceil(cv.width / v.scale); v.h = Math.ceil(cv.height / v.scale);
       g.setTransform(v.scale, 0, 0, v.scale, 0, 0); g.imageSmoothingEnabled = false;
     }

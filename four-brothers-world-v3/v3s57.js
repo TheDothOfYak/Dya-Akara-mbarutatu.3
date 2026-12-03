@@ -365,6 +365,11 @@
   };
 
   // ---------------- the target box ----------------
+
+  // ---------------- pixel mode (v3s2 sizes the canvas one pixel per world pixel) ----------------
+  F.pixel = RW.store ? RW.store.get('v3_pixmode', true) !== false : true;
+  RW.v3pixMode = () => { if (!F.on || !F.pixel) return 0; const z = (RW.v3zoom ? RW.v3zoom.get() : 1) / (RW.v3camZoom || 1); return z <= 1.6 ? z : 0; };
+
   // ---------------- smart cursor (McKay: on by default, Ctrl switches it) ----------------
   // with nothing to mine under the mouse (or it is out of reach), the first small block on the line from you toward the
   // mouse, within reach, is picked instead
@@ -515,7 +520,7 @@
   // a natural small block's own pixel: its material's colours, one of 6 little designs, soft light and dark patches
   function colAt(id, cx, cy, lx, ly, cw, ch, wx, wy) {
     const p = palT(id), t = TL()[id];
-    let c = H(wx, wy, 9) < 0.06 ? p.d : H(wx, wy, 10) > 0.95 ? p.l : p.m;
+    const wx2 = wx >> 1, wy2 = wy >> 1; let c = H(wx2, wy2, 9) < 0.07 ? p.d : H(wx2, wy2, 10) > 0.94 ? p.l : p.m;   // chunkier: specks are 2x2
     const kind = Math.floor(H(cx, cy, 47) * 6), bx = 1 + Math.floor(H(cx, cy, 41) * Math.max(1, cw - 3)), by = 1 + Math.floor(H(cx, cy, 43) * Math.max(1, ch - 3));
     if (kind <= 1) { if ((lx === bx || lx === bx + 1) && ly === by) c = p.ll; else if (lx === bx && ly === by + 1) c = p.l; else if ((lx === bx + 2 && ly >= by && ly <= by + 1) || (ly === by + 2 && lx >= bx && lx <= bx + 1) || (lx === bx + 1 && ly === by + 1)) c = p.dd; }
     else if (kind === 2) { if (ly === by + 1 && lx >= 1 && lx <= cw - 2 && H(cx * 7 + lx, cy, 51) > 0.25) c = p.dd; else if (ly === by && lx >= 1 && lx <= cw - 2 && H(cx * 7 + lx, cy, 52) > 0.5) c = p.l; }

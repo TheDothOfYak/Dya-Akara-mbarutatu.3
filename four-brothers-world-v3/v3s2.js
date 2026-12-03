@@ -22,6 +22,10 @@
     const W = Math.round(window.innerWidth * rs), H = Math.round(window.innerHeight * rs);
     const k0 = Math.max(2, Math.round(H / 330));
     const k = Math.max(1, Math.min(k0 + 2, k0 - HD.zoom));
+    // 3.44 (McKay, small-block worlds): obviously pixel art: the canvas is one pixel per world pixel (zoom included) and the
+    // page stretches it crisp, so every pixel of every picture is the same big square on screen
+    const pz = RW.v3pixMode ? RW.v3pixMode() : 0;
+    if (pz) { const s = Math.max(1, Math.round((T20 * k) / TS)); return { W: Math.ceil(W / s * pz), H: Math.ceil(H / s * pz), k, scale: 1 }; }
     return { W, H, k, scale: (T20 * k) / TS };
   }
   function apply(force) {
