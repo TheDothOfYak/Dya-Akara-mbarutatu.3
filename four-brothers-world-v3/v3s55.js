@@ -22,7 +22,7 @@
   // 4 clump layouts per ore, so neighbouring ore blocks differ
   // 8 clump layouts per ore (3-4 small chunky clumps, about 35% of the block), so neighbouring ore blocks differ
   const LAYOUTS = []; for (let v = 0; v < 8; v++) { const n = 3 + (H(v, 1, 5) > 0.5 ? 1 : 0), L = []; for (let k = 0; k < n; k++) L.push([2.5 + H(v, k, 11) * 11, 2.5 + H(v, k, 12) * 11, 1.6 + H(v, k, 13) * 1.1]); LAYOUTS.push(L); }
-  const memo = new Map();
+  const memo = new Map(), glintMemo = new Map();
   function oreBase(tx, ty, id, t) {
     const host = hostOf(tx, ty, id), hv = (tx * 13 + ty * 7) & 7, lv = Math.floor(H(tx, ty, 61) * 8), key = id + ':' + host + ':' + hv + ':' + lv;
     let c = memo.get(key); if (c) return c;
@@ -45,9 +45,37 @@
       const c2 = edge && br && !ul ? dark : edge && ul && !br ? lit : edge ? mid.map((v) => v * 0.8) : mid;
       d[i] = c2[0]; d[i + 1] = c2[1]; d[i + 2] = c2[2]; d[i + 3] = 255;
     }
-    g.putImageData(img, 0, 0); memo.set(key, c); return c;
+    g.putImageData(img, 0, 0); memo.set(key, c);
+    // (3.43) the ore pixels alone, for the slow shimmer drawn over the darkness
+    const gl = document.createElement('canvas'); gl.width = 16; gl.height = 16; const gg = gl.getContext('2d'), gi = gg.createImageData(16, 16);
+    for (let p = 0; p < 256; p++) if (ore[p]) { const q = p * 4; gi.data[q] = d[q]; gi.data[q + 1] = d[q + 1]; gi.data[q + 2] = d[q + 2]; gi.data[q + 3] = 255; }
+    gg.putImageData(gi, 0, 0); glintMemo.set(key, gl); c.__glint = gl; return c;
   }
   RW.v3oreBase = (tx, ty, id, t) => (t && t.tex === 'ore' ? oreBase(tx, ty, id, t) : null);
+
+  // (3.43, McKay) ores glitter in the dark, Terraria-style: drawn after the light layer, so it shows even in total darkness
+  if (WD.drawLight) { const bL = WD.drawLight; WD.drawLight = function (g, cam) {
+    const r = bL.apply(this, arguments);
+    try { const TS = RW.TILE, k = g.getTransform().a || 1, z = RW.v3zoom ? RW.v3zoom.get() : 1; if (!cam || z >= 4) return r;
+      const vw = g.canvas.width / k, vh = g.canvas.height / k, x0 = Math.floor(cam.x / TS) - 1, y0 = Math.floor(cam.y / TS) - 1, x1 = Math.ceil((cam.x + vw) / TS) + 1, y1 = Math.ceil((cam.y + vh) / TS) + 1, now = performance.now() / 1000;
+      g.save(); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = false;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!WD.inb(x, y)) continue; const id = WD.get(x, y), t = RW.TILES[id]; if (!t || t.tex !== 'ore') continue;
+        // McKay: the ore itself stays dark; now and then a tiny glitter (like Terraria): a little 4-point sparkle on one of its
+        // clump pixels that pops in and fades over about 0.7 s, roughly once every 3-4 s per block
+        const per = 2.2, k = Math.floor(now / per + H(x, y, 3)), ph = (now / per + H(x, y, 3)) - k; if (H(x * 7 + k, y, 19) > 0.9 || ph > 0.2) continue;   /* McKay: more glitter */
+        const c = oreBase(x, y, id, t); if (!c || !c.__glint) continue;
+        const sx = 3 + Math.floor(H(x, y * 3 + k, 23) * 10), sy = 3 + Math.floor(H(x * 5, y + k, 29) * 10), a = Math.sin(ph / 0.2 * Math.PI), u = TS / 16, X = Math.round(x * TS - cam.x + sx * u), Y = Math.round(y * TS - cam.y + sy * u);
+        const oc = t.ore || '#ffffff'; g.globalAlpha = 0.85 * a; g.fillStyle = '#ffffff'; g.fillRect(X, Y, u, u);
+        g.globalAlpha = 0.5 * a; g.fillStyle = oc; g.fillRect(X - u, Y, u, u); g.fillRect(X + u, Y, u, u); g.fillRect(X, Y - u, u, u); g.fillRect(X, Y + u, u, u); }
+      g.restore(); } catch (e) { /* only a look */ }
+    return r; }; }
+
+  // (3.43, McKay) caves slightly brighter: underground light x1.2 in Rock World
+  const rw = RW.WORLDS && RW.WORLDS.rock; if (rw && rw.ambientAt) { const bA = rw.ambientAt; rw.ambientAt = function () { const v = bA.apply(this, arguments); return typeof v === 'number' && v < 0.6 ? Math.min(0.6, v * 1.2 + 0.01) : v; }; }
+  // (3.43, McKay) gems and crystals, magma and vents give a faint glow of their own (about a block)
+  (RW.TILES || []).forEach((t) => { if (!t || !t.key) return;
+    if (/^(v3magma|v3vent|lava)$/.test(t.key)) { t.light = t.light && Math.max(...t.light) > 0.3 ? t.light : [0.32, 0.12, 0.03]; return; }
+    if (/crystal|gem|geode|quartz|amethyst|glow/.test(t.key) && !/chest|lamp/.test(t.key) && !t.light) { const c = hx((t.crystal || t.ore || (t.colors || [])[1] || '#88aacc')); t.light = [c[0] / 255 * 0.22, c[1] / 255 * 0.22, c[2] / 255 * 0.22]; } });
   RW.v3paint = () => null;   // the earlier painted stone is off
   RW.v3paintCfg = { on: false };
 

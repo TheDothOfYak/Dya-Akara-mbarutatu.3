@@ -23,6 +23,21 @@
   let A1 = mk(4, 4), A2 = mk(4, 4), SH = mk(4, 4), HL = mk(4, 4), shImg = null, hlImg = null, frame = 0;
 
   // ---------------- smooth, coloured light (replaces the light picture the base game draws) ----------------
+  const OFF = mk(4, 4), MASK = mk(4, 4), K8 = 8; let maskImg = null;
+  function smoothBlocks(raw, g, img, x, y, w, h, vx, vy) {
+    const cw = img.width, ch = img.height;
+    if (MASK.width !== cw || MASK.height !== ch) { MASK.width = cw; MASK.height = ch; maskImg = MASK.getContext('2d').createImageData(cw, ch); }
+    const m = maskImg.data;
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const o = (j * cw + i) * 4 + 3, tx = vx + i, ty = vy + j; m[o] = WD.inb(tx, ty) && WD.solid(tx, ty) ? 255 : 0; }
+    MASK.getContext('2d').putImageData(maskImg, 0, 0);
+    if (OFF.width !== cw * K8 || OFF.height !== ch * K8) { OFF.width = cw * K8; OFF.height = ch * K8; }
+    const q = OFF.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, OFF.width, OFF.height);
+    q.imageSmoothingEnabled = true; q.drawImage(img, 0, 0, OFF.width, OFF.height);               // smooth light
+    q.imageSmoothingEnabled = false; q.globalCompositeOperation = 'destination-in'; q.drawImage(MASK, 0, 0, OFF.width, OFF.height);   // only on blocks
+    q.globalCompositeOperation = 'destination-over'; q.drawImage(img, 0, 0, OFF.width, OFF.height);   // blocky everywhere else
+    q.globalCompositeOperation = 'source-over';
+    g.imageSmoothingEnabled = false; raw.call(g, OFF, x, y, w, h); return true;
+  }
   const baseDrawLight = WD.drawLight;
   WD.drawLight = function (g, cam) {
     if (!on()) return baseDrawLight.apply(this, arguments);
@@ -32,8 +47,10 @@
     g.drawImage = function (img, x, y, w, h) {
       if (!caught && arguments.length === 5 && img && img.width < 400) {
         caught = true;
-        // full-block light, like old Terraria: one light level per block, nothing smoothed (the fastest)
-        g.imageSmoothingEnabled = false; raw.call(this, img, x, y, w, h);   /* McKay: everything pixelated */
+        // full-block light, like old Terraria: one light level per block (creatures, water and open space keep this);
+        // 3.43 McKay: on blocks only, the light is slightly smoother (blended at 8 px a block, then masked to solid cells)
+        try { const vx = Math.round((x + cam.x) / TS), vy = Math.round((y + cam.y) / TS); if (!cam || (RW.v3dbg && RW.v3dbg.blockyLight) || !smoothBlocks(raw, g, img, x, y, w, h, vx, vy)) throw 0; }
+        catch (e) { g.imageSmoothingEnabled = false; raw.call(this, img, x, y, w, h); }
         return;
       }
       return raw.apply(this, arguments);
@@ -65,7 +82,7 @@
         if (sol) {
           const up = !solidAt(x, y - 1), dn = !solidAt(x, y + 1), lf = !solidAt(x - 1, y), rt = !solidAt(x + 1, y);
           if ((!up && !dn && !lf && !rt) || (RW.v3noRim && RW.v3noRim(x, y))) { // inside a wall: the deeper, the darker (3.33: painted areas such as Grindmaw's den shade like this too, no lit rim)
-            const dd = Math.min(8, depthOf(i, j)), v = Math.max(0.02, 0.72 * Math.pow(0.42, dd - 1));   // McKay: faster: 1 block in 0.72, 2 in 0.3, 3 in 0.13, then black
+            const dd = Math.min(8, depthOf(i, j)), v = dd >= 6 ? 0.02 : 0.72 * Math.pow(0.6, dd - 1);   // McKay: 2 blocks deeper, 5 steps: 0.72, 0.43, 0.26, 0.16, 0.09, then black
             for (let a = 0; a < SUB; a++) for (let b = 0; b < SUB; b++) put(bx + a, by + b, v); continue;
           }
           // faces toward the light get a rim of light, faces away a band of shade

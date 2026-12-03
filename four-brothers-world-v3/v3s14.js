@@ -144,6 +144,7 @@
       const l2 = worlds(); l2.push({ id, name, at: Date.now() }); setWorlds(l2);
       raw.set('v2_rockseed@w' + id, 1 + Math.floor(Math.random() * 2147483000));
       raw.set('v3_rings@w' + id, 1); // new worlds have the rings around the Heart Chamber (v3s22)
+      raw.set('v3_layers2@w' + id, 1); // 3.43: and layers 20% taller each one down
       play(id);
     }));
     b.append(mk);

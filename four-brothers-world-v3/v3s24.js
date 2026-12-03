@@ -78,7 +78,7 @@
     const btn = el('button', 'Create test world (everything unlocked)', () => {
       const l = RW.store.get('v3_worlds', []) || [], id = 'w' + Date.now().toString(36) + 't';
       l.push({ id, name: 'Test world', at: Date.now() }); RW.store.set('v3_worlds', l);
-      RW.store.set('v2_rockseed@w' + id, 1 + Math.floor(Math.random() * 2147483000)); RW.store.set('v3_rings@w' + id, 1); RW.store.set('v3_test@w' + id, 1);
+      RW.store.set('v2_rockseed@w' + id, 1 + Math.floor(Math.random() * 2147483000)); RW.store.set('v3_rings@w' + id, 1); RW.store.set('v3_layers2@w' + id, 1); RW.store.set('v3_test@w' + id, 1);
       if (RW.v3slots && RW.v3slots.worldScreen) RW.v3slots.worldScreen();
     });
     btn.className = 'btn small'; btn.dataset.v3test = '1'; btn.style.marginTop = '8px';
