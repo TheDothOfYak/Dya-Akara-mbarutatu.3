@@ -368,7 +368,20 @@
 
   // ---------------- pixel mode (v3s2 sizes the canvas one pixel per world pixel) ----------------
   F.pixel = RW.store ? RW.store.get('v3_pixmode', true) !== false : true;
-  RW.v3pixMode = () => { if (!F.on || !F.pixel) return 0; const z = (RW.v3zoom ? RW.v3zoom.get() : 1) / (RW.v3camZoom || 1); return z <= 1.6 ? z : 0; };
+  // McKay: a setting to switch it (Settings > Look), on by default, in every Rock World
+  RW.v3pixMode = () => { if (!F.pixel || !(WD.def && WD.def.id === 'rock') || !(RW.game && RW.game.playing)) return 0; const z = (RW.v3zoom ? RW.v3zoom.get() : 1) / (RW.v3camZoom || 1); return z <= 1.6 ? z : 0; };
+
+
+  { const U = RW.ui, bo = U && U.renderOpts; if (bo) U.renderOpts = function () {
+    const r = bo.apply(this, arguments);
+    try { const box = document.getElementById('optbody'); if (!box || box.querySelector('#v3pixopt')) return r;
+      const h = document.createElement('div'); h.className = 'label opt-h'; h.textContent = 'Look';
+      const row = document.createElement('label'); row.className = 'opt-row'; row.id = 'v3pixopt'; const t = document.createElement('span'); t.textContent = 'Pixel look: every pixel drawn as one big crisp square (Rock World)';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = F.pixel;
+      cb.onchange = () => { F.pixel = cb.checked; if (RW.store) RW.store.set('v3_pixmode', F.pixel); if (RW.v2hdApply) RW.v2hdApply(true); if (U.toast) U.toast(F.pixel ? 'Pixel look on.' : 'Pixel look off.'); };
+      row.append(t, cb); box.prepend(h, row);
+    } catch (e) { /* settings still work */ }
+    return r; }; }
 
   // ---------------- smart cursor (McKay: on by default, Ctrl switches it) ----------------
   // with nothing to mine under the mouse (or it is out of reach), the first small block on the line from you toward the
@@ -407,7 +420,7 @@
     const h = P.held(), placing = placingNow();
     const fineHere = fineTile(tx, ty) || (placing && h.place != null && F.isFine(T()[h.place]));
     const pc = P.center(), inReach = sp ? true : RW.dist(pc.x, pc.y, m.x, m.y) <= 5.2 * TS * P.scale();
-    const col = inReach ? (sp ? 'rgba(255,214,120,0.95)' : 'rgba(255,233,176,0.9)') : 'rgba(255,255,255,0.25)';
+    const col = inReach ? 'rgba(255,226,40,0.95)' : 'rgba(255,240,150,0.3)';   // McKay: more yellow
     g.save(); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 1;
     if (!fineHere) { brackets(g, tx * TS - rc.x, ty * TS - rc.y, tx * TS - rc.x + TS, ty * TS - rc.y + TS); }
     else {
