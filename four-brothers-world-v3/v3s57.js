@@ -214,7 +214,8 @@
   // ---------------- moving: collide with small blocks ----------------
   F.move = function (o, dt, opts) {
     const res = { ground: false, wallL: false, wallR: false, ceil: false };
-    const S = (cx, cy) => cellAt(cx, cy) !== -1;
+    const S = (cx, cy) => cellAt(cx, cy) !== -1 && !(F.floorShape && F.floorShape(cx, cy));   // (v3s59: hammered floor shapes are stood on by surface)
+    const feetBefore = o.y + o.h;
     const free = (x, y, w, h) => { const c0 = Math.floor(x / C), c1 = Math.floor((x + w - 0.01) / C), r0 = Math.floor(y / C), r1 = Math.floor((y + h - 0.01) / C); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (S(c, r)) return false; return true; };
     // X
     let nx = o.x + o.vx * dt;
@@ -253,6 +254,7 @@
       for (let r = rA; r >= rB; r--) { let hit = false; for (let c = c0; c <= c1; c++) if (S(c, r)) { hit = true; break; } if (hit) { ny = (r + 1) * C; o.vy = 0; res.ceil = true; break; } }
     }
     o.y = ny;
+    if (F.surfaceFix) F.surfaceFix(o, opts, res, feetBefore);   // v3s59: hammered shapes and thin platforms
     // walking down small steps: stay on the ground instead of falling a few pixels
     if (opts && opts.step && opts.grounded && !opts.drop && !res.ground && o.vy >= 0 && o.vx) {
       const feet = o.y + o.h, r = Math.floor((feet + 0.01) / C);
@@ -289,7 +291,7 @@
     const b = (cy - ty * 3) * 3 + (cx - tx * 3); s &= ~((1 << b) | (1 << (9 + b)));
     const wetBy = (x, y) => { const q = WD.get(x, y); return q === T().water || (WD.inb(x, y) && (WD.sub[y * WD.W + x] & WET) && (WD.sub[y * WD.W + x] & PF)); };
     if (wetBy(tx - 1, ty) || wetBy(tx + 1, ty) || wetBy(tx, ty - 1) || wetBy(tx, ty + 1)) s |= WET;   // McKay: water flows into the gap
-    WD.sub[i] = s; touched.set(i, true);
+    WD.sub[i] = s; touched.set(i, true); if (F.cellChanged) F.cellChanged(cx, cy);
     const t = TL()[mat]; const d = Array.isArray(t.drop) ? t.drop[0] : t.drop;
     if (d) { const k = d + '|' + Math.round(cx / 3) + '|' + Math.round(cy / 3); drops.set(k, { d, n: (drops.get(k) ? drops.get(k).n : 0) + 1, x: (cx + 0.5) * C, y: (cy + 0.5) * C }); }
     if (Math.random() < 0.5) RW.fx.debris((cx + 0.5) * C, (cy + 0.5) * C, t.colors || [t.crystal || '#bbb'], 2);
@@ -343,7 +345,7 @@
     if (openTile) {
       const wet = cur === T().water ? WET : 0;
       F.internal++; try { WD.setTile(x, y, id); } finally { F.internal--; }
-      setSub(i, PF | (1 << b) | wet, 0);
+      setSub(i, PF | (1 << b) | wet, 0); if (F.cellChanged) F.cellChanged(cx, cy);
     } else {
       let s = WD.sub[i]; if (!(s & PF)) return;
       if (cur === id) s |= 1 << b;
@@ -486,7 +488,11 @@
         if (id !== -1 && fineK[id]) {
           const t = TLL[id], nat = natK[id];
           const up = !solidM(M(cx, cy - 1)), dn = !solidM(M(cx, cy + 1)), lf = !solidM(M(cx - 1, cy)), rt = !solidM(M(cx + 1, cy));
-          if (fineK[id] && nat) {
+          const shp = F.shapeAt ? F.shapeAt(cx, cy) : 0;
+          if (shp) {   // v3s59: a hammered shape: pixels outside it are open, its own edge gets the dark outline
+            const sol = (a, b2) => a < 0 || b2 < 0 || a >= cw || b2 >= ch || F.shapeSolid(shp, (a + 0.5) / cw, (b2 + 0.5) / ch);
+            if (!sol(lx, ly)) cut = true; else if (!sol(lx - 1, ly) || !sol(lx + 1, ly) || !sol(lx, ly - 1) || !sol(lx, ly + 1)) edge = true; else if (!sol(lx, ly - 2)) top = true;
+          } else if (fineK[id] && nat) {
             // small slopes: open above and on one side, solid below (or the other way up for ceilings)
             const fu = (lx + 0.5) / cw;
             if (up && !dn && lf !== rt) { const d = (ly + 0.5) - (lf ? 1 - fu : fu) * ch; if (d < -0.2) cut = true; else if (d < 1) edge = true; else if (d < 2) top = true; }
@@ -514,6 +520,16 @@
         }
         // open: the wall behind (small too), and water in the open part of a wet block
         const i = WD.inb(tx, ty) ? ty * WD.W + tx : -1; if (i < 0) continue;
+        const pl = F.platAt ? F.platAt(cx, cy) : null;
+        if (pl) {   // v3s59: a thin platform / ledge, one small block thick (stairs when hammered)
+          const ps = F.shapeAt(cx, cy), on = (a, b2) => a >= 0 && b2 >= 0 && a < cw && b2 < ch && F.platSolid(ps, (a + 0.5) / cw, (b2 + 0.5) / ch);
+          if (on(lx, ly)) {
+            let c = natK[pl.m] ? colAt(pl.m, cx, cy, lx, ly, cw, ch, wx, wy) : (() => { const p = builtPal(pl.m, (tx * 13 + ty * 7) & 7), q = (ly16 * 16 + lx16) * 4; return [p[q], p[q + 1], p[q + 2]]; })();
+            if (!on(lx, ly - 1)) c = [Math.min(255, c[0] * 1.2 + 10), Math.min(255, c[1] * 1.2 + 10), Math.min(255, c[2] * 1.2 + 10)];
+            else if (!on(lx, ly + 1) || (lx === 0 && !F.platAt(cx - 1, cy) && M(cx - 1, cy) === -1) || (lx === cw - 1 && !F.platAt(cx + 1, cy) && M(cx + 1, cy) === -1) || (!on(lx - 1, ly) && lx > 0) || (!on(lx + 1, ly) && lx < cw - 1)) c = [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4];
+            D[o] = c[0]; D[o + 1] = c[1]; D[o + 2] = c[2]; D[o + 3] = 255; continue;
+          }
+        }
         const w = WD.bg[i]; let r = 0, gg = 0, b = 0, a = 0;
         if (w && A.walls[w]) {
           const p = palW(w), k = Math.floor(H(cx, cy, 91) * 4), n = vn(wx / 30, wy / 30, 93);
