@@ -344,6 +344,7 @@
       } else setSub(i, s, WD.sub2[i]);
     });
   }
+  F.mineCells = (cells) => { const drops = new Map(), touched = new Map(); cells.forEach(([x, y]) => takeCell(x, y, drops, touched)); finish(touched, drops); };   // (v4 block swap)
   const bBreak = P.breakTile;
   P.breakTile = function (tx, ty) {
     if (!fineTile(tx, ty)) return bBreak.apply(this, arguments);
@@ -463,6 +464,8 @@
     else {
       const c = placing ? [Math.floor(m.x / C), Math.floor(m.y / C)] : (pickCell(tx, ty) || [Math.floor(m.x / C), Math.floor(m.y / C)]), R = placing ? 0 : F.areaR();
       const x0 = Math.round((c[0] - R) * C - rc.x), y0 = Math.round((c[1] - R) * C - rc.y), x1 = Math.round((c[0] + R + 1) * C - rc.x), y1 = Math.round((c[1] + R + 1) * C - rc.y);
+      if (placing && h.place != null && cellAt(c[0], c[1]) === -1) {   // V4: a faint ghost of the block before you place it
+        const tt = TL()[T()[h.place]]; g.save(); g.globalAlpha = 0.38; g.fillStyle = (tt && tt.colors && (tt.colors[1] || tt.colors[0])) || '#999'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.restore(); }
       const sl = !R && !placing ? slopeOf(c[0], c[1]) : 0;
       if (sl) {   // the slope's own shape: its two straight sides and the slanted face, a pixel line each
         const pts = sl === 1 ? [[x0, y1], [x1, y0], [x1, y1]] : sl === 2 ? [[x0, y0], [x1, y1], [x0, y1]] : sl === 3 ? [[x0, y0], [x1, y0], [x1, y1]] : [[x0, y0], [x1, y0], [x0, y1]];
