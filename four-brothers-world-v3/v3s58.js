@@ -145,9 +145,15 @@
       const tx = i % WD.W, ty = (i / WD.W) | 0; if (tx < tx0 || tx > tx1 || ty < ty0 || ty > ty1) return;
       for (let b = 0; b < 9; b++) {
         const cx = tx * 3 + b % 3, cy = ty * 3 + ((b / 3) | 0), v = lv[cy * CW + cx]; if (!v) continue;
-        const x0 = ex(cx), x1 = ex(cx + 1), yb = ex(cy + 1), h = Math.max(1, Math.round((ex(cy + 1) - ex(cy)) * v / 8)), y0 = yb - h;
-        g.fillStyle = body; g.fillRect(x0 + ox, y0 + oy, x1 - x0, h);
-        const above = at(cx, cy - 1); if (v < 8 || above === 0) { g.fillStyle = top; g.fillRect(x0 + ox, y0 + oy, x1 - x0, 1); }
+        const x0 = ex(cx), x1 = ex(cx + 1), yb = ex(cy + 1), ch = yb - ex(cy), above = at(cx, cy - 1), h = Math.max(1, Math.round(ch * v / 8)), y0 = yb - h;
+        if (v >= 8 && above > 0) { g.fillStyle = body; g.fillRect(x0 + ox, ex(cy) + oy, x1 - x0, ch); }
+        else {
+          // McKay: less jagged: the surface slopes smoothly from the level beside it on the left to the one on the right
+          const side = (dx) => { const q = at(cx + dx, cy); if (q < 0) return v; const w = q === 9 ? 8 : q; return at(cx + dx, cy - 1) > 0 ? 8 : (q === 0 && at(cx + dx, cy + 1) >= 0 && at(cx + dx, cy + 1) < 8 ? v * 0.5 : w); };
+          const hl = (v + side(-1)) / 2, hr = (v + side(1)) / 2, n = x1 - x0;
+          for (let q = 0; q < n; q++) { const lev = hl + (hr - hl) * (q + 0.5) / n, hh = Math.max(1, Math.round(ch * Math.min(8, lev) / 8));
+            g.fillStyle = body; g.fillRect(x0 + q + ox, yb - hh + oy, 1, hh); g.fillStyle = top; g.fillRect(x0 + q + ox, yb - hh + oy, 1, 1); }
+        }
         // the cut part of a slope beside it fills to the same height
         for (const dx of [-1, 1]) { const sd = isSlope(cx + dx, cy); if (!sd || sd !== -dx) continue; const sx0 = ex(cx + dx), sx1 = ex(cx + dx + 1);
           g.fillStyle = body; g.beginPath(); const yt = ex(cy);   // triangle: the open half of the slope, cut at the water line

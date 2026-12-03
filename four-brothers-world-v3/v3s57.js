@@ -365,25 +365,71 @@
   };
 
   // ---------------- the target box ----------------
+  // ---------------- smart cursor (McKay: on by default, Ctrl switches it) ----------------
+  // with nothing to mine under the mouse (or it is out of reach), the first small block on the line from you toward the
+  // mouse, within reach, is picked instead
+  F.smart = RW.store ? RW.store.get('v3_smart', true) !== false : true;
+  if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
+    if (!F.on || e.repeat || (e.key !== 'Control')) return; const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA')) return;
+    F.smart = !F.smart; if (RW.store) RW.store.set('v3_smart', F.smart); if (RW.ui && RW.ui.toast) RW.ui.toast(F.smart ? 'Smart cursor on (Ctrl to switch).' : 'Smart cursor off (Ctrl to switch).');
+  });
+  const placingNow = () => { const h = P.held(); return !!(h && (h.kind === 'place' || h.kind === 'torch' || h.plant)); };
+  function smartPick(m) {
+    if (!F.on || !F.smart || placingNow() || !P.center) return null;
+    const pc = P.center(), R = 5.2 * TS * (P.scale ? P.scale() : 1), mcx = Math.floor(m.x / C), mcy = Math.floor(m.y / C);
+    const d = Math.hypot(m.x - pc.x, m.y - pc.y);
+    if (cellAt(mcx, mcy) !== -1 && d <= R) return null;   // a block right under the mouse, in reach: that one
+    const tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS), tt = TL()[WD.get(tx, ty)];
+    if (tt && !tt.solid && tt.key !== 'air' && tt.key !== 'water' && d <= R) return null;   // a plant, chest, door... under the mouse
+    const ux = (m.x - pc.x) / (d || 1), uy = (m.y - pc.y) / (d || 1), lim = Math.min(d, R);
+    for (let t = C * 0.5; t <= lim; t += C * 0.4) { const x = pc.x + ux * t, y = pc.y + uy * t, cx = Math.floor(x / C), cy = Math.floor(y / C), id = cellAt(cx, cy);
+      if (id === -1) continue; if (!F.isFine(id)) return null; return { x: (cx + 0.5) * C, y: (cy + 0.5) * C }; }
+    return null;
+  }
+  F.smartPick = smartPick;
+  { const bA = P.actions; P.actions = function () {
+    let ov = null; const mw = RW.mouseWorld; try { if (mw) ov = smartPick(mw()); } catch (e) { ov = null; }
+    if (!ov) return bA.apply(this, arguments);
+    RW.mouseWorld = () => ({ x: ov.x, y: ov.y }); try { return bA.apply(this, arguments); } finally { RW.mouseWorld = mw; } }; }
+
+  // ---------------- the target: corner brackets, following the block's own shape ----------------
+  const slopeOf = (cx, cy) => { const id = cellAt(cx, cy); if (id === -1 || !F.isNat(id)) return 0; const o = (x, y) => cellAt(x, y) === -1; const up = o(cx, cy - 1), dn = o(cx, cy + 1), lf = o(cx - 1, cy), rt = o(cx + 1, cy); if (lf === rt) return 0; if (up && !dn) return lf ? 1 : 2; if (dn && !up) return lf ? 3 : 4; return 0; };
+  function brackets(g, x0, y0, x1, y1) { const w = x1 - x0, h = y1 - y0, a = Math.max(2, Math.min(5, Math.round(Math.min(w, h) / 3)));
+    g.fillRect(x0, y0, a, 1); g.fillRect(x0, y0, 1, a); g.fillRect(x1 - a, y0, a, 1); g.fillRect(x1 - 1, y0, 1, a);
+    g.fillRect(x0, y1 - 1, a, 1); g.fillRect(x0, y1 - a, 1, a); g.fillRect(x1 - a, y1 - 1, a, 1); g.fillRect(x1 - 1, y1 - a, 1, a); }
   F.drawTarget = function (g, rc, near) {
-    const m = RW.mouseWorld(), tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS);
-    const h = P.held(), placing = h && (h.kind === 'place' || h.kind === 'torch' || h.plant);
+    const real = RW.mouseWorld(), sp = smartPick(real), m = sp || real, tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS);
+    const h = P.held(), placing = placingNow();
     const fineHere = fineTile(tx, ty) || (placing && h.place != null && F.isFine(T()[h.place]));
-    g.strokeStyle = near ? 'rgba(255,233,176,0.75)' : 'rgba(255,255,255,0.18)'; g.lineWidth = 1;
-    if (!fineHere) { g.strokeRect(tx * TS - rc.x + 0.5, ty * TS - rc.y + 0.5, TS - 1, TS - 1); }
+    const pc = P.center(), inReach = sp ? true : RW.dist(pc.x, pc.y, m.x, m.y) <= 5.2 * TS * P.scale();
+    const col = inReach ? (sp ? 'rgba(255,214,120,0.95)' : 'rgba(255,233,176,0.9)') : 'rgba(255,255,255,0.25)';
+    g.save(); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 1;
+    if (!fineHere) { brackets(g, tx * TS - rc.x, ty * TS - rc.y, tx * TS - rc.x + TS, ty * TS - rc.y + TS); }
     else {
-      let c = placing ? mouseCell() : (pickCell(tx, ty) || mouseCell()); const R = placing ? 0 : F.areaR();
+      const c = placing ? [Math.floor(m.x / C), Math.floor(m.y / C)] : (pickCell(tx, ty) || [Math.floor(m.x / C), Math.floor(m.y / C)]), R = placing ? 0 : F.areaR();
       const x0 = Math.round((c[0] - R) * C - rc.x), y0 = Math.round((c[1] - R) * C - rc.y), x1 = Math.round((c[0] + R + 1) * C - rc.x), y1 = Math.round((c[1] + R + 1) * C - rc.y);
-      if (R) { g.save(); g.setLineDash([3, 2]); g.strokeStyle = 'rgba(255,200,120,0.7)'; }
-      g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
-      if (R) g.restore();
+      const sl = !R && !placing ? slopeOf(c[0], c[1]) : 0;
+      if (sl) {   // the slope's own shape: its two straight sides and the slanted face, a pixel line each
+        const pts = sl === 1 ? [[x0, y1], [x1, y0], [x1, y1]] : sl === 2 ? [[x0, y0], [x1, y1], [x0, y1]] : sl === 3 ? [[x0, y0], [x1, y0], [x1, y1]] : [[x0, y0], [x1, y0], [x0, y1]];
+        for (let k = 0; k < 3; k++) { const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % 3], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)); for (let q = 0; q <= n; q++) g.fillRect(Math.min(x1 - 1, Math.round(ax + (bx - ax) * q / n)), Math.min(y1 - 1, Math.round(ay + (by - ay) * q / n)), 1, 1); }
+      } else brackets(g, x0 - 1, y0 - 1, x1 + 1, y1 + 1);
     }
+    g.restore();
     if (P.mine && !P.mine.locked && P.mine.p > 0) {
       const cr = RW.art.cracks[Math.min(3, Math.floor(P.mine.p * 4))];
       if (P.mine.cell) { const [cx, cy] = P.mine.cell.split(',').map(Number); g.drawImage(cr, Math.round(cx * C - rc.x), Math.round(cy * C - rc.y), Math.round(C), Math.round(C)); }
       else g.drawImage(cr, P.mine.tx * TS - rc.x, P.mine.ty * TS - rc.y);
     }
   };
+
+  // ---------------- smaller blocks in the hand (dropped ones: index.html asks F.dropSize) ----------------
+  F.isBlockItem = (id) => { const it = RW.ITEMS[id]; return !!(it && it.kind === 'place' && it.place != null && T()[it.place] != null && F.isFine(T()[it.place])); };
+  F.dropSize = (id) => (F.on && F.isBlockItem(id) ? 7 : 12);
+  { const bD = E.drawPlayer; E.drawPlayer = function (g, cam, p, look, opts) {
+    if (!F.on || !opts || !opts.item || !F.isBlockItem(opts.item)) return bD.apply(this, arguments);
+    const raw = g.drawImage;
+    g.drawImage = function (img, x, y, w, h) { if (arguments.length === 5 && x === -3 && y === -13 && w === 16 && h === 16) return raw.call(this, img, -1, -8, 8, 8); return raw.apply(this, arguments); };
+    try { return bD.apply(this, arguments); } finally { g.drawImage = raw; } }; }
 
   // ---------------- drawing ----------------
   const hexRgb = (hx) => { hx = String(hx || '#777'); return [parseInt(hx.slice(1, 3), 16) || 0, parseInt(hx.slice(3, 5), 16) || 0, parseInt(hx.slice(5, 7), 16) || 0]; };

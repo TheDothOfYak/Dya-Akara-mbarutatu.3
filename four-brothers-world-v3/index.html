@@ -7234,7 +7234,7 @@ window.RW = window.RW || {};
     // death pouches
     E.pouches.forEach((p) => { const bob = Math.sin(time * 3) * 2; g.fillStyle = '#6d5640'; g.fillRect(p.x + ox - 5, p.y + oy - 6 + bob, 10, 8); g.fillStyle = '#c8b090'; g.fillRect(p.x + ox - 2, p.y + oy - 8 + bob, 4, 2); RW.fx.light(p.x, p.y, 0.5, 0.45, 0.2); });
     // drops
-    E.drops.forEach((d) => { const ic = A.icon(d.id); const bob = Math.sin(time * 4 + d.x) * 1.5; g.drawImage(ic, Math.round(d.x + ox - 6), Math.round(d.y + oy - 8 + bob), 12, 12); });
+    E.drops.forEach((d) => { const ic = A.icon(d.id); const bob = Math.sin(time * 4 + d.x) * 1.5, z = RW.v3fine && RW.v3fine.dropSize ? RW.v3fine.dropSize(d.id) : 12; g.drawImage(ic, Math.round(d.x + ox - z / 2), Math.round(d.y + oy - 8 + bob + (12 - z)), z, z); }); // v3s57: block items smaller in small-block worlds
     // NPCs
     E.npcs.forEach((n) => {
       const sp = RW.SPECIES[n.id]; let fr;
@@ -11256,8 +11256,8 @@ window.RW = window.RW || {};
 <script src="v3s54.js?v=90ef86743a"></script>
 <script src="v3s55.js?v=8cc8b6e222"></script>
 <script src="v3s56.js?v=5cb91ebf9c"></script>
-<script src="v3s57.js?v=9b83c847a7"></script>
-<script src="v3s58.js?v=a9d28e923e"></script>
+<script src="v3s57.js?v=2635151ae5"></script>
+<script src="v3s58.js?v=287160e529"></script>
 <script>/* js/engine/main.js */
 // MAIN — boot, game loop, camera, sky (day/night + the ghost moon), saving.
 (function (RW) {
