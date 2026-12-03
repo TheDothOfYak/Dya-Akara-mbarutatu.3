@@ -73,6 +73,7 @@
   const CT = 8, CW = CT * TS; const chunks = new Map();
   const dirtyAround = (tx, ty) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = Math.floor((tx + dx) / CT) + ',' + Math.floor((ty + dy) / CT); const c = chunks.get(k); if (c) c.ok = false; } };
   F.dirty = dirtyAround;
+  const changed = (tx, ty) => { dirtyAround(tx, ty); if (F.onChange) try { F.onChange(tx, ty); } catch (e) { /* water only */ } };
 
   // ---------------- saving / sending a block's small-block mask ----------------
   function queue(i) {
@@ -86,7 +87,7 @@
     if ((s & PF) && (s & ALL) === ALL && !((s >> 9) & ALL)) s = 0;
     if ((s & PF) && !((s >> 9) & ALL)) s2 = 0;
     WD.sub[i] = s; WD.sub2[i] = s2 || 0; queue(i);
-    dirtyAround(i % WD.W, (i / WD.W) | 0);
+    changed(i % WD.W, (i / WD.W) | 0);
   }
   F.setSub = setSub;
   if (N && N.applyDoc) {
@@ -95,7 +96,7 @@
       if (F.on && WD.sub && fields) for (const k in fields) {
         if (k[0] !== 's') continue; const i = +k.slice(1); if (!(i >= 0 && i < WD.sub.length)) continue;
         WD.sub[i] = fields[k] >>> 0; const u = fields['u' + i]; WD.sub2[i] = u > 0 && RW.TILES[u] ? u : 0;
-        dirtyAround(i % WD.W, (i / WD.W) | 0);
+        changed(i % WD.W, (i / WD.W) | 0);
       }
       return r;
     };
@@ -103,11 +104,11 @@
   // any whole-block change made the old way makes that block whole again
   { const bs = WD.setTile; WD.setTile = function (x, y, t) {
     const r = bs.apply(this, arguments);
-    if (F.on && WD.inb(x, y)) { const i = y * WD.W + x; if (!F.internal && WD.sub[i]) { WD.sub[i] = 0; WD.sub2[i] = 0; queue(i); } dirtyAround(x, y); }
+    if (F.on && WD.inb(x, y)) { const i = y * WD.W + x; if (!F.internal && WD.sub[i]) { WD.sub[i] = 0; WD.sub2[i] = 0; queue(i); } changed(x, y); }
     return r; }; }
   { const ba = WD.applyRemote; WD.applyRemote = function (i) {
     const r = ba.apply(this, arguments);
-    if (F.on && i >= 0 && i < WD.sub.length) { WD.sub[i] = 0; WD.sub2[i] = 0; dirtyAround(i % WD.W, (i / WD.W) | 0); }
+    if (F.on && i >= 0 && i < WD.sub.length) { WD.sub[i] = 0; WD.sub2[i] = 0; changed(i % WD.W, (i / WD.W) | 0); }
     return r; }; }
   ['setBg', 'setFg', 'set'].forEach((k) => { if (typeof WD[k] === 'function') { const b = WD[k]; WD[k] = function (x, y) { const r = b.apply(this, arguments); if (F.on && typeof x === 'number' && typeof y === 'number') dirtyAround(x, y); return r; }; } });
 
@@ -148,7 +149,8 @@
             const k = b % 3, l = (b / 3) | 0, cx = x * 3 + k, cy = y * 3 + l, u = (k - 1) / 3, v = (l - 1) / 3;
             const sx = u < 0 ? -1 : u > 0 ? 1 : 0, sy = v < 0 ? -1 : v > 0 ? 1 : 0, au = Math.abs(u), av = Math.abs(v);
             const val = (1 - au) * (1 - av) * 1 + au * (1 - av) * sol(x + sx, y) + (1 - au) * av * sol(x, y + sy) + au * av * sol(x + sx, y + sy);
-            const keep = ((hold >> b) & 1) || val + (H(cx, cy, 77) - 0.5) * 0.5 + (vn(cx / 4, cy / 4, 79) - 0.5) * 0.7 > 0.56;
+            const floorTop = l === 0 && !sol(x, y - 1) && sol(x, y + 1);   // McKay: floors less bumpy (walls and ceilings stay ragged)
+            const keep = ((hold >> b) & 1) || val + (floorTop ? 0.22 : 0) + (H(cx, cy, 77) - 0.5) * 0.5 + (vn(cx / 4, cy / 4, 79) - 0.5) * 0.7 > 0.56;
             if (keep) mask |= 1 << b;
           }
           if (!mask) { fg[i] = wet ? TT.water : TT.air; continue; }
@@ -278,7 +280,7 @@
     F.cur = c; F.mining = true;
     try { return bMine.apply(this, arguments); } finally { F.mining = false; if (P.mine) P.mine.cell = key; }
   };
-  const bMul = P.mineMul; P.mineMul = function () { return bMul.apply(this, arguments) * (F.on && F.mining ? 12 : 1); };   // McKay: super fast, like Terraria (a whole old block's 9 small ones in less time than one used to take)
+  const bMul = P.mineMul; P.mineMul = function () { return bMul.apply(this, arguments) * (F.on && F.mining ? 6 : 1); };   // McKay: super fast, like Terraria (about 4-5 small blocks a second with a strong rune: 'good as is')
   function takeCell(cx, cy, drops, touched) {
     const tx = Math.floor(cx / 3), ty = Math.floor(cy / 3); if (!WD.inb(tx, ty)) return false;
     const i = ty * WD.W + tx, id = WD.fg[i]; if (!F.isFine(id)) return false;
