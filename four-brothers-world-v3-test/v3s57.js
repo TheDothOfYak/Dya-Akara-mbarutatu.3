@@ -59,10 +59,20 @@
     if (tx < 0 || ty < 0 || tx >= WD.W || ty >= WD.H) return T().bedrock;
     const i = ty * WD.W + tx, id = WD.fg[i], t = TL()[id];
     if (!t || !t.solid) return -1;
-    const s = WD.sub[i]; if (!(s & PF)) return id;
+    const s = WD.sub[i]; if (!(s & PF)) return jit(cx, cy, id);
     const b = (cy - ty * 3) * 3 + (cx - tx * 3);
     if (!((s >> b) & 1)) return -1;
-    return (s >> (9 + b)) & 1 ? WD.sub2[i] : id;
+    return (s >> (9 + b)) & 1 ? WD.sub2[i] : jit(cx, cy, id);
+  }
+  // McKay: patches of other stone are blobby at small-block size, not old 3x3 squares: near where two natural materials
+  // meet, each small block takes the material a little way off (a wobble of up to 2 small blocks)
+  function jit(cx, cy, id) {
+    if (!natK || !natK[id] || TL()[id].tex === 'ore') return id;
+    const ox = Math.round((H(cx >> 2, cy >> 2, 5711) - 0.5) * 3 + (H(cx, cy, 5712) - 0.5) * 1.6), oy = Math.round((H(cx >> 2, cy >> 2, 5713) - 0.5) * 3 + (H(cx, cy, 5714) - 0.5) * 1.6);
+    if (!ox && !oy) return id;
+    const nx = Math.floor((cx + ox) / 3), ny = Math.floor((cy + oy) / 3); if (nx < 0 || ny < 0 || nx >= WD.W || ny >= WD.H) return id;
+    const n = WD.fg[ny * WD.W + nx]; if (n === id || !natK[n] || TL()[n].tex === 'ore' || ((WD.sub[ny * WD.W + nx] >> 9) & ALL)) return id;
+    return n;
   }
   F.cellAt = cellAt;
   F.cellSolid = (cx, cy) => cellAt(cx, cy) !== -1;
@@ -133,7 +143,18 @@
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = at(x + dx, y + dy); if (!natK[j] || TLL[j].tex === 'ore') continue; cnt[j] = (cnt[j] || 0) + 1; if (cnt[j] > bn) { bn = cnt[j]; best = j; } }
       return best != null ? best : (TT.stone != null ? TT.stone : id);
     };
-    let nR = 0, nO = 0;
+    const objK = new Uint8Array(TLL.length); TLL.forEach((q, k) => { objK[k] = q && ((q.solid && !fineK[k]) || q.platform || q.climb || q.storage || q.loot || q.door || q.toggle || q.use || q.station) ? 1 : 0; });
+    let nR = 0, nO = 0, nA = 0;
+    // McKay: the terrain itself made of small blocks, not of the old 3x3 groups: a smooth solidity field (the blocks blurred
+    // twice, mixed with the plain blocks so thin walls survive) is read at every small block, so cave walls run on smooth
+    // small-block diagonals and inside corners fill in
+    const sol0 = new Uint8Array(W * Hh); for (let i = 0; i < W * Hh; i++) sol0[i] = TLL[fg[i]].solid ? 1 : 0;
+    const blur = (src) => { const o = new Float32Array(W * Hh); for (let y = 1; y < Hh - 1; y++) for (let x = 1; x < W - 1; x++) { let t = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t += src[(y + dy) * W + x + dx]; o[y * W + x] = t / 9; } return o; };
+    const B2 = blur(blur(blur(sol0)));   // three passes: corners round off over several small blocks
+    const S0 = (x, y) => (x < 0 || y < 0 || x >= W || y >= Hh ? 1 : sol0[y * W + x]), B = (x, y) => (x < 0 || y < 0 || x >= W || y >= Hh ? 1 : B2[y * W + x]);
+    const bil = (f, cx, cy) => { const fx = (cx + 0.5) / 3 - 0.5, fy = (cy + 0.5) / 3 - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), u = fx - x0, v = fy - y0; return f(x0, y0) * (1 - u) * (1 - v) + f(x0 + 1, y0) * u * (1 - v) + f(x0, y0 + 1) * (1 - u) * v + f(x0 + 1, y0 + 1) * u * v; };
+    const field = (cx, cy) => 0.7 * bil(B, cx, cy) + 0.3 * bil(S0, cx, cy);
+    const noise = (cx, cy) => (H(cx, cy, 77) - 0.5) * 0.24 + (vn(cx / 4, cy / 4, 79) - 0.5) * 0.3;
     for (let y = 1; y < Hh - 1; y++) for (let x = 1; x < W - 1; x++) {
       const i = y * W + x, id = fg[i]; if (!fineK[id]) continue;
       const t = TLL[id];
@@ -141,16 +162,16 @@
       if (natK[id]) {
         let openN = 0, hold = 0;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const j = at(x + dx, y + dy); if (open(j)) { openN++; if (j === TT.water && (!dx || !dy)) wet = 1; }
-          else if ((!dx || !dy) && (!TLL[j].solid || !fineK[j])) hold |= dy < 0 ? 0x7 : dy > 0 ? 0x1C0 : dx < 0 ? 0x49 : 0x124; }   // a plant, chain or object beside it: keep the small blocks it sits on
+          else if ((!dx || !dy) && (!TLL[j].solid || !fineK[j])) { const big = objK[j]; hold |= dy < 0 ? (big ? 0x7 : 0x12) : dy > 0 ? (big ? 0x1C0 : 0x90) : dx < 0 ? (big ? 0x49 : 0x18) : (big ? 0x124 : 0x30); } }   // a plant: keep the middle small blocks it grows from; a chest, door or chain: the whole side
         if (openN && !busy(x, y)) {
           // smooth solidity from the neighbouring blocks' centres, plus noise: removes small blocks from edges, rounds corners
           mask = 0;
+          // thin walls and pillars keep their middle (so nothing breaks through)
+          if (!S0(x - 1, y) && !S0(x + 1, y)) hold |= 0x92; if (!S0(x, y - 1) && !S0(x, y + 1)) hold |= 0x38;
           for (let b = 0; b < 9; b++) {
-            const k = b % 3, l = (b / 3) | 0, cx = x * 3 + k, cy = y * 3 + l, u = (k - 1) / 3, v = (l - 1) / 3;
-            const sx = u < 0 ? -1 : u > 0 ? 1 : 0, sy = v < 0 ? -1 : v > 0 ? 1 : 0, au = Math.abs(u), av = Math.abs(v);
-            const val = (1 - au) * (1 - av) * 1 + au * (1 - av) * sol(x + sx, y) + (1 - au) * av * sol(x, y + sy) + au * av * sol(x + sx, y + sy);
-            const floorTop = l === 0 && !sol(x, y - 1) && sol(x, y + 1);   // McKay: floors less bumpy (walls and ceilings stay ragged)
-            const keep = ((hold >> b) & 1) || val + (floorTop ? 0.22 : 0) + (H(cx, cy, 77) - 0.5) * 0.5 + (vn(cx / 4, cy / 4, 79) - 0.5) * 0.7 > 0.56;
+            const k = b % 3, l = (b / 3) | 0, cx = x * 3 + k, cy = y * 3 + l;
+            const floorTop = l === 0 && !S0(x, y - 1) && S0(x, y + 1) && S0(x - 1, y) && S0(x + 1, y) && !S0(x - 1, y - 1) && !S0(x + 1, y - 1);   // McKay: flat floors stay flat; steps (where the floor changes height) turn into small steps
+            const keep = ((hold >> b) & 1) || field(cx, cy) + (floorTop ? 0.12 : 0) + noise(cx, cy) > 0.5;
             if (keep) mask |= 1 << b;
           }
           if (!mask) { fg[i] = wet ? TT.water : TT.air; continue; }
@@ -169,7 +190,21 @@
       }
       if (mask !== ALL) sub[i] = PF | mask | (wet ? WET : 0);
     }
-    m.v3fineN = nR; m.v3fineOre = nO;
+    // inside corners and the foot of walls fill in with small blocks of the rock beside them (never in a gap less than 3
+    // blocks across, so no tunnel gets narrower; not in towns, lairs or ruins, not next to plants or objects)
+    const runV = (x, y) => { let n = 1; for (let k = 1; k < 3 && !S0(x, y - k); k++) n++; for (let k = 1; k < 3 && !S0(x, y + k); k++) n++; return n; };
+    const runH = (x, y) => { let n = 1; for (let k = 1; k < 3 && !S0(x - k, y); k++) n++; for (let k = 1; k < 3 && !S0(x + k, y); k++) n++; return n; };
+    for (let y = 2; y < Hh - 2; y++) for (let x = 2; x < W - 2; x++) {
+      const i = y * W + x, id0 = fg[i]; if (sol0[i] || !(id0 === TT.air || id0 === TT.water)) continue;
+      let natN = null, obj = false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const j = fg[(y + dy) * W + x + dx]; if (natK[j] && TLL[j].tex !== 'ore') { if (!natN || (!dx || !dy)) natN = natN && (dx && dy) ? natN : j; } else if (j !== TT.air && j !== TT.water && objK[j]) obj = true; }
+      if (!natN || obj || runV(x, y) < 3 || runH(x, y) < 3 || busy(x, y)) continue;
+      let mask = 0;
+      for (let b = 0; b < 9; b++) { const cx = x * 3 + b % 3, cy = y * 3 + ((b / 3) | 0); if (field(cx, cy) + noise(cx, cy) * 0.5 > 0.56) mask |= 1 << b; }
+      if (!mask) continue;
+      fg[i] = natN; sub[i] = PF | mask | (id0 === TT.water ? WET : 0); nA++;
+    }
+    m.v3fineN = nR; m.v3fineOre = nO; m.v3fineAdd = nA;
     return { sub, sub2, fg };
   }
   const def = RW.WORLDS && RW.WORLDS.rock;
