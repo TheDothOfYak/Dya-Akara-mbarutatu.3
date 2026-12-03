@@ -25,7 +25,7 @@
   // ---------------- smooth, coloured light (replaces the light picture the base game draws) ----------------
   const OFF = mk(4, 4), MASK = mk(4, 4), K8 = 8; let maskImg = null;
   function smoothBlocks(raw, g, img, x, y, w, h, vx, vy) {
-    const cw = img.width, ch = img.height, FN = RW.v3fine && RW.v3fine.on ? RW.v3fine : null, S3 = FN ? 3 : 1, K = FN ? 3 : K8;   // 3.44: small blocks: light in steps of one small block (McKay: pixel steps)
+    const cw = img.width, ch = img.height, FN = RW.v3fine && RW.v3fine.on ? RW.v3fine : null, S3 = FN ? 3 : 1, K = FN ? 9 : K8;   // 3.44: small blocks: masked at their own size; light smooth like the rest of V3 (McKay: lighting like the real V3)
     if (MASK.width !== cw * S3 || MASK.height !== ch * S3) { MASK.width = cw * S3; MASK.height = ch * S3; maskImg = MASK.getContext('2d').createImageData(cw * S3, ch * S3); }
     const m = maskImg.data, mw = cw * S3;
     if (FN) { for (let j = 0; j < ch * 3; j++) for (let i = 0; i < mw; i++) { const c = FN.cellAt(vx * 3 + i, vy * 3 + j); m[(j * mw + i) * 4 + 3] = c !== -1 && FN.isFine(c) ? 255 : 0; } }
@@ -34,7 +34,7 @@
     if (OFF.width !== cw * K || OFF.height !== ch * K) { OFF.width = cw * K; OFF.height = ch * K; }
     const q = OFF.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, OFF.width, OFF.height);
     q.imageSmoothingEnabled = true; q.drawImage(img, 0, 0, OFF.width, OFF.height);               // smooth light
-    if (FN) { const id = q.getImageData(0, 0, OFF.width, OFF.height), dd = id.data; for (let o = 0; o < dd.length; o += 4) { dd[o] = (dd[o] >> 4) << 4 | 8; dd[o + 1] = (dd[o + 1] >> 4) << 4 | 8; dd[o + 2] = (dd[o + 2] >> 4) << 4 | 8; } q.putImageData(id, 0, 0); }   // 3.44: 16 steps of light
+    if (false && FN) { const id = q.getImageData(0, 0, OFF.width, OFF.height), dd = id.data; for (let o = 0; o < dd.length; o += 4) { dd[o] = (dd[o] >> 4) << 4 | 8; dd[o + 1] = (dd[o + 1] >> 4) << 4 | 8; dd[o + 2] = (dd[o + 2] >> 4) << 4 | 8; } q.putImageData(id, 0, 0); }   // 3.44: 16 steps of light
     q.imageSmoothingEnabled = false; q.globalCompositeOperation = 'destination-in'; q.drawImage(MASK, 0, 0, OFF.width, OFF.height);   // only on blocks
     q.globalCompositeOperation = 'destination-over'; q.drawImage(img, 0, 0, OFF.width, OFF.height);   // blocky everywhere else
     q.globalCompositeOperation = 'source-over';
