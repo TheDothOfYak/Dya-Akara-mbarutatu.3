@@ -16,7 +16,7 @@
   const E = RW.ent, U = RW.ui, P = RW.player, WD = RW.world, N = RW.net, TS = RW.TILE;
   if (!E || !U || !P || !WD || !N) return;
 
-  RW.VERSION = '3.43.0'; // everyone in a room must match; bump with every update
+  RW.VERSION = '3.44.0'; // everyone in a room must match; bump with every update
 
   // =====================================================================================================
   // 1. HOSTING
@@ -262,7 +262,7 @@
     S.deliberate = i; S.ctxPlaced = isPlaced;
     if (P.species === 'rock' && !isPlaced) {
       S.smash = { tx, ty, done: false, area: null };
-      if ((RW.v3mine2On ? RW.v3mine2On() : false) && smashable(tx, ty)) { // 2x2 mode (T): a 2x2 square, toward the side of the block the mouse is on
+      if ((RW.v3mine2On ? RW.v3mine2On() : false) && smashable(tx, ty) && !(RW.v3fine && RW.v3fine.on)) { // (small blocks: v3s57 does B's 3x3 itself) // 2x2 mode (T): a 2x2 square, toward the side of the block the mouse is on
         const m = RW.mouseWorld ? RW.mouseWorld() : { x: tx * TS + 8, y: ty * TS + 8 };
         const sx = m.x / TS - tx >= 0.5 ? 1 : -1, sy = m.y / TS - ty >= 0.5 ? 1 : -1;
         S.smash.area = [[tx + sx, ty], [tx, ty + sy], [tx + sx, ty + sy]];

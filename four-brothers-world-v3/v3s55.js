@@ -63,8 +63,10 @@
         // McKay: the ore itself stays dark; now and then a tiny glitter (like Terraria): a little 4-point sparkle on one of its
         // clump pixels that pops in and fades over about 0.7 s, roughly once every 3-4 s per block
         const per = 2.2, k = Math.floor(now / per + H(x, y, 3)), ph = (now / per + H(x, y, 3)) - k; if (H(x * 7 + k, y, 19) > 0.9 || ph > 0.2) continue;   /* McKay: more glitter */
-        const c = oreBase(x, y, id, t); if (!c || !c.__glint) continue;
-        const sx = 3 + Math.floor(H(x, y * 3 + k, 23) * 10), sy = 3 + Math.floor(H(x * 5, y + k, 29) * 10), a = Math.sin(ph / 0.2 * Math.PI), u = TS / 16, X = Math.round(x * TS - cam.x + sx * u), Y = Math.round(y * TS - cam.y + sy * u);
+        const FN = RW.v3fine && RW.v3fine.on ? RW.v3fine : null; let sx, sy;
+        if (FN) { const oc = FN.oreCells(x, y); if (!oc.length) continue; const b = oc[Math.floor(H(x, y + k, 23) * oc.length)]; sx = Math.round((b % 3) * 16 / 3 + 1 + H(x, y * 3 + k, 24) * 3); sy = Math.round(((b / 3) | 0) * 16 / 3 + 1 + H(x * 5, y + k, 29) * 3); }   /* 3.44: small blocks: on one of its ore cells */
+        else { const c = oreBase(x, y, id, t); if (!c || !c.__glint) continue; sx = 3 + Math.floor(H(x, y * 3 + k, 23) * 10); sy = 3 + Math.floor(H(x * 5, y + k, 29) * 10); }
+        const a = Math.sin(ph / 0.2 * Math.PI), u = TS / 16, X = Math.round(x * TS - cam.x + sx * u), Y = Math.round(y * TS - cam.y + sy * u);
         const oc = t.ore || '#ffffff'; g.globalAlpha = 0.85 * a; g.fillStyle = '#ffffff'; g.fillRect(X, Y, u, u);
         g.globalAlpha = 0.5 * a; g.fillStyle = oc; g.fillRect(X - u, Y, u, u); g.fillRect(X + u, Y, u, u); g.fillRect(X, Y - u, u, u); g.fillRect(X, Y + u, u, u); }
       g.restore(); } catch (e) { /* only a look */ }

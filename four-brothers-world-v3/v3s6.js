@@ -536,7 +536,7 @@
   const baseOverDraw = RW.fx.drawOver;
   RW.fx.drawOver = function (g, cam) {
     const r = baseOverDraw.apply(this, arguments);
-    if (RW.game && RW.game.playing && !P.dead && RW.v3mine2On() && RW.mouseWorld && !(U.blocking && U.blocking())) {
+    if (RW.game && RW.game.playing && !P.dead && RW.v3mine2On() && RW.mouseWorld && !(U.blocking && U.blocking()) && !(RW.v3fine && RW.v3fine.on)) {
       const h = P.held(); if (!(h && (h.kind === 'place' || h.kind === 'torch' || h.plant))) {
         const m = RW.mouseWorld(), tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS), sx = m.x / TS - tx >= 0.5 ? 1 : -1, sy = m.y / TS - ty >= 0.5 ? 1 : -1;
         const x0 = Math.min(tx, tx + sx), y0 = Math.min(ty, ty + sy);
@@ -549,7 +549,7 @@
   const tag = document.createElement('div'); tag.id = 'v3mode'; tag.textContent = '2x2'; tag.hidden = true; document.body.appendChild(tag);
   setInterval(() => {
     const hb = document.getElementById('hotbar'); const show = !!(RW.game && RW.game.playing && RW.v3mine2On() && hb);
-    tag.hidden = !show; if (!show) return; const r = hb.getBoundingClientRect(); tag.style.left = (r.right + 6) + 'px'; tag.style.top = (r.top + 4) + 'px';
+    tag.hidden = !show; if (!show) return; tag.textContent = RW.v3fine && RW.v3fine.on ? (RW.v2runes && RW.v2runes.tier() >= 14 ? '9x9' : '3x3') : '2x2'; const r = hb.getBoundingClientRect(); tag.style.left = (r.right + 6) + 'px'; tag.style.top = (r.top + 4) + 'px';
   }, 250);
   void baseRS;
 })(window.RW);

@@ -25,12 +25,13 @@
   // ---------------- smooth, coloured light (replaces the light picture the base game draws) ----------------
   const OFF = mk(4, 4), MASK = mk(4, 4), K8 = 8; let maskImg = null;
   function smoothBlocks(raw, g, img, x, y, w, h, vx, vy) {
-    const cw = img.width, ch = img.height;
-    if (MASK.width !== cw || MASK.height !== ch) { MASK.width = cw; MASK.height = ch; maskImg = MASK.getContext('2d').createImageData(cw, ch); }
-    const m = maskImg.data;
-    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const o = (j * cw + i) * 4 + 3, tx = vx + i, ty = vy + j; m[o] = WD.inb(tx, ty) && WD.solid(tx, ty) ? 255 : 0; }
+    const cw = img.width, ch = img.height, FN = RW.v3fine && RW.v3fine.on ? RW.v3fine : null, S3 = FN ? 3 : 1, K = FN ? 9 : K8;   // 3.44: small blocks mask at their own size
+    if (MASK.width !== cw * S3 || MASK.height !== ch * S3) { MASK.width = cw * S3; MASK.height = ch * S3; maskImg = MASK.getContext('2d').createImageData(cw * S3, ch * S3); }
+    const m = maskImg.data, mw = cw * S3;
+    if (FN) { for (let j = 0; j < ch * 3; j++) for (let i = 0; i < mw; i++) { const c = FN.cellAt(vx * 3 + i, vy * 3 + j); m[(j * mw + i) * 4 + 3] = c !== -1 && FN.isFine(c) ? 255 : 0; } }
+    else for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const o = (j * cw + i) * 4 + 3, tx = vx + i, ty = vy + j; m[o] = WD.inb(tx, ty) && WD.solid(tx, ty) ? 255 : 0; }
     MASK.getContext('2d').putImageData(maskImg, 0, 0);
-    if (OFF.width !== cw * K8 || OFF.height !== ch * K8) { OFF.width = cw * K8; OFF.height = ch * K8; }
+    if (OFF.width !== cw * K || OFF.height !== ch * K) { OFF.width = cw * K; OFF.height = ch * K; }
     const q = OFF.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, OFF.width, OFF.height);
     q.imageSmoothingEnabled = true; q.drawImage(img, 0, 0, OFF.width, OFF.height);               // smooth light
     q.imageSmoothingEnabled = false; q.globalCompositeOperation = 'destination-in'; q.drawImage(MASK, 0, 0, OFF.width, OFF.height);   // only on blocks
@@ -62,6 +63,7 @@
   const solidAt = (x, y) => { const t = RW.TILES[WD.get(x, y)]; return !!(t && t.solid && !t.decor && !(RW.v3shapeAt && RW.v3shapeAt(x, y))); }; // 3.21: slopes and half blocks shade like the open space they mostly are
   const L = (x, y) => (WD.lightAt ? WD.lightAt(x * TS + 8, y * TS + 8) : 0.5);
   function shade(g, cam) {
+    if (RW.v3fine && RW.v3fine.on) return shadeFine(g, cam);
     const tx0 = Math.floor(cam.x / TS) - 1, ty0 = Math.floor(cam.y / TS) - 1, tw = Math.ceil(RW.view.w / TS) + 3, th = Math.ceil(RW.view.h / TS) + 3;
     const W2 = tw * SUB, H2 = th * SUB;
     if (SH.width !== W2 || SH.height !== H2) { SH = mk(W2, H2); HL = mk(W2, H2); shImg = SH.ctx.createImageData(W2, H2); hlImg = HL.ctx.createImageData(W2, H2); frame = 0; }
@@ -112,6 +114,49 @@
     g.save(); g.imageSmoothingEnabled = !!pref;
     g.globalCompositeOperation = 'multiply'; g.drawImage(SH, dx, dy, tw * TS, th * TS);
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18; g.drawImage(HL, dx, dy, tw * TS, th * TS);   /* 3.42: a much softer lit rim */
+    g.restore();
+  }
+
+
+  // ---------------- 3.44: the same shading for small blocks (one shade pixel per small block) ----------------
+  function shadeFine(g, cam) {
+    const FN = RW.v3fine, C3 = TS / 3;
+    const tx0 = Math.floor(cam.x / TS) - 1, ty0 = Math.floor(cam.y / TS) - 1, tw = Math.ceil(RW.view.w / TS) + 3, th = Math.ceil(RW.view.h / TS) + 3;
+    const W3 = tw * 3, H3 = th * 3;
+    if (SH.width !== W3 || SH.height !== H3) { SH = mk(W3, H3); HL = mk(W3, H3); shImg = SH.ctx.createImageData(W3, H3); hlImg = HL.ctx.createImageData(W3, H3); frame = 0; }
+    if ((frame++ % (pref ? 3 : 8)) === 0 || SH.__x !== tx0 || SH.__y !== ty0) {
+      SH.__x = tx0; SH.__y = ty0;
+      const s = shImg.data, h = hlImg.data; s.fill(255); for (let i = 3; i < h.length; i += 4) h[i] = 0;
+      const cx0 = tx0 * 3, cy0 = ty0 * 3, MG = 21, DW = W3 + MG * 2, DH = H3 + MG * 2;
+      const sol = new Uint8Array(DW * DH);
+      for (let j = 0; j < DH; j++) for (let i = 0; i < DW; i++) { const c = FN.cellAt(cx0 - MG + i, cy0 - MG + j); sol[j * DW + i] = c !== -1 && FN.isFine(c) ? 1 : 0; }
+      const S = (i, j) => (i < 0 || j < 0 || i >= DW || j >= DH ? 1 : sol[j * DW + i]);
+      // depth: small blocks from the nearest open space (rock fades to black 6 old blocks deep, now in 18 small steps)
+      const dist = new Uint8Array(DW * DH).fill(99), q = [];
+      for (let k = 0; k < DW * DH; k++) if (!sol[k]) { dist[k] = 0; q.push(k); }
+      for (let qi = 0; qi < q.length; qi++) { const c = q[qi], ci = c % DW, cj = (c / DW) | 0, nd = dist[c] + 1; if (nd > 20) continue;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= DW || nj >= DH) continue; const n = nj * DW + ni; if (dist[n] > nd) { dist[n] = nd; q.push(n); } } }
+      const Lc = (cx, cy) => (WD.lightAt ? WD.lightAt((cx + 0.5) * C3, (cy + 0.5) * C3) : 0.5);
+      for (let j = 0; j < H3; j++) for (let i = 0; i < W3; i++) {
+        const di = i + MG, dj = j + MG, o = (j * W3 + i) * 4, cx = cx0 + i, cy = cy0 + j;
+        const put = (v, hl) => { const m = Math.max(0, Math.min(255, Math.round(255 * v))); if (m < s[o]) { s[o] = s[o + 1] = s[o + 2] = m; } if (hl) { h[o] = 255; h[o + 1] = 245; h[o + 2] = 225; h[o + 3] = Math.max(h[o + 3], Math.round(hl * 255)); } };
+        if (sol[dj * DW + di]) {
+          const up = !S(di, dj - 1), dn = !S(di, dj + 1), lf = !S(di - 1, dj), rt = !S(di + 1, dj);
+          if (!up && !dn && !lf && !rt) { const dd = dist[dj * DW + di], d3 = (dd - 1) / 3; put(dd >= 18 ? 0.02 : 0.78 * Math.pow(0.6, d3)); continue; }
+          const lc = Lc(cx, cy), lu = up ? Lc(cx, cy - 1) : 0;
+          if (up && lu > 0.12) put(0.95, Math.min(0.5, (lu - 0.08) * 0.8)); else put(lc < 0.04 ? 0.8 : 0.9);
+        } else {
+          // open: soft shadow where walls meet
+          let v = 1; if (S(di, dj - 1)) v -= 0.1; if (S(di, dj + 1)) v -= 0.14; if (S(di - 1, dj)) v -= 0.08; if (S(di + 1, dj)) v -= 0.08;
+          if (v < 1) put(v);
+        }
+      }
+      SH.ctx.putImageData(shImg, 0, 0); HL.ctx.putImageData(hlImg, 0, 0);
+    }
+    const dx = tx0 * TS - cam.x, dy = ty0 * TS - cam.y;
+    g.save(); g.imageSmoothingEnabled = false;
+    g.globalCompositeOperation = 'multiply'; g.drawImage(SH, dx, dy, tw * TS, th * TS);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18; g.drawImage(HL, dx, dy, tw * TS, th * TS);
     g.restore();
   }
 

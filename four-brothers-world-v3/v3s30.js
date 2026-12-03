@@ -15,7 +15,7 @@
   const BUILT = { brick: 1, plank: 1, plate: 1, stake: 1, books: 1 };
   const NATTEX = { rough: 1, layer: 1, sand: 1, soil: 1, soil2: 1, pebble: 1, nodule: 1, spire: 1 };
   const T = () => RW.TILES;
-  const on = () => WD.def && WD.def.id === 'rock';
+  const on = () => WD.def && WD.def.id === 'rock' && !(RW.v3fine && RW.v3fine.on);   // (small blocks have their own small slopes, v3s57)
   // (3.29) answers per tile kind are worked out once and kept in tables (these run for every visible cell, every frame)
   const memo = (test) => { let tab = null, n = -1; return (id) => { const L = T().length; if (L !== n) { n = L; tab = new Uint8Array(L + 1); for (let i = 0; i < L; i++) tab[i] = test(T()[i]) ? 1 : 2; } return tab[id] === 1 || (tab[id] === 0 && test(T()[id])); }; };
   const shapeable = memo((t) => !!(t && t.solid && !t.decor && NATTEX[t.tex] && !t.ore && !t.loot && !t.storage && !t.toggle && (t.hard || 0) < 50));

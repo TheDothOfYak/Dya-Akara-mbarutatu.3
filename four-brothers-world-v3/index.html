@@ -6373,6 +6373,7 @@ window.RW = window.RW || {};
   // ====================== PHYSICS ======================
   // Moves a box (x,y = top-left) with tile collisions. Returns {ground, wallL, wallR, ceil}.
   E.move = function (o, dt, opts) {
+    if (RW.v3fine && RW.v3fine.on) return RW.v3fine.move(o, dt, opts); // v3s57: small blocks (new worlds)
     const W = RW.world; const res = { ground: false, wallL: false, wallR: false, ceil: false };
     const solid = (tx, ty) => W.solid(tx, ty);
     // X
@@ -11199,20 +11200,20 @@ window.RW = window.RW || {};
 <script src="v2s27.js?v=1019a75a65"></script>
 <script src="v2s28.js?v=6747b98397"></script>
 <script src="v2s29.js?v=ba2c5de668"></script>
-<script src="v3s1.js?v=87c9aeab77"></script>
+<script src="v3s1.js?v=ded5f43ad4"></script>
 <script src="v3s2.js?v=11855fc793"></script>
 <script src="v3s3.js?v=87a2f63785"></script>
 <script src="v3s4.js?v=c9644cf56a"></script>
 <script src="v3s5.js?v=5c8dc2a8b4"></script>
-<script src="v3s6.js?v=9eaff4f38c"></script>
+<script src="v3s6.js?v=6a3123573d"></script>
 <script src="v3s7.js?v=71292b41b1"></script>
 <script src="v3s8.js?v=ea4f974461"></script>
 <script src="v3s9.js?v=454ad40039"></script>
 <script src="v3s10.js?v=b4ad328202"></script>
 <script src="v3s11.js?v=9098b6d11f"></script>
-<script src="v3s12.js?v=517d2d27a6"></script>
+<script src="v3s12.js?v=ef89a022c0"></script>
 <script src="v3s13.js?v=83e8058dab"></script>
-<script src="v3s14.js?v=a5ef3b55e7"></script>
+<script src="v3s14.js?v=60263543e2"></script>
 <script src="v3s15.js?v=9e345b7952"></script>
 <script src="v3s16.js?v=54a51ad174"></script>
 <script src="v3s17.js?v=0c7823eaf7"></script>
@@ -11222,13 +11223,13 @@ window.RW = window.RW || {};
 <script src="v3s21.js?v=096e6c67b3"></script>
 <script src="v3s22.js?v=a9cf9dd988"></script>
 <script src="v3s23.js?v=647f6f15ba"></script>
-<script src="v3s24.js?v=ab748aa59b"></script>
+<script src="v3s24.js?v=1e9d261b71"></script>
 <script src="v3s25.js?v=64c432acbd"></script>
 <script src="v3s26.js?v=3277b1b921"></script>
 <script src="v3s27.js?v=0da45f5fe9"></script>
 <script src="v3s28.js?v=1ccce1cacf"></script>
 <script src="v3s29.js?v=9bcf00e735"></script>
-<script src="v3s30.js?v=34ebac7cbb"></script>
+<script src="v3s30.js?v=fa608e51ec"></script>
 <script src="v3s31.js?v=b0772052d3"></script>
 <script src="v3s32.js?v=d2a13a3d36"></script>
 <script src="v3s33.js?v=020d2555f3"></script>
@@ -11253,8 +11254,9 @@ window.RW = window.RW || {};
 <script src="v3s52.js?v=ef9d11f4d4"></script>
 <script src="v3s53.js?v=8e07f5a1e0"></script>
 <script src="v3s54.js?v=90ef86743a"></script>
-<script src="v3s55.js?v=dc4cc95418"></script>
+<script src="v3s55.js?v=8cc8b6e222"></script>
 <script src="v3s56.js?v=5cb91ebf9c"></script>
+<script src="v3s57.js?v=e3a332011d"></script>
 <script>/* js/engine/main.js */
 // MAIN — boot, game loop, camera, sky (day/night + the ghost moon), saving.
 (function (RW) {
@@ -11579,9 +11581,11 @@ window.RW = window.RW || {};
     if (G.playing && !P.dead && !RW.ui.blocking()) {
       const m = RW.mouseWorld(); const tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS);
       const pc = P.center(); const near = RW.dist(pc.x, pc.y, tx * TS + 8, ty * TS + 8) <= 5.2 * TS * P.scale();
+      if (RW.v3fine && RW.v3fine.on) RW.v3fine.drawTarget(g, rc, near); else { // v3s57: small blocks
       g.strokeStyle = near ? 'rgba(255,233,176,0.75)' : 'rgba(255,255,255,0.18)'; g.lineWidth = 1;
       g.strokeRect(tx * TS - rc.x + 0.5, ty * TS - rc.y + 0.5, TS - 1, TS - 1);
       if (P.mine && !P.mine.locked && P.mine.p > 0) g.drawImage(RW.art.cracks[Math.min(3, Math.floor(P.mine.p * 4))], P.mine.tx * TS - rc.x, P.mine.ty * TS - rc.y);
+      }
     }
     RW.fx.drawFlash(g, v.w, v.h);
     if (G.playing) RW.ui.updateHud();
