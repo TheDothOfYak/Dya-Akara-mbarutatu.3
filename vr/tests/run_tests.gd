@@ -162,6 +162,15 @@ func test_replay() -> void:
 		ok(trace == trace2, "replay matches at every checkpoint (seed %d, %d checkpoints)" % [seed_value, trace.size()])
 		ok(r.state_hash() == rep.final_hash and r.tick == rep.final_tick, "replay ends in the identical state")
 		ok(r.result == m.result, "replay has the same result")
+	# a match that starts with resources replays exactly too
+	var cfg2 := make_cfg(14)
+	cfg2.teams[0]["start_resources"] = 12
+	cfg2.teams[1]["start_resources"] = 12
+	var m2 := MatchSim.new(cfg2, db)
+	while not m2.over and m2.tick < 6000: m2.do_tick()
+	var rep2: Dictionary = bytes_to_var(var_to_bytes(m2.serialize_replay()))
+	var r2 := MatchSim.from_replay(rep2, db)
+	ok(r2.run_to_end(rep2.final_tick) == rep2.final_hash, "a match with starting resources replays exactly")
 	var a := _run_ai_match(21, 3000)
 	var b := _run_ai_match(21, 3000)
 	ok(a.state_hash() == b.state_hash(), "same seed, same match")
@@ -202,6 +211,7 @@ func test_dropin() -> void:
 	sp.id = "testbeast"
 	sp.erase("folder")
 	sp.model = {"file": "model.glb", "scale": 1.0, "animations": {}}
+	sp.attachments = {}
 	var f := FileAccess.open(folder + "/creature.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(sp))
 	f.close()

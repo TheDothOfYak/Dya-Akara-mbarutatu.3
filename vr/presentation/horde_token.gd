@@ -96,10 +96,14 @@ class RingBead:
 		WorldBuilder.ball(0.008, Vector3.ZERO, Color(1.0, 0.95, 0.7), self)
 		add_to_group("touchable")
 		add_to_group("grabbable")
+		add_to_group("laser_target")
 
 	func on_touch(hand: Hand) -> void:
 		if hand != token.holder and not hand.is_down("grip"):
 			token.step_ring(ring)
+
+	func on_laser(_hand: Hand) -> void:
+		token.step_ring(ring)
 
 	func on_grab(hand: Hand):
 		if hand == token.holder:

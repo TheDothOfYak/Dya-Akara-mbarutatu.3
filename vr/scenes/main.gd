@@ -30,4 +30,5 @@ func _ready() -> void:
 		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		add_child(lab)
 		i += 1
+	LookBot.maybe(self, rig)
 	Shots.maybe(self)

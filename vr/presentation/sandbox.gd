@@ -106,6 +106,7 @@ func _process(delta: float) -> void:
 	if not paused:
 		sim.step(delta)
 	for ev in sim.events:
+		arena.creature_event(ev)
 		if ev.kind == "hit":
 			var t = sim.creature_by_id(ev.id)
 			if t != null:

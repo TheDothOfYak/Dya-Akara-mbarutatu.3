@@ -26,6 +26,16 @@ var _mats: Array = []
 var _attack_t := 0.0
 var _hurt_t := 0.0
 var _heads := 1
+# real-model playback
+var airborne := false
+var _vz := 0.0
+var _action := ""
+var _hi: Array = []        # full-detail meshes
+var _lo: Array = []        # low-detail meshes
+var _base_albedo := {}
+var _throat: Array = []
+var _anim_speed := 1.0
+static var _model_cache := {}
 
 static func make(species: Dictionary, token: Dictionary = {}) -> CreatureView:
 	var v := CreatureView.new()
@@ -41,10 +51,13 @@ func _build() -> void:
 		is_placeholder = false
 		body = model
 		add_child(body)
-		var s := float(sp.get("model", {}).get("scale", 1.0))
+		var md: Dictionary = sp.get("model", {})
+		var s := float(md.get("scale", 1.0))
 		body.scale = Vector3.ONE * s
+		body.rotation.y = deg_to_rad(float(md.get("rotate_y", 0.0)))
 		anim_player = _find_anim_player(body)
-		anim_map = sp.get("model", {}).get("animations", {})
+		anim_map = md.get("animations", {})
+		_setup_model(md)
 	else:
 		body = Node3D.new()
 		add_child(body)
@@ -58,18 +71,145 @@ static func load_model(species: Dictionary) -> Node3D:
 	if file == "":
 		return null
 	var path: String = species.folder + "/" + file
+	if _model_cache.has(path):
+		return _model_cache[path].instantiate()
+	var ps: PackedScene = null
 	if ResourceLoader.exists(path):
 		var res = load(path)
 		if res is PackedScene:
-			return res.instantiate()
-	if FileAccess.file_exists(path):
+			ps = res
+	if ps == null and FileAccess.file_exists(path):
 		var doc := GLTFDocument.new()
 		var st := GLTFState.new()
 		if doc.append_from_file(path, st) == OK:
 			var n := doc.generate_scene(st)
 			if n is Node3D:
-				return n
-	return null
+				_own(n, n)
+				ps = PackedScene.new()
+				ps.pack(n)
+				n.free()
+	if ps == null:
+		return null
+	_model_cache[path] = ps # parsed once, then every creature of this kind shares it
+	return ps.instantiate()
+
+static func _own(n: Node, owner_node: Node) -> void:
+	for ch in n.get_children():
+		ch.owner = owner_node
+		_own(ch, owner_node)
+
+## A real model: its own materials (so it can fade and flash), detail levels, looping clips.
+func _setup_model(md: Dictionary) -> void:
+	_anim_speed = float(md.get("anim_speed", 1.0))
+	var glow_mat: String = md.get("screech_glow_material", "")
+	for mi in _meshes(body):
+		if mi.name.ends_with("_LOD1") or (md.get("lod1", "") != "" and mi.name == md.lod1):
+			_lo.append(mi)
+		else:
+			_hi.append(mi)
+		for si in mi.get_surface_override_material_count():
+			var m: Material = mi.get_active_material(si)
+			if m is BaseMaterial3D:
+				var d: BaseMaterial3D = m.duplicate()
+				mi.set_surface_override_material(si, d)
+				_mats.append(d)
+				_base_albedo[d] = d.albedo_color
+				if glow_mat != "" and m.resource_name == glow_mat:
+					_throat.append(d)
+	set_lod_scale(1.0)
+	if anim_player != null:
+		for name in md.get("loop", []):
+			if anim_player.has_animation(name):
+				anim_player.get_animation(name).loop_mode = Animation.LOOP_LINEAR
+		anim_player.animation_finished.connect(_on_anim_done)
+		_update_clip(true)
+
+static func _meshes(n: Node) -> Array:
+	var out := []
+	if n is MeshInstance3D:
+		out.append(n)
+	for ch in n.get_children():
+		out.append_array(_meshes(ch))
+	return out
+
+## Tell the view how big one local unit is in the world (metres), so the
+## full-detail mesh only shows when the creature is close and large in view.
+func set_lod_scale(world_unit: float) -> void:
+	if _lo.is_empty():
+		return
+	var switch_at: float = max(0.6, world_unit * float(sp.get("model", {}).get("lod_switch", 24.0)))
+	for mi in _hi:
+		mi.visibility_range_end = switch_at
+		mi.visibility_range_end_margin = switch_at * 0.1
+	for mi in _lo:
+		mi.visibility_range_begin = switch_at
+		mi.visibility_range_begin_margin = switch_at * 0.1
+
+## Where the creature is: on the wing or on the ground, and how fast it is climbing (+) or falling (-), in radii per second.
+func set_motion(in_air: bool, vertical: float) -> void:
+	airborne = in_air
+	_vz = vertical
+	if anim_player != null:
+		_update_clip()
+
+func _clip(key: String) -> String:
+	var v = anim_map.get(key, "")
+	if v is Array:
+		if v.is_empty():
+			return ""
+		v = v[randi() % v.size()]
+	return str(v) if anim_player != null and anim_player.has_animation(str(v)) else ""
+
+func _base_clip() -> String:
+	if state == "death":
+		return _clip("death")
+	var c := ""
+	if airborne:
+		if _vz < -1.2:
+			c = _clip("dive")
+		elif state == "idle" and _vz < -0.2:
+			c = _clip("glide")
+		if c == "":
+			c = _clip("fly")
+	else:
+		match state:
+			"walk", "run": c = _clip("walk")
+			"attack": c = _clip("attack_idle")
+	if c == "":
+		c = _clip("idle")
+	return c
+
+func _update_clip(force := false) -> void:
+	if anim_player == null or (_action != "" and state != "death"):
+		return
+	var want := _base_clip()
+	if want != "" and (force or anim_player.current_animation != want):
+		anim_player.play(want, 0.25, _anim_speed * (1.35 if state == "run" else 1.0))
+
+## A one-shot clip (a strike, a screech) that plays over the base motion and then hands back.
+func play_action(key: String) -> void:
+	if anim_player == null or state == "death":
+		return
+	var name := _clip(key)
+	if name == "":
+		return
+	_action = name
+	anim_player.play(name, 0.12, _anim_speed)
+	if key == "screech" and not _throat.is_empty():
+		for m in _throat:
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.18, 0.1)
+			m.emission_energy_multiplier = 0.0
+			var tw := create_tween()
+			tw.tween_property(m, "emission_energy_multiplier", 2.2, 0.3)
+			tw.tween_interval(0.6)
+			tw.tween_property(m, "emission_energy_multiplier", 0.0, 0.5)
+
+func _on_anim_done(_name: StringName) -> void:
+	if state == "death":
+		return
+	_action = ""
+	_update_clip(true)
 
 static func _find_anim_player(n: Node) -> AnimationPlayer:
 	if n is AnimationPlayer:
@@ -239,12 +379,21 @@ func set_state(s: String) -> void:
 	if s == "hurt": _hurt_t = 0.3
 	state = s
 	if anim_player != null:
-		var want: String = anim_map.get(s, anim_map.get("walk" if s == "run" else "idle", ""))
-		if want != "" and anim_player.has_animation(want):
-			anim_player.play(want)
+		if s == "death":
+			_action = ""
+			var d := _clip("death")
+			if d != "":
+				anim_player.play(d, 0.15, _anim_speed)
+		elif s == "hurt":
+			play_action("hurt")
+		else:
+			_update_clip()
 
 func flash_hurt() -> void:
 	_hurt_t = 0.3
+	if not is_placeholder:
+		for m in _mats:
+			m.albedo_color = Color(1.0, 0.55, 0.5, m.albedo_color.a)
 
 func set_heads(n: int) -> void:
 	for h in 8:
@@ -259,7 +408,11 @@ func set_ghost(on: bool, alpha := 0.25) -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
 		m.albedo_color.a = alpha if on else 1.0
 
+var _fade := 1.0
 func set_fade(a: float) -> void:
+	if absf(a - _fade) < 0.01:
+		return
+	_fade = a
 	for m in _mats:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if a < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
 		m.albedo_color.a = a
@@ -269,9 +422,14 @@ func _process(delta: float) -> void:
 	if _hurt_t > 0.0:
 		_hurt_t -= delta
 	# The placeholder animation also covers any state a real model is missing.
-	var has_real: bool = anim_player != null and anim_map.has(state)
-	if has_real:
-		return
+	if not is_placeholder:
+		if _hurt_t <= 0.0:
+			for m in _mats:
+				var b: Color = _base_albedo.get(m, Color.WHITE)
+				if m.albedo_color.r != b.r or m.albedo_color.g != b.g:
+					m.albedo_color = Color(b.r, b.g, b.b, m.albedo_color.a)
+		if anim_player != null:
+			return
 	var bob := 0.0
 	var lean := 0.0
 	var speed := 0.0

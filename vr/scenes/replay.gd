@@ -68,6 +68,8 @@ func _process(delta: float) -> void:
 		return
 	if not paused and sim.tick < int(rep.final_tick):
 		sim.step(delta)
+	for ev in sim.events:
+		arena.creature_event(ev)
 	sim.events.clear()
 	info.text = "%s  %d:%02d of %d:%02d   %s vs %s   scale: %s%s" % ["Paused" if paused else "Playing", int(sim.time) / 60, int(sim.time) % 60,
 		int(rep.final_tick * MatchSim.TICK) / 60, int(rep.final_tick * MatchSim.TICK) % 60, rep.teams[0].name, rep.teams[1].name, DyaEconomy.SCALE_NAMES[scale_idx],

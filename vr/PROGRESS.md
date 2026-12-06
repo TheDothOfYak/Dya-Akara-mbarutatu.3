@@ -14,6 +14,33 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Match focus and the real Lutut (after the art pass)
+
+Yak asked to focus on the match and to make sure the Lutut uses the right 3D model.
+
+Done
+- **The Lutut is Yak's model**: the fourth-pass `lutut.glb` from Yak's sculpt (`art/lutut` on branch `claude/eikar-mini-game-ideas-5e9tb6`; byte-for-byte the same file as `rpg/assets/models/lutut.glb` on `main`). It sits in `data/creatures/lutut/model.glb`, turned round to face forward, with its attachment points set.
+- Its clips play in matches: Fly in the air, Dive when it drops on prey, TailSmack and TailSwipe left and right on each strike, TailSmackUp at something above it, Screech with the throat lit red, Hurt, Death, and Stand and Walk on the ground.
+- Only the 10k-triangle low-detail copy is drawn unless the creature is close and large in view. Real models are loaded once and shared, and they fade, ghost and flash when hit like the placeholders.
+- The check script understands detail levels and clip lists, and names the clips not used yet.
+- **The game now starts in a practice match.**
+- Desktop testing: P reaches into the pouch, a dot marks where you look, the laser goes where you look, a thrown coin lands where you are looking, ring beads and a **Link hordes** button work with the laser, and **Concede** is on the table.
+- `--start_resources=N` gives both players resources at the start, for testing only.
+
+Bugs found and fixed
+- A coin let go of while looking down at a table-sized field went back into the pouch instead of being thrown.
+- Replays did not save starting resources, so such a match would not replay exactly.
+
+Checked by
+- 54 rules checks and 54 in-game checks pass.
+- A new test (`-- --scene=match --desktop_test`) plays a match only with the keys and mouse a person would use. It turned a ring, linked, felt along the pouch for the Lutut, pulled it out, rubbed all 15 jewels, threw it to the exact spot looked at, and lasered it to life. It then saw the model play Fly, Dive, Screech, TailSmack, TailSwipeL, TailSwipeR and Walk, conceded from the table, and the replay was exact.
+- The scripted-hands match bot still plays to the end with an exact replay.
+
+Known problems and limits
+- The Lutut model is heavier than the weakest-headset budget: 40,994 triangles at full detail (the 10,042-triangle copy is used in matches) and five 2048-pixel textures (the budget says 1024). Smaller texture copies can be made without touching the sculpt.
+- At tabletop scale the Lutut is about 5 cm long; turn the scale ring up to see it properly.
+- LandBarrel is not used yet. TakeOff and LandGlide are mapped but nothing triggers them yet, because creatures in a match spawn already flying.
+
 ## Art pass (after milestone 6)
 
 Yak asked for the game to be beautiful, not shapes on a blank background. Everything is still generated in code (`presentation/art.gd`), so it ships at no cost and any piece can be replaced by real art.

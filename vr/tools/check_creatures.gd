@@ -8,6 +8,7 @@ extends SceneTree
 ## file is unusable.
 
 const TRI_BUDGET := 10000
+const TRI_SLACK := 1.1 # "about 10k": up to 10% over passes
 const TEX_MAX := 1024
 const REQUIRED := ["id", "name", "element", "rarity", "size", "stat_mul", "attack_range", "behavior", "tags", "tether", "throw_reach"]
 
@@ -92,14 +93,30 @@ static func check_folder(folder: String) -> Dictionary:
 		r.problems.append("The model file \"%s\" could not be loaded (glTF or GLB is expected). The placeholder is used." % file)
 		return r
 	r.uses_model = true
-	var tris := CreatureView.count_triangles(model)
-	if tris > TRI_BUDGET:
-		r.problems.append("The model has %d triangles. The budget is about %d. Ask for a lower-detail version." % [tris, TRI_BUDGET])
+	# full detail and the low-detail copy are counted apart
+	var hi := 0
+	var lo := 0
+	var lod_name: String = sp.get("model", {}).get("lod1", "")
+	for mi in CreatureView._meshes(model):
+		var n := CreatureView.count_triangles(mi)
+		if mi.name.ends_with("_LOD1") or (lod_name != "" and mi.name == lod_name):
+			lo += n
+		else:
+			hi += n
+	r["triangles"] = hi
+	r["triangles_lod"] = lo
+	if lo > 0:
+		r.notes.append("Low-detail copy: %d triangles. It is shown whenever the creature is not close and large in view." % lo)
+		if lo > TRI_BUDGET * TRI_SLACK:
+			r.problems.append("Even the low-detail copy has %d triangles. The budget is about %d." % [lo, TRI_BUDGET])
+	if hi > TRI_BUDGET * TRI_SLACK:
+		r.problems.append("Full detail has %d triangles, over the budget of about %d for the weakest headset.%s" % [hi, TRI_BUDGET, " The low-detail copy keeps matches light; full detail shows only up close." if lo > 0 and lo <= TRI_BUDGET * TRI_SLACK else " Ask for a lower-detail version."])
 	else:
-		r.notes.append("%d triangles (budget %d)." % [tris, TRI_BUDGET])
+		r.notes.append("%d triangles (budget %d)." % [hi, TRI_BUDGET])
 	var big := _largest_texture(model)
+	r["texture"] = big
 	if big > TEX_MAX:
-		r.problems.append("A texture is %d pixels wide. Keep textures at %d or smaller." % [big, TEX_MAX])
+		r.problems.append("A texture is %d pixels wide. Keep textures at %d or smaller for the weakest headset (a smaller copy can be made without touching the sculpt)." % [big, TEX_MAX])
 	var box := _bounds(model, Transform3D())
 	var s := float(sp.get("model", {}).get("scale", 1.0))
 	var extent: float = max(box.size.x, box.size.z) * 0.5 * s
@@ -109,9 +126,25 @@ static func check_folder(folder: String) -> Dictionary:
 	var ap := CreatureView._find_anim_player(model)
 	var amap: Dictionary = sp.get("model", {}).get("animations", {})
 	for a in CreatureView.REQUIRED_ANIMS + (["fly"] if sp.tags.has("flyer") else []):
-		var mapped: String = amap.get(a, "")
-		if ap == null or mapped == "" or not ap.has_animation(mapped):
+		var mapped = amap.get(a, "")
+		var names: Array = mapped if mapped is Array else [mapped]
+		var good := ap != null and not names.is_empty()
+		for nm in names:
+			if str(nm) == "" or not ap.has_animation(str(nm)):
+				good = false
+		if not good:
 			r.problems.append("No \"%s\" animation is mapped. The placeholder motion is used for it." % a)
+	if ap != null:
+		var used := {}
+		for k in amap:
+			for nm in (amap[k] if amap[k] is Array else [amap[k]]):
+				used[str(nm)] = true
+		var unused := []
+		for nm in ap.get_animation_list():
+			if not used.has(str(nm)) and str(nm) != "RESET":
+				unused.append(str(nm))
+		if not unused.is_empty():
+			r.notes.append("Clips in the file not used yet: " + ", ".join(unused))
 	if ap != null and amap.is_empty():
 		r.notes.append("Animations found in the file: " + ", ".join(ap.get_animation_list()))
 	var at: Dictionary = sp.get("attachments", {})

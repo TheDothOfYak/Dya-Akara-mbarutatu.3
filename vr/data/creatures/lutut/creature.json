@@ -50,9 +50,9 @@
    "area"
   ]
  },
- "desc": "A vast flying predator marked with stone-carving-like patterns that deepen with age, and jaws built for processing meat.",
+ "desc": "A vast flying predator with near-black hide, open bat wings, a long tail ending in a spiked ball, and a mouth ringed with teeth that flares wide to draw prey in.",
  "temperament": "Reckless and relentless — the apex predator of apex predators, hunting Ular Naga and other great beasts as prey.",
- "special": "Screech stuns prey from altitude before the dive.",
+ "special": "Screech stuns prey from altitude before the dive. It dives with its mouth flared, then hangs low and clubs with its tail or sucks prey in.",
  "tether": 420,
  "throw_reach": 700,
  "habitat": "sky",
@@ -82,9 +82,62 @@
   ]
  },
  "model": {
-  "file": "",
+  "file": "model.glb",
   "scale": 1.0,
-  "animations": {}
+  "rotate_y": 180,
+  "source": "Isaac's Lutut sculpt, fourth pass (art/lutut on branch claude/eikar-mini-game-ideas-5e9tb6; the same file as rpg/assets/models/lutut.glb on main)",
+  "animations": {
+   "idle": "Stand",
+   "walk": "Walk",
+   "fly": "Fly",
+   "glide": "Glide",
+   "dive": "Dive",
+   "attack": [
+    "TailSmack",
+    "TailSwipeL",
+    "TailSwipeR"
+   ],
+   "attack_up": "TailSmackUp",
+   "attack_idle": "Idle",
+   "screech": "Screech",
+   "suck": "Suck",
+   "hurt": "Hurt",
+   "death": "Death",
+   "takeoff": "TakeOff",
+   "land": "LandGlide"
+  },
+  "loop": [
+   "Stand",
+   "Walk",
+   "Fly",
+   "Glide",
+   "Idle"
+  ],
+  "lod1": "Lutut_LOD1",
+  "lod_switch": 24.0,
+  "screech_glow_material": "LututThroat",
+  "anim_speed": 1.0
  },
- "attachments": {}
+ "attachments": {
+  "eyes": [
+   0,
+   0.56,
+   -0.36
+  ],
+  "mouth": [
+   0,
+   0.44,
+   -0.44
+  ],
+  "hands": [
+   0.27,
+   0.05,
+   -0.35
+  ],
+  "relic_mount": [
+   0,
+   0.78,
+   0.0
+  ]
+ }
 }

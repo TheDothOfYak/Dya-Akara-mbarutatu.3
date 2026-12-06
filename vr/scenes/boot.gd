@@ -5,7 +5,7 @@ extends Node
 const SCENES := {"main": "res://scenes/main.tscn", "match": "res://scenes/match.tscn", "tower": "res://scenes/tower.tscn",
 	"town": "res://scenes/town.tscn", "workshop": "res://scenes/workshop.tscn", "wilds": "res://scenes/wilds.tscn",
 	"replay": "res://scenes/replay.tscn", "lobby": "res://scenes/lobby.tscn"}
-const DEFAULT_ORDER := ["tower", "match", "main"]
+const DEFAULT_ORDER := ["match", "tower", "main"] # the match is what is being tested right now
 
 func _ready() -> void:
 	if Game.args.has("compile_check"):

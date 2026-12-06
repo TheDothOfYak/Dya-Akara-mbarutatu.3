@@ -24,6 +24,7 @@ func _ready() -> void:
 	_bag.scale = Vector3(1.0, 1.15, 0.8)
 	WorldBuilder.cyl(0.05, 0.03, Vector3(0, 0.1, 0), Color(0.3, 0.2, 0.1), self)
 	add_to_group("grabbable")
+	add_to_group("hip_pouch")
 
 func attach(r: XRRig) -> void:
 	rig = r

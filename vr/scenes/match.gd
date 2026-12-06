@@ -54,7 +54,11 @@ func _ready() -> void:
 	if req.get("net", false) and Game.net != null and Game.net.sim != null:
 		net = Game.net
 	_build_setup()
-	if Game.args.has("autoplay"):
+	if Game.args.has("desktop_test"):
+		var dt = load("res://tools/desktop_test.gd").new()
+		dt.scene = self
+		add_child(dt)
+	elif Game.args.has("autoplay"):
 		bot = load("res://tools/match_bot.gd").new()
 		bot.scene = self
 		add_child(bot)
@@ -90,7 +94,15 @@ func _build_setup() -> void:
 		their_token.set_votes(req.tournament.get("votes", {}))
 		my_token.locked = true
 	hint = WorldBuilder.label("", base + f * 1.0 + Vector3(0, 1.72, 0), 0.0009, self)
-	hint.text = "Turn the rings on your horde token to vote.\nTap it against your opponent's token to link."
+	if rig.sim != null:
+		hint.text = "Point at a ring's bead (hold both mouse buttons, aim, press F) to turn it.\nPoint at \"Link hordes\" and press F to start."
+	else:
+		hint.text = "Turn the rings on your horde token to vote.\nTap it against your opponent's token to link."
+	# a fallback that works with a laser or a touch, in a headset or on a desktop
+	var link_btn := PanelButton.make("Link hordes", (my_token.global_position + their_token.global_position) * 0.5 + Vector3(0, 0.16, 0), func(): if phase == "setup": _link(), 0.2, 0.001)
+	link_btn.rotation.y = atan2(f.x, f.z) + PI
+	link_btn.name = "LinkButton"
+	add_child(link_btn)
 	if req.has("wager"):
 		hint.text += "\nWager: " + str(req.wager.get("text", ""))
 
@@ -116,9 +128,10 @@ func _link() -> void:
 		"settings": {"pulse_interval": votes.pulse_interval, "pulse_amount": votes.pulse_amount,
 			"chaos_interval": votes.chaos_interval, "chaos_amount": votes.chaos_amount, "scale": votes.scale},
 		"teams": [
-			{"name": "You", "controller": "human", "pouch": my_pouch},
+			{"name": "You", "controller": "human", "pouch": my_pouch, "start_resources": int(req.get("start_resources", Game.args.get("start_resources", "0")))},
 			{"name": req.opponent.name, "controller": "ai", "ai_skill": req.opponent.get("ai_skill", 0.6),
-				"ai_warmup": req.opponent.get("ai_warmup", 20.0), "pouch": req.opponent.pouch}]}
+				"ai_warmup": req.opponent.get("ai_warmup", 20.0), "pouch": req.opponent.pouch,
+				"start_resources": int(req.get("start_resources", Game.args.get("start_resources", "0")))}]}
 	if net != null:
 		# a friend's match: the host already settled the votes; every machine runs the same simulation
 		sim = net.sim
@@ -164,6 +177,11 @@ func _link() -> void:
 	my_token.visible = false
 	their_token.visible = false
 	my_token.remove_from_group("grabbable")
+	if has_node("LinkButton"):
+		get_node("LinkButton").queue_free()
+	for b in my_token.beads + their_token.beads:
+		b.remove_from_group("laser_target")
+		b.remove_from_group("touchable")
 	opponent_fig.global_position = arena.to_world(MatchSim.HOARDS[1 - me].x + (90.0 if me == 0 else -90.0), MatchSim.HOARDS[1 - me].y)
 	opponent_fig.global_position.y = rig.global_position.y
 	opponent_fig.visible = not small
@@ -179,7 +197,10 @@ func _link() -> void:
 		all.append(i)
 		where[i] = "pouch"
 	pouch.set_contents(all)
-	hint.text = "Pouch on your hip: grip to pull a token.\nRub its jewels (thumbstick, or touch with the other hand) to pay.\nThrow it, then hold grip + trigger, point and press A."
+	if rig.sim != null:
+		hint.text = "P: reach into the pouch. 2 / 4: feel the next token. Right mouse (hold): pull it out.\nWhile holding it: 1 Fti, 2 Su, 3 Eldi, 4 Ular rub a jewel to pay.\nLook where it should land and let go of the right mouse to throw.\nHold both mouse buttons, aim at the coin, press F: it comes alive."
+	else:
+		hint.text = "Pouch on your hip: grip to pull a token.\nRub its jewels (thumbstick, or touch with the other hand) to pay.\nThrow it, then hold grip + trigger, point and press A."
 	hint.pixel_size = 0.0007
 	hint.global_position = table.to_global(Vector3(0, 1.15, 0))
 	get_tree().create_timer(60.0).timeout.connect(func(): hint.visible = false)
@@ -198,6 +219,9 @@ func _build_table(f: Vector3) -> void:
 	table.rotation.y = atan2(-f.z, f.x) - PI / 2
 	WorldBuilder.box(Vector3(0.5, 0.03, 0.4), Vector3(0, 0.8, 0), Color(0.4, 0.3, 0.2), table)
 	WorldBuilder.cyl(0.03, 0.8, Vector3(0, 0.4, 0), Color(0.3, 0.22, 0.15), table)
+	var concede := PanelButton.make("Concede", Vector3(0.18, 0.9, 0.17), func(): if phase == "play": _send({"type": "concede"}), 0.14, 0.0008)
+	concede.rotation.x = -0.6
+	table.add_child(concede)
 
 ## Tournament cards: each player's details and every creature in their pouch with key info.
 ## Casual matches have no cards.
@@ -264,10 +288,22 @@ func _coin_grabbed(c: TokenCoin, _hand: Hand) -> void:
 
 func _coin_released(c: TokenCoin, hand: Hand, velocity: Vector3) -> void:
 	var i := c.index
-	if pouch.contains_point(c.global_position):
+	if pouch.contains_point(c.global_position) and not hand.has_meta("aim_ray"):
 		_back_to_pouch(i)
 		return
 	var near_table := c.global_position.distance_to(table.to_global(Vector3(0, 0.85, 0))) < 0.4
+	if hand.has_meta("aim_ray"):
+		# desktop simulator: the coin goes to the spot you are looking at
+		var ray: Array = hand.get_meta("aim_ray")
+		hand.remove_meta("aim_ray")
+		var o: Vector3 = ray[0]
+		var d: Vector3 = ray[1]
+		if d.y < -0.01:
+			var t := (arena.floor_y() - o.y) / d.y
+			_throw(c, hand, velocity, arena.to_sim(o + d * t))
+		else:
+			_throw(c, hand, velocity)
+		return
 	if velocity.length() > 1.2 and not near_table:
 		_throw(c, hand, velocity)
 	elif near_table:
@@ -298,9 +334,9 @@ func predict_landing(from: Vector3, velocity: Vector3, sp: Dictionary) -> Vector
 		horiz *= reach_m / natural
 	return arena.to_sim(Vector3(from.x, y0, from.z) + horiz)
 
-func _throw(c: TokenCoin, hand: Hand, velocity: Vector3) -> void:
+func _throw(c: TokenCoin, hand: Hand, velocity: Vector3, aimed = null) -> void:
 	var i := c.index
-	var land := predict_landing(c.global_position, velocity, c.sp)
+	var land: Vector2 = aimed if aimed != null else predict_landing(c.global_position, velocity, c.sp)
 	var p := sim.clamp_throw(me, c.sp, land.x, land.y)
 	_send({"type": "throw", "i": i, "x": p.x, "y": p.y})
 	where[i] = "flying"
@@ -370,6 +406,7 @@ func _holding_hand(i: int) -> Hand:
 	return null
 
 func _on_event(ev: Dictionary) -> void:
+	arena.creature_event(ev)
 	var u := arena.unit * 100.0
 	match ev.kind:
 		"pulse":

@@ -9,8 +9,9 @@ extends Node
 ##   F / G                     primary (A) / secondary (B) on the active hand
 ##   Hold Alt + mouse / wheel  move the active hand (wheel = nearer / farther)
 ##   1 2 3 4                   thumbstick flick up / right / down / left on the active hand
+##   P                         reach into the pouch on your hip (grip pulls the token you are touching)
 ##   R                         put the hands back
-##   Releasing grip throws along the view when the hand is not already moving.
+##   Releasing grip throws the coin to the spot you are looking at.
 ##
 ## Scripts (tests, autoplay) can drive the same hands with pose() and tap().
 
@@ -22,6 +23,8 @@ var free_pose := [null, null] # global transforms set by scripts
 var pitch := 0.0
 var captured := false
 var scripted := false
+var in_pouch := [false, false]
+var _dot: MeshInstance3D = null
 
 func make_hand(is_left: bool) -> Hand:
 	var holder := Node3D.new()
@@ -55,8 +58,38 @@ func look(yaw: float, pitch_angle: float) -> void:
 	rig.camera.rotation = Vector3(pitch, 0, 0)
 
 func _apply() -> void:
+	if _dot == null and rig.camera != null:
+		# an aiming dot in the middle of the view: the laser goes where it points
+		_dot = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.0016
+		sm.height = 0.0032
+		_dot.mesh = sm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1, 1, 1, 0.8)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		m.render_priority = 10
+		_dot.material_override = m
+		_dot.position = Vector3(0, 0, -0.3)
+		rig.camera.add_child(_dot)
 	for i in 2:
 		var holder: Node3D = hands[i].get_parent()
+		var h: Hand = hands[i]
+		if not scripted and h.held == null and h.is_down("grip") and h.is_down("trigger") and not in_pouch[i]:
+			# laser on a desktop: it leaves from just under your eyes, along your view
+			holder.global_transform = rig.camera.global_transform * Transform3D(Basis(), Vector3(0, -0.03, -0.04))
+			continue
+		if in_pouch[i]:
+			if hands[i].held != null:
+				in_pouch[i] = false # the token came out: the hand comes back in front of you
+			else:
+				var pouches := rig.get_tree().get_nodes_in_group("hip_pouch")
+				if not pouches.is_empty():
+					holder.global_transform = Transform3D(rig.camera.global_transform.basis, pouches[0].global_position)
+					continue
+				in_pouch[i] = false
 		if free_pose[i] != null:
 			holder.global_transform = free_pose[i]
 		else:
@@ -101,6 +134,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if not ev.pressed and h.held != null and h.velocity.length() < 0.5:
 				var f := -rig.camera.global_transform.basis.z
 				h.throw_override = (f + Vector3.UP * 0.35).normalized() * 4.5
+				h.set_meta("aim_ray", [rig.camera.global_position, f]) # aim where you look
 			h.set_button("grip", ev.pressed)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed: offsets[active].z -= 0.03
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed: offsets[active].z += 0.03
@@ -117,8 +151,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if ev.pressed: active = 1 - active
 			KEY_F: h.set_button("primary", ev.pressed)
 			KEY_G: h.set_button("secondary", ev.pressed)
+			KEY_P:
+				if ev.pressed: in_pouch[active] = not in_pouch[active]
 			KEY_R:
-				if ev.pressed: offsets = [Vector3(-0.22, -0.28, -0.42), Vector3(0.22, -0.28, -0.42)]
+				if ev.pressed:
+					offsets = [Vector3(-0.22, -0.28, -0.42), Vector3(0.22, -0.28, -0.42)]
+					in_pouch = [false, false]
 			KEY_ESCAPE:
 				if ev.pressed:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

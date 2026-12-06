@@ -271,7 +271,7 @@ func _sync_creatures(delta: float) -> void:
 		if c.dead:
 			if v != null:
 				v.set_state("death")
-				if sim.tick - c.dead_tick > 30:
+				if sim.tick - c.dead_tick > (30 if v.is_placeholder else 60):
 					v.queue_free()
 					views.erase(c.id)
 				else:
@@ -283,6 +283,10 @@ func _sync_creatures(delta: float) -> void:
 			v.scale = Vector3.ONE * c.radius
 			v.position = Vector3(c.x, c.z, c.y)
 			v.flying = c.flyer
+			v.set_lod_scale(c.radius * unit)
+			v.set_meta("lz", c.z)
+			v.set_meta("lt", sim.tick)
+			v.set_meta("vz", 0.0)
 			# team marker: a ring on the ground in the horde's colour
 			var ring := MeshInstance3D.new()
 			var tm := TorusMesh.new()
@@ -304,6 +308,13 @@ func _sync_creatures(delta: float) -> void:
 		var want := atan2(-f.x, -f.y)
 		v.rotation.y = lerp_angle(v.rotation.y, want, min(1.0, delta * 8.0))
 		v.set_state(c.state)
+		# climbing or diving, in body radii per second, smoothed: picks fly, glide or dive
+		if sim.tick != int(v.get_meta("lt")):
+			var raw: float = (c.z - float(v.get_meta("lz"))) / ((sim.tick - int(v.get_meta("lt"))) * MatchSim.TICK) / max(1.0, c.radius)
+			v.set_meta("vz", lerpf(float(v.get_meta("vz")), raw, 0.3))
+			v.set_meta("lz", c.z)
+			v.set_meta("lt", sim.tick)
+		v.set_motion(c.flyer and c.z > c.radius * 0.6, float(v.get_meta("vz")))
 		if c.naga:
 			v.set_heads(c.heads_left)
 		# dissolve as the tether strains; ghost when close to your head so nothing blocks your view
@@ -399,6 +410,20 @@ func _sync_zones() -> void:
 		if not seen.has(id):
 			zone_nodes[id].queue_free()
 			zone_nodes.erase(id)
+
+## Strikes, screeches and shots from the rules become one-shot clips on the creature.
+func creature_event(ev: Dictionary) -> void:
+	var v: CreatureView = views.get(ev.get("id", -1))
+	if v == null:
+		return
+	match ev.kind:
+		"attack", "shoot", "jet", "tongue":
+			var c = sim.creature_by_id(ev.id)
+			var t = sim.creature_by_id(ev.get("target", -1))
+			var up: bool = c != null and t != null and t.z > c.z + c.radius
+			v.play_action("attack_up" if up and v.anim_map.has("attack_up") else "attack")
+		"screech":
+			v.play_action("screech")
 
 ## A short puff at a sim position (spawn, hit, death, pulse).
 func puff(x: float, y: float, z: float, col: Color, size: float) -> void:

@@ -2,6 +2,23 @@
 
 The full-immersion VR version of Dya'Akara, built in **Godot 4.3 + OpenXR**. Design: "Dya'Akara VR — Design Document (v2)". Build brief: FABLE-BRIEF.md. Progress: [PROGRESS.md](PROGRESS.md). Questions for Yak: [QUESTIONS.md](QUESTIONS.md).
 
+## Test a match (the game starts in one)
+
+Open `vr/` in Godot 4.3 and press Play. With no headset you get the desktop simulator and a practice match against the AI.
+
+1. Click the window. A small white dot marks the middle of your view.
+2. To vote, hold both mouse buttons, aim at a ring's bead and press F. Then aim at **Link hordes** and press F. The field appears.
+3. Press **P** to put your hand in the pouch on your hip. Press **2** or **4** to feel along to another token, then **hold the right mouse button** to pull it out. The coin shows the creature's name.
+4. Still holding it, press **1** Fti, **2** Su, **3** Eldi or **4** Ular to rub one jewel and pay that resource. Lit jewels are paid.
+5. Look at the spot on the field where it should land and **let go of the right mouse button** to throw.
+6. Hold both mouse buttons, aim at the coin and press **F**. It comes alive.
+
+**Concede** is on the table beside you. When a match ends, the result floats in front of you; **Leave** starts a new match.
+
+Useful options (after `--` on the Godot command line, or under Project Settings > Run > Main Run Args):
+- `--seed=5`: the same match every time.
+- `--start_resources=40`: both players start with 40 resources (10 of each), for trying expensive creatures such as the Lutut (cost 15) without waiting. For testing only; real matches start with none.
+
 ## Run it
 
 1. Install Godot 4.3 (standard build, free): https://godotengine.org/download

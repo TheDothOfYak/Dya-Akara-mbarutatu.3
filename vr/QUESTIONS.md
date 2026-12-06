@@ -83,3 +83,10 @@ Where a rule was not written down, the plainest option was chosen so the build c
 53. **The sky from Xikia.** Velki is drawn very large with blue ocean and green-brown continents, Leotik small and dark-red, and one small pale Kalo for Xikia, following the 2D sky notes. Sizes, colours and positions are guesses.
 54. **How Sri'Ciakala looks.** Round thatched homes on wooden decks, rope bridges, coloured lanterns, striped market awnings, blossom in the trees, a stone castle with red banners. All of this is placeholder styling, not canon.
 55. **Time of day.** The town is in golden late afternoon, the tower and workshop at dusk, the wilds in the morning, matches at midday.
+
+## Choices made for the Lutut model
+
+56. **Which Lutut file.** The fourth-pass model (`lutut.glb`, 41k triangles, 17 clips), the same file Torcain's Run uses. Is that the one you mean, or is there a newer one?
+57. **Weight on a headset.** Full detail is 41k triangles with five 2048-pixel textures; the budget is about 10k and 1024. Matches draw the 10k copy. May I make 1024-pixel texture copies for VR?
+58. **Lutut cost.** Its cost comes from its stats (2D rule) and is usually around 15, about 9 of it Fti, so it takes several minutes of pulses to afford. Is that right for a Lutut?
+59. **Lutut size in a match.** Its wingspan is about 3.3 times its body radius, so at Skor size it spans about 90 of the field's 1600 units.
