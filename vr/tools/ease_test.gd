@@ -12,6 +12,7 @@ var ok := true
 func _ready() -> void:
 	rig = scene.rig
 	ds = rig.sim
+	Game.settings["auto_wake"] = false # bots play by hand, whatever the saved setting
 	ds.scripted = true
 	_run()
 
@@ -54,6 +55,29 @@ func _run() -> void:
 	var h := ds.hand(1)
 	ds.pose(1, scene.pouch.global_position)
 	await frames(3)
+	check("card shows the token in the pouch", scene.card.visible and scene.card.text.contains("In the pouch"))
+	if Game.args.has("shot_pouch"):
+		var lh := ds.hand(0)
+		ds.pose(0, rig.head_pos() + rig.head_forward() * 0.35 + Vector3(-0.12, -0.15, 0))
+		await frames(2)
+		var tw: Vector3 = lh.global_position
+		var d := (tw - rig.head_pos()).normalized()
+		var hd: Vector3 = (scene.pouch.global_position - rig.head_pos()).normalized()
+		var mid: Vector3 = (d + hd).normalized()
+		ds.look(atan2(-mid.x, -mid.z), asin(mid.y))
+		await frames(4)
+		await Shots.save(scene, Game.args.shot_pouch)
+		ds.unpose(0)
+	scene.sim.teams[scene.me].resources = {"Fti": 2, "Su": 0, "Eldi": 0, "Ular": 0}
+	h.set_stick(Vector2(0, 1))
+	await frames(2)
+	h.set_stick(Vector2.ZERO)
+	await frames(2)
+	var cur: int = scene.pouch.contents[scene.pouch.cursor]
+	check("stick up jumps to a token you can afford", scene._can_afford(cur))
+	scene.sim.teams[scene.me].resources = {"Fti": 15, "Su": 15, "Eldi": 15, "Ular": 15}
+	ds.look(rig.rotation.y, -0.3)
+	await frames(2)
 	h.set_button("grip", true)
 	await frames(3)
 	var coin = h.held
@@ -100,5 +124,26 @@ func _run() -> void:
 	await point_and_release(1, off)
 	await frames(10)
 	check("brought to life from the ring's edge", scene.where.get(i) == "alive")
+	# auto-wake: a paid token comes alive as soon as it lands
+	Game.settings["auto_wake"] = true
+	ds.pose(1, scene.pouch.global_position)
+	await frames(3)
+	h.set_button("grip", true)
+	await frames(3)
+	var c3 = h.held
+	var i3: int = c3.index if c3 is TokenCoin else -1
+	h.set_button("primary", true)
+	await frames(2)
+	h.set_button("primary", false)
+	await frames(6)
+	h.set_meta("force_aim", true)
+	var t3: Vector3 = scene.arena.to_world(560, 600)
+	var f3 := rig.head_pos() + Vector3(0.2, -0.3, 0)
+	ds.pose(1, f3, t3 - f3)
+	await frames(4)
+	h.set_button("grip", false)
+	await frames(70)
+	check("auto-wake brought it to life on landing", i3 >= 0 and scene.where.get(i3) == "alive")
+	Game.settings["auto_wake"] = false
 	print("EASE RESULT: ", "PASS" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)

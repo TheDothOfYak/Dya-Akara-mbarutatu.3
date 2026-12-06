@@ -16,6 +16,7 @@ var cursor := 0
 var feel: Callable = Callable()        # index -> strength 0..1
 var make_coin: Callable = Callable()   # index -> Node3D
 var make_handful: Callable = Callable() # [indices] -> Node3D (grip + trigger grabs a handful)
+var affordable: Callable = Callable() # index -> bool: you can pay for it in full right now
 const HANDFUL := 3
 var rig: XRRig
 var _bag: MeshInstance3D
@@ -86,10 +87,26 @@ func _tick(h: Hand) -> void:
 	Game.sfx.play("tick", global_position)
 
 func _on_flick(dir: Vector2, h: Hand) -> void:
-	if not _hands_in.has(h) or contents.is_empty() or dir.x == 0.0:
+	if not _hands_in.has(h) or contents.is_empty():
+		return
+	if dir.y != 0.0 and affordable.is_valid():
+		# up / down: jump to the next token you can pay for now
+		for k in range(1, contents.size() + 1):
+			var c2 := posmod(cursor + k * int(signf(dir.y)), contents.size())
+			if affordable.call(contents[c2]):
+				cursor = c2
+				_tick(h)
+				return
+		h.rumble(0.05, 0.02)
+		Game.sfx.play("deny")
+		return
+	if dir.x == 0.0:
 		return
 	cursor = posmod(cursor + int(dir.x), contents.size())
 	_tick(h)
+
+func hand_in(h: Hand) -> bool:
+	return _hands_in.has(h)
 
 func _on_press(action: String, h: Hand) -> void:
 	if action == "secondary" and _hands_in.has(h):

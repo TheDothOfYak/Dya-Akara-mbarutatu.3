@@ -14,6 +14,15 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Even friendlier (round 2, part 2)
+
+- **Pouch peek**: with a hand in the pouch, a card in front of your eyes names the token your fingers are on, with its place in the pouch, its costs, and "You can pay for this now" or "Short: 2 Eldi". Stick up/down jumps to the next token you can afford.
+- **Wrist readout**: looking at the brace wrist shows your four resources and the seconds to the next pulse.
+- **Auto-wake** table toggle (saved setting, off by default): a paid token wakes as soon as it lands, or as soon as you finish paying for one lying on the field.
+- Token cards now say what you are short of. The brace band is slimmer.
+- The test bots always play with auto-wake off. The desktop test finds Concede by its name.
+- Checked by: `--ease_test` adds checks for the pouch card, the jump to an affordable token, and auto-wake; all pass. The desktop test, both autoplays (exact replays) and the tests (63 + 54) pass.
+
 ## Easier VR play (headset feedback round 2)
 
 - **Paying**: A / X while holding a token pays everything you can afford. Rubbing single jewels still works.

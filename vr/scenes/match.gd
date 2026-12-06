@@ -255,6 +255,7 @@ func _link() -> void:
 	pouch.make_handful = _handful_from_pouch
 	pouch.feel = func(i): return float(my_pouch[i].size_idx) / 4.0
 	pouch.dump_all.connect(_dump_all)
+	pouch.affordable = func(i): return _can_afford(i)
 	var all := []
 	for i in my_pouch.size():
 		all.append(i)
@@ -428,6 +429,14 @@ func _build_table(f: Vector3, at = null) -> void:
 	var concede := PanelButton.make("Concede", Vector3(0.18, 0.9, 0.17), func(): if phase == "play": _send({"type": "concede"}), 0.14, 0.0008)
 	concede.rotation.x = -0.6
 	table.add_child(concede)
+	var aw := PanelButton.make("", Vector3(-0.15, 0.97, 0.12), func(): pass, 0.16, 0.0007)
+	aw.action = func():
+		Game.settings["auto_wake"] = not Game.settings.get("auto_wake", false)
+		Game.save_settings()
+		aw.set_text("Auto-wake: " + ("ON" if Game.settings.auto_wake else "off"))
+	aw.set_text("Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"))
+	aw.rotation.x = -0.6
+	table.add_child(aw)
 	if test_both:
 		var sw := PanelButton.make("Switch side", Vector3(-0.15, 0.9, 0.17), _switch_side, 0.16, 0.0008)
 		sw.rotation.x = -0.6
@@ -488,6 +497,9 @@ func _field_marker(i: int) -> void:
 	var body: float = c.sp.get("life", {}).get("radius_m", 1.0) * arena.unit / DyaEconomy.LIFE_UNIT
 	var r: float = max(max(body * 1.3, arena.unit * 25.0), 0.035)
 	c.set_beacon(true, clampf(arena.unit * 120.0, 0.08, 14.0), r, sim.entry_paid(e))
+	if Game.settings.get("auto_wake", false) and sim.entry_paid(e) and not c.has_meta("woke_sent"):
+		c.set_meta("woke_sent", true)
+		_send({"type": "spawn", "i": i})
 
 ## Pay everything you can for one token (A / X while holding it).
 func _pay_all(i: int) -> void:
@@ -725,6 +737,7 @@ func _process(delta: float) -> void:
 		for h in [rig.left, rig.right]:
 			_update_aim(h)
 		_update_card()
+		_update_wrist()
 	if net != null:
 		net.pump(delta)
 	else:
@@ -803,14 +816,50 @@ func _update_aim(h: Hand) -> void:
 ## everything so hands and arms never hide it: name, and each resource as
 ## paid / needed with what you hold.
 var card: Label3D = null
+var wrist: Label3D = null
+
+## On the inside of your brace wrist: what you hold and when the next pulse comes.
+func _update_wrist() -> void:
+	if brace == null or brace.hand == null:
+		return
+	if wrist == null:
+		wrist = Label3D.new()
+		wrist.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		wrist.no_depth_test = true
+		wrist.render_priority = 9
+		wrist.font_size = 36
+		wrist.outline_size = 10
+		wrist.outline_modulate = Color(0, 0, 0, 0.9)
+		wrist.pixel_size = 0.0004
+		add_child(wrist)
+	var h: Hand = brace.hand
+	var head := rig.head_pos()
+	# only while you look at your wrist, so it never clutters the view
+	var to_wrist := (h.global_position - head).normalized()
+	wrist.visible = rig.head_forward().dot(to_wrist) > 0.8 or (rig.camera.global_transform.basis * Vector3.FORWARD).dot(to_wrist) > 0.85
+	var res: Dictionary = sim.teams[max(me, 0)].resources
+	var secs := maxf(0.0, sim.next_pulse_at - sim.time)
+	wrist.text = "Fti %d   Su %d   Eldi %d   Ular %d\nnext pulse in %d s" % [res.Fti, res.Su, res.Eldi, res.Ular, ceili(secs)]
+	wrist.global_position = h.global_position + Vector3(0, 0.07, 0) + (head - h.global_position).normalized() * 0.03
 
 func _update_card() -> void:
-	var c: TokenCoin = null
+	var idx := -1
+	var at := Vector3.ZERO
+	var in_pouch := false
 	for h in [rig.dominant(), rig.off_hand()]:
 		if h.held is TokenCoin:
-			c = h.held
+			idx = h.held.index
+			at = h.held.global_position
 			break
-	if c == null:
+	if idx < 0:
+		# a hand in the pouch: show the token your fingers are on
+		for h in [rig.dominant(), rig.off_hand()]:
+			if pouch.hand_in(h) and not pouch.contents.is_empty():
+				idx = pouch.contents[clampi(pouch.cursor, 0, pouch.contents.size() - 1)]
+				at = h.global_position + Vector3(0, 0.12, 0)
+				in_pouch = true
+				break
+	if idx < 0:
 		var bd := 0.12
 		for h in [rig.left, rig.right]:
 			for k in coins.keys():
@@ -819,7 +868,8 @@ func _update_card() -> void:
 					var d: float = cc.global_position.distance_to(h.tip())
 					if d < bd:
 						bd = d
-						c = cc
+						idx = k
+						at = cc.global_position
 	if card == null:
 		card = Label3D.new()
 		card.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -831,12 +881,14 @@ func _update_card() -> void:
 		card.pixel_size = 0.00042
 		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		add_child(card)
-	if c == null or not sim.teams[max(me, 0)].pouch.size() > c.index:
+	if idx < 0 or idx >= sim.teams[max(me, 0)].pouch.size():
 		card.visible = false
 		return
-	var e: Dictionary = sim.teams[max(me, 0)].pouch[c.index]
+	var e: Dictionary = sim.teams[max(me, 0)].pouch[idx]
 	var res: Dictionary = sim.teams[max(me, 0)].resources
 	var lines := ["[ %s ]  %s · %s" % [e.tok.get("name", e.sp.name), DyaEconomy.RARITIES[e.tok.rarity], DyaEconomy.SIZES[e.tok.size_idx]]]
+	if in_pouch:
+		lines[0] = "In the pouch %d of %d:  %s" % [pouch.cursor + 1, pouch.contents.size(), lines[0]]
 	for el in MatchSim.ELS:
 		if int(e.cost[el]) > 0:
 			var dots := ""
@@ -845,17 +897,49 @@ func _update_card() -> void:
 			lines.append("%-5s [%s]  %d/%d   (you have %d)" % [el, dots, int(e.paid[el]), int(e.cost[el]), int(res[el])])
 	if int(e.deaths) > 0:
 		lines.append("Any   %d/%d (after defeats)" % [int(e.extra_paid), int(e.deaths)])
+	var short := _shortfall(idx)
 	if sim.entry_paid(e):
 		lines.append("READY: point at the field and let go")
 		card.modulate = Color(1.0, 0.9, 0.55)
+	elif in_pouch:
+		lines.append("You can pay for this now" if short == "" else "Short: " + short)
+		lines.append("Stick left/right: next   up/down: next you can afford   grip: take it")
+		card.modulate = Color(0.75, 1.0, 0.75) if short == "" else Color(0.92, 0.95, 1.0)
 	else:
-		lines.append("A / X: pay all you can")
+		lines.append("A / X: pay all you can" + ("" if short == "" else "   (short: %s)" % short))
 		card.modulate = Color(0.92, 0.95, 1.0)
 	card.text = "\n".join(lines)
 	card.visible = true
 	var head := rig.head_pos()
-	var p := c.global_position
-	card.global_position = p + Vector3(0, 0.11, 0) + (head - p).normalized() * 0.04
+	if in_pouch:
+		# you do not look at your hip while rummaging: the card floats in front of you
+		var look := rig.camera.global_transform.basis * Vector3.FORWARD
+		var rgt := look.cross(Vector3.UP).normalized()
+		card.pixel_size = 0.0006
+		card.global_position = head + look * 0.55 + Vector3(0, -0.1, 0) - rgt * 0.17
+	else:
+		card.pixel_size = 0.00042
+		card.global_position = at + Vector3(0, 0.11, 0) + (head - at).normalized() * 0.04
+
+## What you still lack to pay a token in full, like "2 Eldi, 1 Any"; "" when you can pay it all.
+func _shortfall(i: int) -> String:
+	var e: Dictionary = sim.teams[max(me, 0)].pouch[i]
+	var res: Dictionary = sim.teams[max(me, 0)].resources
+	var parts := []
+	var spare := 0
+	for el in MatchSim.ELS:
+		var owe: int = int(e.cost[el]) - int(e.paid[el])
+		if owe > int(res[el]):
+			parts.append("%d %s" % [owe - int(res[el]), el])
+		else:
+			spare += int(res[el]) - owe
+	var any: int = int(e.deaths) - int(e.extra_paid)
+	if any > spare:
+		parts.append("%d Any" % (any - spare))
+	return ", ".join(parts)
+
+func _can_afford(i: int) -> bool:
+	return _shortfall(i) == ""
 
 func _hide_aim(h: Hand) -> void:
 	if aim_marks.has(h):

@@ -52,6 +52,7 @@ func laser_press() -> void:
 	await frames(3)
 
 func _ready() -> void:
+	Game.settings["auto_wake"] = false # bots play by hand, whatever the saved setting
 	Game.args.erase("desktop_test")
 	Engine.time_scale = float(Game.args.get("speed", "1"))
 	ds = scene.rig.sim
@@ -152,7 +153,7 @@ func _ready() -> void:
 	# finish the match by conceding from the table
 	var cb: Node3D = null
 	for n in scene.table.get_children():
-		if n is PanelButton:
+		if n is PanelButton and n.label.text == "Concede":
 			cb = n
 	await look_at_point(cb.global_position)
 	await laser_press()

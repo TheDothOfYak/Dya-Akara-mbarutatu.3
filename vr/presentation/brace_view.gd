@@ -18,9 +18,9 @@ func attach(h: Hand) -> void:
 	leather.roughness = 0.8
 	var band := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
-	bm.top_radius = 0.041
-	bm.bottom_radius = 0.037
-	bm.height = 0.24
+	bm.top_radius = 0.034
+	bm.bottom_radius = 0.031
+	bm.height = 0.17
 	bm.radial_segments = 16
 	band.mesh = bm
 	band.rotation.x = PI / 2

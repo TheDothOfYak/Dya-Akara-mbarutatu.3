@@ -21,6 +21,7 @@ func _ready() -> void:
 	if ds == null:
 		push_error("autoplay needs the desktop simulator")
 		return
+	Game.settings["auto_wake"] = false # bots play by hand, whatever the saved setting
 	ds.scripted = true
 	Engine.time_scale = float(Game.args.get("speed", "4"))
 	_run()

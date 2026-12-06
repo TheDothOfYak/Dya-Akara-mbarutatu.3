@@ -67,6 +67,11 @@ With a headset, the easy way to play a token:
 3. When it says READY, point it down at the field. A gold line and ring show where it will land. Let go of grip to place it there. (Holding the trigger aims any token, paid or not.)
 4. On the field it gets a ring on the ground and a pillar of light, gold when ready. Hold the **trigger** to point (no grip needed), aim anywhere inside the ring, and let go of the trigger (or press A). It comes to life.
 
+More help while playing:
+- **Hand in the pouch**: a card floats in front of you showing the token your fingers are on ("3 of 24"), its costs, and whether you can pay for it now (or what you are short). Stick left/right moves to the next token. Stick **up/down jumps to the next token you can afford**.
+- **Look at your brace wrist**: it shows your Fti / Su / Eldi / Ular and the seconds to the next pulse.
+- **Auto-wake** (button on your table, off by default): a fully paid token comes to life by itself the moment it lands, so you skip the pointing step. It is remembered between games.
+
 Stands (big fields): 5 across each end (your main one behind your horde in the middle) and 4 down each long side at different heights. Point the trigger laser at a stand's blue pad and let go to teleport there. Your table comes with you.
 
 With a headset: grip pulls one token from the pouch, grip and trigger pull a handful of three. Hold a coin and squeeze the trigger to aim a laser at the field; let go of grip to place it there. Touch a jewel with the index finger of your other hand to rub it. Set coins on the brace on your other forearm.
