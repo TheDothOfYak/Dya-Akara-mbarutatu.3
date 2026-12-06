@@ -37,6 +37,8 @@ var _flicked := false
 var _laser: MeshInstance3D
 var _mesh: MeshInstance3D
 var pinched: Node3D = null
+var laser_target: Node3D = null # what the laser points at right now
+var _fired := false             # the laser already fired during this squeeze
 
 func _ready() -> void:
 	add_to_group("hands")
@@ -78,11 +80,17 @@ func set_button(action: String, down: bool) -> void:
 	if down:
 		pressed.emit(action)
 		if action == "grip": _try_grab()
-		elif action == "trigger" and held == null and not is_down("grip"): _try_pinch()
+		elif action == "trigger":
+			_fired = false
+			if held == null and not is_down("grip"): _try_pinch()
 		elif action == "primary" and laser_on: _fire_laser()
 	else:
 		released.emit(action)
 		if action == "grip": _release()
+		elif action == "trigger" and pinched == null and held == null and not _fired and laser_target != null and is_instance_valid(laser_target):
+			# point and let go: the laser fires at what it was on
+			_fire_laser()
+			_set_target(null)
 		elif action == "trigger" and pinched != null:
 			if is_instance_valid(pinched) and pinched.has_method("on_unpinch"):
 				pinched.on_unpinch(self)
@@ -149,16 +157,19 @@ func _physics_process(delta: float) -> void:
 			held.global_transform = Transform3D(global_transform.basis.orthonormalized(), p - global_transform.basis.z * 0.05)
 	elif held != null:
 		held = null
-	laser_on = enabled and held == null and is_down("grip") and is_down("trigger")
+	laser_on = enabled and held == null and pinched == null and is_down("trigger")
 	_laser.visible = laser_on
 	if laser_on:
 		var hit := _laser_pick()
+		_set_target(hit)
 		var length := 30.0
 		if hit != null:
-			length = global_position.distance_to(hit.global_position)
+			length = global_position.distance_to(hit.get_meta("laser_point", hit.global_position))
 		_laser.scale = Vector3(1, length, 1)
 		_laser.position = Vector3(0, 0, -length * 0.5) + to_local(tip()) * Vector3(1, 1, 0)
 		_laser.rotation = Vector3(PI * 0.5, 0, 0)
+	elif laser_target != null:
+		_set_target(null)
 	if enabled:
 		_check_touch()
 
@@ -207,11 +218,32 @@ func _release() -> void:
 	if is_instance_valid(h) and h.has_method("on_release"):
 		h.on_release(self, v)
 
+func _set_target(t: Node3D) -> void:
+	if t == laser_target:
+		return
+	if laser_target != null and is_instance_valid(laser_target) and laser_target.has_method("on_laser_hover"):
+		laser_target.on_laser_hover(self, false)
+	laser_target = t
+	if t != null:
+		rumble(0.15, 0.02)
+		if t.has_method("on_laser_hover"):
+			t.on_laser_hover(self, true)
+
 func _laser_pick() -> Node3D:
 	var origin := global_position
 	var dir := -global_transform.basis.z.normalized()
 	var best: Node3D = null
 	var ba := deg_to_rad(7.0) # forgiving cone
+	# targets with an area (a ring on the ground, a stand's pad) are hit anywhere inside it
+	var best_area: Node3D = null
+	var bd := INF
+	for t in get_tree().get_nodes_in_group("laser_target"):
+		if not t.is_visible_in_tree() or not t.has_method("laser_area_hit"):
+			continue
+		var d: float = t.laser_area_hit(origin, dir)
+		if d >= 0.0 and d < bd:
+			bd = d
+			best_area = t
 	for t in get_tree().get_nodes_in_group("laser_target"):
 		if not t.is_visible_in_tree():
 			continue
@@ -222,11 +254,14 @@ func _laser_pick() -> Node3D:
 		if ang < ba:
 			ba = ang
 			best = t
+	if best_area != null and (best == null or bd < origin.distance_to(best.global_position)):
+		return best_area
 	return best
 
 func _fire_laser() -> void:
 	var t := _laser_pick()
 	if t != null:
+		_fired = true
 		rumble(0.4, 0.05)
 		t.on_laser(self)
 

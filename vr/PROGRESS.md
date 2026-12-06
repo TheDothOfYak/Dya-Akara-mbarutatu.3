@@ -14,6 +14,16 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Easier VR play (headset feedback round 2)
+
+- **Paying**: A / X while holding a token pays everything you can afford. Rubbing single jewels still works.
+- **Reading tokens**: a big card floats above the held token, or one your hand is near. It shows the name, rarity and size, each cost as paid/needed with what you have, and what to do next. It draws over everything, so hands cannot hide it. The forearm sleeve and cuff are gone, and the held coin sits higher, clear of the fingers.
+- **Placing**: a fully paid token pointed down at the field aims by itself (gold line and landing ring). Let go to place it. Holding the trigger aims any token.
+- **Activating**: field tokens show a ring on the ground and a pillar of light, gold when paid and pale while owing. The laser (trigger alone now, no grip) hits anywhere inside the ring or on the pillar. Letting go of the trigger fires, and A still works. A target lights up and buzzes when the laser is on it.
+- **Stands**: on big fields there are 18 stands. Each end has 5, with the middle one of yours being the main stand behind your horde. Each long side has 4, each a different height. Point at a stand's blue pad and let go to teleport there; the table follows you. Free-play "Switch side" goes to the other side's main stand.
+- Fixed: a held coin had a mirrored orientation, so it landed upside down (its light pillar pointed into the ground) and its writing may have been mirrored.
+- Checked by: a new bot (`--ease_test`) runs at life size through the simulated hands. It checks the 18 stands, teleports to a side stand and back, pays all with A, checks the card, auto-aims and places, checks the gold ring and pillar, and activates by pointing at the ring's edge. All pass. Autoplay (free play at life size, and normal AI) gives exact replays; the desktop bot and tests (63 + 54) pass.
+
 ## Horde token rings: pinch and drag
 
 - Ring beads are turned by pinching (fingertip on the bead, squeeze the trigger) and dragging round the ring. The bead glows when your fingertip is close enough. It snaps to each setting with a click and a small buzz. Poking no longer steps the ring. Grip-drag and the laser still work.

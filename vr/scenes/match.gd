@@ -42,6 +42,8 @@ var side_state := {}   # team -> saved coins, where, table slots, pouch contents
 var stands := []       # team -> [world position, yaw]
 var tables := []
 var side_label: Label3D
+var stand_list := []   # every stand: {pos (top centre), face, pad}
+var cur_stand := -1
 var me := 0            # which side you are (1 when you joined a friend's town; -1 when watching from the stands)
 var net: NetSession = null
 
@@ -81,6 +83,10 @@ func _ready() -> void:
 		var dt = load("res://tools/desktop_test.gd").new()
 		dt.scene = self
 		add_child(dt)
+	elif Game.args.has("ease_test"):
+		var et = load("res://tools/ease_test.gd").new()
+		et.scene = self
+		add_child(et)
 	elif Game.args.has("autoplay"):
 		bot = load("res://tools/match_bot.gd").new()
 		bot.scene = self
@@ -224,12 +230,10 @@ func _link() -> void:
 	stand1.y = rig.global_position.y
 	stands = [[stand0, rig.rotation.y], [stand1, rig.rotation.y + PI]]
 	if podium_h > 0.0:
-		_build_podium(stand0, floor_h, f)
-		if test_both:
-			_build_podium(stand1, floor_h, -f)
-		else:
-			_build_podium(opponent_fig.global_position + Vector3(0, podium_h, 0), floor_h, -f)
-			opponent_fig.global_position.y = rig.global_position.y
+		_build_stands(s0, floor_h)
+		if not test_both:
+			opponent_fig.global_position = stand_list[_main_stand(1)].pos
+			opponent_fig.look_at(arena.to_world(MatchSim.W * 0.5, MatchSim.H * 0.5) * Vector3(1, 0, 1) + Vector3(0, opponent_fig.global_position.y, 0), Vector3.UP)
 	_build_table(f)
 	tables = [table]
 	if test_both:
@@ -259,7 +263,7 @@ func _link() -> void:
 	if rig.sim != null:
 		hint.text = "P: reach into the pouch. 2 / 4: feel the next token. Right mouse (hold): pull it out.\nWhile holding it: 1 Fti, 2 Su, 3 Eldi, 4 Ular rub a jewel to pay.\nLook where it should land and let go of the right mouse to throw.\nHold both mouse buttons, aim at the coin, press F: it comes alive."
 	else:
-		hint.text = "Pouch on your hip: grip to pull a token.\nRub its jewels (thumbstick, or touch with the other hand) to pay.\nThrow it, then hold grip + trigger, point and press A."
+		hint.text = "Pouch on your hip: grip to pull a token. A / X while holding it: pay all you can.\nPaid: point it at the field (a gold line shows where) and let go.\nOn the field it gets a gold ring: hold the trigger, point anywhere in the ring, let go.\nPoint at a blue pad on another stand and let go of the trigger to go there."
 	hint.pixel_size = 0.0007
 	hint.global_position = table.to_global(Vector3(0, 1.15, 0))
 	get_tree().create_timer(60.0).timeout.connect(func(): hint.visible = false)
@@ -286,6 +290,128 @@ func _build_podium(top_center: Vector3, ground_y: float, f: Vector3) -> void:
 			WorldBuilder.box(Vector3(0.08, 1.0, 0.08), top_center + right * side * 1.75 + f * (k - 1) * 1.5 + Vector3(0, 0.5, 0), Color(0.36, 0.28, 0.2), self)
 	var back := WorldBuilder.box(Vector3(0.08, 0.08, 3.4), top_center - f * 1.75 + Vector3(0, 1.0, 0), Color(0.36, 0.28, 0.2), self)
 	back.look_at(back.global_position + right, Vector3.UP)
+
+## Stands around the field (big fields only): 5 across each end, the middle one
+## of yours being your main stand behind your horde, and 4 down each long side,
+## each a different height. Point at a stand's glowing pad and let go of the
+## trigger (or press A) to go there.
+const END_H := [0.6, 1.3, 1.0, 1.6, 0.8]   # times the main stand's height; index 2 is the main stand
+const SIDE_H := [0.5, 0.9, 1.4, 2.0]
+
+func _build_stands(s0: Vector2, floor_h: float) -> void:
+	var centre := arena.to_world(MatchSim.W * 0.5, MatchSim.H * 0.5)
+	var spots := [] # [sim position, height multiplier]
+	var ys := [MatchSim.H * 0.1, MatchSim.H * 0.3, s0.y, MatchSim.H * 0.7, MatchSim.H * 0.9]
+	for end in 2:
+		var x: float = s0.x if end == 0 else MatchSim.W - s0.x
+		for k in 5:
+			spots.append([Vector2(x, ys[k]), END_H[k] if end == 0 else END_H[4 - k]])
+	var m := 80.0
+	for side in 2:
+		var y: float = -m if side == 0 else MatchSim.H + m
+		for k in 4:
+			var hk: int = k if side == 0 else 3 - k
+			spots.append([Vector2(MatchSim.W * (0.2 + 0.2 * k), y), SIDE_H[hk]])
+	for sp in spots:
+		var h: float = max(1.5, podium_h * float(sp[1]))
+		var top := arena.to_world(sp[0].x, sp[0].y)
+		top.y = floor_h + h
+		var face := centre - top
+		face.y = 0
+		face = face.normalized()
+		_build_podium(top, floor_h, face)
+		var pad := StandPad.new()
+		pad.scene = self
+		pad.index = stand_list.size()
+		add_child(pad)
+		pad.global_position = top + Vector3(0, 0.02, 0)
+		stand_list.append({"pos": top, "face": face, "pad": pad})
+	cur_stand = _main_stand(me)
+	_mark_current_stand()
+
+func _main_stand(team: int) -> int:
+	return 2 if team == 0 else 7
+
+func _mark_current_stand() -> void:
+	for k in stand_list.size():
+		stand_list[k].pad.visible = k != cur_stand
+
+func go_to_stand(k: int) -> void:
+	for h in [rig.left, rig.right]:
+		if h.held != null:
+			Game.sfx.play("deny")
+			return
+	var s: Dictionary = stand_list[k]
+	cur_stand = k
+	var f: Vector3 = s.face
+	rig.place(s.pos, atan2(-f.x, -f.z))
+	_place_table(s.pos, f)
+	_mark_current_stand()
+	Game.sfx.play("link", null, true)
+	_update_side_label()
+
+func _place_table(base: Vector3, f: Vector3) -> void:
+	var right := f.cross(Vector3.UP)
+	var side := 1.0 if Game.settings.left_handed else -1.0
+	table.global_position = base + right * 0.55 * side - f * 0.1
+	table.rotation.y = atan2(-f.z, f.x) - PI / 2
+	for k in table_slots.keys():
+		var i: int = table_slots[k]
+		if coins.has(i) and is_instance_valid(coins[i]):
+			coins[i].global_transform = Transform3D(Basis(), table.to_global(Vector3(-0.2 + 0.05 * (k % 9), 0.82, -0.15 + 0.06 * int(k / 9.0))))
+	if hint != null:
+		hint.global_position = table.to_global(Vector3(0, 1.15, 0))
+
+class StandPad:
+	extends Node3D
+	## A glowing pad on top of a stand: point the laser at it to go there.
+	var scene
+	var index := 0
+	var radius := 1.5
+	var _mat: StandardMaterial3D
+
+	func _ready() -> void:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = radius
+		cm.bottom_radius = radius
+		cm.height = 0.04
+		cm.radial_segments = 32
+		mi.mesh = cm
+		_mat = StandardMaterial3D.new()
+		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat.albedo_color = Color(0.45, 0.85, 1.0, 0.35)
+		mi.material_override = _mat
+		add_child(mi)
+		var beam := MeshInstance3D.new()
+		var bm := CylinderMesh.new()
+		bm.top_radius = 0.05
+		bm.bottom_radius = 0.25
+		bm.height = 3.0
+		beam.mesh = bm
+		beam.position.y = 1.5
+		beam.material_override = _mat
+		add_child(beam)
+		add_to_group("laser_target")
+
+	func laser_area_hit(origin: Vector3, dir: Vector3) -> float:
+		if absf(dir.y) < 0.001:
+			return -1.0
+		var t := (global_position.y - origin.y) / dir.y
+		if t <= 0.0:
+			return -1.0
+		var p := origin + dir * t
+		if Vector2(p.x - global_position.x, p.z - global_position.z).length() <= radius * 1.3:
+			set_meta("laser_point", p)
+			return t
+		return -1.0
+
+	func on_laser_hover(_hand, on: bool) -> void:
+		_mat.albedo_color = Color(0.45, 0.85, 1.0, 0.8 if on else 0.35)
+
+	func on_laser(_hand) -> void:
+		scene.go_to_stand(index)
 
 func _build_table(f: Vector3, at = null) -> void:
 	# A table behind your horde, for tokens you have pulled out or readied but not thrown.
@@ -339,6 +465,7 @@ func _new_coin(i: int) -> TokenCoin:
 	c.touched.connect(_coin_touched)
 	c.flicked.connect(_coin_flicked)
 	c.lasered.connect(_coin_lasered)
+	c.woke.connect(func(cc, _h): _pay_all(cc.index))
 	coins[i] = c
 	return c
 
@@ -348,6 +475,46 @@ func _refresh_coin(i: int) -> void:
 		return
 	var e: Dictionary = sim.teams[max(me, 0)].pouch[i]
 	coins[i].set_cost(e.cost, e.paid, e.deaths, e.extra_paid, sim.teams[max(me, 0)].resources)
+	if where.get(i) == "field":
+		_field_marker(i)
+
+## A coin on the field: a ring around it and a pillar of light, gold once fully paid.
+## The ring is wide enough to hit with the laser from your stand.
+func _field_marker(i: int) -> void:
+	if not coins.has(i) or not is_instance_valid(coins[i]):
+		return
+	var c: TokenCoin = coins[i]
+	var e: Dictionary = sim.teams[max(me, 0)].pouch[i]
+	var body: float = c.sp.get("life", {}).get("radius_m", 1.0) * arena.unit / DyaEconomy.LIFE_UNIT
+	var r: float = max(max(body * 1.3, arena.unit * 25.0), 0.035)
+	c.set_beacon(true, clampf(arena.unit * 120.0, 0.08, 14.0), r, sim.entry_paid(e))
+
+## Pay everything you can for one token (A / X while holding it).
+func _pay_all(i: int) -> void:
+	var e: Dictionary = sim.teams[max(me, 0)].pouch[i]
+	var res: Dictionary = sim.teams[max(me, 0)].resources.duplicate()
+	var n := 0
+	for el in MatchSim.ELS:
+		var owe: int = int(e.cost[el]) - int(e.paid[el])
+		for k in min(owe, int(res[el])):
+			_pay(i, el)
+			res[el] -= 1
+			n += 1
+	for k in int(e.deaths) - int(e.extra_paid):
+		var best := ""
+		for el in MatchSim.ELS:
+			if res[el] > 0 and (best == "" or res[el] > res[best]):
+				best = el
+		if best == "":
+			break
+		_pay(i, best)
+		res[best] -= 1
+		n += 1
+	var h := _holding_hand(i)
+	if n == 0:
+		Game.sfx.play("deny")
+	elif h != null:
+		h.rumble(0.5, 0.08)
 
 func _refresh_all_coins() -> void:
 	for i in coins.keys():
@@ -511,7 +678,7 @@ func _throw(c: TokenCoin, hand: Hand, velocity: Vector3, aimed = null) -> void:
 		if where.get(i) == "flying":
 			where[i] = "field"
 			c.mode = "field"
-			c.set_beacon(true, clampf(arena.unit * 60.0, 0.05, 6.0))
+			_field_marker(i)
 			Game.sfx.play("land", target, false, arena.unit * 100.0)
 			rig.left.rumble(0.3, 0.06)
 			rig.right.rumble(0.3, 0.06))
@@ -557,6 +724,7 @@ func _process(delta: float) -> void:
 	if phase == "play" and me >= 0:
 		for h in [rig.left, rig.right]:
 			_update_aim(h)
+		_update_card()
 	if net != null:
 		net.pump(delta)
 	else:
@@ -571,6 +739,16 @@ func _update_aim(h: Hand) -> void:
 	var c = h.held
 	# in a headset only: on a desktop the coin already goes where you look
 	var aiming: bool = c is TokenCoin and (h.controller != null or h.get_meta("force_aim", false)) and (h.is_down("trigger") or h.trigger_value > 0.6)
+	if not aiming and c is TokenCoin and (h.controller != null or h.get_meta("force_aim", false)):
+		# a fully paid token pointed down at the field aims by itself; let go to place it
+		var pd := -h.global_transform.basis.z
+		var near_stuff: bool = c.global_position.distance_to(table.to_global(Vector3(0, 0.85, 0))) < 0.45 or pouch.contains_point(c.global_position) or (brace != null and h != brace.hand and brace.free_slot_near(c.global_position) >= 0)
+		var on_field := false
+		if pd.y < -0.08:
+			var o0 := h.tip()
+			var gp := arena.to_sim(o0 + pd * ((arena.floor_y() - o0.y) / pd.y))
+			on_field = gp.x > -60.0 and gp.x < MatchSim.W + 60.0 and gp.y > -60.0 and gp.y < MatchSim.H + 60.0
+		aiming = on_field and not near_stuff and sim.entry_paid(sim.teams[max(me, 0)].pouch[c.index])
 	if not aiming:
 		if h.has_meta("aim_point"):
 			h.remove_meta("aim_point")
@@ -621,6 +799,64 @@ func _update_aim(h: Hand) -> void:
 	line2.rotate_object_local(Vector3.RIGHT, PI / 2)
 	line2.scale = Vector3(1, o.distance_to(land), 1)
 
+## A big card floating over the token in (or near) your hand, drawn on top of
+## everything so hands and arms never hide it: name, and each resource as
+## paid / needed with what you hold.
+var card: Label3D = null
+
+func _update_card() -> void:
+	var c: TokenCoin = null
+	for h in [rig.dominant(), rig.off_hand()]:
+		if h.held is TokenCoin:
+			c = h.held
+			break
+	if c == null:
+		var bd := 0.12
+		for h in [rig.left, rig.right]:
+			for k in coins.keys():
+				var cc = coins[k]
+				if is_instance_valid(cc) and cc.visible and where.get(k) in ["table", "brace", "hand"]:
+					var d: float = cc.global_position.distance_to(h.tip())
+					if d < bd:
+						bd = d
+						c = cc
+	if card == null:
+		card = Label3D.new()
+		card.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		card.no_depth_test = true
+		card.render_priority = 10
+		card.font_size = 40
+		card.outline_size = 12
+		card.outline_modulate = Color(0, 0, 0, 0.9)
+		card.pixel_size = 0.00042
+		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		add_child(card)
+	if c == null or not sim.teams[max(me, 0)].pouch.size() > c.index:
+		card.visible = false
+		return
+	var e: Dictionary = sim.teams[max(me, 0)].pouch[c.index]
+	var res: Dictionary = sim.teams[max(me, 0)].resources
+	var lines := ["[ %s ]  %s · %s" % [e.tok.get("name", e.sp.name), DyaEconomy.RARITIES[e.tok.rarity], DyaEconomy.SIZES[e.tok.size_idx]]]
+	for el in MatchSim.ELS:
+		if int(e.cost[el]) > 0:
+			var dots := ""
+			for k in int(e.cost[el]):
+				dots += "#" if k < int(e.paid[el]) else "-"
+			lines.append("%-5s [%s]  %d/%d   (you have %d)" % [el, dots, int(e.paid[el]), int(e.cost[el]), int(res[el])])
+	if int(e.deaths) > 0:
+		lines.append("Any   %d/%d (after defeats)" % [int(e.extra_paid), int(e.deaths)])
+	if sim.entry_paid(e):
+		lines.append("READY: point at the field and let go")
+		card.modulate = Color(1.0, 0.9, 0.55)
+	else:
+		lines.append("A / X: pay all you can")
+		card.modulate = Color(0.92, 0.95, 1.0)
+	card.text = "\n".join(lines)
+	card.visible = true
+	var head := rig.head_pos()
+	var p := c.global_position
+	card.global_position = p + Vector3(0, 0.11, 0) + (head - p).normalized() * 0.04
+
 func _hide_aim(h: Hand) -> void:
 	if aim_marks.has(h):
 		for n in aim_marks[h]:
@@ -662,7 +898,7 @@ func _switch_side() -> void:
 				c2.visible = true
 				c2.add_to_group("grabbable")
 				if where.get(i) == "field":
-					c2.set_beacon(true, clampf(arena.unit * 60.0, 0.05, 6.0))
+					_field_marker(i)
 				_refresh_coin(i)
 	else:
 		coins = {}
@@ -676,7 +912,14 @@ func _switch_side() -> void:
 		pouch.set_contents(all)
 	pouch.cursor = 0
 	table = tables[me]
-	rig.place(stands[me][0], stands[me][1])
+	if not stand_list.is_empty():
+		cur_stand = _main_stand(me)
+		var s: Dictionary = stand_list[cur_stand]
+		rig.place(s.pos, atan2(-s.face.x, -s.face.z))
+		_place_table(s.pos, s.face)
+		_mark_current_stand()
+	else:
+		rig.place(stands[me][0], stands[me][1])
 	Game.sfx.play("link", null, true)
 	_update_side_label()
 

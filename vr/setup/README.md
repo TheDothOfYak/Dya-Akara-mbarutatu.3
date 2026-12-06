@@ -61,6 +61,14 @@ Other options: `--seed=5` (the same match every time), `--scene=tower` / `town` 
 
 With a headset: to set a ring on your horde token, put your fingertip on its bead (it glows), squeeze the trigger to pinch it, and drag it round the ring. It clicks into each setting; let go of the trigger to leave it there. Poking a bead no longer changes it.
 
+With a headset, the easy way to play a token:
+1. Grip in the pouch on your hip pulls a token out. A big card above it shows its name and each cost (paid / needed / what you have). Bring a hand near a token on the table or brace to see its card too.
+2. Press **A / X** while holding it: pays everything you can afford at once. (Rubbing single jewels still works.)
+3. When it says READY, point it down at the field. A gold line and ring show where it will land. Let go of grip to place it there. (Holding the trigger aims any token, paid or not.)
+4. On the field it gets a ring on the ground and a pillar of light, gold when ready. Hold the **trigger** to point (no grip needed), aim anywhere inside the ring, and let go of the trigger (or press A). It comes to life.
+
+Stands (big fields): 5 across each end (your main one behind your horde in the middle) and 4 down each long side at different heights. Point the trigger laser at a stand's blue pad and let go to teleport there. Your table comes with you.
+
 With a headset: grip pulls one token from the pouch, grip and trigger pull a handful of three. Hold a coin and squeeze the trigger to aim a laser at the field; let go of grip to place it there. Touch a jewel with the index finger of your other hand to rub it. Set coins on the brace on your other forearm.
 
 With a headset: connect it through its PC link app (Meta Quest Link, SteamVR or Windows Mixed Reality) with OpenXR set as active, then start the game. It runs in VR when a headset is found.

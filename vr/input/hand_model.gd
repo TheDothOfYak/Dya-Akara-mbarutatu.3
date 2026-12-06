@@ -49,7 +49,7 @@ func build(left: bool) -> void:
 	cloth.albedo_color = Color(0.32, 0.24, 0.18)
 	cloth.roughness = 0.95
 	cuff.material_override = cloth
-	add_child(cuff)
+	cuff.queue_free() # no sleeve: it hid the tokens
 	# the forearm in its sleeve, running back toward the elbow
 	var arm := MeshInstance3D.new()
 	var am := CylinderMesh.new()
@@ -61,7 +61,8 @@ func build(left: bool) -> void:
 	arm.rotation.x = PI / 2
 	arm.position = Vector3(0, 0.0, 0.18)
 	arm.material_override = cloth
-	add_child(arm)
+	# no forearm: it hid the tokens and their costs (Yak's headset feedback)
+	arm.queue_free()
 	# four fingers: index, middle, ring, little
 	var xs := [0.027, 0.009, -0.009, -0.026]
 	var lens := [[0.024, 0.016, 0.013], [0.027, 0.018, 0.014], [0.025, 0.017, 0.013], [0.019, 0.013, 0.011]]

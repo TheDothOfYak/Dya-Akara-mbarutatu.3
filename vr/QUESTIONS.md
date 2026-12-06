@@ -110,3 +110,6 @@ Where a rule was not written down, the plainest option was chosen so the build c
 
 71. **Free-play pouches**: each side holds the requested core (3 Spear Eikar, an Archer Eikar, a Lútut, a Builder Keilia, a Domestic Punk). The remaining species alternate between the two sides in data order. Pouches may be larger than 25 in free play only.
 72. **Free-play resources**: each side starts with 60, and "+10 each" adds 10 of every resource. Both are free-play only; in a normal match the button does not exist and the input is ignored.
+73. **Stand heights**: ends use 0.6, 1.3, 1.0 (main), 1.6 and 0.8 times the main stand's height; the long sides use 0.5, 0.9, 1.4 and 2.0, reversed on the far side. Every stand is at least 1.5 m. Stands only appear on big fields (where the podium appears).
+74. **Activation ring size**: 1.3 times the creature's body, and at least 25 field units (2.5 m at life size), so it can be hit from the stands.
+75. **Laser**: the trigger alone now shows the laser on an empty hand (before, grip and trigger), and letting go of the trigger fires it. Pinching a nearby ring bead takes priority.

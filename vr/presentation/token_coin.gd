@@ -177,13 +177,14 @@ func held_pose(hand: Hand) -> Transform3D:
 	var p := hand.palm_point()
 	var head := Game.rig.head_pos() if Game.rig != null else p + Vector3(0, 0.3, 0.4)
 	var up := (head - p).normalized()
+	p += up * 0.045 # lifted clear of the fingers, toward your eyes
 	var fwd := -hand.global_transform.basis.z
 	var right := fwd.cross(up)
 	if right.length() < 0.01:
 		right = hand.global_transform.basis.x
 	right = right.normalized()
-	var z := right.cross(up).normalized()
-	return Transform3D(Basis(right, up, -z), p)
+	# right-handed (x cross y = z), so the coin is never mirrored
+	return Transform3D(Basis(right, up, right.cross(up).normalized()), p)
 
 func on_grab(hand: Hand):
 	if mode == "flying":
@@ -235,27 +236,93 @@ func on_touch(hand: Hand) -> void:
 func on_laser(hand: Hand) -> void:
 	lasered.emit(self, hand)
 
-## A light pillar over a coin lying on a big field, so it can be seen and pointed at.
-func set_beacon(on: bool, height := 0.3) -> void:
+## On the field: a ring on the ground and a pillar of light over the coin, so it can
+## be seen from far away. Point the laser anywhere inside the ring to bring it to life.
+## Gold when it is fully paid and ready; pale and dim while jewels are still owed.
+var _ring: MeshInstance3D = null
+var _ring_r := 0.0
+var _ready_look := false
+var _hover := false
+
+func set_beacon(on: bool, height := 0.3, radius := -1.0, is_ready := true) -> void:
 	if on and _beacon == null:
 		_beacon = MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.004
-		cm.bottom_radius = 0.004
+		cm.top_radius = 0.6
+		cm.bottom_radius = 1.0
 		cm.height = 1.0
+		cm.radial_segments = 16
+		cm.cap_top = false
+		cm.cap_bottom = false
 		_beacon.mesh = cm
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1, 0.9, 0.5, 0.5)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_beacon.material_override = m
 		add_child(_beacon)
+		_ring = MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.84
+		tm.outer_radius = 1.0
+		tm.rings = 48
+		tm.ring_segments = 4
+		_ring.mesh = tm
+		var rm := StandardMaterial3D.new()
+		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ring.material_override = rm
+		add_child(_ring)
 	if _beacon != null:
 		_beacon.visible = on
-		_beacon.scale = Vector3(max(1.0, height * 2.0), height, max(1.0, height * 2.0))
+		_ring.visible = on
+		if radius <= 0.0:
+			radius = height * 0.5
+		_ring_r = radius
+		_ready_look = is_ready
+		var w: float = max(0.006, radius * 0.22)
+		_beacon.scale = Vector3(w, height, w)
 		_beacon.position.y = height * 0.5
+		_ring.scale = Vector3(radius, radius * 0.5, radius)
+		_ring.position.y = 0.002
+		_paint_beacon()
 	if on: add_to_group("laser_target")
 	elif is_in_group("laser_target"): remove_from_group("laser_target")
+
+func _paint_beacon() -> void:
+	if _beacon == null:
+		return
+	var col := Color(1.0, 0.82, 0.3) if _ready_look else Color(0.6, 0.7, 0.85)
+	var a := (0.75 if _ready_look else 0.3) + (0.25 if _hover else 0.0)
+	(_beacon.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, a * 0.7)
+	(_ring.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, min(1.0, a + 0.3))
+
+## The laser hits anywhere inside the ring (or the pillar): distance along the ray, or -1.
+func laser_area_hit(origin: Vector3, dir: Vector3) -> float:
+	if _ring == null or not _ring.visible or _ring_r <= 0.0:
+		return -1.0
+	var gy := global_position.y
+	if absf(dir.y) > 0.001:
+		var t := (gy - origin.y) / dir.y
+		if t > 0.0:
+			var p := origin + dir * t
+			if Vector2(p.x - global_position.x, p.z - global_position.z).length() <= _ring_r * 1.15:
+				set_meta("laser_point", p)
+				return t
+	# the pillar: closest approach of the ray to the vertical line through the coin
+	var h: float = _beacon.scale.y
+	var to := global_position - origin
+	var along := to.dot(dir)
+	if along > 0.0:
+		var p2 := origin + dir * along
+		if Vector2(p2.x - global_position.x, p2.z - global_position.z).length() < max(_ring_r * 0.35, along * 0.02) and p2.y > gy and p2.y < gy + h:
+			set_meta("laser_point", p2)
+			return along
+	return -1.0
+
+func on_laser_hover(_hand: Hand, on: bool) -> void:
+	_hover = on
+	_paint_beacon()
 
 ## Fly along an arc to `target` (world), then call `done`.
 func fly_to(target: Vector3, seconds: float, arc: float, done: Callable = Callable()) -> void:
@@ -276,7 +343,7 @@ func _process(delta: float) -> void:
 		var done: Callable = _fly.done
 		_fly = {}
 		mode = "loose"
-		global_rotation = Vector3.ZERO
+		global_transform = Transform3D(Basis(), global_position)
 		if done.is_valid():
 			done.call()
 
