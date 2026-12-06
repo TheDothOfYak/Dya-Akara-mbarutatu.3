@@ -1,0 +1,75 @@
+# Set up Dya'Akara VR on your laptop
+
+Everything needed to get the VR game running on your own computer and start testing the match.
+This folder is written for two readers: **you**, and **a Claude Code session running on your laptop**.
+
+## Quick start (you)
+
+Open a terminal (Windows: PowerShell; macOS: Terminal), then paste **one** line.
+
+**Windows**
+```powershell
+powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/TheDothOfYak/Dya-Akara-mbarutatu.3/claude/new-session-xn6udb/vr/setup/setup.ps1 | iex"
+```
+
+**macOS or Linux**
+```bash
+curl -fsSL https://raw.githubusercontent.com/TheDothOfYak/Dya-Akara-mbarutatu.3/claude/new-session-xn6udb/vr/setup/setup.sh | bash
+```
+
+What it does:
+1. Makes a folder `DyaAkaraVR` in your home folder (your user folder on Windows).
+2. Downloads Godot 4.3 (free, about 50 MB) into it. Godot is not installed system-wide.
+3. Downloads the game from GitHub (the `claude/new-session-xn6udb` branch). It uses `git` if you have it, so later runs update the game, and a zip if you don't.
+4. Prepares the project once, then starts the game. It opens straight into a practice match.
+
+Run the same line again any time to update to the newest version and play.
+
+To open it in the Godot editor instead (to look around or change things), add `edit`: on Windows run `setup.ps1 -Edit`, on macOS/Linux run `bash setup.sh edit`, from the `DyaAkaraVR` folder.
+
+## Playing the match (desktop, no headset)
+
+| Do this | To |
+|---|---|
+| Click the window | Capture the mouse (Esc lets it go). A white dot marks where you look |
+| Mouse | Look |
+| W A S D / Q E | Walk / turn |
+| Hold both mouse buttons, aim, press **F** | Laser: turn a ring bead, press **Link hordes**, bring a coin to life |
+| **P** | Reach into the pouch on your hip |
+| **2** / **4** (hand in pouch) | Feel along to the next token (a tick, stronger for bigger creatures) |
+| Hold **right mouse** | Grip: pull the token out and keep holding it |
+| **1 2 3 4** (holding a token) | Rub one jewel: Fti, Su, Eldi, Ular |
+| Look at the field, let go of **right mouse** | Throw the coin to that spot |
+| **Concede** on the table beside you | End the match |
+
+Steps for a match: vote with the rings (optional), **Link hordes**, P, pull a token, rub its jewels until all are lit, throw, laser + F.
+
+The Lutut costs about 15 resources. To try it without waiting, start the game with `--start_resources=40`:
+on Windows `setup.ps1 -GameArgs "--start_resources=40"`, on macOS/Linux `bash setup.sh play --start_resources=40`.
+Other options: `--seed=5` (the same match every time), `--scene=tower` / `town` / `workshop` / `wilds` (the other places).
+
+With a headset: connect it through its PC link app (Meta Quest Link, SteamVR or Windows Mixed Reality) with OpenXR set as active, then start the game. It runs in VR when a headset is found.
+
+## For a Claude Code session on this laptop
+
+You are setting up and supporting Yak's test of the Dya'Akara VR match on Yak's own computer.
+
+1. **Set up:** run the setup script for this OS (above). It is idempotent. Install location: `~/DyaAkaraVR` (Windows: `$HOME\DyaAkaraVR`). Godot binary: `~/DyaAkaraVR/godot/`. Project: `~/DyaAkaraVR/game/vr/`.
+2. **Check it works** (headless, from the project folder `game/vr`):
+   - `<godot> --headless --path . --import` once (the script does this)
+   - `<godot> --headless --path . -s tests/run_tests.gd` → expect `54 checks passed, 0 failed`
+   - `<godot> --headless --path . -- --compile_check` → expect `compile check done, 0 bad`
+   - `<godot> --headless --path . -s tools/check_creatures.gd -- lutut` → the Lutut uses its real model (`[PROBLEMS] lutut — real model`, with notes on triangle and texture budget; that is expected)
+3. **Start the game for Yak:** `<godot> --path .` (it opens the match). Add `-- --start_resources=40` to afford the Lutut at once.
+4. **Watch a full match by itself** (a bot plays it through the simulated hands): `<godot> --path . -- --scene=match --autoplay --seed=5 --speed=4` → prints `AUTOPLAY RESULT` and `REPLAY EXACT`.
+5. **Desktop-controls test** (a bot uses only keys and mouse, plays the Lutut): `<godot> --path . -- --scene=match --desktop_test --seed=5 --speed=2 --start_resources=40` → prints `DESKTOP ...` lines ending `DESKTOP replay exact: true`.
+6. Read `vr/README.md`, `vr/PROGRESS.md` (state and known problems) and `vr/QUESTIONS.md` (open choices for Yak) before changing anything.
+7. Work on branch `claude/new-session-xn6udb`. The match rules are in `vr/sim/` (deterministic: never use unseeded randomness there), the match scene is `vr/scenes/match.gd`, input is in `vr/input/`.
+8. Yak owns all lore, names, music and art. Do not invent lore; log open choices in `vr/QUESTIONS.md`.
+
+Troubleshooting:
+- **macOS says Godot "cannot be opened"**: the script clears the download quarantine flag. If it still refuses, right-click Godot.app → Open once.
+- **Windows SmartScreen** may warn about Godot: More info → Run anyway (Godot is the official build from godotengine.org's GitHub releases).
+- **Black window or crash on start** (old graphics drivers): the project uses the Compatibility renderer (OpenGL 3.3). Update the graphics driver.
+- **"OpenXR failed to start"** in the log is normal without a headset; it falls back to the desktop simulator.
+- **Slow in the town or the wilds** on a weak laptop: these places are heavy; the match is light.
