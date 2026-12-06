@@ -27,6 +27,17 @@ Run the same line again any time to update to the newest version and play.
 
 To open it in the Godot editor instead (to look around or change things), add `edit`: on Windows run `setup.ps1 -Edit`, on macOS/Linux run `bash setup.sh edit`, from the `DyaAkaraVR` folder.
 
+## Free play: you control both sides (what the game starts in now)
+
+The game now starts in a free-play test match. There is no AI: both sides are yours.
+- Each side's pouch holds **3 Spear Eikar, an Archer Eikar, a Lútut, a Builder Keilia and a Domestic Punk** for the Eikar to ride. The rest of the creatures are shared out between the two pouches, so every creature is in one of them.
+- Both sides start with 60 resources.
+- The table beside you has two extra buttons. **Switch side** moves you to the other side's stand, with that side's pouch, brace and coins. Let go of any coin first. **+10 each** gives the side you are playing 10 more of every resource.
+- The scale ring on your horde token decides the size by itself (turn it all the way for life size).
+- A label over the table shows which side you are playing.
+
+To play a normal match against the AI instead, add `--scene=match` (Windows: `setup.ps1 -GameArgs "--scene=match"`).
+
 ## Playing the match (desktop, no headset)
 
 | Do this | To |

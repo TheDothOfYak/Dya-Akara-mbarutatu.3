@@ -14,6 +14,16 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Free play: both sides are yours (headset feedback round 1, part 3)
+
+- The game now starts in a free-play test match with no AI. Each side has 3 Spear Eikar, an Archer Eikar, a Lútut, a Builder Keilia and a Domestic Punk. The rest of the roster is split between the two sides, so every creature can be tried.
+- Both sides start with 60 resources. A **+10 each** table button tops up the side you are playing; it only works in free play and is recorded in the input log, so replays stay exact.
+- A **Switch side** table button moves you to the other side's mirrored podium and table, with that side's pouch, brace and coins. The coins left behind keep their place but are hidden. Creatures of the other side that die return to that side's pouch.
+- In free play, your horde token's rings decide the match settings alone, so life size can be chosen.
+- `--scene=match` still gives the normal match against the AI.
+
+Checked by: the autoplay bot plays free play through the simulated hands, switching sides 17–18 times, at tabletop size and at life size. Both sides spawned creatures, and every replay matched exactly. A normal AI match still passes. The rules tests (63) and in-game checks (54) all pass.
+
 ## The 2D mechanics, ported (headset feedback round 1, part 2)
 
 Done

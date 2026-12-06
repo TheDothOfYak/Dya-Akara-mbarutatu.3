@@ -20,3 +20,25 @@ static func make_pouch(seed_value: int, n: int = DyaEconomy.POUCH_SIZE, owner: S
 			opts["origin"] = owner
 		out.append(DyaToken.mint(db[id], rng, opts))
 	return out
+
+## The test pouches for playing both sides: each side gets three Spear Eikar, an Archer
+## Eikar, a Lutut, a Builder Keilia and a Domestic Punk to ride; the rest of the roster
+## is shared out between the two sides so every creature can be tried.
+const TEST_CORE := ["spear_eikar", "spear_eikar", "spear_eikar", "archer_eikar", "lutut", "builder_keilia", "domestic_punk"]
+
+static func test_pouch(side: int, seed_value: int) -> Array:
+	var db := SpeciesDB.all()
+	var rng := DyaRng.new(seed_value * 31 + side * 977 + 5)
+	var ids: Array = TEST_CORE.duplicate()
+	var rest := []
+	for id in SpeciesDB.ids():
+		if not TEST_CORE.has(id):
+			rest.append(id)
+	for k in rest.size():
+		if k % 2 == side:
+			ids.append(rest[k])
+	var out := []
+	for id in ids:
+		if db.has(id):
+			out.append(DyaToken.mint(db[id], rng, {"origin": "test"}))
+	return out

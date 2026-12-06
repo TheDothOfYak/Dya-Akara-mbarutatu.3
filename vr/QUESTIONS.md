@@ -107,3 +107,6 @@ Where a rule was not written down, the plainest option was chosen so the build c
 68. **Flyers and walls**: flyers pass over walls; a flyer struck by a tower may turn and attack it (2D rule).
 69. **Projectiles** climb or drop toward the height of their target, so ground archers can hit flyers at altitude, as in 2D.
 70. **Makari Swarm** never harms its own side in VR (the 2D tree says "friendlies included", but the 2D engine's damage rule forbids friendly fire; the engine rule was followed).
+
+71. **Free-play pouches**: each side holds the requested core (3 Spear Eikar, an Archer Eikar, a Lútut, a Builder Keilia, a Domestic Punk). The remaining species alternate between the two sides in data order. Pouches may be larger than 25 in free play only.
+72. **Free-play resources**: each side starts with 60, and "+10 each" adds 10 of every resource. Both are free-play only; in a normal match the button does not exist and the input is ignored.

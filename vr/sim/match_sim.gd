@@ -173,6 +173,13 @@ func _apply_input(team: int, input: Dictionary) -> void:
 	if type == "concede":
 		_finish(1 - team, "concede")
 		return
+	if type == "fill":
+		# free-play testing only: top up the side's resources
+		if cfg.get("free_play", false):
+			for el in ELS:
+				T.resources[el] += 10
+			_ev("pulse", {"index": pulse_index, "units": [[], []], "esc": 1, "fill": team})
+		return
 	if type.begins_with("sb_"):
 		_apply_sandbox(team, input)
 		return

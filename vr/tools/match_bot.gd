@@ -89,6 +89,12 @@ func _after_link() -> void:
 		var total := 0
 		for el in MatchSim.ELS:
 			total += sim.teams[scene.me].resources[el]
+		if scene.test_both and guard % 6 == 0:
+			scene._switch_side()
+			stats["switched"] = stats.get("switched", 0) + 1
+			await frames(3)
+			ds.look(rig.rotation.y, float(Game.args.get("pitch", "-0.5")))
+			continue
 		if total < 3 or scene.pouch.contents.is_empty():
 			continue
 		await _play_one()
@@ -99,6 +105,13 @@ func _after_link() -> void:
 			await frames(3)
 			await Shots.save(scene, Game.args.shot_play)
 	await wait(1.5)
+	if scene.test_both:
+		var sp := [{}, {}]
+		for t in 2:
+			for e in sim.teams[t].pouch:
+				if e.state != "pouch" or e.deaths > 0:
+					sp[t][e.sp.id] = true
+		print("BOTH SIDES played: gold=", sp[0].keys(), " red=", sp[1].keys())
 	print("AUTOPLAY RESULT: ", sim.result, " hands: ", stats, " creatures: ", sim.creatures.size(), " haptics: ", Game.haptic_log.size())
 	var rep: Dictionary = Game.last_match.get("replay", {})
 	var ok := false

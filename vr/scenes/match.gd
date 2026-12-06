@@ -37,6 +37,11 @@ var brace: BraceView = null
 var backdrop: Node3D = null
 var podium_h := 0.0
 var aim_marks := {}    # hand -> [marker, line]
+var test_both := false # free play: you control both sides and switch between them
+var side_state := {}   # team -> saved coins, where, table slots, pouch contents
+var stands := []       # team -> [world position, yaw]
+var tables := []
+var side_label: Label3D
 var me := 0            # which side you are (1 when you joined a friend's town; -1 when watching from the stands)
 var net: NetSession = null
 
@@ -44,6 +49,12 @@ func _ready() -> void:
 	req = Game.match_request.duplicate()
 	if not req.has("seed"):
 		req["seed"] = int(Game.args.get("seed", str(randi() % 1000000 + 1)))
+	test_both = req.get("test_both", false) or Game.args.has("test_both")
+	if test_both:
+		req["pouch"] = Starter.test_pouch(0, int(req.seed))
+		req["opponent"] = {"name": "Red side", "pouch": Starter.test_pouch(1, int(req.seed)), "ai_skill": 0.0, "votes": {}}
+		if not req.has("start_resources"):
+			req["start_resources"] = int(Game.args.get("start_resources", "60"))
 	if not req.has("pouch"):
 		req["pouch"] = Starter.make_pouch(int(req.seed) * 7 + 1, 12)
 	if not req.has("opponent"):
@@ -128,7 +139,11 @@ func _physics_process(_delta: float) -> void:
 
 func _link() -> void:
 	phase = "linking"
-	votes = DyaEconomy.combine_votes(my_token.votes(), their_token.votes())
+	var mine: Dictionary = my_token.votes()
+	if Game.args.has("scale_idx"):
+		mine["scale"] = int(Game.args.scale_idx)
+	# in free play both sides are you, so your rings decide everything
+	votes = DyaEconomy.combine_votes(mine, mine if test_both else their_token.votes())
 	Game.sfx.play("link", my_token.global_position, true)
 	rig.left.rumble(0.6, 0.25)
 	rig.right.rumble(0.6, 0.25)
@@ -139,9 +154,10 @@ func _link() -> void:
 	var cfg := {"seed": int(req.seed), "terrain": terrain,
 		"settings": {"pulse_interval": votes.pulse_interval, "pulse_amount": votes.pulse_amount,
 			"chaos_interval": votes.chaos_interval, "chaos_amount": votes.chaos_amount, "scale": votes.scale},
+		"free_play": test_both,
 		"teams": [
-			{"name": "You", "controller": "human", "pouch": my_pouch, "start_resources": int(req.get("start_resources", Game.args.get("start_resources", "0")))},
-			{"name": req.opponent.name, "controller": "ai", "ai_skill": req.opponent.get("ai_skill", 0.6),
+			{"name": "Gold side" if test_both else "You", "controller": "human", "pouch": my_pouch, "start_resources": int(req.get("start_resources", Game.args.get("start_resources", "0")))},
+			{"name": req.opponent.name, "controller": "human" if test_both else "ai", "ai_skill": req.opponent.get("ai_skill", 0.6),
 				"ai_warmup": req.opponent.get("ai_warmup", 20.0), "pouch": req.opponent.pouch,
 				"start_resources": int(req.get("start_resources", Game.args.get("start_resources", "0")))}]}
 	if net != null:
@@ -201,11 +217,31 @@ func _link() -> void:
 	opponent_fig.global_position = arena.to_world(MatchSim.HOARDS[1 - me].x + (90.0 if me == 0 else -90.0), MatchSim.HOARDS[1 - me].y)
 	opponent_fig.global_position.y = rig.global_position.y
 	opponent_fig.visible = not small
+	# where each side stands: you behind your horde, and the mirror place behind the other
+	var stand0 := Vector3(head.x, rig.global_position.y, head.z)
+	var s0 := arena.to_sim(stand0)
+	var stand1 := arena.to_world(MatchSim.W - s0.x, s0.y)
+	stand1.y = rig.global_position.y
+	stands = [[stand0, rig.rotation.y], [stand1, rig.rotation.y + PI]]
 	if podium_h > 0.0:
-		_build_podium(Vector3(head.x, rig.global_position.y, head.z), floor_h, f)
-		_build_podium(opponent_fig.global_position + Vector3(0, podium_h, 0), floor_h, -f)
-		opponent_fig.global_position.y = rig.global_position.y
+		_build_podium(stand0, floor_h, f)
+		if test_both:
+			_build_podium(stand1, floor_h, -f)
+		else:
+			_build_podium(opponent_fig.global_position + Vector3(0, podium_h, 0), floor_h, -f)
+			opponent_fig.global_position.y = rig.global_position.y
 	_build_table(f)
+	tables = [table]
+	if test_both:
+		opponent_fig.visible = false
+		var t0: Node3D = table
+		table = null
+		_build_table(-f, stand1)
+		tables.append(table)
+		table = t0
+		side_label = WorldBuilder.label("", Vector3(0, 1.25, 0), 0.0012, null)
+		add_child(side_label)
+		_update_side_label()
 	brace = BraceView.new()
 	brace.attach(rig.off_hand() if not Game.settings.left_handed else rig.dominant())
 	pouch = PouchView.new()
@@ -251,20 +287,28 @@ func _build_podium(top_center: Vector3, ground_y: float, f: Vector3) -> void:
 	var back := WorldBuilder.box(Vector3(0.08, 0.08, 3.4), top_center - f * 1.75 + Vector3(0, 1.0, 0), Color(0.36, 0.28, 0.2), self)
 	back.look_at(back.global_position + right, Vector3.UP)
 
-func _build_table(f: Vector3) -> void:
+func _build_table(f: Vector3, at = null) -> void:
 	# A table behind your horde, for tokens you have pulled out or readied but not thrown.
 	var right := f.cross(Vector3.UP)
 	var side := 1.0 if Game.settings.left_handed else -1.0
 	table = Node3D.new()
 	add_child(table)
 	var head := rig.head_pos()
-	table.global_position = Vector3(head.x, rig.global_position.y, head.z) + right * 0.55 * side - f * 0.1
+	var base: Vector3 = at if at != null else Vector3(head.x, rig.global_position.y, head.z)
+	table.global_position = base + right * 0.55 * side - f * 0.1
 	table.rotation.y = atan2(-f.z, f.x) - PI / 2
 	WorldBuilder.box(Vector3(0.5, 0.03, 0.4), Vector3(0, 0.8, 0), Color(0.4, 0.3, 0.2), table)
 	WorldBuilder.cyl(0.03, 0.8, Vector3(0, 0.4, 0), Color(0.3, 0.22, 0.15), table)
 	var concede := PanelButton.make("Concede", Vector3(0.18, 0.9, 0.17), func(): if phase == "play": _send({"type": "concede"}), 0.14, 0.0008)
 	concede.rotation.x = -0.6
 	table.add_child(concede)
+	if test_both:
+		var sw := PanelButton.make("Switch side", Vector3(-0.15, 0.9, 0.17), _switch_side, 0.16, 0.0008)
+		sw.rotation.x = -0.6
+		table.add_child(sw)
+		var fill := PanelButton.make("+10 each", Vector3(0.02, 0.9, 0.17), func(): if phase == "play": _send({"type": "fill"}), 0.13, 0.0008)
+		fill.rotation.x = -0.6
+		table.add_child(fill)
 
 ## Tournament cards: each player's details and every creature in their pouch with key info.
 ## Casual matches have no cards.
@@ -582,6 +626,67 @@ func _hide_aim(h: Hand) -> void:
 		for n in aim_marks[h]:
 			n.visible = false
 
+## Free play: hand over to the other side. Your coins stay where they are (hidden),
+## the pouch fills with the other side's tokens, and you move to that side's stand.
+func _switch_side() -> void:
+	if not test_both or phase != "play":
+		return
+	for h in [rig.left, rig.right]:
+		if h.held != null:
+			Game.sfx.play("deny")
+			return # let go of what you are holding first
+	side_state[me] = {"coins": coins, "where": where, "table_slots": table_slots, "contents": pouch.contents.duplicate(), "brace": brace.slots.duplicate()}
+	for c in coins.values():
+		if is_instance_valid(c):
+			c.visible = false
+			c.remove_from_group("grabbable")
+			c.set_beacon(false)
+	for k in brace.slots.size():
+		brace.slots[k] = null
+	me = 1 - me
+	arena.player_team = me
+	my_pouch = []
+	for e in sim.teams[me].pouch:
+		my_pouch.append(e.tok)
+	if side_state.has(me):
+		var st: Dictionary = side_state[me]
+		coins = st.coins
+		where = st.where
+		table_slots = st.table_slots
+		pouch.contents = st.contents
+		for k in st.brace.size():
+			brace.slots[k] = st.brace[k]
+		for i in coins.keys():
+			var c2 = coins[i]
+			if is_instance_valid(c2):
+				c2.visible = true
+				c2.add_to_group("grabbable")
+				if where.get(i) == "field":
+					c2.set_beacon(true, clampf(arena.unit * 60.0, 0.05, 6.0))
+				_refresh_coin(i)
+	else:
+		coins = {}
+		where = {}
+		table_slots = {}
+		var all := []
+		for i in sim.teams[me].pouch.size():
+			if sim.teams[me].pouch[i].state == "pouch":
+				all.append(i)
+				where[i] = "pouch"
+		pouch.set_contents(all)
+	pouch.cursor = 0
+	table = tables[me]
+	rig.place(stands[me][0], stands[me][1])
+	Game.sfx.play("link", null, true)
+	_update_side_label()
+
+func _update_side_label() -> void:
+	if side_label == null:
+		return
+	side_label.text = "Playing for: %s" % ("Gold side" if me == 0 else "Red side")
+	side_label.modulate = Color(0.95, 0.8, 0.4) if me == 0 else Color(0.95, 0.45, 0.4)
+	side_label.global_position = table.to_global(Vector3(0, 1.2, 0))
+
 func _holding_hand(i: int) -> Hand:
 	for h in [rig.left, rig.right]:
 		if coins.has(i) and h.held == coins[i]:
@@ -664,6 +769,11 @@ func _on_event(ev: Dictionary) -> void:
 				# a defeated token returns to the pouch
 				where[ev.i] = "pouch"
 				pouch.put_back(ev.i)
+			elif test_both and ev.team != me and int(ev.i) >= 0 and side_state.has(ev.team):
+				var st: Dictionary = side_state[ev.team]
+				if st.where.get(ev.i) == "alive":
+					st.where[ev.i] = "pouch"
+					st.contents.append(ev.i)
 		"screech":
 			var s = sim.creature_by_id(ev.id)
 			if s != null:

@@ -49,6 +49,9 @@ func _ready() -> void:
 			if ResourceLoader.exists(SCENES[s]):
 				want = s
 				break
+	if want == "match" and not Game.args.has("scene"):
+		# the test build starts in free play: both sides are yours
+		Game.match_request = {"test_both": true}
 	Game.goto(SCENES[want])
 
 func _walk(dir: String) -> Array:
