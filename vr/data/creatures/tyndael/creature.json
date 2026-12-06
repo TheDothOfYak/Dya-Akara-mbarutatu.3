@@ -1,0 +1,107 @@
+{
+ "id": "tyndael",
+ "name": "Tyndael",
+ "family": "Creature",
+ "element": "Eldi",
+ "element2": null,
+ "rarity": [
+  3,
+  5
+ ],
+ "size": [
+  1,
+  2
+ ],
+ "stat_mul": {
+  "hp": 0.95,
+  "dmg": 1.5,
+  "speed": 1.15
+ },
+ "attack_range": 70,
+ "behavior": "tyndael",
+ "tags": [
+  "fire",
+  "carnivore",
+  "flyer"
+ ],
+ "vars": {
+  "heat": [
+   0.4,
+   1
+  ],
+  "flameSustain": [
+   0.3,
+   1
+  ],
+  "flameRegen": [
+   0.2,
+   0.8
+  ],
+  "breathRange": [
+   60,
+   110
+  ],
+  "crownComplexity": [
+   1,
+   5
+  ]
+ },
+ "picks": {
+  "preyPreference": [
+   "nearest",
+   "most flammable"
+  ]
+ },
+ "desc": "A living flame given shape — a round body, wide many-colored wings, and a crown of fire whose size and color reflect its age and power. No arms; its legs never touch the ground.",
+ "temperament": "Aggressive and always burning — the hotter its crown, the faster, stronger, and more reckless it becomes.",
+ "special": "Hunts forest and nature-origin creatures above everything else, without exception. Heat level governs aggression, speed, and damage. Su is a direct counter — it will not face heavy water or a Su Naga.",
+ "tether": 400,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "bird",
+  "color": "#ff7a1a",
+  "color2": "#ffd24a",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 0.7479,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt",
+   "fly": "fly",
+   "dive": "dive"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run",
+   "fly",
+   "dive"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "flame": true,
+  "wings": true,
+  "crown": true,
+  "hover": true
+ },
+ "life": {
+  "radius_m": 0.9,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "id": "albali_villtur",
+ "name": "Albali Byrd Villtur",
+ "family": "Albali Byrd",
+ "element": "Fti",
+ "element2": null,
+ "rarity": [
+  3,
+  5
+ ],
+ "size": [
+  2,
+  3
+ ],
+ "stat_mul": {
+  "hp": 1.1,
+  "dmg": 1.4,
+  "speed": 1.25
+ },
+ "attack_range": 34,
+ "behavior": "albali_villtur",
+ "tags": [
+  "flyer",
+  "carnivore"
+ ],
+ "vars": {
+  "hornAggression": [
+   0.7,
+   1
+  ],
+  "filmPotency": [
+   2,
+   8
+  ]
+ },
+ "picks": {},
+ "desc": "The feral, hostile Leotik form of the Albali Byrd.",
+ "temperament": "Aggressive and unpredictable, fitting for the least explored and most dangerous of the three planets.",
+ "special": "All the Byrd’s weapons, none of its patience. Attacks first, postures never.",
+ "tether": 400,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "bird",
+  "color": "#8f8574",
+  "color2": "#701818",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 0.738,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt",
+   "fly": "fly",
+   "dive": "dive"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run",
+   "fly",
+   "dive"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "wings": true,
+  "horns": 5,
+  "feral": true
+ },
+ "life": {
+  "radius_m": 0.5,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

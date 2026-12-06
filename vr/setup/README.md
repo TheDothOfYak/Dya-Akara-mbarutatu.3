@@ -37,7 +37,7 @@ To open it in the Godot editor instead (to look around or change things), add `e
 | Hold both mouse buttons, aim, press **F** | Laser: turn a ring bead, press **Link hordes**, bring a coin to life |
 | **P** | Reach into the pouch on your hip |
 | **2** / **4** (hand in pouch) | Feel along to the next token (a tick, stronger for bigger creatures) |
-| Hold **right mouse** | Grip: pull the token out and keep holding it |
+| Hold **right mouse** | Grip: pull the token out and keep holding it (both buttons in the pouch: a handful of three) |
 | **1 2 3 4** (holding a token) | Rub one jewel: Fti, Su, Eldi, Ular |
 | Look at the field, let go of **right mouse** | Throw the coin to that spot |
 | **Concede** on the table beside you | End the match |
@@ -47,6 +47,8 @@ Steps for a match: vote with the rings (optional), **Link hordes**, P, pull a to
 The Lutut costs about 15 resources. To try it without waiting, start the game with `--start_resources=40`:
 on Windows `setup.ps1 -GameArgs "--start_resources=40"`, on macOS/Linux `bash setup.sh play --start_resources=40`.
 Other options: `--seed=5` (the same match every time), `--scene=tower` / `town` / `workshop` / `wilds` (the other places).
+
+With a headset: grip pulls one token from the pouch, grip and trigger pull a handful of three. Hold a coin and squeeze the trigger to aim a laser at the field; let go of grip to place it there. Touch a jewel with the index finger of your other hand to rub it. Set coins on the brace on your other forearm.
 
 With a headset: connect it through its PC link app (Meta Quest Link, SteamVR or Windows Mixed Reality) with OpenXR set as active, then start the game. It runs in VR when a headset is found.
 

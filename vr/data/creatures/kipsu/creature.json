@@ -1,0 +1,97 @@
+{
+ "id": "kipsu",
+ "name": "Kipsu",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  3
+ ],
+ "size": [
+  0,
+  3
+ ],
+ "stat_mul": {
+  "hp": 0.85,
+  "dmg": 0.75,
+  "speed": 1.2
+ },
+ "attack_range": 20,
+ "behavior": "kipsu",
+ "tags": [
+  "pack",
+  "biolum",
+  "omnivore"
+ ],
+ "vars": {
+  "packLoyalty": [
+   0.4,
+   1
+  ],
+  "troublemaker": [
+   0,
+   1
+  ],
+  "confidence": [
+   0.2,
+   0.9
+  ]
+ },
+ "picks": {
+  "biolumPattern": [
+   "rings",
+   "waves",
+   "spots",
+   "spiral",
+   "twin-stripe"
+  ]
+ },
+ "desc": "A pack animal with a weasel’s face, a fox’s ears, and a fluffy bioluminescent tail whose pattern is unique to each individual.",
+ "temperament": "Curious, cautious, a little mischievous — it investigates anything unfamiliar and flees rather than fights, unless a packmate is threatened.",
+ "special": "Full Vyrenalur override: if a Vyrenalur is anywhere on the field, every Kipsu abandons all behavior and follows its lead completely. (No Vyrenalur token exists yet — the loyalty waits.)",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#a3703f",
+  "color2": "#68e0c8",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 1.8248,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "fluffTail": true,
+  "biolumTail": true,
+  "ears": true
+ },
+ "life": {
+  "radius_m": 0.8,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

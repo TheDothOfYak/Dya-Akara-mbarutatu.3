@@ -1,0 +1,79 @@
+{
+ "id": "skith_grass",
+ "name": "Skith Grass",
+ "family": "Flora",
+ "element": "Fti",
+ "element2": null,
+ "rarity": [
+  0,
+  2
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.12,
+  "dmg": 0,
+  "speed": 0
+ },
+ "attack_range": 0,
+ "behavior": "sprengju",
+ "tags": [
+  "passive",
+  "buff"
+ ],
+ "vars": {
+  "potency": [
+   0.25,
+   0.45
+  ]
+ },
+ "picks": {},
+ "desc": "A tuft of ridge grass, green with white tips. Eating it makes the legs forget how heavy the body is.",
+ "temperament": "Inert. Rustles when nothing is moving. First come, first served.",
+ "special": "Consumed by the first creature to reach it — ANY team. Grants a burst of pace.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#6fa046",
+  "color2": "#f4f6ee",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 4.7619,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "glow": true,
+  "fruit": "pace"
+ },
+ "life": {
+  "radius_m": 0.2,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

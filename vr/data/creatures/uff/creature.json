@@ -1,0 +1,105 @@
+{
+ "id": "uff",
+ "name": "Uff",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  1
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.6,
+  "dmg": 0.5,
+  "speed": 1.05
+ },
+ "attack_range": 26,
+ "behavior": "uff",
+ "tags": [
+  "passive",
+  "chaos"
+ ],
+ "vars": {
+  "spikeDamage": [
+   2,
+   7
+  ],
+  "reach": [
+   20,
+   40
+  ],
+  "reactionSpeed": [
+   0.2,
+   1
+  ],
+  "chaos": [
+   0.3,
+   1
+  ]
+ },
+ "picks": {
+  "respawnTier": [
+   "Slow",
+   "Standard",
+   "Standard",
+   "Fast"
+  ],
+  "headUse": [
+   "decorative",
+   "decorative",
+   "headbutt"
+  ]
+ },
+ "desc": "An odd, upright creature on two stalk-like legs, with a long curving neck, a striped head, and spiky vine-like petals for arms.",
+ "temperament": "An oblivious wanderer with no goals at all — it flails its petal-arms when something gets close, and wanders happily into water.",
+ "special": "When eliminated it plants itself on the spot; a new Uff sprouts from the same place after its respawn timer. Pure background chaos.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "biped",
+  "color": "#b5c46a",
+  "color2": "#8a4a2e",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 16.0,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "stalkLegs": true,
+  "petalArms": true,
+  "stripedHead": true,
+  "longNeck": true
+ },
+ "life": {
+  "radius_m": 0.25,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

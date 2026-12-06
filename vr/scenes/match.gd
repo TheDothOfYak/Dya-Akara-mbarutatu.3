@@ -33,6 +33,10 @@ var result_panel: Node3D = null
 var votes := {}
 var my_pouch: Array
 var bot = null
+var brace: BraceView = null
+var backdrop: Node3D = null
+var podium_h := 0.0
+var aim_marks := {}    # hand -> [marker, line]
 var me := 0            # which side you are (1 when you joined a friend's town; -1 when watching from the stands)
 var net: NetSession = null
 
@@ -46,7 +50,7 @@ func _ready() -> void:
 		req["opponent"] = {"name": "Practice opponent", "pouch": Starter.make_pouch(int(req.seed) * 7 + 2, 12), "ai_skill": 0.6, "votes": {}}
 	my_pouch = req.pouch
 	Art.light_scene(self, "day")
-	Art.backdrop(self, int(req.seed) % 97, 200.0 if req.get("tournament", {}).has("votes") or req.get("net", false) else 26.0, -0.02, true, 30)
+	backdrop = Art.backdrop(self, int(req.seed) % 97, 200.0, -0.02, true, 30)
 	rig = XRRig.new()
 	add_child(rig)
 	rig.place(Vector3.ZERO, 0.0)
@@ -54,7 +58,11 @@ func _ready() -> void:
 	if req.get("net", false) and Game.net != null and Game.net.sim != null:
 		net = Game.net
 	_build_setup()
-	if Game.args.has("desktop_test"):
+	if Game.args.has("hands_test"):
+		var ht = load("res://tools/hands_test.gd").new()
+		ht.scene = self
+		add_child(ht)
+	elif Game.args.has("desktop_test"):
 		var dt = load("res://tools/desktop_test.gd").new()
 		dt.scene = self
 		add_child(dt)
@@ -148,9 +156,13 @@ func _link() -> void:
 	var f := rig.head_forward()
 	var scale: float = votes.scale
 	var small := MatchSim.W * scale <= 5.0
-	var floor_h := rig.global_position.y + (0.78 if small else 0.0)
+	# on big fields you stand on a raised podium behind your horde, to see over everything
+	podium_h = clampf(scale * 70.0, 0.0, 8.0) if scale >= 0.029 else 0.0
+	var floor_h := rig.global_position.y + (0.78 if small else -podium_h)
 	var head := rig.head_pos()
-	var origin := Vector3(head.x, floor_h, head.z) + f * (0.5 if small else 1.2)
+	var origin := Vector3(head.x, floor_h, head.z) + f * (0.5 if small else 1.2 + podium_h * 2.4)
+	if backdrop != null:
+		backdrop.position.y = floor_h - 0.02
 	arena = ArenaView.new()
 	add_child(arena)
 	if me < 0:
@@ -185,11 +197,18 @@ func _link() -> void:
 	opponent_fig.global_position = arena.to_world(MatchSim.HOARDS[1 - me].x + (90.0 if me == 0 else -90.0), MatchSim.HOARDS[1 - me].y)
 	opponent_fig.global_position.y = rig.global_position.y
 	opponent_fig.visible = not small
+	if podium_h > 0.0:
+		_build_podium(Vector3(head.x, rig.global_position.y, head.z), floor_h, f)
+		_build_podium(opponent_fig.global_position + Vector3(0, podium_h, 0), floor_h, -f)
+		opponent_fig.global_position.y = rig.global_position.y
 	_build_table(f)
+	brace = BraceView.new()
+	brace.attach(rig.off_hand() if not Game.settings.left_handed else rig.dominant())
 	pouch = PouchView.new()
 	add_child(pouch)
 	pouch.attach(rig)
 	pouch.make_coin = _coin_from_pouch
+	pouch.make_handful = _handful_from_pouch
 	pouch.feel = func(i): return float(my_pouch[i].size_idx) / 4.0
 	pouch.dump_all.connect(_dump_all)
 	var all := []
@@ -207,6 +226,26 @@ func _link() -> void:
 	if req.has("card"):
 		_show_cards()
 	phase = "play"
+
+## A raised stone podium the player stands on at big scales.
+func _build_podium(top_center: Vector3, ground_y: float, f: Vector3) -> void:
+	var h := top_center.y - ground_y
+	var stone := Art.surface(Color(0.62, 0.6, 0.56), 0.6)
+	var col := WorldBuilder.box(Vector3(3.2, h, 3.2), Vector3(top_center.x, ground_y + h * 0.5, top_center.z), Color.WHITE, self)
+	col.material_override = stone
+	col.rotation.y = atan2(-f.z, f.x)
+	var cap := WorldBuilder.box(Vector3(3.8, 0.25, 3.8), Vector3(top_center.x, top_center.y - 0.12, top_center.z), Color.WHITE, self)
+	cap.material_override = Art.surface(Color(0.52, 0.48, 0.44), 0.6)
+	cap.rotation.y = col.rotation.y
+	# a rail at waist height, open toward the field
+	var right := f.cross(Vector3.UP).normalized()
+	for side in [-1.0, 1.0]:
+		var rail := WorldBuilder.box(Vector3(0.08, 0.08, 3.4), top_center + right * side * 1.75 + Vector3(0, 1.0, 0), Color(0.36, 0.28, 0.2), self)
+		rail.look_at(rail.global_position + f, Vector3.UP)
+		for k in 3:
+			WorldBuilder.box(Vector3(0.08, 1.0, 0.08), top_center + right * side * 1.75 + f * (k - 1) * 1.5 + Vector3(0, 0.5, 0), Color(0.36, 0.28, 0.2), self)
+	var back := WorldBuilder.box(Vector3(0.08, 0.08, 3.4), top_center - f * 1.75 + Vector3(0, 1.0, 0), Color(0.36, 0.28, 0.2), self)
+	back.look_at(back.global_position + right, Vector3.UP)
 
 func _build_table(f: Vector3) -> void:
 	# A table behind your horde, for tokens you have pulled out or readied but not thrown.
@@ -245,7 +284,8 @@ func _new_coin(i: int) -> TokenCoin:
 	var e: Dictionary = sim.teams[max(me, 0)].pouch[i]
 	var c := TokenCoin.make(e.tok, e.sp, i)
 	add_child(c)
-	c.set_cost(e.cost, e.paid, e.deaths, e.extra_paid)
+	c.set_cost(e.cost, e.paid, e.deaths, e.extra_paid, sim.teams[max(me, 0)].resources)
+	c.jewel_rubbed.connect(_jewel_rubbed)
 	c.grabbed.connect(_coin_grabbed)
 	c.let_go.connect(_coin_released)
 	c.touched.connect(_coin_touched)
@@ -253,6 +293,57 @@ func _new_coin(i: int) -> TokenCoin:
 	c.lasered.connect(_coin_lasered)
 	coins[i] = c
 	return c
+
+## Redraw a coin's jewels: paid, ready (you have that resource) or missing.
+func _refresh_coin(i: int) -> void:
+	if not coins.has(i) or not is_instance_valid(coins[i]):
+		return
+	var e: Dictionary = sim.teams[max(me, 0)].pouch[i]
+	coins[i].set_cost(e.cost, e.paid, e.deaths, e.extra_paid, sim.teams[max(me, 0)].resources)
+
+func _refresh_all_coins() -> void:
+	for i in coins.keys():
+		_refresh_coin(i)
+
+## Touching a jewel with the other hand rubs it: pays one of that resource.
+## An any-resource jewel (after a defeat) takes whichever you have most of.
+func _jewel_rubbed(c: TokenCoin, el: String, hand: Hand) -> void:
+	if el == "":
+		var res: Dictionary = sim.teams[max(me, 0)].resources
+		for k in MatchSim.ELS:
+			if el == "" or res[k] > res[el]:
+				el = k
+	hand.rumble(0.3, 0.03)
+	_pay(c.index, el)
+
+func _handful_from_pouch(list: Array) -> Node3D:
+	var hf := Handful.new()
+	add_child(hf)
+	for i in list:
+		where[i] = "hand"
+		hf.add(_new_coin(i))
+	hf.released.connect(_handful_released)
+	return hf
+
+## Letting go of a handful: on the table or brace they are set down; anywhere else they go back in the pouch.
+func _handful_released(hf: Handful, _hand: Hand, _velocity: Vector3) -> void:
+	var p := hf.global_position
+	var near_table := p.distance_to(table.to_global(Vector3(0, 0.85, 0))) < 0.45
+	for c in hf.coins.duplicate():
+		hf.remove(c)
+		var xf: Transform3D = c.global_transform
+		hf.remove_child(c)
+		add_child(c)
+		c.global_transform = xf
+		var slot := brace.free_slot_near(p, 0.16) if brace != null else -1
+		if slot >= 0:
+			brace.place(c, slot)
+			where[c.index] = "brace"
+		elif near_table:
+			_rest_on_table(c)
+		else:
+			_back_to_pouch(c.index)
+	hf.queue_free()
 
 func _coin_from_pouch(i: int) -> Node3D:
 	where[i] = "hand"
@@ -281,6 +372,16 @@ func _free_slot(i: int) -> void:
 
 func _coin_grabbed(c: TokenCoin, _hand: Hand) -> void:
 	_free_slot(c.index)
+	if brace != null:
+		brace.take(c)
+	var par := c.get_parent()
+	if par is Handful:
+		par.remove(c)
+	if par != self:
+		var xf := c.global_transform
+		par.remove_child(c)
+		add_child(c)
+		c.global_transform = xf
 	if where.get(c.index) == "field":
 		# walked onto the field and picked the coin back up
 		_send({"type": "recall", "i": c.index})
@@ -292,6 +393,20 @@ func _coin_released(c: TokenCoin, hand: Hand, velocity: Vector3) -> void:
 		_back_to_pouch(i)
 		return
 	var near_table := c.global_position.distance_to(table.to_global(Vector3(0, 0.85, 0))) < 0.4
+	if brace != null and hand != brace.hand:
+		var slot := brace.free_slot_near(c.global_position)
+		if slot >= 0:
+			brace.place(c, slot)
+			where[i] = "brace"
+			Game.sfx.play("coin", c.global_position)
+			return
+	if hand.has_meta("aim_point"):
+		# laser placement: holding the trigger while holding a coin points where it goes
+		var ap: Vector2 = hand.get_meta("aim_point")
+		hand.remove_meta("aim_point")
+		_hide_aim(hand)
+		_throw(c, hand, velocity, ap)
+		return
 	if hand.has_meta("aim_ray"):
 		# desktop simulator: the coin goes to the spot you are looking at
 		var ray: Array = hand.get_meta("aim_ray")
@@ -391,6 +506,9 @@ func _coin_lasered(c: TokenCoin, _hand: Hand) -> void:
 func _process(delta: float) -> void:
 	if sim == null or phase == "end_shown":
 		return
+	if phase == "play" and me >= 0:
+		for h in [rig.left, rig.right]:
+			_update_aim(h)
 	if net != null:
 		net.pump(delta)
 	else:
@@ -398,6 +516,67 @@ func _process(delta: float) -> void:
 	for ev in sim.events:
 		_on_event(ev)
 	sim.events.clear()
+
+## While you hold a coin and squeeze the trigger, a laser from your finger shows
+## where it will land (as far as that creature can be thrown). Let go to send it.
+func _update_aim(h: Hand) -> void:
+	var c = h.held
+	# in a headset only: on a desktop the coin already goes where you look
+	var aiming: bool = c is TokenCoin and (h.controller != null or h.get_meta("force_aim", false)) and (h.is_down("trigger") or h.trigger_value > 0.6)
+	if not aiming:
+		if h.has_meta("aim_point"):
+			h.remove_meta("aim_point")
+		_hide_aim(h)
+		return
+	var o := h.tip()
+	var d := -h.global_transform.basis.z
+	var fy := arena.floor_y()
+	var hit: Vector3
+	if d.y < -0.02:
+		hit = o + d * ((fy - o.y) / d.y)
+	else:
+		hit = o + Vector3(d.x, 0, d.z).normalized() * 1000.0
+		hit.y = fy
+	var sp := arena.to_sim(hit)
+	var p: Vector2 = sim.clamp_throw(me, c.sp, sp.x, sp.y)
+	h.set_meta("aim_point", p)
+	var land := arena.to_world(p.x, p.y)
+	if not aim_marks.has(h):
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.9
+		tm.outer_radius = 1.0
+		tm.rings = 32
+		tm.ring_segments = 4
+		ring.mesh = tm
+		ring.material_override = Art.glow(Color(1.0, 0.85, 0.4), 2.0)
+		add_child(ring)
+		var line := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.003
+		cm.bottom_radius = 0.003
+		cm.height = 1.0
+		line.mesh = cm
+		line.material_override = Art.glow(Color(1.0, 0.85, 0.4), 1.5)
+		add_child(line)
+		aim_marks[h] = [ring, line]
+	var ring2: MeshInstance3D = aim_marks[h][0]
+	var line2: MeshInstance3D = aim_marks[h][1]
+	ring2.visible = true
+	line2.visible = true
+	var r: float = max(0.04, c.sp.get("life", {}).get("radius_m", 1.0) * arena.unit / DyaEconomy.LIFE_UNIT)
+	ring2.global_position = land + Vector3(0, 0.01, 0)
+	ring2.scale = Vector3(r, r, r)
+	var mid := (o + land) * 0.5
+	line2.global_position = mid
+	line2.look_at(land, Vector3.UP if absf((land - o).normalized().y) < 0.99 else Vector3.FORWARD)
+	line2.rotate_object_local(Vector3.RIGHT, PI / 2)
+	line2.scale = Vector3(1, o.distance_to(land), 1)
+
+func _hide_aim(h: Hand) -> void:
+	if aim_marks.has(h):
+		for n in aim_marks[h]:
+			n.visible = false
 
 func _holding_hand(i: int) -> Hand:
 	for h in [rig.left, rig.right]:
@@ -417,12 +596,13 @@ func _on_event(ev: Dictionary) -> void:
 			rig.right.rumble(0.25, 0.12)
 			var h: Vector2 = sim.teams[max(me, 0)].hoard
 			arena.puff(h.x, h.y, 40.0, Color(0.8, 0.95, 1.0), 110.0)
+			_refresh_all_coins()
 		"escalation":
 			Game.sfx.music("escalation")
 		"pay":
 			if ev.team == me and coins.has(ev.i):
-				var e: Dictionary = sim.teams[max(me, 0)].pouch[ev.i]
-				coins[ev.i].set_cost(e.cost, e.paid, e.deaths, e.extra_paid)
+				_refresh_all_coins()
+				arena.gem_flight(me, ev.el, coins[ev.i].global_position)
 				var hh := _holding_hand(ev.i)
 				if hh != null:
 					hh.rumble(0.7 if ev.done else 0.45, 0.12 if ev.done else 0.05)

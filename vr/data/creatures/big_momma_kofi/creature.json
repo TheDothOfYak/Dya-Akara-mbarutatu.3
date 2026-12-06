@@ -1,0 +1,91 @@
+{
+ "id": "big_momma_kofi",
+ "name": "Big Momma Kofi",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  2,
+  5
+ ],
+ "size": [
+  2,
+  2
+ ],
+ "stat_mul": {
+  "hp": 1.4,
+  "dmg": 0.1,
+  "speed": 0.9
+ },
+ "attack_range": 0,
+ "behavior": "big_momma_kofi",
+ "tags": [
+  "prey",
+  "spawner",
+  "herbivore"
+ ],
+ "vars": {
+  "breedingDuration": [
+   60,
+   130
+  ],
+  "kofiQuality": [
+   0.4,
+   1
+  ]
+ },
+ "picks": {
+  "postBreeding": [
+   "flee",
+   "flee",
+   "flee",
+   "bold"
+  ]
+ },
+ "desc": "A great mother Kofi. She plants herself and breeds, producing one Kofi for every pulse of resources nearby.",
+ "temperament": "Two lives: rooted, patient breeder — then a mobile, flighty wanderer who never fights back.",
+ "special": "Breeding phase: stationary, spawns one Kofi per resource pulse (element matches the pulse). Spawned Kofi disrupt every carnivore on the field. She cannot fight back while breeding.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#d4b078",
+  "color2": "#96784e",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 3.0349,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "soft": true,
+  "round": true
+ },
+ "life": {
+  "radius_m": 0.35,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

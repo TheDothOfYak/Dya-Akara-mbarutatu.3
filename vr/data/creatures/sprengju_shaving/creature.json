@@ -1,0 +1,82 @@
+{
+ "id": "sprengju_shaving",
+ "name": "Sprengju Relic Shaving",
+ "family": "Ju",
+ "element": "Eldi",
+ "element2": null,
+ "rarity": [
+  2,
+  5
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.3,
+  "dmg": 0,
+  "speed": 0
+ },
+ "attack_range": 0,
+ "behavior": "sprengju_shaving",
+ "tags": [
+  "passive",
+  "activator"
+ ],
+ "vars": {
+  "conversionRange": [
+   80,
+   160
+  ],
+  "efficiency": [
+   0.6,
+   1
+  ]
+ },
+ "picks": {},
+ "desc": "A shaving from a true Relic — the activator that wakes a Ju Field.",
+ "temperament": "A shard of metal. It hums, faintly.",
+ "special": "Each resource pulse, converts double the pulse resource count of Ju into Sprengju. Inert without a Ju Field in range.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#b8b2c8",
+  "color2": "#e8842c",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 6.993,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "relicShard": true
+ },
+ "life": {
+  "radius_m": 0.15,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

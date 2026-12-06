@@ -74,9 +74,26 @@
   ]
  },
  "model": {
-  "file": "",
-  "scale": 1.0,
-  "animations": {}
+  "file": "model.glb",
+  "scale": 2.7778,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
  },
- "attachments": {}
+ "attachments": {},
+ "life": {
+  "radius_m": 0.475,
+  "source": "Yak: an average Eikar is about 2 m tall"
+ }
 }

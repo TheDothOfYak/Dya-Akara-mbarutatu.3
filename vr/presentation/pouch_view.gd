@@ -15,6 +15,8 @@ var contents: Array = []   # pouch entry indices, in the order your fingers find
 var cursor := 0
 var feel: Callable = Callable()        # index -> strength 0..1
 var make_coin: Callable = Callable()   # index -> Node3D
+var make_handful: Callable = Callable() # [indices] -> Node3D (grip + trigger grabs a handful)
+const HANDFUL := 3
 var rig: XRRig
 var _bag: MeshInstance3D
 var _hands_in := {}
@@ -97,6 +99,18 @@ func on_grab(hand: Hand):
 	if contents.is_empty() or not make_coin.is_valid():
 		hand.rumble(0.1, 0.03)
 		return null
+	if (hand.is_down("trigger") or hand.trigger_value > 0.6) and make_handful.is_valid() and contents.size() > 1:
+		# grip and trigger together: a handful
+		var take := []
+		for k in min(HANDFUL, contents.size()):
+			take.append(contents[cursor % contents.size()])
+			contents.remove_at(cursor % contents.size())
+		cursor = clampi(cursor, 0, max(0, contents.size() - 1))
+		var hf: Node3D = make_handful.call(take)
+		hf.global_position = hand.global_position
+		hf.holder = hand
+		hand.rumble(0.5, 0.08)
+		return hf
 	var idx: int = contents[cursor]
 	contents.remove_at(cursor)
 	cursor = clampi(cursor, 0, max(0, contents.size() - 1))

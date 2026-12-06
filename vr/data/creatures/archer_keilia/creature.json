@@ -1,0 +1,113 @@
+{
+ "id": "archer_keilia",
+ "name": "Archer Keilia",
+ "family": "Keilia",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  2,
+  5
+ ],
+ "size": [
+  2,
+  2
+ ],
+ "stat_mul": {
+  "hp": 1.1,
+  "dmg": 1.25,
+  "speed": 0.9
+ },
+ "attack_range": 185,
+ "behavior": "archer_unit",
+ "tags": [
+  "sentient",
+  "keilia"
+ ],
+ "vars": {
+  "bowQuality": [
+   0.8,
+   1.5
+  ],
+  "drawSpeed": [
+   0.6,
+   1.2
+  ],
+  "quiver": [
+   12,
+   26
+  ],
+  "positionalAwareness": [
+   0.4,
+   1
+  ],
+  "calm": [
+   0.5,
+   1
+  ],
+  "hairArmor": [
+   0.2,
+   0.5
+  ]
+ },
+ "picks": {
+  "arrowType": [
+   "broadhead",
+   "bodkin"
+  ],
+  "movingShot": [
+   0,
+   0,
+   0,
+   0,
+   1
+  ]
+ },
+ "desc": "A Keilia longbow — arrows the size of spears, discipline like stone.",
+ "temperament": "Patient, positional, precise.",
+ "special": "Everything the Archer Eikar does, heavier. Tower-seeking, anti-air, Karnen-supplied.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "biped",
+  "color": "#9c8f7d",
+  "color2": "#4a4238",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 2.193,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "acorn": true,
+  "weapon": "bow",
+  "hairArmor": true
+ },
+ "2d_keiliaLayer": true,
+ "life": {
+  "radius_m": 0.6,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

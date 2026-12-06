@@ -1,0 +1,93 @@
+{
+ "id": "rubbermcfly",
+ "name": "RubberMcFly",
+ "family": "Vakarborac",
+ "element": "Fti",
+ "element2": null,
+ "rarity": [
+  3,
+  6
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.5,
+  "dmg": 0,
+  "speed": 0.9
+ },
+ "attack_range": 0,
+ "behavior": "rubbermcfly",
+ "tags": [
+  "passive",
+  "biolum",
+  "sacred",
+  "generator"
+ ],
+ "vars": {
+  "resourceCount": [
+   1,
+   2
+  ]
+ },
+ "picks": {
+  "resourceTypes": [
+   "single",
+   "single",
+   "single",
+   "multi"
+  ]
+ },
+ "desc": "A small, round, winged creature — unassuming to look at, and considered the most perfect of all creatures.",
+ "temperament": "Utterly without aggression. It wanders, explores, and never reacts to threat or approach. It does not fight. Ever.",
+ "special": "Generates resources every pulse. Any token that kills a RubberMcFly directly is destroyed on the spot by the ShurgrEdan — a catastrophic, unique retribution that cannot be blocked or redirected. Tether elimination does not trigger it. Glows only during the Sunear’Zikhron.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#c8b8e8",
+  "color2": "#9d7fe0",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 7.6046,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt",
+   "fly": "fly",
+   "dive": "dive"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run",
+   "fly",
+   "dive"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "butterfly": true,
+  "beak": true,
+  "biolum": true
+ },
+ "life": {
+  "radius_m": 0.15,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

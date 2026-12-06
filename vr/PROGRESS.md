@@ -14,6 +14,31 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Headset feedback round 1 (Yak tried it on a headset)
+
+Done
+- **Hands** are hands: palm, four three-jointed fingers, thumb, wrist and sleeve. Grip curls the middle, ring and little fingers, trigger curls the index, the thumb comes down when you hold something or touch a face button. Analog squeeze is read from the controller.
+- **Holding a coin**: it rests above your palm with its face turned to your eyes, so the name and every jewel can be read. Coins are bigger (6 cm) with a dark face and bold outlined lettering.
+- **Jewels show three states**: paid (bright, glowing, white spark, raised), ready (you have that resource now: full colour, breathing), missing (dark). They update every pulse and every payment.
+- **Rub a jewel with your fingertip**: touch it with the index finger of your other hand, in your hand, on the brace or on the table. Thumbstick flicks still work.
+- **Laser placement**: hold a coin and squeeze the trigger; a line from your finger and a ring on the field show where it lands (clamped to that creature's reach). Let go of grip to send it there. Physical throws now use the peak speed of the swing, not an average.
+- **One coin or a handful**: grip alone pulls one coin from the pouch; grip and trigger together pull a handful of three, fanned so all faces show. A handful let go of goes onto the brace or the table, or back into the pouch.
+- **The Dya'Akara brace** on the forearm opposite the pouch: five slots. Set coins on it, grab them from it, and rub their jewels while they stay on your arm.
+- **Resources at the horde** show exactly what you hold, one gem each, in four still clusters by element. Nothing circles. Rubbing a jewel sends a gem from your horde into the coin.
+- **True sizes**: every creature's body in the rules comes from its real size, so at life-size an Eikar is about 2 m tall, the Lutut about mammoth size and the Su Naga about 32 m long (bigger than a blue whale). Sizes come from Torcain's Run, with Yak's corrections.
+- **Podium**: at courtyard and life-size you stand on a raised stone podium behind your horde (7 m at life-size), looking down over the field; your opponent has one too.
+- **No grid**: the field has only a faint glowing border at its edge. Terrain props stay.
+- **Torcain's Run creatures**: all 45 creatures of the 2D roster now have folders with stats from the 2D game, and every one uses its Torcain's Run model (the Lutut keeps its sculpted model). The models were baked from Torcain's Run's own builders, with idle, walk, run, attack and hurt motions (fly and dive for flyers), by `tools/torcain_export/`.
+
+Checked by
+- 54 rules checks and 54 in-game checks pass; the desktop-controls test and the hand test both pass. The hand test plays on a life-size field: a handful from the pouch onto the brace, a jewel rubbed on the brace with a fingertip, the coin grabbed back, paid, laser-placed exactly where aimed from the podium, and brought to life at true size.
+
+Known problems and limits
+- Most of the 34 creatures added from the 2D roster use a simple shared brain in matches until the 2D behaviours are ported (next).
+- Builders and fortresses, mounts and the other 2D systems are not ported yet (next).
+- Models from Torcain's Run have no attachment points set; defaults are used. Several are over the triangle budget (Keilia 23k, Eikar 19k, Su Naga 37k).
+- The hands are built from simple shapes, not a sculpted hand model.
+
 ## Match focus and the real Lutut (after the art pass)
 
 Yak asked to focus on the match and to make sure the Lutut uses the right 3D model.

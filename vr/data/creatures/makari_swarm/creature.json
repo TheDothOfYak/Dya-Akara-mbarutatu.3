@@ -1,0 +1,102 @@
+{
+ "id": "makari_swarm",
+ "name": "Makari Swarm",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  1,
+  4
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 1,
+  "dmg": 1,
+  "speed": 0.9
+ },
+ "attack_range": 16,
+ "behavior": "makari_swarm",
+ "tags": [
+  "swarm",
+  "chaos"
+ ],
+ "vars": {
+  "density": [
+   8,
+   20
+  ],
+  "territory": [
+   70,
+   130
+  ],
+  "aggressionRadius": [
+   30,
+   80
+  ],
+  "crushPotency": [
+   0.2,
+   0.6
+  ]
+ },
+ "picks": {
+  "composition": [
+   "Ular-heavy",
+   "Su-heavy",
+   "Eldi-heavy",
+   "Fti-heavy",
+   "balanced"
+  ]
+ },
+ "desc": "A swarm of tiny creatures that explodes outward to cover a patch of ground the moment it is released.",
+ "temperament": "Pure chaos — it attacks absolutely everything in its zone, friend and foe alike, with no exceptions.",
+ "special": "Damage scales with remaining swarm members. Never respawns once destroyed. Certain creatures consume Makari remains for a crush buff — Chemist Eikar can collect them for the team.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#c2b23a",
+  "color2": "#7d7325",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 14.1844,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt",
+   "fly": "fly",
+   "dive": "dive"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run",
+   "fly",
+   "dive"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "swarm": true
+ },
+ "life": {
+  "radius_m": 0.9,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

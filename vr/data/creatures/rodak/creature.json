@@ -1,0 +1,92 @@
+{
+ "id": "rodak",
+ "name": "Rodak",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  2
+ ],
+ "size": [
+  1,
+  1
+ ],
+ "stat_mul": {
+  "hp": 0.7,
+  "dmg": 0.9,
+  "speed": 1.25
+ },
+ "attack_range": 22,
+ "behavior": "rodak",
+ "tags": [
+  "carnivore",
+  "pack",
+  "scavenger"
+ ],
+ "vars": {
+  "detectRange": [
+   130,
+   230
+  ],
+  "preyThreshold": [
+   0.15,
+   0.35
+  ],
+  "coordination": [
+   0.4,
+   1
+  ],
+  "recovery": [
+   0.5,
+   1
+  ]
+ },
+ "picks": {},
+ "desc": "Lean, dark, oily scavengers that move — and are crafted — in packs of three.",
+ "temperament": "Cowardly opportunists — they only attack creatures already dying or too weak to fight back, and bolt at the first sign of resistance.",
+ "special": "One token = a pack of three. If any one Rodak is killed, the entire pack is removed from the field. If one is injured, the pack retreats together.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#3a3a42",
+  "color2": "#23232a",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 0.8078,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "lean": true,
+  "pack": 3
+ },
+ "life": {
+  "radius_m": 0.85,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

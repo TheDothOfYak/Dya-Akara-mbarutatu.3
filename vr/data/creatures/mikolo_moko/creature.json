@@ -1,0 +1,103 @@
+{
+ "id": "mikolo_moko",
+ "name": "Mikolo Moko",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  3
+ ],
+ "size": [
+  0,
+  1
+ ],
+ "stat_mul": {
+  "hp": 0.55,
+  "dmg": 0.1,
+  "speed": 1.5
+ },
+ "attack_range": 0,
+ "behavior": "mikolo_moko",
+ "tags": [
+  "thief",
+  "relic"
+ ],
+ "vars": {
+  "camo": [
+   0.3,
+   0.95
+  ],
+  "sprint": [
+   1.3,
+   1.8
+  ],
+  "carrySpeed": [
+   0.12,
+   0.3
+  ],
+  "patience": [
+   3,
+   12
+  ],
+  "decoy": [
+   0.2,
+   1
+  ],
+  "grip": [
+   0.3,
+   1
+  ],
+  "recovery": [
+   0.4,
+   1
+  ]
+ },
+ "picks": {},
+ "desc": "A small, snake-bodied, single-minded thief.",
+ "temperament": "Obsessed with the Relic above all else — fast and almost invisible unburdened, slow and exposed once carrying anything heavy.",
+ "special": "The premier Relic runner. Camouflage is its only defense; it never fights. Sprints unburdened, crawls under Relic weight, zigzags to misdirect pursuers.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#7a9455",
+  "color2": "#55703a",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 2.5,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "lean": true,
+  "snake": true
+ },
+ "life": {
+  "radius_m": 0.3,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

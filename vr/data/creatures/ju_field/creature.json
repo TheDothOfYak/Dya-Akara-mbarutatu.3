@@ -1,0 +1,78 @@
+{
+ "id": "ju_field",
+ "name": "Ju Field",
+ "family": "Ju",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  3
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.2,
+  "dmg": 0,
+  "speed": 0
+ },
+ "attack_range": 0,
+ "behavior": "ju_field",
+ "tags": [
+  "passive",
+  "inert"
+ ],
+ "vars": {
+  "fieldSize": [
+   6,
+   18
+  ]
+ },
+ "picks": {},
+ "desc": "Inert, carrot-like growths that simply sit in a field doing nothing whatsoever.",
+ "temperament": "It is a field of carrots.",
+ "special": "No behavior. Individual Ju can be destroyed but the field persists until all are cleared. Becomes valuable when a Sprengju Relic Shaving is near.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#e8933a",
+  "color2": "#4caf50",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 1.6038,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "field": true
+ },
+ "life": {
+  "radius_m": 0.6,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

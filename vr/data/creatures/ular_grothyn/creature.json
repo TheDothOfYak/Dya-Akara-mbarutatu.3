@@ -1,0 +1,116 @@
+{
+ "id": "ular_grothyn",
+ "name": "Ular Grothyn",
+ "family": "Grothyn",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  1,
+  4
+ ],
+ "size": [
+  1,
+  3
+ ],
+ "stat_mul": {
+  "hp": 1.7,
+  "dmg": 1.1,
+  "speed": 0
+ },
+ "attack_range": 70,
+ "behavior": "grothyn",
+ "tags": [
+  "stationary",
+  "shell"
+ ],
+ "vars": {
+  "breathStamina": [
+   3,
+   7
+  ],
+  "breathCooldown": [
+   3,
+   7
+  ],
+  "detectRange": [
+   90,
+   160
+  ],
+  "reach": [
+   55,
+   90
+  ],
+  "shellDurability": [
+   0.8,
+   1.4
+  ]
+ },
+ "picks": {
+  "vineBehavior": [
+   "strike",
+   "grab"
+  ],
+  "reRooting": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1
+  ]
+ },
+ "desc": "A shelled creature that lives its whole life inside its own shell, extending a single long vine outward as its weapon and its hand. The Ular branch of the family.",
+ "temperament": "Neutral temperament — fires when provoked, waits otherwise.",
+ "special": "Fully rooted. Strikes with vine and breath weapon simultaneously when prey is in range. The three Grothyn branches share one tree — only the trigger differs.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#5f7a45",
+  "color2": "#43572f",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 1.1869,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "shell": true,
+  "rootsOnDeploy": true,
+  "stalk": true,
+  "aquatic": true,
+  "noHead": true,
+  "singleVine": true
+ },
+ "life": {
+  "radius_m": 0.5,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

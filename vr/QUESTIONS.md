@@ -90,3 +90,13 @@ Where a rule was not written down, the plainest option was chosen so the build c
 57. **Weight on a headset.** Full detail is 41k triangles with five 2048-pixel textures; the budget is about 10k and 1024. Matches draw the 10k copy. May I make 1024-pixel texture copies for VR?
 58. **Lutut cost.** Its cost comes from its stats (2D rule) and is usually around 15, about 9 of it Fti, so it takes several minutes of pulses to afford. Is that right for a Lutut?
 59. **Lutut size in a match.** Its wingspan is about 3.3 times its body radius, so at Skor size it spans about 90 of the field's 1600 units.
+
+## Choices made in headset feedback round 1
+
+60. **True sizes** for creatures without a size from Yak come from Torcain's Run. Yak's sizes: Eikar about 2 m tall, Lutut about a woolly mammoth (body about 5.5 m), Su Naga about 32 m. Smaller size classes of a kind are smaller in proportion, as in the 2D size classes.
+61. **True size changes the rules a little**: a creature's body radius (and so its reach and how close it fights) now follows its real size, not the 2D size class. A Su Naga now strikes from much further away than in 2D.
+62. **Podium height**: 7 m at life-size, about 2 m at courtyard scale, none below that.
+63. **A handful is three coins.** A handful cannot be thrown; let go of it on the brace, the table or the pouch.
+64. **The brace holds five coins.**
+65. **Laser placement** only works while you squeeze the trigger with a coin in hand; a plain release with a swing is still a physical throw.
+66. **Jewel colours** are the 2D resource colours; the "missing" state is the same colour, darkened.

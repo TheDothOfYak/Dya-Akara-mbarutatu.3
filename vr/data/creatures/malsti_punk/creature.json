@@ -1,0 +1,109 @@
+{
+ "id": "malsti_punk",
+ "name": "Malsti Punk",
+ "family": "Punk Family",
+ "element": "Fti",
+ "element2": null,
+ "rarity": [
+  2,
+  5
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.75,
+  "dmg": 0.8,
+  "speed": 1.35
+ },
+ "attack_range": 40,
+ "behavior": "malsti_punk",
+ "tags": [
+  "duat",
+  "thief"
+ ],
+ "vars": {
+  "teleportRange": [
+   120,
+   260
+  ],
+  "teleportCooldown": [
+   2,
+   5
+  ],
+  "duatCapacity": [
+   2,
+   6
+  ],
+  "dodge": [
+   0.9,
+   0.9
+  ],
+  "stealth": [
+   0.3,
+   0.9
+  ],
+  "precision": [
+   0.5,
+   1
+  ]
+ },
+ "picks": {
+  "tendency": [
+   "collector",
+   "harasser"
+  ],
+  "targetPreference": [
+   "smallest",
+   "nearest",
+   "support"
+  ]
+ },
+ "desc": "The smallest of the Punk family, born of the Duat itself.",
+ "temperament": "Highly intelligent, restless, and single-minded about raiding — it slips into an enemy’s hoard to steal, disrupt, and harass.",
+ "special": "Teleports through the Duat — often, and even through walls — never runs in a straight line, and dodges 90% of attacks outright. Grabs a resource instantly and blinks home to stash it — one at a time, unless it is a Torcain, which hauls a whole Duat-load (capacity varies). Reads the enemy’s starting pouch to steal the colours they lean on. Cannot teleport with the Relic, ever. Cannot blink into an occupied space.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#5a3a75",
+  "color2": "#241733",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 10.6383,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "vines": true,
+  "duat": true
+ },
+ "life": {
+  "radius_m": 0.1,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

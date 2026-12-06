@@ -1,0 +1,118 @@
+{
+ "id": "kuni_byrd_ridden",
+ "name": "Kuni Byrd (Ridden)",
+ "family": "Kuni Byrd",
+ "element": "Fti",
+ "element2": null,
+ "rarity": [
+  4,
+  6
+ ],
+ "size": [
+  2,
+  3
+ ],
+ "stat_mul": {
+  "hp": 1.25,
+  "dmg": 1.5,
+  "speed": 1.25
+ },
+ "attack_range": 36,
+ "behavior": "kuni_byrd",
+ "tags": [
+  "flyer",
+  "carnivore",
+  "mount"
+ ],
+ "vars": {
+  "bondStrength": [
+   0.4,
+   1
+  ],
+  "commandResponse": [
+   0.3,
+   1
+  ],
+  "riderProtection": [
+   0.3,
+   1
+  ],
+  "diveSpeed": [
+   1.4,
+   2
+  ],
+  "preyThreshold": [
+   0.8,
+   2
+  ],
+  "recovery": [
+   0.4,
+   1
+  ]
+ },
+ "picks": {
+  "riderRace": [
+   "Eikar",
+   "Eikar",
+   "Eikar",
+   "Keilia"
+  ],
+  "experience": [
+   "war mount",
+   "messenger",
+   "exploration companion"
+  ]
+ },
+ "desc": "A Kuni Byrd raised to be flown — wild until an Eikar or Keilia takes the saddle, then the two hunt as one.",
+ "temperament": "The wild hunter’s heart, tempered by the bond.",
+ "special": "Rider attacks from the air while the Byrd flies and dives — two tokens functioning as one. Rider protection instinct can override the hunt. Keilia-compatible individuals are significantly rarer.",
+ "tether": 400,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "bird",
+  "color": "#8a6d3b",
+  "color2": "#b03a2e",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 0.2661,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt",
+   "fly": "fly",
+   "dive": "dive"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run",
+   "fly",
+   "dive"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "wings": true,
+  "talons": true
+ },
+ "2d_riddenBehavior": "kuni_byrd_ridden",
+ "2d_riderlessBehavior": "kuni_byrd",
+ "life": {
+  "radius_m": 4.5,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

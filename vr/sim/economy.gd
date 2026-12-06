@@ -20,6 +20,9 @@ const PULSE_AMOUNTS := [1, 2, 3, 4, 5]
 ## Arena scale ring, in metres per simulation unit. The field is 1600 x 1000
 ## units, so 0.001 is a 1.6 m tabletop and 0.1 is a 160 m life-size arena.
 const SCALES := [0.001, 0.003, 0.01, 0.03, 0.1]
+## Metres per unit at life-size. Each creature's body radius in the rules comes from its
+## true size at this scale, so at life-size every creature stands at its real size.
+const LIFE_UNIT := 0.1
 const SCALE_NAMES := ["Tabletop", "Large table", "Person-sized", "Courtyard", "Life-size"]
 const POUCH_SIZE := 25
 

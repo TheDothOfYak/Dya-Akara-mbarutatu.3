@@ -1,0 +1,98 @@
+{
+ "id": "gynge",
+ "name": "Gynge",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  6
+ ],
+ "size": [
+  0,
+  4
+ ],
+ "stat_mul": {
+  "hp": 1.8,
+  "dmg": 1.6,
+  "speed": 0
+ },
+ "attack_range": 55,
+ "behavior": "gynge",
+ "tags": [
+  "stationary",
+  "ambush",
+  "biolum"
+ ],
+ "vars": {
+  "awarenessRadius": [
+   60,
+   140
+  ],
+  "aggressionThreshold": [
+   0.2,
+   0.8
+  ],
+  "slumberDepth": [
+   1,
+   4
+  ],
+  "mouthSpeed": [
+   0.6,
+   1.4
+  ]
+ },
+ "picks": {
+  "senseType": [
+   "heat",
+   "vibration"
+  ]
+ },
+ "desc": "A living creature of rock that erupts up from the ground.",
+ "temperament": "Utterly motionless until something warm or vibrating comes close — then its mouth opens like a cave and it strikes.",
+ "special": "Fully stationary. Dormant until awareness is triggered. Strikes prey at least one size tier smaller within mouth range. Flip mechanic reserved for a future token.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#8a8578",
+  "color2": "#5d594f",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 0.3793,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "rocky": true,
+  "stationary": true,
+  "mouth": true
+ },
+ "life": {
+  "radius_m": 2.6,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

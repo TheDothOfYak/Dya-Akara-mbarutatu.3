@@ -47,7 +47,7 @@ func setup(match_sim: MatchSim, origin: Vector3, forward: Vector3, metres_per_un
 		pm.size = Vector2(MatchSim.W, MatchSim.H)
 		g.mesh = pm
 		g.position = Vector3(MatchSim.W * 0.5, 0.5, MatchSim.H * 0.5)
-		g.material_override = Art.hologram(Color(0.4, 0.7, 0.9, 0.4), true)
+		g.material_override = Art.hologram(Color(0.4, 0.7, 0.9, 0.12), false)
 		add_child(g)
 		_build_edge()
 		return
@@ -75,13 +75,6 @@ func _holo(col: Color) -> Material:
 func _build_terrain(id: String) -> void:
 	var t: Dictionary = TERRAINS.get(id, TERRAINS.plains)
 	# the terrain covers the arena and goes beyond it
-	var g := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(MatchSim.W * 1.8, MatchSim.H * 2.0)
-	g.mesh = pm
-	g.position = Vector3(MatchSim.W * 0.5, 0.5, MatchSim.H * 0.5)
-	g.material_override = Art.hologram(t.ground, true)
-	add_child(g)
 	var rng := RandomNumberGenerator.new() # scenery only, never rules
 	rng.seed = sim.seed_value
 	var col: Color = t.ground
@@ -139,7 +132,10 @@ func _build_edge() -> void:
 	add_child(_edge)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(0.7, 0.95, 1.0, 0.0)
+	m.albedo_color = Color(0.6, 0.95, 1.0, 0.0)
+	m.emission_enabled = true
+	m.emission = Color(0.5, 0.9, 1.0)
+	m.emission_energy_multiplier = 1.6
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var th := 5.0
 	for seg in [[Vector3(MatchSim.W * 0.5, 1, 0), Vector3(MatchSim.W, 1.5, th)], [Vector3(MatchSim.W * 0.5, 1, MatchSim.H), Vector3(MatchSim.W, 1.5, th)],
@@ -250,8 +246,8 @@ func _process(delta: float) -> void:
 	if sim == null:
 		return
 	_t += delta
-	if _edge_alpha > 0.0 and _edge_alpha < 0.55:
-		_edge_alpha = min(0.55, _edge_alpha + delta * 0.5)
+	if _edge_alpha > 0.0 and _edge_alpha < 0.45:
+		_edge_alpha = min(0.45, _edge_alpha + delta * 0.5)
 		_edge.get_meta("mat").albedo_color.a = _edge_alpha
 	_sync_creatures(delta)
 	_sync_relics()
@@ -342,14 +338,26 @@ func _sync_relics() -> void:
 		n.position = n.position.lerp(Vector3(rl.x, h + sin(_t * 1.5 + i) * 3.0, rl.y + 26.0 if rl.carrier < 0 and Vector2(rl.x, rl.y).distance_to(Vector2(rl.home_x, rl.home_y)) < 1.0 else rl.y), 0.3)
 		n.rotation.y = _t * 0.6
 
-## Resources hover in and around the horde, in their colour and shape.
+## Resources hover at the horde: exactly what you hold, one gem per resource, in
+## four still clusters (one per element) that bob gently. Nothing circles.
+const EL_DIR := {"Fti": Vector2(-0.7, -0.7), "Su": Vector2(0.7, -0.7), "Eldi": Vector2(0.7, 0.7), "Ular": Vector2(-0.7, 0.7)}
+
+func _orb_pos(T: Dictionary, el: String, k: int) -> Vector3:
+	var dir: Vector2 = EL_DIR[el]
+	if T.idx == 1:
+		dir = -dir
+	var c: Vector2 = T.hoard + dir * 66.0
+	var row := int(k / 5.0)
+	var col := k % 5
+	return Vector3(c.x + (col - 2) * 11.0, 24.0 + row * 11.0 + sin(_t * 1.6 + k * 0.7) * 1.5, c.y)
+
 func _sync_orbs() -> void:
 	for T in sim.teams:
 		var list: Array = orb_nodes[T.idx]
 		var want := []
 		for el in MatchSim.ELS:
-			for k in min(12, int(T.resources[el])):
-				want.append(el)
+			for k in int(T.resources[el]):
+				want.append([el, k])
 		while list.size() > want.size():
 			list.pop_back().queue_free()
 		for i in want.size():
@@ -357,16 +365,16 @@ func _sync_orbs() -> void:
 				var mi := MeshInstance3D.new()
 				add_child(mi)
 				mi.set_meta("el", "")
+				mi.scale = Vector3.ONE * 0.1
 				list.append(mi)
 			var o: MeshInstance3D = list[i]
-			if o.get_meta("el") != want[i]:
-				o.set_meta("el", want[i])
-				o.mesh = Look.el_mesh(want[i])
-				o.material_override = Look.jewel_mat(want[i], true)
-			var a: float = _t * 0.5 + TAU * i / max(1, want.size())
-			var r := 70.0 + 14.0 * (i % 3)
-			o.position = Vector3(T.hoard.x + cos(a) * r, 28.0 + 10.0 * (i % 4) + sin(_t * 2.0 + i) * 3.0, T.hoard.y + sin(a) * r)
-			o.scale = Vector3.ONE * 9.0
+			var el: String = want[i][0]
+			if o.get_meta("el") != el:
+				o.set_meta("el", el)
+				o.mesh = Look.el_mesh(el)
+				o.material_override = Look.jewel_mat(el, true)
+			o.position = _orb_pos(T, el, want[i][1])
+			o.scale = o.scale.lerp(Vector3.ONE * 9.0, 0.15) # new gems grow in as the pulse brings them
 	# big matches: your resources also float above you for the crowd
 	if unit * MatchSim.W >= 40.0 and Game.rig != null:
 		var mine: Array = orb_nodes[player_team]
@@ -381,9 +389,27 @@ func _sync_orbs() -> void:
 			var o2: MeshInstance3D = orbs_above[i]
 			o2.mesh = mine[i].mesh
 			o2.material_override = mine[i].material_override
-			var a2: float = _t * 0.6 + TAU * i / max(1, mine.size())
-			o2.global_position = Game.rig.head_pos() + Vector3(cos(a2) * 0.5, 0.9, sin(a2) * 0.5)
-			o2.scale = Vector3.ONE * 0.12
+			var a2: float = -PI * 0.5 + (i - (mine.size() - 1) * 0.5) * 0.18
+			o2.global_position = Game.rig.head_pos() + Vector3(cos(a2) * 0.6, 1.0 + sin(_t * 1.5 + i) * 0.02, sin(a2) * 0.6)
+			o2.scale = Vector3.ONE * 0.08
+
+## A gem leaves your horde and flies into the coin when you rub a jewel.
+func gem_flight(team: int, el: String, to: Vector3) -> void:
+	if team < 0 or team >= sim.teams.size() or el == "":
+		return
+	var g := MeshInstance3D.new()
+	g.mesh = Look.el_mesh(el)
+	g.material_override = Look.jewel_mat(el, true)
+	g.top_level = true
+	add_child(g)
+	var from := to_global(_orb_pos(sim.teams[team], el, int(sim.teams[team].resources[el])))
+	g.global_position = from
+	g.scale = Vector3.ONE * max(0.008, 9.0 * unit)
+	var dur := clampf(from.distance_to(to) / 12.0, 0.25, 0.9)
+	var tw := g.create_tween().set_parallel(true)
+	tw.tween_method(func(t: float): g.global_position = from.lerp(to, t) + Vector3(0, sin(t * PI) * from.distance_to(to) * 0.25, 0), 0.0, 1.0, dur)
+	tw.tween_property(g, "scale", Vector3.ONE * 0.008, dur)
+	tw.chain().tween_callback(g.queue_free)
 
 func _sync_projectiles() -> void:
 	var seen := {}

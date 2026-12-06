@@ -86,9 +86,26 @@
   ]
  },
  "model": {
-  "file": "",
-  "scale": 1.0,
-  "animations": {}
+  "file": "model.glb",
+  "scale": 0.4016,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
  },
- "attachments": {}
+ "attachments": {},
+ "life": {
+  "radius_m": 2.0,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
 }

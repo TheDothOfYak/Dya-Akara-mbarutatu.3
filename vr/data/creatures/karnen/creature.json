@@ -1,0 +1,98 @@
+{
+ "id": "karnen",
+ "name": "Karnen",
+ "family": "Sentient",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  2
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.6,
+  "dmg": 0.2,
+  "speed": 1
+ },
+ "attack_range": 0,
+ "behavior": "karnen",
+ "tags": [
+  "sentient",
+  "worker",
+  "passive"
+ ],
+ "vars": {
+  "harvestOutput": [
+   1,
+   2
+  ],
+  "workEthic": [
+   0.5,
+   1
+  ],
+  "bravery": [
+   0.05,
+   0.4
+  ],
+  "supplierPrecision": [
+   0.4,
+   1
+  ]
+ },
+ "picks": {
+  "culture": [
+   "North Trianu",
+   "Coastal Trianu",
+   "High Trianu",
+   "Deep Trianu"
+  ]
+ },
+ "desc": "A small humanoid people, distinguished by triangular hats, native to the planet Trianu and long integrated into Eikar society as skilled workers.",
+ "temperament": "Hardworking, timid, entirely peaceable — Karnen never fight, and flee from any threat at the first opportunity.",
+ "special": "Harvests bonus resources every pulse. Keeps allied Archers supplied — their quiver management improves dramatically. Works better near allies.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "biped",
+  "color": "#c9995c",
+  "color2": "#7a3b3b",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 3.7951,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "triangleHat": true
+ },
+ "life": {
+  "radius_m": 0.35,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

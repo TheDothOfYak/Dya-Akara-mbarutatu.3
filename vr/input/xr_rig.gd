@@ -77,6 +77,7 @@ func _make_xr_hand(is_left: bool) -> Hand:
 	c.button_pressed.connect(func(n): if map.has(n): h.set_button(map[n], true))
 	c.button_released.connect(func(n): if map.has(n): h.set_button(map[n], false))
 	c.input_vector2_changed.connect(func(n, v): if n == "primary": h.set_stick(v))
+	c.input_float_changed.connect(func(n, v): if n == "grip" or n == "trigger": h.set_axis(n, v))
 	return h
 
 func _build_vignette() -> void:

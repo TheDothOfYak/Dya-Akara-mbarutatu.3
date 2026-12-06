@@ -1,0 +1,78 @@
+{
+ "id": "sprengju",
+ "name": "Sprengju",
+ "family": "Ju",
+ "element": "Eldi",
+ "element2": null,
+ "rarity": [
+  1,
+  4
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.15,
+  "dmg": 0,
+  "speed": 0
+ },
+ "attack_range": 0,
+ "behavior": "sprengju",
+ "tags": [
+  "passive",
+  "buff"
+ ],
+ "vars": {
+  "potency": [
+   0.15,
+   0.5
+  ]
+ },
+ "picks": {},
+ "desc": "A converted Ju — awake now, and potent.",
+ "temperament": "Sits glowing on the field, waiting to be eaten.",
+ "special": "Boosts any creature that consumes it: damage, speed, and a heal, scaled by the Sprengju’s potency.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#ff8c3a",
+  "color2": "#ffd24a",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 10.101,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "glow": true
+ },
+ "life": {
+  "radius_m": 0.25,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

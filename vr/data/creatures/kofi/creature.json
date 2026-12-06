@@ -1,0 +1,79 @@
+{
+ "id": "kofi",
+ "name": "Kofi",
+ "family": "Creature",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  0,
+  0
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.4,
+  "dmg": 0.1,
+  "speed": 1.1
+ },
+ "attack_range": 0,
+ "behavior": "kofi",
+ "tags": [
+  "prey",
+  "herbivore",
+  "spawned"
+ ],
+ "vars": {
+  "vigor": [
+   0.5,
+   1
+  ]
+ },
+ "picks": {},
+ "desc": "The world’s prey animal — small, soft, and eaten by nearly everything.",
+ "temperament": "Flighty. Runs from everything, is chased by everything.",
+ "special": "Every moving Kofi triggers the prey instinct of every carnivore on the field, regardless of team.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#c9a26b",
+  "color2": "#8a6f4a",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 3.2626,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "soft": true
+ },
+ "life": {
+  "radius_m": 0.3,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

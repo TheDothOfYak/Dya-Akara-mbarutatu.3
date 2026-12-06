@@ -1,0 +1,106 @@
+{
+ "id": "chemist_eikar",
+ "name": "Chemist Eikar",
+ "family": "Eikar",
+ "element": "Ular",
+ "element2": null,
+ "rarity": [
+  2,
+  5
+ ],
+ "size": [
+  1,
+  1
+ ],
+ "stat_mul": {
+  "hp": 0.75,
+  "dmg": 0.1,
+  "speed": 1.05
+ },
+ "attack_range": 0,
+ "behavior": "chemist",
+ "tags": [
+  "sentient",
+  "eikar"
+ ],
+ "vars": {
+  "healPower": [
+   4,
+   12
+  ],
+  "healCooldown": [
+   4,
+   9
+  ],
+  "buffPotency": [
+   0.15,
+   0.4
+  ],
+  "buffDuration": [
+   6,
+   14
+  ],
+  "seekRange": [
+   120,
+   240
+  ],
+  "fieldReading": [
+   0.3,
+   1
+  ]
+ },
+ "picks": {
+  "tacticalPriority": [
+   "healer",
+   "offense support",
+   "generalist"
+  ]
+ },
+ "desc": "An Eikar support specialist who never fights directly — a force multiplier for whatever team they’re on.",
+ "temperament": "Always reading the field, always looking to enhance allies. Useless alone, invaluable alongside others.",
+ "special": "Heals injured allies, collects crushed Makari into buff power, supplies refined acid to allied Sru Vorn, and applies enhancements to whoever needs them most.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "biped",
+  "color": "#c8a05c",
+  "color2": "#6d4a2e",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 2.7778,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "acorn": true,
+  "weapon": "flask"
+ },
+ "2d_eikarLayer": true,
+ "life": {
+  "radius_m": 0.475,
+  "source": "Yak: an average Eikar is about 2 m tall"
+ }
+}

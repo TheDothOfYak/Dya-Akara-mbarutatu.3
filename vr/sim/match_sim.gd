@@ -363,7 +363,7 @@ func spawn_creature(tok: Dictionary, sp: Dictionary, team: int, x: float, y: flo
 	var c := {
 		"id": id_counter, "tok": tok, "sp": sp, "species": sp.id, "name": tok.name, "team": team,
 		"x": x, "y": y, "z": CRUISE_Z if flyer else 0.0, "facing": Vector2(1 if team == 0 else -1, 0),
-		"size_idx": size_idx, "radius": float(DyaEconomy.SIZE_RADIUS[size_idx]),
+		"size_idx": size_idx, "radius": body_radius(sp, size_idx),
 		"max_hp": float(tok.stats.hp), "hp": float(tok.stats.hp), "dmg": float(tok.stats.dmg),
 		"speed": float(tok.stats.speed), "attack_range": float(sp.get("attack_range", 20)),
 		"attack_cd": 0.0, "state": "idle", "vars": tok.vars, "picks": tok.picks, "mem": {},
@@ -378,6 +378,16 @@ func spawn_creature(tok: Dictionary, sp: Dictionary, team: int, x: float, y: flo
 	id_counter += 1
 	creatures.append(c)
 	return c
+
+## Body radius in field units: the creature's true size (life-size metres), smaller for
+## smaller size classes of its kind. Kinds with no true size use the 2D size-class radius.
+static func body_radius(sp: Dictionary, size_idx: int) -> float:
+	var life: Dictionary = sp.get("life", {})
+	if not life.has("radius_m"):
+		return float(DyaEconomy.SIZE_RADIUS[size_idx])
+	var top: int = clampi(int(sp.size[1]), 0, 4)
+	var rel: float = float(DyaEconomy.SIZE_RADIUS[size_idx]) / float(DyaEconomy.SIZE_RADIUS[top])
+	return max(1.0, float(life.radius_m) / DyaEconomy.LIFE_UNIT * rel)
 
 func creature_by_id(id: int):
 	for c in creatures:

@@ -1,0 +1,77 @@
+{
+ "id": "albali_bud",
+ "name": "Albali Bud",
+ "family": "Albali Byrd",
+ "element": "Fti",
+ "element2": null,
+ "rarity": [
+  0,
+  1
+ ],
+ "size": [
+  0,
+  0
+ ],
+ "stat_mul": {
+  "hp": 0.1,
+  "dmg": 0,
+  "speed": 0
+ },
+ "attack_range": 0,
+ "behavior": "inert",
+ "tags": [
+  "passive",
+  "forest",
+  "fragile"
+ ],
+ "vars": {
+  "poison": [
+   3,
+   9
+  ]
+ },
+ "picks": {},
+ "desc": "The bud stage of the Albali Byrd. Small, green, and helpless.",
+ "temperament": "None to speak of.",
+ "special": "One-hit eliminated. Slightly poisonous if consumed — the eater takes a sting of damage.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#a8c66c",
+  "color2": "#7d9b4e",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 13.0719,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {},
+ "life": {
+  "radius_m": 0.08,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

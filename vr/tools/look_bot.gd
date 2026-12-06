@@ -10,5 +10,9 @@ static func maybe(scene: Node, rig: XRRig) -> void:
 	rig.place(Vector3(float(v[0]), 0, float(v[2])), deg_to_rad(float(v[3])))
 	rig.global_position.y = float(v[1])
 	rig.sim.look(deg_to_rad(float(v[3])), deg_to_rad(float(v[4])))
-	rig.sim.offsets = [Vector3(-0.3, -0.9, -0.3), Vector3(0.3, -0.9, -0.3)]
+	if not Game.args.has("show_hands"):
+		rig.sim.offsets = [Vector3(-0.3, -0.9, -0.3), Vector3(0.3, -0.9, -0.3)]
+	else:
+		rig.sim.offsets = [Vector3(-0.1, -0.16, -0.36), Vector3(0.1, -0.16, -0.36)]
+		rig.right.grip_value = 0.6
 	scene.get_tree().create_timer(float(Game.args.get("shot_after", "1.5")) + 1.0).timeout.connect(func(): scene.get_tree().quit())

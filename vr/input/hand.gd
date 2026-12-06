@@ -23,7 +23,11 @@ var velocity := Vector3.ZERO
 var throw_override := Vector3.ZERO # the simulator may supply a throw
 var laser_on := false
 var enabled := true
-var stick_captured := false # true while the stick is being used on an object (pouch, coin)
+var stick_captured := false
+var grip_value := 0.0     # analog squeeze, 0..1
+var trigger_value := 0.0
+var model: HandModel
+var _hist: Array = []     # recent [time, position] for a throw # true while the stick is being used on an object (pouch, coin)
 
 var _last_pos := Vector3.ZERO
 var _touching := {}
@@ -32,14 +36,9 @@ var _laser: MeshInstance3D
 var _mesh: MeshInstance3D
 
 func _ready() -> void:
-	_mesh = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.05, 0.02, 0.08)
-	_mesh.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.75, 0.6)
-	_mesh.material_override = mat
-	add_child(_mesh)
+	model = HandModel.new()
+	model.build(is_left)
+	add_child(model)
 	_laser = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.002
@@ -57,10 +56,19 @@ func _ready() -> void:
 func is_down(action: String) -> bool:
 	return buttons.get(action, false)
 
+## Analog squeeze from the controller (0..1). Buttons still fire on their own clicks.
+func set_axis(action: String, v: float) -> void:
+	if action == "grip": grip_value = v
+	elif action == "trigger": trigger_value = v
+
 func set_button(action: String, down: bool) -> void:
 	if buttons.get(action, false) == down:
 		return
 	buttons[action] = down
+	if controller == null:
+		# no analog axes (desktop simulator): a press is a full squeeze
+		if action == "grip": grip_value = 1.0 if down else 0.0
+		elif action == "trigger": trigger_value = 1.0 if down else 0.0
 	if not enabled:
 		return
 	if down:
@@ -88,16 +96,48 @@ func rumble(amplitude: float, seconds: float) -> void:
 	if Game.haptic_log.size() > 64:
 		Game.haptic_log.pop_front()
 
+## The tip of the index finger: what touches jewels, buttons and beads.
 func tip() -> Vector3:
+	if model != null and model.index_tip != null:
+		return model.index_tip.global_position
 	return global_position - global_transform.basis.z * 0.06
+
+## A point just above the palm, where a held coin rests.
+func palm_point() -> Vector3:
+	var b := global_transform.basis
+	return global_position - b.z * 0.03 + b.y * -0.035
+
+## Throw velocity: the fastest the hand moved in the last tenth of a second, not
+## a smoothed average, so a real arm swing counts in full.
+func throw_velocity() -> Vector3:
+	var best := velocity
+	var now := Time.get_ticks_msec() / 1000.0
+	for i in range(1, _hist.size()):
+		var a: Array = _hist[i - 1]
+		var b: Array = _hist[i]
+		if now - float(b[0]) > 0.12 or float(b[0]) - float(a[0]) <= 0.0:
+			continue
+		var v: Vector3 = (b[1] - a[1]) / (float(b[0]) - float(a[0]))
+		if v.length() > best.length():
+			best = v
+	return best
 
 func _physics_process(delta: float) -> void:
 	var p := global_position
 	if delta > 0.0:
 		velocity = velocity.lerp((p - _last_pos) / delta, 0.5)
 	_last_pos = p
+	var now := Time.get_ticks_msec() / 1000.0
+	_hist.append([now, p])
+	while _hist.size() > 12:
+		_hist.pop_front()
+	if model != null:
+		model.set_curl(max(grip_value, 0.85 if held != null else 0.0), trigger_value, 1.0 if (held != null or is_down("primary") or is_down("secondary")) else 0.3)
 	if held != null and is_instance_valid(held):
-		held.global_transform = Transform3D(global_transform.basis.orthonormalized(), p - global_transform.basis.z * 0.05)
+		if held.has_method("held_pose"):
+			held.global_transform = held.held_pose(self)
+		else:
+			held.global_transform = Transform3D(global_transform.basis.orthonormalized(), p - global_transform.basis.z * 0.05)
 	elif held != null:
 		held = null
 	laser_on = enabled and held == null and is_down("grip") and is_down("trigger")
@@ -108,7 +148,7 @@ func _physics_process(delta: float) -> void:
 		if hit != null:
 			length = global_position.distance_to(hit.global_position)
 		_laser.scale = Vector3(1, length, 1)
-		_laser.position = Vector3(0, 0, -length * 0.5)
+		_laser.position = Vector3(0, 0, -length * 0.5) + to_local(tip()) * Vector3(1, 1, 0)
 		_laser.rotation = Vector3(PI * 0.5, 0, 0)
 	if enabled:
 		_check_touch()
@@ -136,7 +176,7 @@ func _release() -> void:
 		return
 	var h := held
 	held = null
-	var v := throw_override if throw_override != Vector3.ZERO else velocity
+	var v := throw_override if throw_override != Vector3.ZERO else throw_velocity()
 	throw_override = Vector3.ZERO
 	if is_instance_valid(h) and h.has_method("on_release"):
 		h.on_release(self, v)

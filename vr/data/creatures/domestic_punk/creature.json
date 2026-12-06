@@ -1,0 +1,127 @@
+{
+ "id": "domestic_punk",
+ "name": "Domestic Punk",
+ "family": "Punk Family",
+ "element": "Ular",
+ "element2": "Su",
+ "rarity": [
+  1,
+  4
+ ],
+ "size": [
+  1,
+  2
+ ],
+ "stat_mul": {
+  "hp": 1.15,
+  "dmg": 0.9,
+  "speed": 1
+ },
+ "attack_range": 60,
+ "behavior": "domestic_punk",
+ "tags": [
+  "forest",
+  "mount",
+  "sapient",
+  "herbivore"
+ ],
+ "vars": {
+  "vineLength": [
+   45,
+   95
+  ],
+  "aggressionThreshold": [
+   0.35,
+   0.8
+  ],
+  "loyalty": [
+   0.5,
+   1
+  ],
+  "breathCooldown": [
+   8,
+   16
+  ],
+  "carryCapacity": [
+   1,
+   2
+  ],
+  "riderProtection": [
+   0.12,
+   0.3
+  ],
+  "commandResponse": [
+   0.4,
+   0.9
+  ]
+ },
+ "picks": {
+  "vineBehavior": [
+   "grab",
+   "hold",
+   "strangle",
+   "smash",
+   "bring close",
+   "throw"
+  ],
+  "breathTier": [
+   1,
+   1,
+   2,
+   2,
+   3
+  ],
+  "riderRelationship": [
+   "Devoted",
+   "Protective",
+   "Independent",
+   "Symbiotic"
+  ]
+ },
+ "desc": "A sapient, pumpkin-bodied creature trailing long vines, long kept alongside Eikar and Keilia as companions and mounts.",
+ "temperament": "Loyal, steady, and protective — it favors defense over aggression and bonds closely with its rider or partner.",
+ "special": "Water breath is passive Su resource generation only — never a weapon. Can carry an Eikar or Keilia rider; the pair fight as one unit.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#d97c2b",
+  "color2": "#3f7d3a",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 0.529,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "vines": true
+ },
+ "2d_riddenBehavior": "mounted_eikar",
+ "life": {
+  "radius_m": 2.2,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "id": "raf_krabbi",
+ "name": "Raf Krabbi",
+ "family": "Creature",
+ "element": "Su",
+ "element2": "Ular",
+ "rarity": [
+  0,
+  3
+ ],
+ "size": [
+  0,
+  1
+ ],
+ "stat_mul": {
+  "hp": 1.1,
+  "dmg": 0.95,
+  "speed": 1.05
+ },
+ "attack_range": 20,
+ "behavior": "raf_krabbi",
+ "tags": [
+  "su",
+  "carnivore",
+  "electric"
+ ],
+ "vars": {
+  "electricPotency": [
+   5,
+   16
+  ],
+  "chargeTime": [
+   6,
+   14
+  ],
+  "plateThickness": [
+   0.8,
+   1.4
+  ],
+  "clawRegen": [
+   0.3,
+   1
+  ],
+  "aggressionRange": [
+   100,
+   220
+  ]
+ },
+ "picks": {
+  "dischargePattern": [
+   "constant",
+   "burst"
+  ]
+ },
+ "desc": "A crab-like creature equally at home on land and in water, carrying two claws, thick plate armor — and a constant electric charge.",
+ "temperament": "Charges at the nearest thing without a second thought, no matter what it is.",
+ "special": "Electric charge builds constantly; discharges on contact or into the densest cluster of targets. Fights alongside other Krabbi — then turns on them after shared combat. Regrows lost claws.",
+ "tether": 120,
+ "throw_reach": 700,
+ "habitat": "",
+ "wild": false,
+ "pieces": [],
+ "song": {
+  "placeholder": true,
+  "notes": [],
+  "file": ""
+ },
+ "placeholder": {
+  "body": "quad",
+  "color": "#c14953",
+  "color2": "#7ec8e3",
+  "features": []
+ },
+ "model": {
+  "file": "model.glb",
+  "scale": 4.8309,
+  "rotate_y": 180,
+  "source": "Torcain's Run procedural model (rpg/js on main), baked by vr/tools/torcain_export/export.mjs",
+  "animations": {
+   "idle": "idle",
+   "walk": "walk",
+   "run": "run",
+   "attack": "attack",
+   "hurt": "hurt"
+  },
+  "loop": [
+   "idle",
+   "walk",
+   "run"
+  ]
+ },
+ "attachments": {},
+ "2d_features": {
+  "claws": 2,
+  "plates": true,
+  "electric": true
+ },
+ "life": {
+  "radius_m": 0.25,
+  "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ }
+}
