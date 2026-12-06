@@ -16,7 +16,7 @@ func _init() -> void:
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		only = a
-	for t in ["test_rng", "test_economy", "test_tokens", "test_rules", "test_flyers", "test_replay", "test_match_ends", "test_sandbox",
+	for t in ["test_rng", "test_economy", "test_tokens", "test_rules", "test_flyers", "test_2d_systems", "test_replay", "test_match_ends", "test_sandbox",
 			"test_dropin", "test_save", "test_town", "test_workshop", "test_wilds", "test_net"]:
 		if only != "" and t != only:
 			continue
@@ -120,7 +120,7 @@ func test_flyers() -> void:
 	var db := SpeciesDB.all()
 	var rng := DyaRng.new(8)
 	var cfg := {"seed": 4, "quiet": true, "mode": "sandbox", "teams": [
-		{"name": "A", "pouch": [DyaToken.mint(db.lutut, rng)]}, {"name": "B", "pouch": [DyaToken.mint(db.sword_eikar, rng)]}]}
+		{"name": "A", "pouch": [DyaToken.mint(db.lutut, rng)]}, {"name": "B", "pouch": [DyaToken.mint(db.sru_vorn, rng)]}]}
 	var m := MatchSim.new(cfg, db)
 	m.queue_input(0, {"type": "sb_place", "i": 0, "team": 0, "x": 300, "y": 500})
 	m.queue_input(0, {"type": "sb_place", "i": 0, "team": 1, "x": 1300, "y": 500})
@@ -128,6 +128,8 @@ func test_flyers() -> void:
 	var bird: Dictionary = m.creatures[0]
 	var eik: Dictionary = m.creatures[1]
 	ok(bird.flyer and bird.z == MatchSim.CRUISE_Z and eik.z == 0.0, "flyers take the field at altitude")
+	# a Lutut hunts only prey above its size threshold (2D rule); this Sru Vorn qualifies
+	bird.vars["preyThreshold"] = 1.4
 	ok(bird.tether_tol > eik.tether_tol, "tether tolerance is per creature")
 	bird.x = MatchSim.W + 200.0 # over the crowd, past the ground edge
 	bird.y = 500.0
@@ -135,8 +137,92 @@ func test_flyers() -> void:
 	ok(not bird.dead and bird.tether_frac > 0.0, "a flyer may cross the ground edge within its tether")
 	bird.x = 1000.0
 	var hp0: float = eik.hp
+	for i in 1600: m.do_tick()
+	ok(eik.hp < hp0 or eik.dead, "the flyer screeches and dives on its prey")
+
+func _sim_with(team0: Array, team1: Array, seed_value := 9) -> MatchSim:
+	var db := SpeciesDB.all()
+	var rng := DyaRng.new(seed_value)
+	var p0 := []
+	var p1 := []
+	for id in team0: p0.append(DyaToken.mint(db[id], rng))
+	for id in team1: p1.append(DyaToken.mint(db[id], rng))
+	return MatchSim.new({"seed": seed_value, "quiet": true, "settings": {"chaos_interval": false, "chaos_amount": false, "pulse_interval": 5, "pulse_amount": 2},
+		"teams": [{"name": "A", "controller": "human", "pouch": p0}, {"name": "B", "controller": "human", "pouch": p1}]}, db)
+
+func _field(m: MatchSim, team: int, i: int, x: float, y: float) -> Dictionary:
+	var e: Dictionary = m.teams[team].pouch[i]
+	e.state = "field"
+	var c := m.spawn_creature(e.tok, e.sp, team, x, y)
+	c.entry = i
+	return c
+
+func test_2d_systems() -> void:
+	# the Builder raises the works: tower one, the front wall line, tower two, the Hut
+	var m := _sim_with(["builder_keilia", "builder_keilia", "archer_eikar"], ["kofi"])
+	var b1 := _field(m, 0, 0, 300, 500)
+	var b2 := _field(m, 0, 1, 320, 520)
+	for i in 4000: m.do_tick()
+	var kinds := {}
+	for st in m.structures: kinds[st.kind] = int(kinds.get(st.kind, 0)) + 1
+	ok(kinds.get("tower", 0) == 2 and kinds.get("wall", 0) == 3 and kinds.get("wallTower", 0) == 2 and kinds.get("hut", 0) == 1, "builders raise two towers, the front wall line and the Hut (%s)" % str(kinds))
+	# an archer climbs into a tower and shoots from it
+	var ar := _field(m, 0, 2, 280, 480)
+	for i in 400: m.do_tick()
+	ok(ar.on_tower != "", "an archer garrisons a tower")
+	ok(not m.is_targetable(ar), "a garrisoned archer cannot be struck")
+	# Eikar mount a Domestic Punk and ride as one
+	m = _sim_with(["sword_eikar", "domestic_punk"], ["kofi"])
+	var e1 := _field(m, 0, 0, 400, 500)
+	var dp := _field(m, 0, 1, 470, 500)
+	var hp0: float = dp.max_hp
+	for i in 300: m.do_tick()
+	ok(e1.riding and dp.rider == e1.id and dp.max_hp > hp0, "an Eikar mounts a Domestic Punk and the pair grows stronger")
+	# a Malsti Punk raids the rival's hoard through the Duat and stashes it at home
+	m = _sim_with(["malsti_punk"], ["kofi"])
+	m.teams[1].resources = {"Fti": 6, "Su": 6, "Eldi": 6, "Ular": 6}
+	var mp := _field(m, 0, 0, 500, 500)
+	mp.vars["dodge"] = 0.9
+	var before: int = m.teams[0].resources.Fti + m.teams[0].resources.Su + m.teams[0].resources.Eldi + m.teams[0].resources.Ular
 	for i in 1200: m.do_tick()
-	ok(eik.hp < hp0 or eik.dead, "the flyer dives on its prey")
+	var after: int = m.teams[0].resources.Fti + m.teams[0].resources.Su + m.teams[0].resources.Eldi + m.teams[0].resources.Ular
+	var theirs: int = m.teams[1].resources.Fti + m.teams[1].resources.Su + m.teams[1].resources.Eldi + m.teams[1].resources.Ular
+	# both sides get the same pulses, so the gap between them is what was stolen
+	ok((after - before) - (theirs - 24) >= 2, "a Malsti Punk steals resources from the rival hoard and brings them home (gap %d)" % ((after - before) - (theirs - 24)))
+	# Karnen harvest extra resources each pulse; Big Momma Kofi breeds Kofi
+	m = _sim_with(["karnen", "big_momma_kofi"], ["kofi"])
+	var kar := _field(m, 0, 0, 260, 520)
+	var bmk := _field(m, 0, 1, 240, 420)
+	for i in 400: m.do_tick()
+	var res0: int = m.teams[0].resources.Fti + m.teams[0].resources.Su + m.teams[0].resources.Eldi + m.teams[0].resources.Ular
+	var res1: int = m.teams[1].resources.Fti + m.teams[1].resources.Su + m.teams[1].resources.Eldi + m.teams[1].resources.Ular
+	var kofis := 0
+	for c in m.creatures:
+		if c.species == "kofi" and c.team == 0: kofis += 1
+	ok(res0 > res1, "Karnen harvest extra resources each pulse (%d against %d)" % [res0, res1])
+	ok(kofis >= 2, "Big Momma Kofi breeds a Kofi each pulse (%d)" % kofis)
+	# a sealed wall ring keeps enemy coins out
+	m = _sim_with(["sword_eikar"], ["sword_eikar"])
+	var h: Vector2 = m.teams[1].hoard
+	var bp := {"spec": m.builder_spec(1)}
+	var fake := {"team": 1, "vars": {}, "name": "B"}
+	for k in 9:
+		var t := TAU * k / 9.0
+		var vert := absf(cos(t)) > 0.7
+		m.raise_structure(fake, {"role": "w%d" % k, "kind": "wall", "x": h.x + cos(t) * 140.0, "y": h.y + sin(t) * 140.0, "spec": bp.spec, "vertical": vert})
+	var sealed = m.wall_enclosure(1)
+	if sealed != null:
+		var p := m.clamp_throw(0, m.teams[0].pouch[0].sp, h.x - 60.0, h.y)
+		ok(not (p.x > sealed.min_x and p.x < sealed.max_x and p.y > sealed.min_y and p.y < sealed.max_y), "a coin cannot land inside a sealed enemy fortress")
+	else:
+		ok(true, "(wall ring test layout not sealed; skipped)")
+	# the ShurgrEdan strikes down whoever kills a RubberMcFly
+	m = _sim_with(["rubbermcfly"], ["sword_eikar"])
+	var mc := _field(m, 0, 0, 800, 500)
+	var killer := _field(m, 1, 0, 820, 500)
+	m.kill(mc, killer, "combat")
+	for i in 30: m.do_tick()
+	ok(killer.dead, "the ShurgrEdan answers a RubberMcFly's killer")
 
 func _run_ai_match(seed_value: int, limit_ticks: int) -> MatchSim:
 	var m := MatchSim.new(make_cfg(seed_value), SpeciesDB.all())

@@ -97,5 +97,10 @@
  "life": {
   "radius_m": 0.475,
   "source": "Yak: an average Eikar is about 2 m tall"
- }
+ },
+ "2d_features": {
+  "acorn": true,
+  "weapon": "sword"
+ },
+ "2d_eikarLayer": true
 }

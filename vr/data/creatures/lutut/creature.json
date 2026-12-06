@@ -143,5 +143,10 @@
  "life": {
   "radius_m": 3.9,
   "source": "Yak: the size of a woolly mammoth (body about 5.5 m)"
+ },
+ "2d_features": {
+  "wings": true,
+  "carved": true,
+  "bigJaw": true
  }
 }

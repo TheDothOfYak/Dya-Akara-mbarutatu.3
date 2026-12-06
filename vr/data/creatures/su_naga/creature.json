@@ -112,5 +112,16 @@
  "life": {
   "radius_m": 16.0,
   "source": "Yak: the body is bigger than a blue whale (about 32 m long)"
+ },
+ "2d_features": {
+  "heads": [
+   2,
+   5
+  ],
+  "serpent": true,
+  "ridge": true,
+  "biolum": true,
+  "aquatic": true,
+  "scaled": true
  }
 }

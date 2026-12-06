@@ -14,6 +14,42 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## The 2D mechanics, ported (headset feedback round 1, part 2)
+
+Done
+- **Every 2D creature brain** (`sim/behaviors2d.gd`): all 40 decision trees from `js/engine/behaviors.js`, in the same priority order with the same per-individual thresholds. That covers the Punks, Gynge, Kofi and Big Momma Kofi, Stryx, Rodak, Albali, Sru Vorn, Ular Naga, Kipsu, RubberMcFly, Lutut, Hvaleia, Grothyn, Makari, Tonguatjis, Mikolo Moko, Tyndael, Raf Krabbi, Su Naga and Harkal. It also covers Uff, the sword, spear and archer units, the Chemist, the Builder, Karnen, the Kuni Byrd wild and ridden, and mounted Eikar.
+- **The creature toolkit** (`sim/match_api.gd`): breath, screech, jets, tongue, arrows with tower bands and cone, Hanii, dives, grab-and-drop, flail, camo, heat, fire, bog traps, bioluminescent deception, Malsti teleport and Duat raids, healing, buffs, Makari collection, acid supply, resupply, and the whole build, repair, upgrade, garrison and Hut toolkit.
+- **The 2D rules core** in `sim/match_sim.gd`:
+  - Attack cooldowns, buffs and Tyndael heat.
+  - Damage mitigation: dodges, plates, shells, scar and hair armour, guard buffs, a Naga's near-invincible first head, a rider shielding its mount.
+  - Feeding, Naga head loss, Albali horn film and Harkal frenzy.
+  - A heavy blow knocks a carried Relic loose.
+  - The ShurgrEdan strikes a RubberMcFly's killer.
+  - Makari remnants and Uff regrowth.
+  - Food and Chemist pieces on the field: eaten, carried to the wounded by the smart, or grabbed for a random boon.
+  - Sprengju and buff-fruit.
+  - Projectiles that fly straight and climb or drop toward their target's height.
+  - Bog and fire zones; walking bodies pushing apart.
+- **Relic rules as in 2D**: no take-backs and no defensive recovery; a Relic knocked loose lies where it fell. A Relic Ward seals a Relic still at home.
+- **Mounts**: Eikar and Keilia walk to a friendly Domestic Punk or Kuni Byrd and climb on. The pair fights as one and bonds over eight seconds (more health, damage and speed, and the rider shields the mount). The rider is thrown clear if the mount falls.
+- **The Builder's works**:
+  - The plan is set by the best builder in the pouch: tower one, then the front wall line (wall, wall-tower, wall, wall-tower, wall), then tower two, then the Builder's Hut.
+  - Builders shelter in the Hut, sally out to repair, and unlock Level 2 upgrades after a full pulse inside. At Level 2 with two spearmen they add a rear cone tower and a closed wall ring.
+  - Walls block walkers (Malsti blink through, flyers pass over); spiked walls hurt; attackers hack at walls.
+  - Archers garrison towers (they cannot be struck there, and they shoot with tower range bands); wall-towers fire on their own; enemies besiege structures.
+  - A sealed ring stops enemy coins landing inside it; builders down tools in the Sunear'Zikhron.
+- **Pulse effects as in 2D**: Karnen harvest and set out food, RubberMcFly and other generators add resources, Stryx absorb, Big Momma Kofi breed Kofi, Sprengju shavings wake Ju fields, and the Domestic Punk's water breath brings in Su.
+- **The works drawn as strongholds**: at life-size a wall stands about 7 m tall and a tower about 16 m, with battlements, conical roofs, team banners and lanterns; Level 2 works stand taller. Damaged works darken; destroyed ones collapse in dust. Food, Chemist pieces, fire and bog are drawn on the field.
+
+Checked by
+- 63 rules checks (9 new 2D-system checks: builders raise the full first plan, archers garrison, an Eikar mounts a Domestic Punk, a Malsti raids, Karnen harvest, Big Momma Kofi breeds, a sealed ring blocks a coin, the ShurgrEdan answers) and 54 in-game checks pass.
+- The match bot and the hand test still play through with exact replays. A life-size render shows both sides' strongholds and a Su Naga at whale size.
+
+Known problems and limits
+- Life-history quirks and the Eikar commander's horn are not ported yet (VR tokens have no quirks yet).
+- Terrain zones from the 2D terrain sets (forest cover, water pools) are not placed on VR fields yet, so forest line-of-sight and water slowing only come from creatures.
+- Strongholds are simple stone shapes, not modelled buildings.
+
 ## Headset feedback round 1 (Yak tried it on a headset)
 
 Done

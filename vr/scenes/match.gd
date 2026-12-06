@@ -58,7 +58,11 @@ func _ready() -> void:
 	if req.get("net", false) and Game.net != null and Game.net.sim != null:
 		net = Game.net
 	_build_setup()
-	if Game.args.has("hands_test"):
+	if Game.args.has("fort_view"):
+		var fv = load("res://tools/fort_view.gd").new()
+		fv.scene = self
+		add_child(fv)
+	elif Game.args.has("hands_test"):
 		var ht = load("res://tools/hands_test.gd").new()
 		ht.scene = self
 		add_child(ht)
@@ -664,6 +668,14 @@ func _on_event(ev: Dictionary) -> void:
 			var s = sim.creature_by_id(ev.id)
 			if s != null:
 				Game.sfx.play("screech", arena.to_world(s.x, s.y, s.z), false, u, true)
+		"built", "stronghold":
+			Game.sfx.play("link", null, false)
+		"struct_down":
+			Game.sfx.play("death", null, true)
+		"shurgredan":
+			Game.sfx.play("screech", null, true, 1.0, true)
+		"steal":
+			Game.sfx.play("deny" if ev.team != me else "coin")
 		"relic_taken", "relic_dropped", "relic_returned", "relic_captured":
 			Game.sfx.play("relic", null, true)
 		"end":

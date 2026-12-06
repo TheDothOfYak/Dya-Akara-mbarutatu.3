@@ -22,6 +22,8 @@ var horde_nodes := []
 var orb_nodes := [[], []]
 var proj_nodes := {}
 var zone_nodes := {}
+var struct_nodes := {}
+var pickup_nodes := {}
 var orbs_above: Array = [] # big matches: your resources also float above you
 var player_team := 0
 var bare := false # sandbox and desk holograms: no hordes, props or stands
@@ -254,6 +256,8 @@ func _process(delta: float) -> void:
 	_sync_orbs()
 	_sync_projectiles()
 	_sync_zones()
+	_sync_structures()
+	_sync_pickups()
 
 func _sync_creatures(delta: float) -> void:
 	var head := Vector3.ZERO
@@ -303,7 +307,7 @@ func _sync_creatures(delta: float) -> void:
 		var f: Vector2 = c.facing
 		var want := atan2(-f.x, -f.y)
 		v.rotation.y = lerp_angle(v.rotation.y, want, min(1.0, delta * 8.0))
-		v.set_state(c.state)
+		v.set_state({"special": "attack", "dormant": "idle"}.get(c.state, c.state))
 		# climbing or diving, in body radii per second, smoothed: picks fly, glide or dive
 		if sim.tick != int(v.get_meta("lt")):
 			var raw: float = (c.z - float(v.get_meta("lz"))) / ((sim.tick - int(v.get_meta("lt"))) * MatchSim.TICK) / max(1.0, c.radius)
@@ -430,12 +434,129 @@ func _sync_zones() -> void:
 	for z in sim.zones:
 		seen[z.id] = true
 		if not zone_nodes.has(z.id):
-			var n := WorldBuilder.cyl(z.r, 2.0, Vector3(z.x, 1.5, z.y), Color(0.55, 0.75, 0.25, 0.5), self)
+			var col := Color(0.55, 0.75, 0.25, 0.5) if z.kind == "bog" else (Color(1.0, 0.45, 0.1, 0.55) if z.kind == "fire" else Color(0.3, 0.5, 0.8, 0.4))
+			var n := WorldBuilder.cyl(z.r, 2.0, Vector3(z.x, 1.5, z.y), col, self)
+			if z.kind == "fire":
+				n.material_override = Art.glow(Color(1.0, 0.45, 0.1), 2.0)
+				n.material_override.albedo_color.a = 0.6
+				n.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			zone_nodes[z.id] = n
 	for id in zone_nodes.keys():
 		if not seen.has(id):
 			zone_nodes[id].queue_free()
 			zone_nodes.erase(id)
+
+## The Builder's works, built as real strongholds: at life-size a wall stands about
+## 7 m tall and a tower about 16 m, so they loom over a person on the field.
+func _sync_structures() -> void:
+	var seen := {}
+	for s in sim.structures:
+		seen[s.id] = true
+		var n: Node3D = struct_nodes.get(s.id)
+		if n == null or n.get_meta("up") != s.upgraded:
+			if n != null:
+				n.queue_free()
+			n = _build_structure(s)
+			add_child(n)
+			struct_nodes[s.id] = n
+		# battered works darken as they lose health
+		var hpk: float = clampf(s.hp / max(1.0, s.max_hp), 0.0, 1.0)
+		n.get_meta("mat").albedo_color = Color(0.7, 0.67, 0.62).lerp(Color(0.32, 0.28, 0.26), 1.0 - hpk)
+	for id in struct_nodes.keys():
+		if not seen.has(id):
+			var n2: Node3D = struct_nodes[id]
+			puff(n2.position.x, n2.position.z, 30.0, Color(0.6, 0.55, 0.5), 80.0)
+			n2.queue_free()
+			struct_nodes.erase(id)
+
+func _build_structure(s: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	n.position = Vector3(s.x, 0, s.y)
+	n.set_meta("up", s.upgraded)
+	var stone := Art.surface(Color(0.7, 0.67, 0.62), 0.03)
+	var team_col := Color(0.95, 0.8, 0.4) if s.team == 0 else Color(0.85, 0.32, 0.3)
+	var roof := Art.surface(team_col.darkened(0.35), 0.05)
+	n.set_meta("mat", stone)
+	var tall := 1.4 if s.upgraded else 1.0
+	match s.kind:
+		"wall":
+			var h := 70.0 * tall
+			var w: float = s.w
+			var d: float = s.h
+			var body := WorldBuilder.box(Vector3(w, h, d), Vector3(0, h * 0.5, 0), Color.WHITE, n)
+			body.material_override = stone
+			# battlements along the top
+			var long_axis_z: bool = d > w
+			var count := int(max(w, d) / 12.0)
+			for k in count:
+				var t := (k + 0.5) / count - 0.5
+				var cren := WorldBuilder.box(Vector3(w * 1.05 if long_axis_z else 7.0, 9.0, 7.0 if long_axis_z else d * 1.05), Vector3(0 if long_axis_z else t * w, h + 4.5, t * d if long_axis_z else 0), Color.WHITE, n)
+				cren.material_override = stone
+				if k % 2 == 1:
+					cren.visible = false
+			if s.get("trapped", false):
+				for k in 6:
+					var sp := WorldBuilder.cyl(1.6, 14.0, Vector3((randf() - 0.5) * w, 6.0, (randf() - 0.5) * d), Color(0.3, 0.3, 0.32), n, 0.0)
+					sp.rotation.z = 1.2
+		"tower", "cone":
+			var r: float = max(14.0, s.w * 0.55)
+			var h2 := 160.0 * tall
+			var body2 := WorldBuilder.cyl(r, h2, Vector3(0, h2 * 0.5, 0), Color.WHITE, n, r * 0.88)
+			body2.material_override = stone
+			var top := WorldBuilder.cyl(r * 1.18, 10.0, Vector3(0, h2 + 2.0, 0), Color.WHITE, n)
+			top.material_override = stone
+			var cone := WorldBuilder.cyl(r * 1.25, 46.0, Vector3(0, h2 + 30.0, 0), Color.WHITE, n, 0.5)
+			cone.material_override = roof
+			Art.banner(n, Vector3(0, h2 + 52.0, 0), 34.0, team_col)
+			Art.lantern(n, Vector3(r * 0.9, h2 * 0.7, 0), Color(1.0, 0.75, 0.4), false, 4.0)
+		"wallTower":
+			var h3 := 110.0 * tall
+			var body3 := WorldBuilder.box(Vector3(s.w, h3, s.h), Vector3(0, h3 * 0.5, 0), Color.WHITE, n)
+			body3.material_override = stone
+			var cap := WorldBuilder.box(Vector3(s.w * 1.2, 10.0, s.h * 1.2), Vector3(0, h3 + 5.0, 0), Color.WHITE, n)
+			cap.material_override = roof
+		"hut":
+			var h4 := 46.0
+			var body4 := WorldBuilder.box(Vector3(s.w, h4, s.h), Vector3(0, h4 * 0.5, 0), Color.WHITE, n)
+			body4.material_override = stone
+			var rf := WorldBuilder.cyl(max(s.w, s.h) * 0.75, 30.0, Vector3(0, h4 + 15.0, 0), Color.WHITE, n, 2.0)
+			rf.material_override = roof
+			if int(s.get("level", 1)) >= 2:
+				Art.banner(n, Vector3(0, h4 + 30.0, 0), 40.0, team_col)
+		"ward":
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 60.0
+			tm.outer_radius = 66.0
+			tm.rings = 32
+			tm.ring_segments = 6
+			ring.mesh = tm
+			ring.position.y = 4.0
+			ring.material_override = Art.glow(Color(0.6, 0.9, 1.0), 1.5)
+			n.add_child(ring)
+			n.set_meta("mat", ring.material_override)
+	return n
+
+## Morsels on the field: food the Karnen set out, and the Chemist's pieces of something.
+func _sync_pickups() -> void:
+	var seen := {}
+	for pk in sim.pickups:
+		seen[pk.id] = true
+		var n: Node3D = pickup_nodes.get(pk.id)
+		if n == null:
+			n = Node3D.new()
+			if pk.kind == "chem":
+				Art.add_mesh(n, Art.blob(2, 0.1), Art.glow(Color(0.7, 0.4, 1.0), 2.0), Vector3(0, 4, 0), Vector3(3, 4, 3))
+			else:
+				Art.add_mesh(n, Art.blob(1, 0.2), Art.surface(Color(0.85, 0.6, 0.3)), Vector3(0, 2.5, 0), Vector3(5, 3, 4))
+			add_child(n)
+			pickup_nodes[pk.id] = n
+		var carrier = sim.creature_by_id(pk.carrier) if pk.carrier >= 0 else null
+		n.position = Vector3(pk.x, (carrier.z + carrier.radius * 2.2) if carrier != null else 0.0, pk.y)
+	for id in pickup_nodes.keys():
+		if not seen.has(id):
+			pickup_nodes[id].queue_free()
+			pickup_nodes.erase(id)
 
 ## Strikes, screeches and shots from the rules become one-shot clips on the creature.
 func creature_event(ev: Dictionary) -> void:
@@ -443,7 +564,7 @@ func creature_event(ev: Dictionary) -> void:
 	if v == null:
 		return
 	match ev.kind:
-		"attack", "shoot", "jet", "tongue":
+		"attack", "shoot", "jet", "tongue", "breath", "hammer":
 			var c = sim.creature_by_id(ev.id)
 			var t = sim.creature_by_id(ev.get("target", -1))
 			var up: bool = c != null and t != null and t.z > c.z + c.radius

@@ -111,5 +111,11 @@
  "life": {
   "radius_m": 1.3,
   "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ },
+ "2d_features": {
+  "shell": true,
+  "tongue": true,
+  "low": true,
+  "mouth": true
  }
 }

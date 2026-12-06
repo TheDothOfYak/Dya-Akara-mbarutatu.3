@@ -109,5 +109,12 @@
  "life": {
   "radius_m": 4.5,
   "source": "Torcain's Run true size (rpg/js/dya3d.js LIFE_R)"
+ },
+ "2d_features": {
+  "blowholes": true,
+  "clubTail": true,
+  "manyEyes": true,
+  "low": true,
+  "aquatic": true
  }
 }

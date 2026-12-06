@@ -100,3 +100,10 @@ Where a rule was not written down, the plainest option was chosen so the build c
 64. **The brace holds five coins.**
 65. **Laser placement** only works while you squeeze the trigger with a coin in hand; a plain release with a swing is still a physical throw.
 66. **Jewel colours** are the 2D resource colours; the "missing" state is the same colour, darkened.
+
+## Choices made porting the 2D mechanics
+
+67. **Stronghold heights** at life-size: walls about 7 m, wall-towers about 11 m, towers about 16 m, the Hut about 5 m (the 2D footprints are kept). Level 2 works are 40% taller.
+68. **Flyers and walls**: flyers pass over walls; a flyer struck by a tower may turn and attack it (2D rule).
+69. **Projectiles** climb or drop toward the height of their target, so ground archers can hit flyers at altitude, as in 2D.
+70. **Makari Swarm** never harms its own side in VR (the 2D tree says "friendlies included", but the 2D engine's damage rule forbids friendly fire; the engine rule was followed).
