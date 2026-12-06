@@ -14,6 +14,14 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Clean white hands and readable tokens
+
+- **Hands**: a clean, pale, smooth style with a soft rim light, no skin tone and no sleeve. They are slimmer and flatter, with longer, separate fingers and a short rounded wrist.
+- **Held tokens** are shown 1.7× larger, lifted clear of the fingers, and their writing always runs along your eyes' left-right (it used to follow the wrist, so it could read sideways). The writing is drawn at a higher resolution with sharper filtering. Tokens go back to normal size when you let go.
+- **Cards** (token info and pouch peek) sit on a dark plate, face your eyes, are centred on their spot and use sharper text.
+- The setup hint describes the current headset controls (pinch-drag the beads, link by tap or by pointing) and no longer overlaps the opponent's name.
+- Checked by: close-up renders of a coin, the cards, the pouch card and the hands. The ease, desktop, hands and autoplay bots pass (exact replays), and so do the tests (63 + 54).
+
 ## Hands line up with your real hands
 
 - The OpenXR grip pose runs its -Z along the controller handle (through the curled fingers). The hand was built with its fingers on -Z, so it was turned 90°: the wrist and forearm (and the brace) pointed down the handle. A fixed grip-to-hand transform (`XRRig.grip_to_hand`) now turns it so the fingers point forward, the back of the hand faces out, the thumb is up, and the wrist runs back toward the elbow. The palm sits 3 cm behind the handle's axis. The laser, fingertip, held coin and brace all follow.

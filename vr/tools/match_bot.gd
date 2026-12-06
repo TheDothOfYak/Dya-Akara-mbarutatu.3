@@ -223,12 +223,13 @@ func _play_one() -> void:
 	v.y = (0.5 * 9.8 * tt * tt - max(0.0, from.y - arena.floor_y())) / tt
 	if v.length() < 1.3:
 		v = v.normalized() * 1.4
+	var ci: int = coin.index
 	hand.throw_override = v
 	hand.set_button("grip", false)
 	stats.thrown += 1
 	await wait(1.6)
-	if scene.coins.has(coin.index) and scene.where.get(coin.index) == "field":
-		await _laser_spawn(scene.coins[coin.index])
+	if scene.coins.has(ci) and is_instance_valid(scene.coins[ci]) and scene.where.get(ci) == "field":
+		await _laser_spawn(scene.coins[ci])
 	ds.unpose(R)
 
 func _owes_typed(e: Dictionary) -> bool:

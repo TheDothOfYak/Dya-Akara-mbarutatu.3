@@ -18,21 +18,28 @@ var _cur := {"grip": 0.0, "trigger": 0.0, "thumb": 0.0}
 var _skin: StandardMaterial3D
 var index_tip: Node3D
 
-const SKIN := Color(0.82, 0.62, 0.48)
+# A clean, pale, glassy-smooth hand, in the style of minimalist VR action games:
+# no skin tone, no sleeve, soft rim light so it reads against any background.
+const SKIN := Color(0.93, 0.94, 0.97)
 
 func build(left: bool) -> void:
 	is_left = left
 	_skin = StandardMaterial3D.new()
 	_skin.albedo_color = SKIN
-	_skin.roughness = 0.7
+	_skin.roughness = 0.45
+	_skin.metallic_specular = 0.4
 	_skin.rim_enabled = true
-	_skin.rim = 0.25
+	_skin.rim = 0.45
+	_skin.rim_tint = 0.0
+	_skin.emission_enabled = true
+	_skin.emission = Color(0.8, 0.8, 0.82)
+	_skin.emission_energy_multiplier = 0.18
 	var side := 1.0 if is_left else -1.0
 	# palm: a softly rounded slab, a little wider at the knuckles
 	var palm := _part(self, _sphere(0.5), Vector3(0, 0, -0.004))
-	palm.scale = Vector3(0.078, 0.027, 0.088)
+	palm.scale = Vector3(0.074, 0.02, 0.084)
 	var knuckles := _part(self, _sphere(0.5), Vector3(0, 0.001, -0.036))
-	knuckles.scale = Vector3(0.076, 0.022, 0.026)
+	knuckles.scale = Vector3(0.074, 0.018, 0.024)
 	# a cuff of sleeve at the wrist
 	var cuff := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -43,8 +50,8 @@ func build(left: bool) -> void:
 	cuff.mesh = cm
 	cuff.rotation.x = PI / 2
 	cuff.position = Vector3(0, 0.0, 0.07)
-	var wrist := _part(self, _capsule(0.022, 0.05), Vector3(0, 0, 0.05), Vector3(PI / 2, 0, 0))
-	wrist.scale = Vector3(1.15, 0.8, 1.0)
+	var wrist := _part(self, _capsule(0.016, 0.034), Vector3(0, -0.001, 0.042), Vector3(PI / 2, 0, 0))
+	wrist.scale = Vector3(1.25, 0.75, 1.0)
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_color = Color(0.32, 0.24, 0.18)
 	cloth.roughness = 0.95
@@ -65,8 +72,8 @@ func build(left: bool) -> void:
 	arm.queue_free()
 	# four fingers: index, middle, ring, little
 	var xs := [0.027, 0.009, -0.009, -0.026]
-	var lens := [[0.024, 0.016, 0.013], [0.027, 0.018, 0.014], [0.025, 0.017, 0.013], [0.019, 0.013, 0.011]]
-	var radii := [0.0085, 0.0088, 0.0082, 0.0072]
+	var lens := [[0.026, 0.017, 0.014], [0.029, 0.019, 0.015], [0.027, 0.018, 0.014], [0.021, 0.014, 0.012]]
+	var radii := [0.0082, 0.0085, 0.008, 0.007]
 	for f in 4:
 		var root := Node3D.new()
 		root.position = Vector3(xs[f] * side, 0.0, -0.043) # index nearest the thumb
@@ -119,16 +126,16 @@ static func _sphere(r: float) -> SphereMesh:
 	var s := SphereMesh.new()
 	s.radius = r
 	s.height = r * 2.0
-	s.radial_segments = 14
-	s.rings = 8
+	s.radial_segments = 24
+	s.rings = 12
 	return s
 
 static func _capsule(r: float, h: float) -> CapsuleMesh:
 	var c := CapsuleMesh.new()
 	c.radius = r
 	c.height = max(h, r * 2.0 + 0.001)
-	c.radial_segments = 10
-	c.rings = 3
+	c.radial_segments = 16
+	c.rings = 6
 	return c
 
 ## A box with rounded edges, made from a squashed capsule pair.

@@ -20,6 +20,7 @@ signal jewel_rubbed(coin: TokenCoin, el: String, hand: Hand)
 
 const RADIUS := 0.03
 const THICK := 0.005
+const HELD_SCALE := 1.7
 const FLICK_EL := {Vector2(0, 1): "Fti", Vector2(1, 0): "Su", Vector2(0, -1): "Eldi", Vector2(-1, 0): "Ular"}
 
 var tok: Dictionary
@@ -112,6 +113,10 @@ func _build() -> void:
 		l.position = Vector3(0, THICK * 0.5 + 0.0009, -0.003)
 		l.double_sided = false
 		l.no_depth_test = false
+		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		l.font_size = 128
+		l.outline_size = 24
+		l.pixel_size *= 72.0 / 128.0
 		add_child(l)
 		var l2 := Label3D.new()
 		l2.text = "%s · %s" % [DyaEconomy.RARITIES[tok.rarity], DyaEconomy.SIZES[tok.size_idx]]
@@ -119,7 +124,10 @@ func _build() -> void:
 		l2.outline_size = 10
 		l2.outline_modulate = Color(0, 0, 0)
 		l2.modulate = el_col.lightened(0.3)
-		l2.pixel_size = 0.00007
+		l2.pixel_size = 0.00007 * 48.0 / 96.0
+		l2.font_size = 96
+		l2.outline_size = 18
+		l2.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		l2.rotation.x = -PI / 2
 		l2.position = Vector3(0, THICK * 0.5 + 0.0009, 0.0085)
 		l2.double_sided = false
@@ -178,13 +186,15 @@ func held_pose(hand: Hand) -> Transform3D:
 	var head := Game.rig.head_pos() if Game.rig != null else p + Vector3(0, 0.3, 0.4)
 	var up := (head - p).normalized()
 	p += up * 0.045 # lifted clear of the fingers, toward your eyes
-	var fwd := -hand.global_transform.basis.z
-	var right := fwd.cross(up)
+	# the writing runs along your eyes' left-right, whatever the wrist is doing
+	var cam_right: Vector3 = Game.rig.camera.global_transform.basis.x if Game.rig != null else hand.global_transform.basis.x
+	var right := cam_right - up * cam_right.dot(up)
 	if right.length() < 0.01:
 		right = hand.global_transform.basis.x
 	right = right.normalized()
-	# right-handed (x cross y = z), so the coin is never mirrored
-	return Transform3D(Basis(right, up, right.cross(up).normalized()), p)
+	# right-handed (x cross y = z), so the coin is never mirrored; shown larger
+	# while in your hand so its name and jewels are easy to read
+	return Transform3D(Basis(right, up, right.cross(up).normalized()).scaled(Vector3.ONE * HELD_SCALE), p + up * 0.02)
 
 func on_grab(hand: Hand):
 	if mode == "flying":
@@ -202,6 +212,7 @@ func on_grab(hand: Hand):
 
 func on_release(hand: Hand, velocity: Vector3) -> void:
 	_unhook(hand)
+	global_transform = Transform3D(global_transform.basis.orthonormalized(), global_position) # back to normal size
 	holder = null
 	mode = "loose"
 	let_go.emit(self, hand, velocity)

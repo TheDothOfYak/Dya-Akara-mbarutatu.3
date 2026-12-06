@@ -106,7 +106,7 @@ func _build_setup() -> void:
 	add_child(opponent_fig)
 	WorldBuilder.cyl(0.2, 1.3, Vector3(0, 0.65, 0), Color(0.5, 0.35, 0.3), opponent_fig)
 	WorldBuilder.ball(0.13, Vector3(0, 1.48, 0), Color(0.8, 0.65, 0.5), opponent_fig)
-	WorldBuilder.label(str(req.opponent.name), Vector3(0, 1.8, 0), 0.003, opponent_fig)
+	WorldBuilder.label(str(req.opponent.name), Vector3(0, 2.15, 0), 0.003, opponent_fig)
 	their_token = HordeToken.new()
 	their_token.color = Color(0.7, 0.36, 0.36)
 	add_child(their_token)
@@ -126,7 +126,7 @@ func _build_setup() -> void:
 	if rig.sim != null:
 		hint.text = "Point at a ring's bead (hold both mouse buttons, aim, press F) to turn it.\nPoint at \"Link hordes\" and press F to start."
 	else:
-		hint.text = "Turn the rings on your horde token to vote.\nTap it against your opponent's token to link."
+		hint.text = "Vote: put a fingertip on a ring's bead, squeeze the trigger and drag it round.\nThen tap your token against theirs, or point at Link hordes and let go of the trigger."
 	# a fallback that works with a laser or a touch, in a headset or on a desktop
 	var link_btn := PanelButton.make("Link hordes", (my_token.global_position + their_token.global_position) * 0.5 + Vector3(0, 0.16, 0), func(): if phase == "setup": _link(), 0.2, 0.001)
 	link_btn.rotation.y = atan2(f.x, f.z) + PI
@@ -872,11 +872,23 @@ func _update_card() -> void:
 						at = cc.global_position
 	if card == null:
 		card = Label3D.new()
-		card.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		card.no_depth_test = true
 		card.render_priority = 10
-		card.font_size = 40
-		card.outline_size = 12
+		card.font_size = 64
+		card.outline_size = 8
+		card.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		# a dark rounded-looking plate behind the words, so they read against sky and grass
+		var plate := MeshInstance3D.new()
+		plate.name = "Plate"
+		plate.mesh = QuadMesh.new()
+		var pm := StandardMaterial3D.new()
+		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pm.albedo_color = Color(0.05, 0.06, 0.09, 0.82)
+		pm.no_depth_test = true
+		pm.render_priority = 9
+		plate.material_override = pm
+		card.add_child(plate)
 		card.outline_modulate = Color(0, 0, 0, 0.9)
 		card.pixel_size = 0.00042
 		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -914,12 +926,19 @@ func _update_card() -> void:
 	if in_pouch:
 		# you do not look at your hip while rummaging: the card floats in front of you
 		var look := rig.camera.global_transform.basis * Vector3.FORWARD
-		var rgt := look.cross(Vector3.UP).normalized()
-		card.pixel_size = 0.0006
-		card.global_position = head + look * 0.55 + Vector3(0, -0.1, 0) - rgt * 0.17
+		card.pixel_size = 0.6 / 1000.0 * 40.0 / 64.0
+		card.global_position = head + look * 0.55 + Vector3(0, -0.1, 0)
 	else:
-		card.pixel_size = 0.00042
-		card.global_position = at + Vector3(0, 0.11, 0) + (head - at).normalized() * 0.04
+		card.pixel_size = 0.34 / 1000.0 * 40.0 / 64.0
+		card.global_position = at + Vector3(0, 0.13, 0) + (head - at).normalized() * 0.04
+	# face your eyes (a Label3D reads along its +Z), with the plate fitted behind the words
+	card.look_at(head, Vector3.UP, true)
+	var bb := card.get_aabb()
+	var plate: MeshInstance3D = card.get_node("Plate")
+	(plate.mesh as QuadMesh).size = Vector2(bb.size.x + 0.02, bb.size.y + 0.016)
+	plate.position = Vector3(bb.get_center().x, bb.get_center().y, -0.001)
+	# centre the whole card on its spot
+	card.global_position -= card.global_basis.x * bb.get_center().x
 
 ## What you still lack to pay a token in full, like "2 Eldi, 1 Any"; "" when you can pay it all.
 func _shortfall(i: int) -> String:
