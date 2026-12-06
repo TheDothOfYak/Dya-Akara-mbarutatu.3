@@ -9,6 +9,8 @@ extends Node3D
 ##   grabbable     on_grab(hand) -> Node3D or null, on_release(hand, velocity)
 ##   touchable     on_touch(hand)
 ##   laser_target  on_laser(hand)
+##   pinchable     on_pinch(hand) when the trigger closes near the fingertip;
+##                 the object follows the hand until the trigger opens
 
 signal pressed(action: String)
 signal released(action: String)
@@ -34,8 +36,10 @@ var _touching := {}
 var _flicked := false
 var _laser: MeshInstance3D
 var _mesh: MeshInstance3D
+var pinched: Node3D = null
 
 func _ready() -> void:
+	add_to_group("hands")
 	model = HandModel.new()
 	model.build(is_left)
 	add_child(model)
@@ -74,10 +78,15 @@ func set_button(action: String, down: bool) -> void:
 	if down:
 		pressed.emit(action)
 		if action == "grip": _try_grab()
+		elif action == "trigger" and held == null and not is_down("grip"): _try_pinch()
 		elif action == "primary" and laser_on: _fire_laser()
 	else:
 		released.emit(action)
 		if action == "grip": _release()
+		elif action == "trigger" and pinched != null:
+			if is_instance_valid(pinched) and pinched.has_method("on_unpinch"):
+				pinched.on_unpinch(self)
+			pinched = null
 
 func set_stick(v: Vector2) -> void:
 	stick = v
@@ -170,6 +179,23 @@ func _try_grab() -> void:
 		var got = best.on_grab(self)
 		if got != null:
 			held = got
+
+## Pinch: close the trigger with the fingertip near something small (a ring bead).
+func _try_pinch() -> void:
+	var p := tip()
+	var best: Node3D = null
+	var bd := INF
+	for g in get_tree().get_nodes_in_group("pinchable"):
+		if not g.is_visible_in_tree():
+			continue
+		var r: float = g.get("pinch_radius") if g.get("pinch_radius") != null else 0.03
+		var d: float = g.global_position.distance_to(p)
+		if d < r and d < bd:
+			bd = d
+			best = g
+	if best != null and best.on_pinch(self):
+		pinched = best
+		rumble(0.3, 0.04)
 
 func _release() -> void:
 	if held == null:

@@ -1,8 +1,9 @@
 class_name HordeToken
 extends Node3D
 ## A horde token with its three rings: time between pulses, resources per pulse,
-## and arena scale. Turn a ring by tapping its bead (one step) or by gripping
-## the bead and dragging it round. A ring at the bottom means chaos (the
+## and arena scale. Turn a ring by pinching its bead (trigger, fingertip on the
+## bead) and dragging it round; it clicks into each setting. Gripping the bead
+## and dragging works too, and so does the laser (one step per press). A ring at the bottom means chaos (the
 ## default). Tap two horde tokens together to link them.
 
 signal changed()
@@ -88,19 +89,35 @@ class RingBead:
 	extends Node3D
 	var token: HordeToken
 	var ring := 0
-	var touch_radius := 0.009
+	var pinch_radius := 0.03
 	var grab_radius := 0.02
 	var drag: Hand = null
+	var drag_btn := "grip"
+	var glow: MeshInstance3D
 
 	func _ready() -> void:
 		WorldBuilder.ball(0.008, Vector3.ZERO, Color(1.0, 0.95, 0.7), self)
-		add_to_group("touchable")
+		glow = WorldBuilder.ball(0.013, Vector3.ZERO, Color(1.0, 0.9, 0.5, 0.35), self)
+		var gm := StandardMaterial3D.new()
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.albedo_color = Color(1.0, 0.9, 0.5, 0.35)
+		glow.material_override = gm
+		glow.visible = false
+		add_to_group("pinchable")
 		add_to_group("grabbable")
 		add_to_group("laser_target")
 
-	func on_touch(hand: Hand) -> void:
-		if hand != token.holder and not hand.is_down("grip"):
-			token.step_ring(ring)
+	func on_pinch(hand: Hand) -> bool:
+		if hand == token.holder or token.locked:
+			return false
+		drag = hand
+		drag_btn = "trigger"
+		return true
+
+	func on_unpinch(hand: Hand) -> void:
+		if drag == hand:
+			drag = null
 
 	func on_laser(_hand: Hand) -> void:
 		token.step_ring(ring)
@@ -109,13 +126,25 @@ class RingBead:
 		if hand == token.holder:
 			return null
 		drag = hand
+		drag_btn = "grip"
 		return null
 
 	func _process(_delta: float) -> void:
+		# glow while a fingertip is close enough to pinch, or while dragging
+		var near := drag != null
+		if not near:
+			for h in get_tree().get_nodes_in_group("hands"):
+				if h is Hand and h != token.holder and h.tip().distance_to(global_position) < pinch_radius:
+					near = true
+		glow.visible = near
 		if drag == null:
 			return
-		if not drag.is_down("grip"):
+		if not drag.is_down(drag_btn):
 			drag = null
 			return
-		var local := token.to_local(drag.global_position)
+		var p: Vector3 = drag.tip() if drag_btn == "trigger" else drag.global_position
+		var local := token.to_local(p)
+		var before: int = token.idx[ring]
 		token.set_ring_from_angle(ring, atan2(local.x, local.z))
+		if token.idx[ring] != before:
+			drag.rumble(0.25, 0.03)

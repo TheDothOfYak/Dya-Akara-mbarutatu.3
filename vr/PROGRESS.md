@@ -14,6 +14,12 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Horde token rings: pinch and drag
+
+- Ring beads are turned by pinching (fingertip on the bead, squeeze the trigger) and dragging round the ring. The bead glows when your fingertip is close enough. It snaps to each setting with a click and a small buzz. Poking no longer steps the ring. Grip-drag and the laser still work.
+- Hands now have a general "pinchable" action that other small objects can use later.
+- Checked by: the autoplay bot pinches the scale bead and drags it to life size, then plays the match to the end with an exact replay. The tests (63 + 54) and the desktop bot pass.
+
 ## Free play: both sides are yours (headset feedback round 1, part 3)
 
 - The game now starts in a free-play test match with no AI. Each side has 3 Spear Eikar, an Archer Eikar, a Lútut, a Builder Keilia and a Domestic Punk. The rest of the roster is split between the two sides, so every creature can be tried.

@@ -42,11 +42,29 @@ func _run() -> void:
 		await _after_link()
 		return
 	if Game.args.has("scale"):
-		for k in int(Game.args.scale):
-			ds.pose(L, tok.beads[2].global_position + Vector3(0, 0.0, 0.06), Vector3.FORWARD)
-			await frames(3)
-			ds.pose(L, tok.global_position + Vector3(-0.3, 0.1, 0.2), Vector3.FORWARD)
-			await frames(3)
+		# pinch the scale bead and drag it round the ring to the wanted setting
+		var hl := ds.hand(L)
+		var bead = tok.beads[2]
+		ds.pose(L, bead.global_position, Vector3.FORWARD)
+		await frames(2)
+		ds.pose(L, bead.global_position - (hl.tip() - hl.global_position), Vector3.FORWARD)
+		await frames(3)
+		hl.set_button("trigger", true)
+		await frames(2)
+		var want := int(Game.args.scale)
+		var steps := 12
+		for s in steps + 1:
+			var a := TAU * want / 5.0 * s / steps
+			var lp := Vector3(sin(a) * HordeToken.RING_R[2], 0.006, cos(a) * HordeToken.RING_R[2])
+			ds.pose(L, tok.to_global(lp) - (hl.tip() - hl.global_position), Vector3.FORWARD)
+			await frames(2)
+			await get_tree().process_frame
+			await get_tree().process_frame
+		hl.set_button("trigger", false)
+		await frames(2)
+		print("AUTOPLAY ring dragged to scale ", tok.idx[2])
+		ds.pose(L, tok.global_position + Vector3(-0.3, 0.1, 0.2), Vector3.FORWARD)
+		await frames(3)
 	ds.pose(R, tok.global_position)
 	await frames(3)
 	ds.hand(R).set_button("grip", true)

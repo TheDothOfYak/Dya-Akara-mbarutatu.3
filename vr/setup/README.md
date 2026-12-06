@@ -59,6 +59,8 @@ The Lutut costs about 15 resources. To try it without waiting, start the game wi
 on Windows `setup.ps1 -GameArgs "--start_resources=40"`, on macOS/Linux `bash setup.sh play --start_resources=40`.
 Other options: `--seed=5` (the same match every time), `--scene=tower` / `town` / `workshop` / `wilds` (the other places).
 
+With a headset: to set a ring on your horde token, put your fingertip on its bead (it glows), squeeze the trigger to pinch it, and drag it round the ring. It clicks into each setting; let go of the trigger to leave it there. Poking a bead no longer changes it.
+
 With a headset: grip pulls one token from the pouch, grip and trigger pull a handful of three. Hold a coin and squeeze the trigger to aim a laser at the field; let go of grip to place it there. Touch a jewel with the index finger of your other hand to rub it. Set coins on the brace on your other forearm.
 
 With a headset: connect it through its PC link app (Meta Quest Link, SteamVR or Windows Mixed Reality) with OpenXR set as active, then start the game. It runs in VR when a headset is found.
