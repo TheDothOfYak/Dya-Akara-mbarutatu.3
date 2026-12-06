@@ -73,12 +73,31 @@ func _make_xr_hand(is_left: bool) -> Hand:
 	h.is_left = is_left
 	h.controller = c
 	c.add_child(h)
+	if Game.args.get("hand_pose", "") != "raw": # --hand_pose=raw puts back the old, untouched grip pose
+		h.transform = grip_to_hand(is_left)
 	var map := {"grip_click": "grip", "trigger_click": "trigger", "ax_button": "primary", "by_button": "secondary"}
 	c.button_pressed.connect(func(n): if map.has(n): h.set_button(map[n], true))
 	c.button_released.connect(func(n): if map.has(n): h.set_button(map[n], false))
 	c.input_vector2_changed.connect(func(n, v): if n == "primary": h.set_stick(v))
 	c.input_float_changed.connect(func(n, v): if n == "grip" or n == "trigger": h.set_axis(n, v))
 	return h
+
+## The OpenXR grip pose is not the hand: its -Z runs along the controller handle
+## (through the curled fingers, little finger to thumb) and its X is the palm normal
+## (the palm faces +X for the left hand, -X for the right). Our hand points its
+## fingers along -Z with the back of the hand up (+Y), so turn it to match the real
+## hand: fingers forward, wrist and forearm back toward the elbow. The palm sits a
+## little behind the handle (toward the back of the hand), the handle crossing it
+## near the finger roots.
+static func grip_to_hand(is_left: bool) -> Transform3D:
+	var back := Vector3(-1, 0, 0) if is_left else Vector3(1, 0, 0) # back of the hand, in grip space
+	var fingers_back := Vector3(0, 1, 0)                            # model +Z (toward the wrist)
+	var thumb_axis := back.cross(fingers_back)                      # model +X
+	var b := Basis(thumb_axis, back, fingers_back)
+	return Transform3D(b, back * HAND_BACK + fingers_back * HAND_ALONG)
+
+const HAND_BACK := 0.03   # metres from the handle's axis to the middle of the palm
+const HAND_ALONG := 0.025 # metres from the handle's centre back toward the wrist
 
 func _build_vignette() -> void:
 	_vignette = MeshInstance3D.new()

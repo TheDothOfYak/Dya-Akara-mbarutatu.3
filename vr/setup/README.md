@@ -67,6 +67,8 @@ With a headset, the easy way to play a token:
 3. When it says READY, point it down at the field. A gold line and ring show where it will land. Let go of grip to place it there. (Holding the trigger aims any token, paid or not.)
 4. On the field it gets a ring on the ground and a pillar of light, gold when ready. Hold the **trigger** to point (no grip needed), aim anywhere inside the ring, and let go of the trigger (or press A). It comes to life.
 
+Hands: your virtual hands follow your real ones. The fingers point where yours point and the wrist runs back along your forearm (it used to run down the controller handle, so the arm hung straight down). If they ever look wrong on a headset, start with `--hand_pose=raw` to get the old behaviour, and tell Claude what you see.
+
 More help while playing:
 - **Hand in the pouch**: a card floats in front of you showing the token your fingers are on ("3 of 24"), its costs, and whether you can pay for it now (or what you are short). Stick left/right moves to the next token. Stick **up/down jumps to the next token you can afford**.
 - **Look at your brace wrist**: it shows your Fti / Su / Eldi / Ular and the seconds to the next pulse.

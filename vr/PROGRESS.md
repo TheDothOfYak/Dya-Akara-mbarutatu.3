@@ -14,6 +14,12 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Hands line up with your real hands
+
+- The OpenXR grip pose runs its -Z along the controller handle (through the curled fingers). The hand was built with its fingers on -Z, so it was turned 90°: the wrist and forearm (and the brace) pointed down the handle. A fixed grip-to-hand transform (`XRRig.grip_to_hand`) now turns it so the fingers point forward, the back of the hand faces out, the thumb is up, and the wrist runs back toward the elbow. The palm sits 3 cm behind the handle's axis. The laser, fingertip, held coin and brace all follow.
+- `--hand_pose=raw` restores the old pose in case a headset reports the axes differently.
+- Checked by: the axes were worked out from the OpenXR grip pose definition and checked numerically (both hands right-handed rotations; natural hold gives fingers forward, thumbs up, backs outward). This is not tested on a headset yet. The tests and the ease bot pass (the simulator does not use the grip pose).
+
 ## Even friendlier (round 2, part 2)
 
 - **Pouch peek**: with a hand in the pouch, a card in front of your eyes names the token your fingers are on, with its place in the pouch, its costs, and "You can pay for this now" or "Short: 2 Eldi". Stick up/down jumps to the next token you can afford.
