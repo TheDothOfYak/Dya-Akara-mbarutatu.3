@@ -1412,8 +1412,8 @@ func _alert_for(ev: Dictionary) -> void:
 			alerts.say("A relic went home", "info")
 		"built":
 			if mine:
-				var st = sim.structure_by_id(int(ev.get("id", -1)))
-				alerts.say("Built: %s" % (str(st.kind) if st != null else "a stronghold"), "good")
+				var st = sim.structure_by_id(ev.get("id", ""))
+				alerts.say("Built: %s" % (str(st.get("type", "a stronghold")) if st != null else "a stronghold"), "good")
 		"struct_down":
 			alerts.say("A stronghold fell", "info")
 
