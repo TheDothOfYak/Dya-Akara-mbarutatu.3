@@ -14,6 +14,11 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## Spyglass zooms your view
+
+- Raising the spyglass to your eye (eyepiece within 12 cm) now zooms your view like a real spyglass instead of showing a flat picture. Two cameras at your eyes, slightly wider apart than your eyes so depth survives the zoom, render into a round view in front of you. A shader picks the left or right image for each eye (VIEW_INDEX), with a dark rim that fades back to the world. It starts 45 cm out, so the tube and your hand never block it. Lowering it fades back. Held away from your eye, the eyepiece still shows a small preview.
+- Checked by: the helpers bot raises it to the eye (zoomed view on, right-eye camera rendering), lowers it (view off), and a render shows the far relic magnified. Not yet seen in a headset.
+
 ## VR helpers: map, spyglass, wrist menu, time control, alerts, hover, hints
 
 - **Map behind you** (`presentation/mini_map.gd`), big fields only. It is a live hologram field 1.2 m long on a pedestal 1 m behind your stand, with your horde nearest you. It shows creature dots in side colours (flyers ringed), horde rings and relics. Letting go of a token over it throws it to that spot (with a landing ring shown while held); pins for your field tokens can be touched to wake them. It follows you between stands and on Switch side.

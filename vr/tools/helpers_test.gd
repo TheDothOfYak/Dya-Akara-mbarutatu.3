@@ -144,6 +144,21 @@ func _run() -> void:
 	await frames(2)
 	h.set_stick(Vector2.ZERO)
 	check("stick up zooms in", sg._cam.fov < before)
+	# raise it to the eye: the view zooms in
+	await look_at_point(scene.arena.to_world(1360, 500, 60))
+	var cb := rig.camera.global_transform.basis
+	var eyep := rig.camera.global_position
+	ds.free_pose[1] = Transform3D(cb, eyep - cb.z * 0.02 + Vector3(0, -0.03, 0))
+	ds._apply()
+	await frames(4)
+	var tip_eye: Vector3 = sg.to_global(Vector3(0, 0, 0.046))
+	print("HELP eyepiece to eye ", tip_eye.distance_to(eyep))
+	await frames(10)
+	check("at the eye: the view zooms (both eyes)", sg.at_eye() and sg._scope != null and sg._scope.visible and sg._vp_r.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	await shot("h_spy_eye")
+	ds.pose(1, eye, far - eye)
+	await frames(6)
+	check("lowered: normal view back", sg._scope == null or not sg._scope.visible)
 	if S != "":
 		var img := sg._vp.get_texture().get_image()
 		img.save_png(S + "/h_spy_view.png")
