@@ -69,6 +69,16 @@ With a headset, the easy way to play a token:
 
 Hands: your virtual hands follow your real ones. The fingers point where yours point and the wrist runs back along your forearm (it used to run down the controller handle, so the arm hung straight down). If they ever look wrong on a headset, start with `--hand_pose=raw` to get the old behaviour, and tell Claude what you see.
 
+New helpers:
+- **Map behind you** (big fields): turn round. A table-sized live map shows the field with your horde nearest you, just as you see the field when you face it. Gold and red dots are creatures (a white ring means a flyer). Hold a token over the map: a gold ring shows where it will land; let go and it flies there. Your tokens on the field show as pins: touch a pin to wake that token. The map comes with you when you change stands.
+- **Spyglass** on your other hip: grip it, raise it to your eye and look through the eyepiece. Stick up/down zooms. Let go and it returns to your hip.
+- **Point at a creature** (trigger laser) to see its card: name, side, health, what it is doing, rider or mount, relic.
+- **Wrist menu**: turn the palm of your brace hand toward your face. Auto-wake, Pause, Speed (1/4×, 1/2×, 1×, 2×), Free tokens (free play), Hints, Seated, Turning, Re-centre view, Restart match. Press with the other hand's fingertip.
+- **Table back rows**: Auto-wake, Pause, Speed, Free tokens, Restart.
+- **Alerts** float low in your view with a buzz: pulses (what you got), a token paid or alive, your creature fell, relics, strongholds.
+- **Hover glow**: whatever a squeeze would grab glows softly; so does the button, jewel or pin your fingertip is about to press.
+- **Button hints** float over each hand and change with what you are doing. They switch themselves off after a while; turn them back on in the wrist menu.
+
 More help while playing:
 - **Hand in the pouch**: a card floats in front of you showing the token your fingers are on ("3 of 24"), its costs, and whether you can pay for it now (or what you are short). Stick left/right moves to the next token. Stick **up/down jumps to the next token you can afford**.
 - **Look at your brace wrist**: it shows your Fti / Su / Eldi / Ular and the seconds to the next pulse.

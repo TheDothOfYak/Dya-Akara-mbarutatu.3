@@ -26,6 +26,7 @@ var struct_nodes := {}
 var pickup_nodes := {}
 var orbs_above: Array = [] # big matches: your resources also float above you
 var player_team := 0
+var no_creatures := false # the map behind you draws its own dots instead of models
 var bare := false # sandbox and desk holograms: no hordes, props or stands
 var fx_root: Node3D
 var _t := 0.0
@@ -251,7 +252,8 @@ func _process(delta: float) -> void:
 	if _edge_alpha > 0.0 and _edge_alpha < 0.45:
 		_edge_alpha = min(0.45, _edge_alpha + delta * 0.5)
 		_edge.get_meta("mat").albedo_color.a = _edge_alpha
-	_sync_creatures(delta)
+	if not no_creatures:
+		_sync_creatures(delta)
 	_sync_relics()
 	_sync_orbs()
 	_sync_projectiles()
@@ -318,7 +320,7 @@ func _sync_creatures(delta: float) -> void:
 		if c.naga:
 			v.set_heads(c.heads_left)
 		# dissolve as the tether strains; ghost when close to your head so nothing blocks your view
-		var near_head: bool = Game.rig != null and v.global_position.distance_to(head) < 0.55 + c.radius * unit
+		var near_head: bool = not bare and Game.rig != null and v.global_position.distance_to(head) < 0.55 + c.radius * unit
 		if near_head:
 			v.set_fade(0.2)
 		elif c.tether_frac > 0.4:
@@ -333,6 +335,16 @@ func _sync_creatures(delta: float) -> void:
 func _sync_relics() -> void:
 	for i in sim.relics.size():
 		var rl: Dictionary = sim.relics[i]
+		if i >= relic_nodes.size():
+			# a bare (map) arena has no horde props: a plain glowing relic
+			var rn := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(22, 22, 22)
+			rn.mesh = bm
+			rn.material_override = Art.glow(Color(0.95, 0.8, 0.4) if i == 0 else Color(0.95, 0.4, 0.35), 2.0)
+			rn.position = Vector3(rl.x, 40, rl.y)
+			add_child(rn)
+			relic_nodes.append(rn)
 		var n: MeshInstance3D = relic_nodes[i]
 		var h := 62.0
 		if rl.carrier >= 0:

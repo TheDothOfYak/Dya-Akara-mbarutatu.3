@@ -113,3 +113,6 @@ Where a rule was not written down, the plainest option was chosen so the build c
 73. **Stand heights**: ends use 0.6, 1.3, 1.0 (main), 1.6 and 0.8 times the main stand's height; the long sides use 0.5, 0.9, 1.4 and 2.0, reversed on the far side. Every stand is at least 1.5 m. Stands only appear on big fields (where the podium appears).
 74. **Activation ring size**: 1.3 times the creature's body, and at least 25 field units (2.5 m at life size), so it can be hit from the stands.
 75. **Laser**: the trigger alone now shows the laser on an empty hand (before, grip and trigger), and letting go of the trigger fires it. Pinching a nearby ring bead takes priority.
+76. **Map orientation**: the map behind you puts your horde nearest you, so left and right match the field as you see it when facing it. It is not a true-north copy.
+77. **Spyglass zoom steps**: 3°, 5°, 8° (start), 12° and 18° fields of view (about 20× down to 3×).
+78. **Hints retire** after 60 button presses; the wrist menu turns them back on.

@@ -173,6 +173,17 @@ func _apply_input(team: int, input: Dictionary) -> void:
 	if type == "concede":
 		_finish(1 - team, "concede")
 		return
+	if type == "pay_free":
+		# free-play testing only: a token costs nothing
+		if cfg.get("free_play", false):
+			var i: int = int(input.get("i", -1))
+			if i >= 0 and i < T.pouch.size():
+				var e: Dictionary = T.pouch[i]
+				for el in ELS:
+					e.paid[el] = int(e.cost[el])
+				e.extra_paid = int(e.deaths)
+				_ev("free_paid", {"team": team, "i": i})
+		return
 	if type == "fill":
 		# free-play testing only: top up the side's resources
 		if cfg.get("free_play", false):
@@ -1651,11 +1662,13 @@ func serialize_replay() -> Dictionary:
 		tc.append({"name": T.name, "controller": T.controller, "ai_skill": T.ai_skill, "pouch": toks, "start_resources": T.start_resources})  # warm-up needs no saving: AI inputs are in the log
 	return {"version": 1, "mode": mode, "seed": seed_value, "settings": settings.duplicate(), "teams": tc,
 		"time_limit": cfg.get("time_limit", 0.0), "terrain": cfg.get("terrain", "plains"),
+		"free_play": cfg.get("free_play", false),
 		"log": log.duplicate(true), "final_tick": tick, "final_hash": state_hash(), "result": result.duplicate()}
 
 static func from_replay(rep: Dictionary, species_db: Dictionary) -> MatchSim:
 	var c := {"mode": rep.get("mode", "standard"), "seed": int(rep.seed), "settings": rep.settings, "teams": rep.teams,
-		"time_limit": rep.get("time_limit", 0.0), "terrain": rep.get("terrain", "plains"), "replay_log": rep.log}
+		"time_limit": rep.get("time_limit", 0.0), "terrain": rep.get("terrain", "plains"), "replay_log": rep.log,
+		"free_play": rep.get("free_play", false)}
 	return MatchSim.new(c, species_db)
 
 ## Run a replay to its end without rendering. Returns the final state hash.

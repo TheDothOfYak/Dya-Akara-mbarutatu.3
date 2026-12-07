@@ -38,7 +38,9 @@ var _laser: MeshInstance3D
 var _mesh: MeshInstance3D
 var pinched: Node3D = null
 var laser_target: Node3D = null # what the laser points at right now
-var _fired := false             # the laser already fired during this squeeze
+var _fired := false
+var _hover_grab: MeshInstance3D   # soft glow on what a squeeze would grab
+var _hover_touch: MeshInstance3D  # and on the button or jewel your fingertip is about to press             # the laser already fired during this squeeze
 
 func _ready() -> void:
 	add_to_group("hands")
@@ -58,6 +60,71 @@ func _ready() -> void:
 	_laser.visible = false
 	add_child(_laser)
 	_last_pos = global_position
+	_hover_grab = _glow_ball(Color(0.75, 0.95, 1.0, 0.22))
+	_hover_touch = _glow_ball(Color(1.0, 0.95, 0.6, 0.35))
+
+func _glow_ball(col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 16
+	sm.rings = 8
+	mi.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col
+	m.no_depth_test = false
+	mi.material_override = m
+	mi.top_level = true
+	mi.visible = false
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+## What a squeeze of grip would take right now (the same choice _try_grab makes).
+func grab_candidate() -> Node3D:
+	var best: Node3D = null
+	var bd := INF
+	for g in get_tree().get_nodes_in_group("grabbable"):
+		if not g.is_visible_in_tree():
+			continue
+		var r: float = g.get("grab_radius") if g.get("grab_radius") != null else 0.1
+		var d: float = g.global_position.distance_to(global_position)
+		if d < r and d < bd:
+			bd = d
+			best = g
+	return best
+
+func _update_hover() -> void:
+	var g: Node3D = null
+	if enabled and held == null and pinched == null:
+		g = grab_candidate()
+	_hover_grab.visible = g != null
+	if g != null:
+		var r: float = g.get("grab_radius") if g.get("grab_radius") != null else 0.1
+		var size := clampf(r * 0.55, 0.035, 0.09)
+		_hover_grab.global_transform = Transform3D(Basis().scaled(Vector3.ONE * size), g.global_position)
+	# the nearest button, jewel or pin just short of the fingertip
+	var t: Node3D = null
+	var td := INF
+	if enabled and held == null:
+		var p := tip()
+		for n in get_tree().get_nodes_in_group("touchable"):
+			if not n.is_visible_in_tree() or n is TokenCoin:
+				continue
+			var r2: float = n.get("touch_radius") if n.get("touch_radius") != null else 0.03
+			if r2 <= 0.0:
+				continue
+			var d2: float = n.global_position.distance_to(p)
+			if d2 < r2 * 2.2 and d2 < td:
+				td = d2
+				t = n
+	_hover_touch.visible = t != null
+	if t != null:
+		var r3: float = t.get("touch_radius") if t.get("touch_radius") != null else 0.03
+		_hover_touch.global_transform = Transform3D(Basis().scaled(Vector3.ONE * clampf(r3 * 0.45, 0.008, 0.03)), t.global_position)
 
 func is_down(action: String) -> bool:
 	return buttons.get(action, false)
@@ -172,6 +239,7 @@ func _physics_process(delta: float) -> void:
 		_set_target(null)
 	if enabled:
 		_check_touch()
+	_update_hover()
 
 func _try_grab() -> void:
 	if held != null or is_down("trigger") and false:

@@ -42,12 +42,24 @@ var side_state := {}   # team -> saved coins, where, table slots, pouch contents
 var stands := []       # team -> [world position, yaw]
 var tables := []
 var side_label: Label3D
+var minimap: MiniMap = null
+var spyglass: Spyglass = null
+var wrist_menu: WristMenu = null
+var alerts: Alerts = null
+var hints: ControlHints = null
+var creature_card: Label3D = null
+var orig_req := {}
+var sim_speed := 1.0
+var sim_paused := false
+var free_tokens := false
+const SPEEDS := [0.25, 0.5, 1.0, 2.0]
 var stand_list := []   # every stand: {pos (top centre), face, pad}
 var cur_stand := -1
 var me := 0            # which side you are (1 when you joined a friend's town; -1 when watching from the stands)
 var net: NetSession = null
 
 func _ready() -> void:
+	orig_req = Game.match_request.duplicate(true)
 	req = Game.match_request.duplicate()
 	if not req.has("seed"):
 		req["seed"] = int(Game.args.get("seed", str(randi() % 1000000 + 1)))
@@ -83,6 +95,10 @@ func _ready() -> void:
 		var dt = load("res://tools/desktop_test.gd").new()
 		dt.scene = self
 		add_child(dt)
+	elif Game.args.has("helpers_test"):
+		var ht2 = load("res://tools/helpers_test.gd").new()
+		ht2.scene = self
+		add_child(ht2)
 	elif Game.args.has("ease_test"):
 		var et = load("res://tools/ease_test.gd").new()
 		et.scene = self
@@ -270,6 +286,7 @@ func _link() -> void:
 	get_tree().create_timer(60.0).timeout.connect(func(): hint.visible = false)
 	if req.has("card"):
 		_show_cards()
+	_build_helpers()
 	phase = "play"
 
 ## A raised stone podium the player stands on at big scales.
@@ -291,6 +308,197 @@ func _build_podium(top_center: Vector3, ground_y: float, f: Vector3) -> void:
 			WorldBuilder.box(Vector3(0.08, 1.0, 0.08), top_center + right * side * 1.75 + f * (k - 1) * 1.5 + Vector3(0, 0.5, 0), Color(0.36, 0.28, 0.2), self)
 	var back := WorldBuilder.box(Vector3(0.08, 0.08, 3.4), top_center - f * 1.75 + Vector3(0, 1.0, 0), Color(0.36, 0.28, 0.2), self)
 	back.look_at(back.global_position + right, Vector3.UP)
+
+# ---------------------------------------------------------------- helpers for VR play
+
+func _build_helpers() -> void:
+	var off: Hand = brace.hand if brace != null else rig.off_hand()
+	spyglass = Spyglass.new()
+	add_child(spyglass)
+	spyglass.attach(rig)
+	alerts = Alerts.new()
+	add_child(alerts)
+	alerts.setup(rig, off)
+	hints = ControlHints.new()
+	add_child(hints)
+	hints.setup(rig, self)
+	wrist_menu = WristMenu.new()
+	add_child(wrist_menu)
+	var items := [
+		[func(): return "Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake],
+		[func(): return "Hints: " + ("ON" if Game.settings.get("hints", true) else "off"), func():
+			Game.settings["hints"] = not Game.settings.get("hints", true)
+			Game.settings["hint_presses"] = 0
+			Game.save_settings()],
+		[func(): return "Seated: " + ("ON" if Game.settings.seated else "off"), func():
+			Game.settings["seated"] = not Game.settings.seated
+			Game.save_settings()
+			_recenter()],
+		[func(): return "Turning: " + str(Game.settings.turn), func():
+			Game.settings["turn"] = "smooth" if Game.settings.turn == "snap" else "snap"
+			Game.save_settings()],
+		[func(): return "Re-centre view", _recenter],
+		[func(): return "Restart match", _restart],
+	]
+	if net == null:
+		items.insert(1, [func(): return "Paused" if sim_paused else "Pause", _toggle_pause])
+		items.insert(2, [func(): return "Speed: %s×" % _speed_txt(), _cycle_speed])
+	if test_both:
+		items.insert(3, [func(): return "Free tokens: " + ("ON" if free_tokens else "off"), _toggle_free])
+	wrist_menu.build(rig, off, items)
+	_place_minimap()
+	alerts.say("Turn round: a map of the field is behind you. Palm toward you: menu.", "info")
+
+func _speed_txt() -> String:
+	return {0.25: "¼", 0.5: "½", 1.0: "1", 2.0: "2"}.get(sim_speed, str(sim_speed)).replace("¼", "1/4").replace("½", "1/2")
+
+func _toggle_auto_wake() -> void:
+	Game.settings["auto_wake"] = not Game.settings.get("auto_wake", false)
+	Game.save_settings()
+	_refresh_buttons()
+
+func _toggle_pause() -> void:
+	sim_paused = not sim_paused
+	if alerts != null:
+		alerts.say("Paused" if sim_paused else "Playing", "info")
+	_refresh_buttons()
+
+func _cycle_speed() -> void:
+	var k := SPEEDS.find(sim_speed)
+	sim_speed = SPEEDS[(k + 1) % SPEEDS.size()]
+	if alerts != null:
+		alerts.say("Speed: %s×" % _speed_txt(), "info")
+	_refresh_buttons()
+
+func _toggle_free() -> void:
+	free_tokens = not free_tokens
+	if free_tokens:
+		for i in coins.keys():
+			_free_pay(i)
+	if alerts != null:
+		alerts.say("Free tokens: " + ("ON, tokens cost nothing" if free_tokens else "off"), "info")
+	_refresh_buttons()
+
+func _free_pay(i: int) -> void:
+	if free_tokens and test_both and i >= 0 and not sim.entry_paid(sim.teams[max(me, 0)].pouch[i]):
+		_send({"type": "pay_free", "i": i})
+
+func _restart() -> void:
+	Game.match_request = orig_req.duplicate(true)
+	Game.goto(MATCH_SCENE)
+
+func _recenter() -> void:
+	if not stand_list.is_empty() and cur_stand >= 0:
+		var s: Dictionary = stand_list[cur_stand]
+		rig.place(s.pos, atan2(-s.face.x, -s.face.z))
+	elif not stands.is_empty():
+		rig.place(stands[max(me, 0)][0], stands[max(me, 0)][1])
+
+var _table_buttons := {}
+
+func _refresh_buttons() -> void:
+	for k in _table_buttons.keys():
+		var b: PanelButton = _table_buttons[k][0]
+		if is_instance_valid(b):
+			b.set_text(_table_buttons[k][1].call())
+	if wrist_menu != null:
+		wrist_menu.refresh()
+
+## The map stands behind you, at whichever stand you are on (big fields only).
+func _place_minimap() -> void:
+	if stand_list.is_empty() or cur_stand < 0:
+		return
+	if minimap != null:
+		minimap.queue_free()
+	var s: Dictionary = stand_list[cur_stand]
+	minimap = MiniMap.new()
+	add_child(minimap)
+	minimap.build(self, max(me, 0), s.pos - s.face * 1.0 + Vector3(0, 1.0, 0), s.face)
+
+## Point the laser at a creature: a card about it.
+func _update_creature_card() -> void:
+	var best = null
+	var bd := INF
+	var h_used: Hand = null
+	for h in [rig.left, rig.right]:
+		if not h.laser_on or h.laser_target != null:
+			continue
+		var o: Vector3 = h.global_position
+		var d: Vector3 = -h.global_transform.basis.z.normalized()
+		for c in sim.creatures:
+			if c.dead or c.removed:
+				continue
+			var w := arena.to_world(c.x, c.y, c.z + c.radius)
+			var along: float = (w - o).dot(d)
+			if along <= 0.0:
+				continue
+			var off: float = (o + d * along).distance_to(w)
+			if off < max(c.radius * arena.unit * 1.6, along * 0.035) and along < bd:
+				bd = along
+				best = c
+				h_used = h
+	if creature_card == null:
+		creature_card = _new_card()
+	if best == null:
+		creature_card.visible = false
+		return
+	var c2: Dictionary = best
+	var side := "Gold side" if c2.team == 0 else "Red side"
+	if not test_both:
+		side = "yours" if c2.team == me else "opponent's"
+	var lines := ["%s  (%s)" % [c2.name, side], "Health %d / %d" % [roundi(c2.hp), roundi(c2.max_hp)], "Doing: %s" % str(c2.state)]
+	if c2.get("mounted_on", null) != null and c2.mounted_on is int and c2.mounted_on >= 0:
+		var m = sim.creature_by_id(c2.mounted_on)
+		if m != null:
+			lines.append("Riding: %s" % m.name)
+	if c2.get("rider", null) != null and c2.rider is int and c2.rider >= 0:
+		var r = sim.creature_by_id(c2.rider)
+		if r != null:
+			lines.append("Ridden by: %s" % r.name)
+	if c2.carrying_relic:
+		lines.append("Carrying a relic!")
+	creature_card.text = "\n".join(lines)
+	creature_card.modulate = Color(1.0, 0.88, 0.55) if c2.team == 0 else Color(1.0, 0.65, 0.6)
+	creature_card.visible = true
+	var head := rig.head_pos()
+	var look := rig.camera.global_transform.basis * Vector3.FORWARD
+	_place_card(creature_card, head + look * 0.6 + Vector3(0, 0.12, 0), 0.3 / 1000.0 * 40.0 / 64.0)
+	if h_used != null and sim.tick % 20 == 0:
+		h_used.rumble(0.05, 0.01)
+
+func _new_card() -> Label3D:
+	var l := Label3D.new()
+	l.no_depth_test = true
+	l.render_priority = 10
+	l.font_size = 64
+	l.outline_size = 8
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var plate := MeshInstance3D.new()
+	plate.name = "Plate"
+	plate.mesh = QuadMesh.new()
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.albedo_color = Color(0.05, 0.06, 0.09, 0.82)
+	pm.no_depth_test = true
+	pm.render_priority = 9
+	plate.material_override = pm
+	l.add_child(plate)
+	add_child(l)
+	return l
+
+func _place_card(l: Label3D, at: Vector3, px: float) -> void:
+	var head := rig.head_pos()
+	l.pixel_size = px
+	l.global_position = at
+	l.look_at(head, Vector3.UP, true)
+	var bb := l.get_aabb()
+	var plate: MeshInstance3D = l.get_node("Plate")
+	(plate.mesh as QuadMesh).size = Vector2(bb.size.x + 0.02, bb.size.y + 0.016)
+	plate.position = Vector3(bb.get_center().x, bb.get_center().y, -0.001)
+	l.global_position -= l.global_basis.x * bb.get_center().x
 
 ## Stands around the field (big fields only): 5 across each end, the middle one
 ## of yours being your main stand behind your horde, and 4 down each long side,
@@ -348,6 +556,7 @@ func go_to_stand(k: int) -> void:
 	rig.place(s.pos, atan2(-f.x, -f.z))
 	_place_table(s.pos, f)
 	_mark_current_stand()
+	_place_minimap()
 	Game.sfx.play("link", null, true)
 	_update_side_label()
 
@@ -429,14 +638,23 @@ func _build_table(f: Vector3, at = null) -> void:
 	var concede := PanelButton.make("Concede", Vector3(0.18, 0.9, 0.17), func(): if phase == "play": _send({"type": "concede"}), 0.14, 0.0008)
 	concede.rotation.x = -0.6
 	table.add_child(concede)
-	var aw := PanelButton.make("", Vector3(-0.15, 0.97, 0.12), func(): pass, 0.16, 0.0007)
-	aw.action = func():
-		Game.settings["auto_wake"] = not Game.settings.get("auto_wake", false)
-		Game.save_settings()
-		aw.set_text("Auto-wake: " + ("ON" if Game.settings.auto_wake else "off"))
-	aw.set_text("Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"))
-	aw.rotation.x = -0.6
-	table.add_child(aw)
+	# a back row of small buttons: settings and (for testing) time control
+	var row := [[func(): return "Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake]]
+	if net == null:
+		row.append([func(): return "Paused" if sim_paused else "Pause", _toggle_pause])
+		row.append([func(): return "Speed: %s×" % _speed_txt(), _cycle_speed])
+	var row2 := [[func(): return "Restart", _restart]]
+	if test_both:
+		row2.push_front([func(): return "Free tokens: " + ("ON" if free_tokens else "off"), _toggle_free])
+	for r in [[row, 0.97, 0.12], [row2, 1.04, 0.07]]:
+		var items: Array = r[0]
+		for k in items.size():
+			var it: Array = items[k]
+			var x := (k - (items.size() - 1) * 0.5) * 0.16
+			var b := PanelButton.make(it[0].call(), Vector3(x, r[1], r[2]), it[1], 0.15, 0.0006)
+			b.rotation.x = -0.6
+			table.add_child(b)
+			_table_buttons[b.get_instance_id()] = [b, it[0]]
 	if test_both:
 		var sw := PanelButton.make("Switch side", Vector3(-0.15, 0.9, 0.17), _switch_side, 0.16, 0.0008)
 		sw.rotation.x = -0.6
@@ -476,6 +694,8 @@ func _new_coin(i: int) -> TokenCoin:
 	c.lasered.connect(_coin_lasered)
 	c.woke.connect(func(cc, _h): _pay_all(cc.index))
 	coins[i] = c
+	if free_tokens:
+		_free_pay.call_deferred(i)
 	return c
 
 ## Redraw a coin's jewels: paid, ready (you have that resource) or missing.
@@ -619,6 +839,15 @@ func _coin_released(c: TokenCoin, hand: Hand, velocity: Vector3) -> void:
 	if pouch.contains_point(c.global_position) and not hand.has_meta("aim_ray"):
 		_back_to_pouch(i)
 		return
+	if minimap != null:
+		var dp = minimap.drop_point(c.global_position)
+		if dp != null:
+			# let go over the map: it flies to that spot on the field
+			if hand.has_meta("aim_point"):
+				hand.remove_meta("aim_point")
+			_hide_aim(hand)
+			_throw(c, hand, velocity, dp)
+			return
 	var near_table := c.global_position.distance_to(table.to_global(Vector3(0, 0.85, 0))) < 0.4
 	if brace != null and hand != brace.hand:
 		var slot := brace.free_slot_near(c.global_position)
@@ -738,10 +967,11 @@ func _process(delta: float) -> void:
 			_update_aim(h)
 		_update_card()
 		_update_wrist()
+		_update_creature_card()
 	if net != null:
 		net.pump(delta)
 	else:
-		sim.step(delta)
+		sim.step(0.0 if sim_paused else delta * sim_speed)
 	for ev in sim.events:
 		_on_event(ev)
 	sim.events.clear()
@@ -834,6 +1064,9 @@ func _update_wrist() -> void:
 		add_child(wrist)
 	var h: Hand = brace.hand
 	var head := rig.head_pos()
+	if wrist_menu != null and wrist_menu.visible:
+		wrist.visible = false
+		return
 	# only while you look at your wrist, so it never clutters the view
 	var to_wrist := (h.global_position - head).normalized()
 	wrist.visible = rig.head_forward().dot(to_wrist) > 0.8 or (rig.camera.global_transform.basis * Vector3.FORWARD).dot(to_wrist) > 0.85
@@ -1021,6 +1254,7 @@ func _switch_side() -> void:
 		rig.place(s.pos, atan2(-s.face.x, -s.face.z))
 		_place_table(s.pos, s.face)
 		_mark_current_stand()
+		_place_minimap()
 	else:
 		rig.place(stands[me][0], stands[me][1])
 	Game.sfx.play("link", null, true)
@@ -1041,6 +1275,7 @@ func _holding_hand(i: int) -> Hand:
 
 func _on_event(ev: Dictionary) -> void:
 	arena.creature_event(ev)
+	_alert_for(ev)
 	var u := arena.unit * 100.0
 	match ev.kind:
 		"pulse":
@@ -1054,6 +1289,11 @@ func _on_event(ev: Dictionary) -> void:
 			_refresh_all_coins()
 		"escalation":
 			Game.sfx.music("escalation")
+		"free_paid":
+			if ev.team == me:
+				_refresh_all_coins()
+				if coins.has(ev.i):
+					Game.sfx.play("paid", coins[ev.i].global_position)
 		"pay":
 			if ev.team == me and coins.has(ev.i):
 				_refresh_all_coins()
@@ -1136,6 +1376,46 @@ func _on_event(ev: Dictionary) -> void:
 			Game.sfx.play("relic", null, true)
 		"end":
 			_show_result(ev)
+
+## Short messages for what matters to you, with a buzz on your brace wrist.
+func _alert_for(ev: Dictionary) -> void:
+	if alerts == null or me < 0:
+		return
+	var mine: bool = int(ev.get("team", -9)) == me
+	match ev.kind:
+		"pulse":
+			var units: Array = ev.units[me] if ev.units.size() > me else []
+			if units.is_empty():
+				return
+			var n := {}
+			for el in units:
+				n[el] = int(n.get(el, 0)) + 1
+			var parts := []
+			for el in MatchSim.ELS:
+				if n.has(el):
+					parts.append("+%d %s" % [n[el], el])
+			alerts.say("Pulse: " + ", ".join(parts), "info")
+		"pay":
+			if mine and ev.done:
+				alerts.say("%s is paid: point at the field (or the map) and let go" % sim.teams[me].pouch[ev.i].tok.name, "good")
+		"deploy":
+			if mine:
+				alerts.say("%s is alive" % sim.teams[me].pouch[ev.i].tok.name, "good")
+		"death":
+			if mine and int(ev.get("i", -1)) >= 0:
+				alerts.say("Your %s fell. Its token is back in your pouch" % sim.teams[me].pouch[ev.i].tok.name, "bad")
+		"relic_taken":
+			alerts.say("Your side took a relic!" if mine else "Your relic was taken!", "good" if mine else "bad")
+		"relic_dropped":
+			alerts.say("A relic was dropped", "info")
+		"relic_returned":
+			alerts.say("A relic went home", "info")
+		"built":
+			if mine:
+				var st = sim.structure_by_id(int(ev.get("id", -1)))
+				alerts.say("Built: %s" % (str(st.kind) if st != null else "a stronghold"), "good")
+		"struct_down":
+			alerts.say("A stronghold fell", "info")
 
 func _show_result(res: Dictionary) -> void:
 	phase = "end"

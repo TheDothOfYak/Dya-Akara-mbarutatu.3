@@ -19,7 +19,9 @@ var settings := {
 	"vignette": false,
 	"seated": false,
 	"left_handed": false,
-	"auto_wake": false,     # a fully paid token comes to life as soon as it lands
+	"auto_wake": false,
+	"hints": true,          # labels over the hands saying what the buttons do
+	"hint_presses": 0,     # a fully paid token comes to life as soon as it lands
 	"colorblind": false,
 	"loud_limiter": true,
 	"strike_audio": true,   # ShurgrEdan strike toggle, as in 2D

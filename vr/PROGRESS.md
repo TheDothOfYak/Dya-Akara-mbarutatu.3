@@ -14,6 +14,19 @@ Updated after every milestone. Newest state first.
 | 5 | The wilds | **Done, gate passed** |
 | 6 | Multiplayer | **Gate passed; parts still to build (see below)** |
 
+## VR helpers: map, spyglass, wrist menu, time control, alerts, hover, hints
+
+- **Map behind you** (`presentation/mini_map.gd`), big fields only. It is a live hologram field 1.2 m long on a pedestal 1 m behind your stand, with your horde nearest you. It shows creature dots in side colours (flyers ringed), horde rings and relics. Letting go of a token over it throws it to that spot (with a landing ring shown while held); pins for your field tokens can be touched to wake them. It follows you between stands and on Switch side.
+- **Spyglass** (`presentation/spyglass.gd`): on the hip opposite the pouch. While held, a SubViewport camera at the far lens renders into the eyepiece (3°–18° field of view, stick to zoom). It renders only while held.
+- **Creature card**: pointing the trigger laser near a creature shows its name, side, health, state, rider/mount and relic.
+- **Time control** (not in online matches): Pause and Speed 1/4×–2× scale the time fed to the simulation. Ticks stay fixed, so replays are unaffected.
+- **Free tokens** (free play only): a new `pay_free` input pays a token in full, recorded in the input log. **Restart** reloads the match with the original request.
+- **Wrist menu** (`presentation/wrist_menu.gd`): opens when the brace hand's palm faces you. It holds the toggles above plus hints, seated, turning and re-centre.
+- **Alerts** (`presentation/alerts.gd`): pulses with exact gains, token paid or alive, creature fell, relics, strongholds. Each shows for 2.6 s in the lower view with a wrist buzz.
+- **Hover glow** (`input/hand.gd`) on the grab candidate and on the touchable just short of the fingertip. **Button hints** (`presentation/control_hints.gd`) change with context and retire after 60 presses.
+- Fixed: replays did not record free play, so a free-play match that used "+10 each" (or free tokens) would not replay exactly. `free_play` is now saved and loaded.
+- Checked by: a new bot (`--helpers_test`) checks the map (preview, drop, pin, wake), hover glow, free tokens, pause, speed, the creature card, the spyglass (grab, render, zoom, return), the wrist menu (opens and closes) and an exact free-play replay. All pass, three runs in a row. Ease, desktop, hands, both autoplays (exact) and the tests (63 + 54) pass.
+
 ## Clean white hands and readable tokens
 
 - **Hands**: a clean, pale, smooth style with a soft rim light, no skin tone and no sleeve. They are slimmer and flatter, with longer, separate fingers and a short rounded wrist.
