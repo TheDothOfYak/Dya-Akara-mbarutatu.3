@@ -155,6 +155,15 @@ static func _rounded(hw: float, hh: float, hd: float) -> Mesh:
 		st.append_from(c, 0, xf)
 	return st.commit()
 
+## See-through while the hand holds a token, so your fingers never hide its writing.
+var _ghost := false
+func set_ghost(on: bool) -> void:
+	if on == _ghost or _skin == null:
+		return
+	_ghost = on
+	_skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
+	_skin.albedo_color.a = 0.28 if on else 1.0
+
 func set_curl(g: float, t: float, th: float) -> void:
 	grip = g
 	trigger = t

@@ -100,6 +100,10 @@ func _ready() -> void:
 		var vw = load("res://tools/vr_walkthrough.gd").new()
 		vw.scene = self
 		add_child(vw)
+	elif Game.args.has("token_look"):
+		var tl = load("res://tools/token_look.gd").new()
+		tl.scene = self
+		add_child(tl)
 	elif Game.args.has("assist_test"):
 		var at = load("res://tools/assist_test.gd").new()
 		at.scene = self
@@ -600,7 +604,7 @@ func _place_table(base: Vector3, f: Vector3) -> void:
 	for k in table_slots.keys():
 		var i: int = table_slots[k]
 		if coins.has(i) and is_instance_valid(coins[i]):
-			coins[i].global_transform = Transform3D(Basis(), table.to_global(Vector3(-0.2 + 0.05 * (k % 9), 0.82, -0.15 + 0.06 * int(k / 9.0))))
+			coins[i].global_transform = _table_xform(k)
 	if hint != null:
 		hint.global_position = table.to_global(Vector3(0, 1.15, 0))
 
@@ -842,7 +846,20 @@ func _rest_on_table(c: TokenCoin) -> void:
 	table_slots[slot] = c.index
 	where[c.index] = "table"
 	c.mode = "table"
-	c.global_transform = Transform3D(Basis(), table.to_global(Vector3(-0.2 + 0.05 * (slot % 9), 0.82, -0.15 + 0.06 * int(slot / 9.0))))
+	c.global_transform = _table_xform(slot)
+
+## A token resting on the table: in its slot, turned so its writing reads the right
+## way up from where you stand, and tipped up toward you like a coin on a stand.
+func _table_xform(slot: int) -> Transform3D:
+	var p := table.to_global(Vector3(-0.2 + 0.05 * (slot % 9), 0.83, -0.15 + 0.06 * int(slot / 9.0)))
+	var to_you := rig.head_pos() - p
+	to_you.y = 0.0
+	if to_you.length() < 0.01:
+		to_you = Vector3.BACK
+	var z := to_you.normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	var b := Basis(x, Vector3.UP, z).rotated(x, deg_to_rad(40.0))
+	return Transform3D(b, p)
 
 func _free_slot(i: int) -> void:
 	for k in table_slots.keys():
@@ -1119,6 +1136,23 @@ func _update_card() -> void:
 				in_pouch = true
 				break
 	if idx < 0:
+		# a token on the table or brace you are looking straight at
+		var look := rig.camera.global_transform.basis * Vector3.FORWARD
+		var head0 := rig.head_pos()
+		var ba := deg_to_rad(4.0)
+		for k in coins.keys():
+			var cg = coins[k]
+			if not is_instance_valid(cg) or not cg.visible or not (where.get(k) in ["table", "brace"]):
+				continue
+			var to: Vector3 = cg.global_position - head0
+			if to.length() > 1.6:
+				continue
+			var a := look.angle_to(to.normalized())
+			if a < ba:
+				ba = a
+				idx = k
+				at = cg.global_position
+	if idx < 0:
 		var bd := 0.12
 		for h in [rig.left, rig.right]:
 			for k in coins.keys():
@@ -1169,7 +1203,11 @@ func _update_card() -> void:
 	if int(e.deaths) > 0:
 		lines.append("Any   %d/%d (after defeats)" % [int(e.extra_paid), int(e.deaths)])
 	var short := _shortfall(idx)
-	if sim.entry_paid(e):
+	var resting: bool = not in_pouch and where.get(idx) in ["table", "brace"]
+	if resting:
+		lines.append(("READY. " if sim.entry_paid(e) else ("You can pay for this now. " if short == "" else "Short: %s. " % short)) + "Grip: pick it up")
+		card.modulate = Color(1.0, 0.9, 0.55) if sim.entry_paid(e) else Color(0.92, 0.95, 1.0)
+	elif sim.entry_paid(e):
 		lines.append("READY: point at the field, pull the trigger to send")
 		card.modulate = Color(1.0, 0.9, 0.55)
 	elif in_pouch:

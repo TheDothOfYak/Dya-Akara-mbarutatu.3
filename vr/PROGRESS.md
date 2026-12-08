@@ -373,3 +373,9 @@ Known problems and limits
 - Big fields: off-hand stick forward + point = arc to a stand, let go to jump; flick left/right = next stand along. Free walking is off there.
 - Comfort: fade in from black and a buzz on every teleport; turning snap 30° / 45° / smooth; wrist menu: Teleport fade.
 - New bot `tools/assist_test.gd` (`--assist_test --test_both --scale_idx=4`) checks all of it.
+
+## Token readability
+- New bot `tools/token_look.gd` (`--token_look --test_both --scale_idx=4 --shots=DIR`): pictures at headset sharpness (20 px/°) and text heights.
+- Your hand turns see-through while it holds a token (your fingers were covering the name); the coin sits a little higher.
+- Tokens on the table turn to face you and tip up like coins on a stand (they lay at a fixed angle, names sideways).
+- Look straight at a token on the table or brace: its full card pops up, so you can read it without reaching.

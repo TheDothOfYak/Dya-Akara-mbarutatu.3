@@ -186,7 +186,7 @@ func held_pose(hand: Hand) -> Transform3D:
 	var p := hand.palm_point()
 	var head := Game.rig.head_pos() if Game.rig != null else p + Vector3(0, 0.3, 0.4)
 	var up := (head - p).normalized()
-	p += up * 0.045 # lifted clear of the fingers, toward your eyes
+	p += up * 0.06 + Vector3(0, 0.025, 0) # lifted clear of the fingers, toward your eyes and up
 	# the writing runs along your eyes' left-right, whatever the wrist is doing
 	var cam_right: Vector3 = Game.rig.camera.global_transform.basis.x if Game.rig != null else hand.global_transform.basis.x
 	var right := cam_right - up * cam_right.dot(up)

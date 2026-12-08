@@ -218,6 +218,7 @@ func _physics_process(delta: float) -> void:
 	while _hist.size() > 12:
 		_hist.pop_front()
 	if model != null:
+		model.set_ghost(held is TokenCoin)
 		model.set_curl(max(grip_value, 0.85 if held != null else 0.0), trigger_value, 1.0 if (held != null or is_down("primary") or is_down("secondary")) else 0.3)
 	if held != null and is_instance_valid(held):
 		if held.has_method("held_pose"):
