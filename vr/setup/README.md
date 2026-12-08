@@ -72,6 +72,7 @@ Hands: your virtual hands follow your real ones. The fingers point where yours p
 New helpers:
 - **Map behind you** (big fields): turn round. A table-sized live map shows the field with your horde nearest you, just as you see the field when you face it. Gold and red dots are creatures (a white ring means a flyer). Hold a token over the map: a gold ring shows where it will land; let go and it flies there. Your tokens on the field show as pins: touch a pin to wake that token. The map comes with you when you change stands.
 - **Spyglass** on your other hip: grip it and raise it to your eye. Your view through it zooms in, in full 3D, with a dark round edge like a real glass. Lower it and your normal view comes back. Stick up/down zooms (3× to 19×). Let go and it returns to your hip.
+- **Coin markers:** a small gold or red coin floats over every creature so you can spot it and see whose it is, even far away. Turn them off in the wrist menu.
 - **Point at a creature** (trigger laser) to see its card: name, side, health, what it is doing, rider or mount, relic.
 - **Wrist menu**: turn the palm of your brace hand toward your face. Auto-wake, Pause, Speed (1/4×, 1/2×, 1×, 2×), Free tokens (free play), Hints, Seated, Turning, Re-centre view, Restart match. Press with the other hand's fingertip.
 - **Table back rows**: Auto-wake, Pause, Speed, Free tokens, Restart.

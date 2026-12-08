@@ -20,6 +20,7 @@ var settings := {
 	"seated": false,
 	"left_handed": false,
 	"auto_wake": false,
+	"coin_markers": true,  # a small coin in your horde's colour floats over each creature
 	"hints": true,          # labels over the hands saying what the buttons do
 	"hint_presses": 0,     # a fully paid token comes to life as soon as it lands
 	"colorblind": false,

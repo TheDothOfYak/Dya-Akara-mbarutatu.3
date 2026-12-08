@@ -330,6 +330,9 @@ func _build_helpers() -> void:
 	add_child(wrist_menu)
 	var items := [
 		[func(): return "Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake],
+		[func(): return "Coin markers: " + ("ON" if Game.settings.get("coin_markers", true) else "off"), func():
+			Game.settings["coin_markers"] = not Game.settings.get("coin_markers", true)
+			Game.save_settings()],
 		[func(): return "Hints: " + ("ON" if Game.settings.get("hints", true) else "off"), func():
 			Game.settings["hints"] = not Game.settings.get("hints", true)
 			Game.settings["hint_presses"] = 0

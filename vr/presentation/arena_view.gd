@@ -17,6 +17,7 @@ const TERRAINS := {
 var sim: MatchSim
 var unit := 0.01 # metres per simulation unit
 var views := {}       # creature id -> CreatureView
+var markers := {}     # creature id -> CoinMarker (the small coin floating over it)
 var relic_nodes := []
 var horde_nodes := []
 var orb_nodes := [[], []]
@@ -320,6 +321,7 @@ func _sync_creatures(delta: float) -> void:
 		if c.naga:
 			v.set_heads(c.heads_left)
 		# dissolve as the tether strains; ghost when close to your head so nothing blocks your view
+		_sync_marker(c, v, head)
 		var near_head: bool = not bare and Game.rig != null and v.global_position.distance_to(head) < 0.55 + c.radius * unit
 		if near_head:
 			v.set_fade(0.2)
@@ -331,6 +333,26 @@ func _sync_creatures(delta: float) -> void:
 		if not seen.has(id):
 			views[id].queue_free()
 			views.erase(id)
+	for id in markers.keys():
+		if not views.has(id) or (sim.creature_by_id(id) != null and sim.creature_by_id(id).dead):
+			markers[id].queue_free()
+			markers.erase(id)
+
+## The small coin over each living creature (wrist menu: Coin markers).
+func _sync_marker(c, v: CreatureView, head: Vector3) -> void:
+	# a rider shares its mount's coin
+	var on: bool = Game.settings.get("coin_markers", true) and Game.rig != null and not c.riding
+	var m: CoinMarker = markers.get(c.id)
+	if not on:
+		if m != null:
+			m.queue_free()
+			markers.erase(c.id)
+		return
+	if m == null:
+		m = CoinMarker.make(c.team)
+		add_child(m)
+		markers[c.id] = m
+	m.follow(v.position, c.radius, unit, head, _t, float(c.id % 7))
 
 func _sync_relics() -> void:
 	for i in sim.relics.size():
