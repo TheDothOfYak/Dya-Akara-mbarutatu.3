@@ -17,6 +17,9 @@ var settings := {
 	"locomotion": "smooth", # or "teleport"
 	"turn": "snap",         # or "smooth"
 	"vignette": false,
+	"snap_deg": 30,         # snap turn size: 30 or 45 degrees
+	"tp_fade": true,        # a quick fade from black after each teleport
+	"aim_snap": true,       # a thrown token's landing ring snaps to useful spots
 	"seated": false,
 	"left_handed": false,
 	"auto_wake": false,

@@ -112,6 +112,26 @@ func _on_press(action: String, h: Hand) -> void:
 	if action == "secondary" and _hands_in.has(h):
 		dump_all.emit()
 
+## Draw the token under your fingers straight into the hand (quick-draw with the
+## trigger: no grip, never a handful).
+func take_one(hand: Hand) -> Node3D:
+	if contents.is_empty() or not make_coin.is_valid():
+		hand.rumble(0.1, 0.03)
+		return null
+	var idx: int = contents[cursor]
+	contents.remove_at(cursor)
+	cursor = clampi(cursor, 0, max(0, contents.size() - 1))
+	var coin: Node3D = make_coin.call(idx)
+	took.emit(idx)
+	if coin != null and coin.has_method("on_grab"):
+		coin.global_position = hand.global_position
+		return coin.on_grab(hand)
+	return coin
+
+## The token under your fingers right now (-1 if the pouch is empty).
+func cursor_index() -> int:
+	return -1 if contents.is_empty() else int(contents[cursor])
+
 func on_grab(hand: Hand):
 	if contents.is_empty() or not make_coin.is_valid():
 		hand.rumble(0.1, 0.03)

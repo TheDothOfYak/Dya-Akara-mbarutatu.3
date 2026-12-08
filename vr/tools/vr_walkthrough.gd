@@ -228,6 +228,9 @@ func _run() -> void:
 		if wob / scene.arena.unit > 40.0:
 			problem("aiming is twitchy at this distance: 1° of hand wobble = %.0f field units" % (wob / scene.arena.unit))
 	await shot("aiming")
+	hr.set_button("trigger", true)
+	await frames(2)
+	hr.set_button("trigger", false)
 	hr.set_button("grip", false)
 	await frames(70)
 	hr.remove_meta("force_aim")

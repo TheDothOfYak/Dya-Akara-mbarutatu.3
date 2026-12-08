@@ -103,17 +103,17 @@ func _ready() -> void:
 	var tw: Vector3 = scene.arena.to_world(target.x, target.y)
 	var from: Vector3 = scene.rig.head_pos() + Vector3(0.25, -0.3, 0)
 	ds.pose(1, from, tw - from)
-	await frames(2)
-	R.set_button("trigger", true)
-	await frames(4)
+	await frames(6)
 	var ap = R.get_meta("aim_point") if R.has_meta("aim_point") else null
 	print("HANDS aiming at ", ap, " (wanted ", target, ", the creature's reach may cut it short)")
 	if Game.args.has("shot"):
 		ds.look(scene.rig.rotation.y, -0.35)
 		await frames(4)
 		await Shots.save(scene, Game.args.shot.replace(".png", "_aim.png"))
-	R.set_button("grip", false)
+	R.set_button("trigger", true) # the trigger sends it
+	await frames(2)
 	R.set_button("trigger", false)
+	R.set_button("grip", false)
 	await get_tree().create_timer(2.0).timeout
 	print("HANDS placed: ", scene.where.get(coin.index), " at ", Vector2(e.x, e.y), " ", Vector2(e.x, e.y).distance_to(ap) < 2.0 if ap != null else false)
 	# bring it to life with the laser

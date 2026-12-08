@@ -362,3 +362,14 @@ Known problems and limits
 - Fixed from it: table raised 12 cm and pulled closer (back-row buttons were out of reach); coin's second line and hand hints larger; hand hints no longer repeat the same text on both hands; map closer and smaller; the aim marker is steadied so hand shake at long range doesn't throw the token off.
 - Still open: far-end creatures are small from the main stand (use the spyglass or a nearer stand); the far half of the map needs the laser rather than a touch.
 - Coin markers: a small coin in the horde's colour (gold / red, grey for wild ones) floats and bobs over each creature, like the seal token in the 2D game. It never gets smaller than about a degree across, so far creatures stay easy to spot. A rider shares its mount's coin. Toggle: wrist menu → Coin markers.
+
+## Easier throwing, waking and moving (PlayAssist)
+- Trigger sends a held token to the ring (a dotted arc shows the flight); letting go of grip never throws, it puts the token back.
+- Stick nudges the landing ring; the ring snaps to useful spots (front of your horde, the middle line, beside enemies and your own creatures); stick click or a nudge places freely; wrist menu: Aim snapping.
+- Quick-draw: hand in the pouch, A pays the token under your fingers, hold the trigger to draw it, point and let go of the trigger to send.
+- A / X with an empty hand wakes the last token placed; hold A and flick to pick another; pays first if it can.
+- Laser magnet: ready tokens catch the laser from 12° off, with a lock-on buzz.
+- Wake on landing (was Auto-wake).
+- Big fields: off-hand stick forward + point = arc to a stand, let go to jump; flick left/right = next stand along. Free walking is off there.
+- Comfort: fade in from black and a buzz on every teleport; turning snap 30° / 45° / smooth; wrist menu: Teleport fade.
+- New bot `tools/assist_test.gd` (`--assist_test --test_both --scale_idx=4`) checks all of it.

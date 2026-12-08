@@ -34,6 +34,7 @@ var show_cost := true
 var jewels: Array = []
 var _jewel_root: Node3D
 var _beacon: MeshInstance3D = null
+var magnet := false # ready on the field: the laser snaps onto it from a wide cone
 var _fly: Dictionary = {}
 var _t := 0.0
 
@@ -233,6 +234,8 @@ func _exit_tree() -> void:
 			holder.held = null
 
 func _on_flick(dir: Vector2) -> void:
+	if holder != null and holder.has_meta("aim_point"):
+		return # aiming: the stick fine-tunes the landing spot instead
 	if FLICK_EL.has(dir):
 		flicked.emit(self, FLICK_EL[dir])
 
@@ -297,6 +300,7 @@ func set_beacon(on: bool, height := 0.3, radius := -1.0, is_ready := true) -> vo
 		_ring.scale = Vector3(radius, radius * 0.5, radius)
 		_ring.position.y = 0.002
 		_paint_beacon()
+	magnet = on and is_ready
 	if on: add_to_group("laser_target")
 	elif is_in_group("laser_target"): remove_from_group("laser_target")
 

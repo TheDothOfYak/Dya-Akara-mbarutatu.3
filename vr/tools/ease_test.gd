@@ -138,7 +138,10 @@ func _run() -> void:
 	var from := rig.head_pos() + Vector3(0.2, -0.3, 0)
 	ds.pose(1, from, target - from)
 	await frames(4)
-	check("auto-aim without the trigger", h.has_meta("aim_point"))
+	check("aiming shows without the trigger", h.has_meta("aim_point"))
+	h.set_button("trigger", true) # the trigger sends it
+	await frames(2)
+	h.set_button("trigger", false)
 	h.set_button("grip", false)
 	await frames(60)
 	var i: int = coin.index
@@ -174,6 +177,9 @@ func _run() -> void:
 	var f3 := rig.head_pos() + Vector3(0.2, -0.3, 0)
 	ds.pose(1, f3, t3 - f3)
 	await frames(4)
+	h.set_button("trigger", true)
+	await frames(2)
+	h.set_button("trigger", false)
 	h.set_button("grip", false)
 	await frames(70)
 	check("auto-wake brought it to life on landing", i3 >= 0 and scene.where.get(i3) == "alive")

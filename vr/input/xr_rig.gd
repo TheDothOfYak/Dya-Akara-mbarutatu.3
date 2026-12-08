@@ -18,6 +18,10 @@ var _vignette: MeshInstance3D
 var _snap_ready := true
 var _vig := 0.0
 var _tp_marker: MeshInstance3D
+var stand_mode := false # on a big field you hop between stands instead of walking (the match drives it)
+var _fade: MeshInstance3D
+var _fade_a := 0.0
+var jumps := 0 # teleports so far (each fades in from black)
 
 func _ready() -> void:
 	camera = XRCamera3D.new()
@@ -75,7 +79,7 @@ func _make_xr_hand(is_left: bool) -> Hand:
 	c.add_child(h)
 	if Game.args.get("hand_pose", "") != "raw": # --hand_pose=raw puts back the old, untouched grip pose
 		h.transform = grip_to_hand(is_left)
-	var map := {"grip_click": "grip", "trigger_click": "trigger", "ax_button": "primary", "by_button": "secondary"}
+	var map := {"grip_click": "grip", "trigger_click": "trigger", "ax_button": "primary", "by_button": "secondary", "primary_click": "stick"}
 	c.button_pressed.connect(func(n): if map.has(n): h.set_button(map[n], true))
 	c.button_released.connect(func(n): if map.has(n): h.set_button(map[n], false))
 	c.input_vector2_changed.connect(func(n, v): if n == "primary": h.set_stick(v))
@@ -121,7 +125,9 @@ func _physics_process(delta: float) -> void:
 	var mv := Vector2.ZERO if off_hand().stick_captured else off_hand().stick
 	var tv := Vector2.ZERO if dominant().stick_captured else dominant().stick
 	var moving := false
-	if st.locomotion == "smooth":
+	if stand_mode:
+		pass # the off-hand stick picks stands (see PlayAssist)
+	elif st.locomotion == "smooth":
 		if mv.length() > 0.15:
 			var f := head_forward()
 			var r := f.cross(Vector3.UP)
@@ -146,10 +152,11 @@ func _physics_process(delta: float) -> void:
 			var head_off := camera.global_position - global_position
 			head_off.y = 0
 			global_position = _tp_marker.global_position - head_off
+			jumped()
 	if st.turn == "snap":
 		if absf(tv.x) > 0.7 and _snap_ready:
 			_snap_ready = false
-			_turn(-signf(tv.x) * deg_to_rad(30.0))
+			_turn(-signf(tv.x) * deg_to_rad(float(st.get("snap_deg", 30))))
 		elif absf(tv.x) < 0.3:
 			_snap_ready = true
 	elif absf(tv.x) > 0.15:
@@ -158,6 +165,39 @@ func _physics_process(delta: float) -> void:
 	var want := 1.0 if (moving and st.vignette) else 0.0
 	_vig = move_toward(_vig, want, delta * 4.0)
 	_vignette.material_override.set_shader_parameter("amount", _vig)
+
+## After any teleport: a quick fade in from black (no sliding, so no queasiness)
+## and a short buzz in both hands to say you have landed.
+func jumped() -> void:
+	jumps += 1
+	if Game.settings.get("tp_fade", true):
+		_fade_a = 1.0
+		_paint_fade()
+	left.rumble(0.3, 0.06)
+	right.rumble(0.3, 0.06)
+
+func _paint_fade() -> void:
+	if _fade == null:
+		_fade = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.6, 0.6)
+		_fade.mesh = q
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		m.render_priority = 127
+		m.albedo_color = Color(0, 0, 0, 0)
+		_fade.material_override = m
+		_fade.position = Vector3(0, 0, -0.06)
+		camera.add_child(_fade)
+	_fade.visible = _fade_a > 0.01
+	(_fade.material_override as StandardMaterial3D).albedo_color.a = _fade_a
+
+func _process(delta: float) -> void:
+	if _fade_a > 0.0:
+		_fade_a = maxf(0.0, _fade_a - delta / 0.25)
+		_paint_fade()
 
 func _turn(angle: float) -> void:
 	var pivot := camera.global_position

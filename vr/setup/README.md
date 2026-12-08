@@ -74,8 +74,8 @@ New helpers:
 - **Spyglass** on your other hip: grip it and raise it to your eye. Your view through it zooms in, in full 3D, with a dark round edge like a real glass. Lower it and your normal view comes back. Stick up/down zooms (3× to 19×). Let go and it returns to your hip.
 - **Coin markers:** a small gold or red coin floats over every creature so you can spot it and see whose it is, even far away. Turn them off in the wrist menu.
 - **Point at a creature** (trigger laser) to see its card: name, side, health, what it is doing, rider or mount, relic.
-- **Wrist menu**: turn the palm of your brace hand toward your face. Auto-wake, Pause, Speed (1/4×, 1/2×, 1×, 2×), Free tokens (free play), Hints, Seated, Turning, Re-centre view, Restart match. Press with the other hand's fingertip.
-- **Table back rows**: Auto-wake, Pause, Speed, Free tokens, Restart.
+- **Wrist menu**: turn the palm of your brace hand toward your face. Wake on landing, Pause, Speed (1/4×, 1/2×, 1×, 2×), Free tokens (free play), Coin markers, Hints, Seated, Turning, Teleport fade, Aim snapping, Re-centre view, Restart match. Press with the other hand's fingertip.
+- **Table back rows**: Wake on landing, Pause, Speed, Free tokens, Restart.
 - **Alerts** float low in your view with a buzz: pulses (what you got), a token paid or alive, your creature fell, relics, strongholds.
 - **Hover glow**: whatever a squeeze would grab glows softly; so does the button, jewel or pin your fingertip is about to press.
 - **Button hints** float over each hand and change with what you are doing. They switch themselves off after a while; turn them back on in the wrist menu.
@@ -83,11 +83,24 @@ New helpers:
 More help while playing:
 - **Hand in the pouch**: a card floats in front of you showing the token your fingers are on ("3 of 24"), its costs, and whether you can pay for it now (or what you are short). Stick left/right moves to the next token. Stick **up/down jumps to the next token you can afford**.
 - **Look at your brace wrist**: it shows your Fti / Su / Eldi / Ular and the seconds to the next pulse.
-- **Auto-wake** (button on your table, off by default): a fully paid token comes to life by itself the moment it lands, so you skip the pointing step. It is remembered between games.
+- **Wake on landing** (button on your table and wrist menu, off by default): a fully paid token comes to life by itself the moment it lands, so you skip the waking step. It is remembered between games.
 
-Stands (big fields): 5 across each end (your main one behind your horde in the middle) and 4 down each long side at different heights. Point the trigger laser at a stand's blue pad and let go to teleport there. Your table comes with you.
+**Throwing and waking (headset):**
+- **Hold a token and point at the field**: a dotted arc and a gold ring show where it will land. **Pull the trigger to send it.** Letting go of grip never throws: it drops the token back in the pouch (or on the table if you are over it).
+- **Fine-tune with the stick** while aiming: up pushes the ring away from you, sideways moves it sideways.
+- **The ring snaps** to useful spots (just in front of your horde, the middle line, beside the nearest enemy, beside your own creatures) with a little click. Hold the stick pressed in, or nudge it, to place freely. Turn snapping off in the wrist menu (Aim snapping).
+- **Quick-draw**: hand in the pouch, stick picks a token, **A pays for it**, **hold the trigger** and it comes out into your hand; point at the field and **let go of the trigger** to send it. No grip needed.
+- **A / X with an empty hand wakes the token you placed last**, wherever it is. Hold A and flick the stick left/right to pick another (its name shows over it), let go of A to wake it. It pays for it first if you can.
+- **The laser snaps onto ready tokens**: point roughly at a gold pillar and the laser locks on with a buzz; let go of the trigger to wake it.
 
-With a headset: grip pulls one token from the pouch, grip and trigger pull a handful of three. Hold a coin and squeeze the trigger to aim a laser at the field; let go of grip to place it there. Touch a jewel with the index finger of your other hand to rub it. Set coins on the brace on your other forearm.
+**Moving (big fields):**
+- **Off-hand stick forward**: an arc shows to the stand you point at; let go of the stick to jump there.
+- **Flick the off-hand stick left/right** to hop to the next stand along.
+- Each jump fades in from black and buzzes both hands. Wrist menu: Teleport fade, Turning (snap 30°, snap 45°, smooth).
+
+Stands (big fields): 5 across each end (your main one behind your horde in the middle) and 4 down each long side at different heights. You can also point the trigger laser at a stand's blue pad and let go. Your table comes with you.
+
+With a headset: grip pulls one token from the pouch, grip and trigger pull a handful of three. Touch a jewel with the index finger of your other hand to rub it. Set coins on the brace on your other forearm.
 
 With a headset: connect it through its PC link app (Meta Quest Link, SteamVR or Windows Mixed Reality) with OpenXR set as active, then start the game. It runs in VR when a headset is found.
 

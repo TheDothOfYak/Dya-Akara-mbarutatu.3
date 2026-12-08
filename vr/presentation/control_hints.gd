@@ -38,18 +38,19 @@ func text_for(h: Hand) -> String:
 	if h.held is TokenCoin:
 		var e: Dictionary = scene.sim.teams[max(scene.me, 0)].pouch[h.held.index]
 		if scene.sim.entry_paid(e):
-			return "Point at the field (or over the map)\nand let go of grip to place"
-		return "A / X: pay all you can\ntrigger: aim anyway"
+			return "point at the field, trigger: send\nstick: fine-tune   stick click: no snap"
+		return "A / X: pay all you can\ntrigger: send anyway"
 	if h.held is Spyglass:
 		return "raise to your eye\nstick up/down: zoom"
 	if h.held != null:
 		return "let go of grip to drop"
 	if scene.pouch != null and scene.pouch.hand_in(h):
-		return "grip: take a token\nstick: browse  (up/down: affordable)\nB / Y: tip all onto the table"
+		return "grip: take   hold trigger: quick-draw\nA: pay   stick: browse   B: tip all out"
 	# empty-handed: one short line per hand, not the same text twice
-	if h == rig.left:
-		return "grip: grab\npalm toward you: menu"
-	return "grip: grab\ntrigger: point, let go to use"
+	var stands: bool = scene.stand_list.size() > 0
+	if h == rig.off_hand():
+		return "palm toward you: menu" + ("\nstick: hop between stands" if stands else "")
+	return "A: wake your last token\ntrigger: point, let go to use"
 
 func _process(_delta: float) -> void:
 	var on: bool = Game.settings.get("hints", true) and scene != null and scene.sim != null and not (scene.wrist_menu != null and scene.wrist_menu.visible)

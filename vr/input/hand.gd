@@ -16,6 +16,8 @@ signal pressed(action: String)
 signal released(action: String)
 signal stick_flick(dir: Vector2)
 
+const MAGNET_DEG := 12.0 # how far off a ready token the laser still snaps onto it
+
 var is_left := false
 var buttons := {}
 var stick := Vector2.ZERO
@@ -276,6 +278,11 @@ func _try_pinch() -> void:
 		pinched = best
 		rumble(0.3, 0.04)
 
+## Let go of whatever the hand holds, as if grip were released (the trigger sends
+## a token, and a token drawn from the pouch with the trigger leaves this way).
+func drop_held() -> void:
+	_release()
+
 func _release() -> void:
 	if held == null:
 		return
@@ -293,7 +300,10 @@ func _set_target(t: Node3D) -> void:
 		laser_target.on_laser_hover(self, false)
 	laser_target = t
 	if t != null:
-		rumble(0.15, 0.02)
+		if t.get("magnet") == true:
+			rumble(0.45, 0.06) # locked on to a ready token
+		else:
+			rumble(0.15, 0.02)
 		if t.has_method("on_laser_hover"):
 			t.on_laser_hover(self, true)
 
@@ -322,6 +332,21 @@ func _laser_pick() -> Node3D:
 		if ang < ba:
 			ba = ang
 			best = t
+	# a ready token on the field pulls the laser onto it from a wide cone (magnet)
+	if best_area != null and best_area.get("magnet") == true:
+		return best_area
+	var mag: Node3D = null
+	var ma := deg_to_rad(MAGNET_DEG)
+	for t in get_tree().get_nodes_in_group("laser_target"):
+		if t.get("magnet") != true or not t.is_visible_in_tree():
+			continue
+		var to2: Vector3 = t.global_position - origin
+		var ang2 := dir.angle_to(to2.normalized())
+		if ang2 < ma:
+			ma = ang2
+			mag = t
+	if mag != null:
+		return mag
 	if best_area != null and (best == null or bd < origin.distance_to(best.global_position)):
 		return best_area
 	return best

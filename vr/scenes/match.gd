@@ -47,6 +47,7 @@ var spyglass: Spyglass = null
 var wrist_menu: WristMenu = null
 var alerts: Alerts = null
 var hints: ControlHints = null
+var assist: PlayAssist = null # throwing, waking and stand hopping made easy
 var creature_card: Label3D = null
 var orig_req := {}
 var sim_speed := 1.0
@@ -99,6 +100,10 @@ func _ready() -> void:
 		var vw = load("res://tools/vr_walkthrough.gd").new()
 		vw.scene = self
 		add_child(vw)
+	elif Game.args.has("assist_test"):
+		var at = load("res://tools/assist_test.gd").new()
+		at.scene = self
+		add_child(at)
 	elif Game.args.has("helpers_test"):
 		var ht2 = load("res://tools/helpers_test.gd").new()
 		ht2.scene = self
@@ -316,6 +321,9 @@ func _build_podium(top_center: Vector3, ground_y: float, f: Vector3) -> void:
 # ---------------------------------------------------------------- helpers for VR play
 
 func _build_helpers() -> void:
+	assist = PlayAssist.new()
+	add_child(assist)
+	assist.setup(self)
 	var off: Hand = brace.hand if brace != null else rig.off_hand()
 	spyglass = Spyglass.new()
 	add_child(spyglass)
@@ -329,7 +337,7 @@ func _build_helpers() -> void:
 	wrist_menu = WristMenu.new()
 	add_child(wrist_menu)
 	var items := [
-		[func(): return "Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake],
+		[func(): return "Wake on landing: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake],
 		[func(): return "Coin markers: " + ("ON" if Game.settings.get("coin_markers", true) else "off"), func():
 			Game.settings["coin_markers"] = not Game.settings.get("coin_markers", true)
 			Game.save_settings()],
@@ -341,8 +349,21 @@ func _build_helpers() -> void:
 			Game.settings["seated"] = not Game.settings.seated
 			Game.save_settings()
 			_recenter()],
-		[func(): return "Turning: " + str(Game.settings.turn), func():
-			Game.settings["turn"] = "smooth" if Game.settings.turn == "snap" else "snap"
+		[func(): return "Turning: " + ("smooth" if Game.settings.turn == "smooth" else "snap %d°" % int(Game.settings.get("snap_deg", 30))), func():
+			# snap 30° -> snap 45° -> smooth -> snap 30°
+			if Game.settings.turn == "smooth":
+				Game.settings["turn"] = "snap"
+				Game.settings["snap_deg"] = 30
+			elif int(Game.settings.get("snap_deg", 30)) == 30:
+				Game.settings["snap_deg"] = 45
+			else:
+				Game.settings["turn"] = "smooth"
+			Game.save_settings()],
+		[func(): return "Teleport fade: " + ("ON" if Game.settings.get("tp_fade", true) else "off"), func():
+			Game.settings["tp_fade"] = not Game.settings.get("tp_fade", true)
+			Game.save_settings()],
+		[func(): return "Aim snapping: " + ("ON" if Game.settings.get("aim_snap", true) else "off"), func():
+			Game.settings["aim_snap"] = not Game.settings.get("aim_snap", true)
 			Game.save_settings()],
 		[func(): return "Re-centre view", _recenter],
 		[func(): return "Restart match", _restart],
@@ -561,6 +582,7 @@ func go_to_stand(k: int) -> void:
 	cur_stand = k
 	var f: Vector3 = s.face
 	rig.place(s.pos, atan2(-f.x, -f.z))
+	rig.jumped()
 	_place_table(s.pos, f)
 	_mark_current_stand()
 	_place_minimap()
@@ -649,7 +671,7 @@ func _build_table(f: Vector3, at = null) -> void:
 	concede.rotation.x = -0.6
 	table.add_child(concede)
 	# a back row of small buttons: settings and (for testing) time control
-	var row := [[func(): return "Auto-wake: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake]]
+	var row := [[func(): return "Wake on landing: " + ("ON" if Game.settings.get("auto_wake", false) else "off"), _toggle_auto_wake]]
 	if net == null:
 		row.append([func(): return "Paused" if sim_paused else "Pause", _toggle_pause])
 		row.append([func(): return "Speed: %s×" % _speed_txt(), _cycle_speed])
@@ -846,6 +868,19 @@ func _coin_grabbed(c: TokenCoin, _hand: Hand) -> void:
 
 func _coin_released(c: TokenCoin, hand: Hand, velocity: Vector3) -> void:
 	var i := c.index
+	if hand.has_meta("quick"):
+		hand.remove_meta("quick")
+	if hand.get_meta("send_now", false):
+		# the trigger sent it to the ring
+		hand.remove_meta("send_now")
+		var sp: Vector2 = hand.get_meta("aim_point")
+		assist.clear_aim(hand)
+		_hide_aim(hand)
+		_throw(c, hand, velocity, sp)
+		return
+	if assist != null and PlayAssist.headset(hand):
+		assist.clear_aim(hand)
+		_hide_aim(hand)
 	if pouch.contains_point(c.global_position) and not hand.has_meta("aim_ray"):
 		_back_to_pouch(i)
 		return
@@ -866,12 +901,12 @@ func _coin_released(c: TokenCoin, hand: Hand, velocity: Vector3) -> void:
 			where[i] = "brace"
 			Game.sfx.play("coin", c.global_position)
 			return
-	if hand.has_meta("aim_point"):
-		# laser placement: holding the trigger while holding a coin points where it goes
-		var ap: Vector2 = hand.get_meta("aim_point")
-		hand.remove_meta("aim_point")
-		_hide_aim(hand)
-		_throw(c, hand, velocity, ap)
+	if PlayAssist.headset(hand):
+		# in a headset only the trigger sends a token: letting go of grip never throws it
+		if near_table:
+			_rest_on_table(c)
+		else:
+			_back_to_pouch(i)
 		return
 	if hand.has_meta("aim_ray"):
 		# desktop simulator: the coin goes to the spot you are looking at
@@ -928,6 +963,9 @@ func _throw(c: TokenCoin, hand: Hand, velocity: Vector3, aimed = null) -> void:
 	c.fly_to(target, clampf(dist / 9.0, 0.25, 1.4), max(0.15, dist * 0.2), func():
 		if where.get(i) == "flying":
 			where[i] = "field"
+			if assist != null:
+				assist.placed.erase(i)
+				assist.placed.append(i)
 			c.mode = "field"
 			_field_marker(i)
 			Game.sfx.play("land", target, false, arena.unit * 100.0)
@@ -986,45 +1024,21 @@ func _process(delta: float) -> void:
 		_on_event(ev)
 	sim.events.clear()
 
-## While you hold a coin and squeeze the trigger, a laser from your finger shows
-## where it will land (as far as that creature can be thrown). Let go to send it.
+## Holding a token in a headset and pointing at the field: a dotted arc and a ring
+## show where it lands (as far as that creature can be thrown). Pull the trigger to
+## send it. See PlayAssist for the snapping and the stick nudge.
 func _update_aim(h: Hand) -> void:
 	var c = h.held
-	# in a headset only: on a desktop the coin already goes where you look
-	var aiming: bool = c is TokenCoin and (h.controller != null or h.get_meta("force_aim", false)) and (h.is_down("trigger") or h.trigger_value > 0.6)
-	if not aiming and c is TokenCoin and (h.controller != null or h.get_meta("force_aim", false)):
-		# a fully paid token pointed down at the field aims by itself; let go to place it
-		var pd := -h.global_transform.basis.z
-		var near_stuff: bool = c.global_position.distance_to(table.to_global(Vector3(0, 0.85, 0))) < 0.45 or pouch.contains_point(c.global_position) or (brace != null and h != brace.hand and brace.free_slot_near(c.global_position) >= 0)
-		var on_field := false
-		if pd.y < -0.08:
-			var o0 := h.tip()
-			var gp := arena.to_sim(o0 + pd * ((arena.floor_y() - o0.y) / pd.y))
-			on_field = gp.x > -60.0 and gp.x < MatchSim.W + 60.0 and gp.y > -60.0 and gp.y < MatchSim.H + 60.0
-		aiming = on_field and not near_stuff and sim.entry_paid(sim.teams[max(me, 0)].pouch[c.index])
-	if not aiming:
-		if h.has_meta("aim_point"):
-			h.remove_meta("aim_point")
+	var p = null
+	if c is TokenCoin and assist != null and PlayAssist.headset(h):
+		p = assist.aim(h, c, get_process_delta_time())
+	if p == null:
+		if h.has_meta("aim_point") or h.has_meta("aim_raw"):
+			assist.clear_aim(h)
 		_hide_aim(h)
 		return
-	var o := h.tip()
-	var d := -h.global_transform.basis.z
-	var fy := arena.floor_y()
-	var hit: Vector3
-	if d.y < -0.02:
-		hit = o + d * ((fy - o.y) / d.y)
-	else:
-		hit = o + Vector3(d.x, 0, d.z).normalized() * 1000.0
-		hit.y = fy
-	var sp := arena.to_sim(hit)
-	var p: Vector2 = sim.clamp_throw(me, c.sp, sp.x, sp.y)
-	# steady the aim: from a stand, 1° of hand shake moves the landing spot a long way,
-	# so the marker follows the hand smoothly (a big swing still snaps straight there)
-	if h.has_meta("aim_point"):
-		var prev: Vector2 = h.get_meta("aim_point")
-		if prev.distance_to(p) < 250.0:
-			p = sim.clamp_throw(me, c.sp, lerpf(prev.x, p.x, 0.12), lerpf(prev.y, p.y, 0.12))
 	h.set_meta("aim_point", p)
+	var o := h.tip()
 	var land := arena.to_world(p.x, p.y)
 	if not aim_marks.has(h):
 		var ring := MeshInstance3D.new()
@@ -1034,29 +1048,25 @@ func _update_aim(h: Hand) -> void:
 		tm.rings = 32
 		tm.ring_segments = 4
 		ring.mesh = tm
-		ring.material_override = Art.glow(Color(1.0, 0.85, 0.4), 2.0)
+		var rm: Material = Art.glow(Color(1.0, 0.85, 0.4), 2.0).duplicate()
+		if rm is BaseMaterial3D:
+			rm.no_depth_test = true # the landing ring shows even behind your horde
+			rm.render_priority = 6
+		ring.material_override = rm
 		add_child(ring)
-		var line := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.003
-		cm.bottom_radius = 0.003
-		cm.height = 1.0
-		line.mesh = cm
-		line.material_override = Art.glow(Color(1.0, 0.85, 0.4), 1.5)
-		add_child(line)
-		aim_marks[h] = [ring, line]
+		aim_marks[h] = [ring]
 	var ring2: MeshInstance3D = aim_marks[h][0]
-	var line2: MeshInstance3D = aim_marks[h][1]
 	ring2.visible = true
-	line2.visible = true
+	var paid: bool = sim.entry_paid(sim.teams[max(me, 0)].pouch[c.index])
+	var col := Color(1.0, 0.85, 0.4) if paid else Color(0.85, 0.9, 1.0)
 	var r: float = max(0.04, c.sp.get("life", {}).get("radius_m", 1.0) * arena.unit / DyaEconomy.LIFE_UNIT)
+	# never smaller than about two degrees across, so you can see it from your stand
+	r = max(r, land.distance_to(rig.head_pos()) * 0.018)
+	if h.get_meta("snapped", false):
+		r *= 1.15
 	ring2.global_position = land + Vector3(0, 0.01, 0)
 	ring2.scale = Vector3(r, r, r)
-	var mid := (o + land) * 0.5
-	line2.global_position = mid
-	line2.look_at(land, Vector3.UP if absf((land - o).normalized().y) < 0.99 else Vector3.FORWARD)
-	line2.rotate_object_local(Vector3.RIGHT, PI / 2)
-	line2.scale = Vector3(1, o.distance_to(land), 1)
+	assist.show_arc(h, o, land, Color(col.r, col.g, col.b, 0.85))
 
 ## A big card floating over the token in (or near) your hand, drawn on top of
 ## everything so hands and arms never hide it: name, and each resource as
@@ -1160,14 +1170,14 @@ func _update_card() -> void:
 		lines.append("Any   %d/%d (after defeats)" % [int(e.extra_paid), int(e.deaths)])
 	var short := _shortfall(idx)
 	if sim.entry_paid(e):
-		lines.append("READY: point at the field and let go")
+		lines.append("READY: point at the field, pull the trigger to send")
 		card.modulate = Color(1.0, 0.9, 0.55)
 	elif in_pouch:
 		lines.append("You can pay for this now" if short == "" else "Short: " + short)
-		lines.append("Stick left/right: next   up/down: next you can afford   grip: take it")
+		lines.append("Stick left/right: next   up/down: next you can afford\nA: pay   grip: take it   hold trigger: quick-draw")
 		card.modulate = Color(0.75, 1.0, 0.75) if short == "" else Color(0.92, 0.95, 1.0)
 	else:
-		lines.append("A / X: pay all you can" + ("" if short == "" else "   (short: %s)" % short))
+		lines.append("A / X: pay all you can" + ("" if short == "" else "   (short: %s)" % short) + "\ntrigger: send it anyway (pay on the field)")
 		card.modulate = Color(0.92, 0.95, 1.0)
 	card.text = "\n".join(lines)
 	card.visible = true
@@ -1213,6 +1223,8 @@ func _hide_aim(h: Hand) -> void:
 	if aim_marks.has(h):
 		for n in aim_marks[h]:
 			n.visible = false
+	if assist != null:
+		assist.hide_arc(h)
 
 ## Free play: hand over to the other side. Your coins stay where they are (hidden),
 ## the pouch fills with the other side's tokens, and you move to that side's stand.
