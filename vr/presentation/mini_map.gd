@@ -6,7 +6,7 @@ extends Node3D
 ## field. Tokens lying on the field show as pins: touch a pin with a fingertip
 ## (or point at it and let go of the trigger) to bring that token to life.
 
-const WIDTH := 1.2          # metres across the long side
+const WIDTH := 1.0          # metres across the long side
 const DROP_HEIGHT := 0.25   # a token let go of this close above the map lands on it
 
 var scene                   # the match scene

@@ -95,6 +95,10 @@ func _ready() -> void:
 		var dt = load("res://tools/desktop_test.gd").new()
 		dt.scene = self
 		add_child(dt)
+	elif Game.args.has("vr_walkthrough"):
+		var vw = load("res://tools/vr_walkthrough.gd").new()
+		vw.scene = self
+		add_child(vw)
 	elif Game.args.has("helpers_test"):
 		var ht2 = load("res://tools/helpers_test.gd").new()
 		ht2.scene = self
@@ -413,7 +417,7 @@ func _place_minimap() -> void:
 	var s: Dictionary = stand_list[cur_stand]
 	minimap = MiniMap.new()
 	add_child(minimap)
-	minimap.build(self, max(me, 0), s.pos - s.face * 1.0 + Vector3(0, 1.0, 0), s.face)
+	minimap.build(self, max(me, 0), s.pos - s.face * 0.8 + Vector3(0, 1.05, 0), s.face)
 
 ## Point the laser at a creature: a card about it.
 func _update_creature_card() -> void:
@@ -560,10 +564,13 @@ func go_to_stand(k: int) -> void:
 	Game.sfx.play("link", null, true)
 	_update_side_label()
 
+## The table stands a little higher than a kitchen table, so its buttons are in easy reach.
+const TABLE_LIFT := 0.12
+
 func _place_table(base: Vector3, f: Vector3) -> void:
 	var right := f.cross(Vector3.UP)
 	var side := 1.0 if Game.settings.left_handed else -1.0
-	table.global_position = base + right * 0.55 * side - f * 0.1
+	table.global_position = base + right * 0.42 * side + f * 0.05 + Vector3(0, TABLE_LIFT, 0)
 	table.rotation.y = atan2(-f.z, f.x) - PI / 2
 	for k in table_slots.keys():
 		var i: int = table_slots[k]
@@ -631,10 +638,10 @@ func _build_table(f: Vector3, at = null) -> void:
 	add_child(table)
 	var head := rig.head_pos()
 	var base: Vector3 = at if at != null else Vector3(head.x, rig.global_position.y, head.z)
-	table.global_position = base + right * 0.55 * side - f * 0.1
+	table.global_position = base + right * 0.42 * side + f * 0.05 + Vector3(0, TABLE_LIFT, 0)
 	table.rotation.y = atan2(-f.z, f.x) - PI / 2
 	WorldBuilder.box(Vector3(0.5, 0.03, 0.4), Vector3(0, 0.8, 0), Color(0.4, 0.3, 0.2), table)
-	WorldBuilder.cyl(0.03, 0.8, Vector3(0, 0.4, 0), Color(0.3, 0.22, 0.15), table)
+	WorldBuilder.cyl(0.03, 0.8 + TABLE_LIFT, Vector3(0, (0.8 - TABLE_LIFT) * 0.5, 0), Color(0.3, 0.22, 0.15), table)
 	var concede := PanelButton.make("Concede", Vector3(0.18, 0.9, 0.17), func(): if phase == "play": _send({"type": "concede"}), 0.14, 0.0008)
 	concede.rotation.x = -0.6
 	table.add_child(concede)
@@ -1008,6 +1015,12 @@ func _update_aim(h: Hand) -> void:
 		hit.y = fy
 	var sp := arena.to_sim(hit)
 	var p: Vector2 = sim.clamp_throw(me, c.sp, sp.x, sp.y)
+	# steady the aim: from a stand, 1° of hand shake moves the landing spot a long way,
+	# so the marker follows the hand smoothly (a big swing still snaps straight there)
+	if h.has_meta("aim_point"):
+		var prev: Vector2 = h.get_meta("aim_point")
+		if prev.distance_to(p) < 250.0:
+			p = sim.clamp_throw(me, c.sp, lerpf(prev.x, p.x, 0.12), lerpf(prev.y, p.y, 0.12))
 	h.set_meta("aim_point", p)
 	var land := arena.to_world(p.x, p.y)
 	if not aim_marks.has(h):
@@ -1265,7 +1278,7 @@ func _update_side_label() -> void:
 		return
 	side_label.text = "Playing for: %s" % ("Gold side" if me == 0 else "Red side")
 	side_label.modulate = Color(0.95, 0.8, 0.4) if me == 0 else Color(0.95, 0.45, 0.4)
-	side_label.global_position = table.to_global(Vector3(0, 1.2, 0))
+	side_label.global_position = table.to_global(Vector3(0, 1.36, 0))
 
 func _holding_hand(i: int) -> Hand:
 	for h in [rig.left, rig.right]:

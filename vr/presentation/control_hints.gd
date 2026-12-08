@@ -20,7 +20,7 @@ func setup(r: XRRig, match_scene) -> void:
 		l.font_size = 40
 		l.outline_size = 8
 		l.outline_modulate = Color(0, 0, 0, 0.85)
-		l.pixel_size = 0.00028
+		l.pixel_size = 0.00036
 		l.modulate = Color(0.85, 0.95, 1.0, 0.9)
 		l.top_level = true
 		add_child(l)
@@ -46,7 +46,10 @@ func text_for(h: Hand) -> String:
 		return "let go of grip to drop"
 	if scene.pouch != null and scene.pouch.hand_in(h):
 		return "grip: take a token\nstick: browse  (up/down: affordable)\nB / Y: tip all onto the table"
-	return "grip: grab   trigger: point, let go to use\npalm toward you: menu"
+	# empty-handed: one short line per hand, not the same text twice
+	if h == rig.left:
+		return "grip: grab\npalm toward you: menu"
+	return "grip: grab\ntrigger: point, let go to use"
 
 func _process(_delta: float) -> void:
 	var on: bool = Game.settings.get("hints", true) and scene != null and scene.sim != null and not (scene.wrist_menu != null and scene.wrist_menu.visible)

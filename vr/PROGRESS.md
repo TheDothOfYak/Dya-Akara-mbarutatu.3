@@ -356,3 +356,8 @@ Known problems and limits
 - No real headset has been used. OpenXR start-up is coded but untested on hardware.
 - Creature brains are first-pass ports. The 2D game's quirks, mounts, builders, fortifications and the other 2D species are not ported yet.
 - Terrain does not block movement yet (the 2D obstacles are not ported).
+
+## VR walkthrough (playing it as a headset player)
+- New bot `tools/vr_walkthrough.gd` (`--scene=match --vr_walkthrough --test_both [--shots=DIR]`): headset field of view, arm-reach checks from the shoulders, text size in headset pixels, aim wobble, screenshots per step.
+- Fixed from it: table raised 12 cm and pulled closer (back-row buttons were out of reach); coin's second line and hand hints larger; hand hints no longer repeat the same text on both hands; map closer and smaller; the aim marker is steadied so hand shake at long range doesn't throw the token off.
+- Still open: far-end creatures are small from the main stand (use the spyglass or a nearer stand); the far half of the map needs the laser rather than a touch.

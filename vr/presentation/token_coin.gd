@@ -124,7 +124,7 @@ func _build() -> void:
 		l2.outline_size = 10
 		l2.outline_modulate = Color(0, 0, 0)
 		l2.modulate = el_col.lightened(0.3)
-		l2.pixel_size = 0.00007 * 48.0 / 96.0
+		l2.pixel_size = 0.00009 * 48.0 / 96.0
 		l2.font_size = 96
 		l2.outline_size = 18
 		l2.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
