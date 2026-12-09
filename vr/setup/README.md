@@ -111,7 +111,7 @@ You are setting up and supporting Yak's test of the Dya'Akara VR match on Yak's 
 1. **Set up:** run the setup script for this OS (above). It is idempotent. Install location: `~/DyaAkaraVR` (Windows: `$HOME\DyaAkaraVR`). Godot binary: `~/DyaAkaraVR/godot/`. Project: `~/DyaAkaraVR/game/vr/`.
 2. **Check it works** (headless, from the project folder `game/vr`):
    - `<godot> --headless --path . --import` once (the script does this)
-   - `<godot> --headless --path . -s tests/run_tests.gd` → expect `54 checks passed, 0 failed`
+   - `<godot> --headless --path . -s tests/run_tests.gd` → expect `63 checks passed, 0 failed`
    - `<godot> --headless --path . -- --compile_check` → expect `compile check done, 0 bad`
    - `<godot> --headless --path . -s tools/check_creatures.gd -- lutut` → the Lutut uses its real model (`[PROBLEMS] lutut — real model`, with notes on triangle and texture budget; that is expected)
 3. **Start the game for Yak:** `<godot> --path .` (it opens the match). Add `-- --start_resources=40` to afford the Lutut at once.
