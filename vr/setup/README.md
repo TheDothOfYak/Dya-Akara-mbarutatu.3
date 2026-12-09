@@ -21,7 +21,7 @@ What it does:
 1. Makes a folder `DyaAkaraVR` in your home folder (your user folder on Windows).
 2. Downloads Godot 4.3 (free, about 50 MB) into it. Godot is not installed system-wide.
 3. Downloads the game from GitHub (the `claude/new-session-xn6udb` branch). It uses `git` if you have it, so later runs update the game, and a zip if you don't.
-4. Prepares the project once, then starts the game. It opens straight into a practice match.
+4. Prepares the project once, then starts the game. It opens straight into a free-play match where you control both sides.
 
 Run the same line again any time to update to the newest version and play.
 
@@ -64,7 +64,7 @@ With a headset: to set a ring on your horde token, put your fingertip on its bea
 With a headset, the easy way to play a token:
 1. Grip in the pouch on your hip pulls a token out. A big card above it shows its name and each cost (paid / needed / what you have). Bring a hand near a token on the table or brace to see its card too.
 2. Press **A / X** while holding it: pays everything you can afford at once. (Rubbing single jewels still works.)
-3. When it says READY, point it down at the field. A gold line and ring show where it will land. Let go of grip to place it there. (Holding the trigger aims any token, paid or not.)
+3. When it says READY, point it down at the field. A dotted arc and a gold ring show where it will land. **Pull the trigger to send it.** (An unpaid token can be sent too and paid for on the field. Letting go of grip never throws.)
 4. On the field it gets a ring on the ground and a pillar of light, gold when ready. Hold the **trigger** to point (no grip needed), aim anywhere inside the ring, and let go of the trigger (or press A). It comes to life.
 
 Hands: sculpted, rigged hands (the CC0 hands from Godot XR Tools, see `presentation/hands/LICENSE_hands_CC0.md`) in clean white, fading out at the wrist. Grip closes the middle, ring and little fingers and the thumb; the trigger curls the index finger, so grip alone points. The hand turns see-through while it holds a token. `--hand_model=shapes` brings back the old hands built from shapes. Your virtual hands follow your real ones. The fingers point where yours point and the wrist runs back along your forearm (it used to run down the controller handle, so the arm hung straight down). If they ever look wrong on a headset, start with `--hand_pose=raw` to get the old behaviour, and tell Claude what you see.
@@ -114,7 +114,7 @@ You are setting up and supporting Yak's test of the Dya'Akara VR match on Yak's 
    - `<godot> --headless --path . -s tests/run_tests.gd` → expect `63 checks passed, 0 failed`
    - `<godot> --headless --path . -- --compile_check` → expect `compile check done, 0 bad`
    - `<godot> --headless --path . -s tools/check_creatures.gd -- lutut` → the Lutut uses its real model (`[PROBLEMS] lutut — real model`, with notes on triangle and texture budget; that is expected)
-3. **Start the game for Yak:** `<godot> --path .` (it opens the match). Add `-- --start_resources=40` to afford the Lutut at once.
+3. **Start the game for Yak:** `<godot> --path .` (it opens a free-play match, both sides Yak's; `-- --scene=match` gives a match against the AI). Add `-- --start_resources=40` to afford the Lutut at once.
 4. **Watch a full match by itself** (a bot plays it through the simulated hands): `<godot> --path . -- --scene=match --autoplay --seed=5 --speed=4` → prints `AUTOPLAY RESULT` and `REPLAY EXACT`.
 5. **Desktop-controls test** (a bot uses only keys and mouse, plays the Lutut): `<godot> --path . -- --scene=match --desktop_test --seed=5 --speed=2 --start_resources=40` → prints `DESKTOP ...` lines ending `DESKTOP replay exact: true`.
 6. Read `vr/README.md`, `vr/PROGRESS.md` (state and known problems) and `vr/QUESTIONS.md` (open choices for Yak) before changing anything.

@@ -4,7 +4,9 @@ The full-immersion VR version of Dya'Akara, built in **Godot 4.3 + OpenXR**. Des
 
 ## Test a match (the game starts in one)
 
-Open `vr/` in Godot 4.3 and press Play. With no headset you get the desktop simulator and a practice match against the AI.
+Open `vr/` in Godot 4.3 and press Play. The game opens in **free play**: there is no AI and you control both sides (the **Switch side** button on the table moves you to the other stand). Start with `-- --scene=match` for a match against the AI. With no headset you get the desktop simulator.
+
+**Headset controls** (throwing with the trigger, quick-draw, waking with A, aim snapping, moving between stands, the wrist menu, map, spyglass) are explained in [setup/README.md](setup/README.md). The steps below are for the desktop simulator.
 
 1. Click the window. A small white dot marks the middle of your view.
 2. To vote, hold both mouse buttons, aim at a ring's bead and press F. Then aim at **Link hordes** and press F. The field appears.
@@ -18,6 +20,10 @@ Open `vr/` in Godot 4.3 and press Play. With no headset you get the desktop simu
 Useful options (after `--` on the Godot command line, or under Project Settings > Run > Main Run Args):
 - `--seed=5`: the same match every time.
 - `--start_resources=40`: both players start with 40 resources (10 of each), for trying expensive creatures such as the Lutut (cost 15) without waiting. For testing only; real matches start with none.
+- `--hand_model=shapes`: the old hands built from shapes instead of the rigged hands.
+- `--hand_pose=raw`: the old hand angle, if the hands look wrong on a headset.
+
+**Hands:** the rigged hands in `presentation/hands/` are the CC0 hands from Godot XR Tools (licence in `presentation/hands/LICENSE_hands_CC0.md`), drawn in clean white with the wrist fading out.
 
 ## Run it
 
@@ -25,7 +31,7 @@ Useful options (after `--` on the Godot command line, or under Project Settings 
 2. Open this `vr/` folder as a project and press Play.
 3. With a headset connected through OpenXR it runs in VR. With no headset it starts the **desktop simulator** automatically.
 
-Start somewhere else with `-- --scene=NAME`: `tower` (default), `match`, `town`, `workshop`, `wilds`, `lobby`, `replay`, `main` (creature line-up). Add `--autoplay` to watch a bot use the hands in `match`, `tower`, `town`, `workshop` or `wilds`; add `--fresh --save=test` to use a throwaway save.
+Start somewhere else with `-- --scene=NAME`: `match` (default, in free play), `tower`, `town`, `workshop`, `wilds`, `lobby`, `replay`, `main` (creature line-up). Add `--autoplay` to watch a bot use the hands in `match`, `tower`, `town`, `workshop` or `wilds`; add `--fresh --save=test` to use a throwaway save.
 
 Desktop simulator controls:
 
@@ -52,6 +58,21 @@ godot --headless -- --net=host                 # network check: run with --net=j
 godot --headless -s tools/check_creatures.gd   # creature folders and dropped-in models
 ```
 
+Bots that play through the simulated hands (run with a window; each prints PASS or its result):
+
+```
+godot -- --scene=match --autoplay --seed=5 --speed=4           # a whole match, then REPLAY EXACT
+godot -- --scene=match --desktop_test --seed=5 --speed=2 --start_resources=40   # keys and mouse only
+godot -- --assist_test        # trigger send, stick nudge, snapping, A to wake, magnet, quick-draw, teleport
+godot -- --ease_test          # pay with A, cards, auto-wake
+godot -- --helpers_test       # map, spyglass, wrist menu, alerts
+godot -- --hands_test         # grip, handful, jewels, brace
+godot -- --vr_walkthrough     # plays as a headset player and lists what is still hard to read or reach
+godot -- --token_look         # how big token names look in the headset
+godot -- --hand_look          # pictures of the hands
+godot -- --scene=tower --autoplay --fresh --save=bot           # also town, workshop, wilds
+```
+
 ## Layers
 
 | Folder | Layer | Holds |
@@ -62,7 +83,7 @@ godot --headless -s tools/check_creatures.gd   # creature folders and dropped-in
 | `data/` | Data | One folder per creature, loaders, saves, NPCs, dialogue |
 | `net/` | Multiplayer | Host-authoritative session: inputs only, one frame per tick |
 | `scenes/` | Scenes | Tower, match, town, workshop, wilds, lobby, replay |
-| `tools/` | Tools | Check script, screenshot helper |
+| `tools/` | Tools | Check script, screenshot helper, test bots (`*_test.gd`, `*_bot.gd`, walkthrough) |
 | `tests/` | Tests | Headless test runner |
 
 ## Dropping in a real creature model
