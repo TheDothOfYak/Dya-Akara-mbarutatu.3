@@ -379,3 +379,11 @@ Known problems and limits
 - Your hand turns see-through while it holds a token (your fingers were covering the name); the coin sits a little higher.
 - Tokens on the table turn to face you and tip up like coins on a stand (they lay at a fixed angle, names sideways).
 - Look straight at a token on the table or brace: its full card pops up, so you can read it without reaching.
+
+## New hands
+- The hands are now sculpted, rigged hands (the CC0 low-poly hands from Godot XR Tools, 642 vertices each, in `presentation/hands/`), replacing the hands built from spheres and capsules.
+- Clean white, lit by their own soft light with a pale rim, fading out just before the wrist: no stump, no forearm.
+- Fingers bend joint by joint between the toolkit's relaxed and fist poses: grip closes the middle, ring and little fingers and the thumb; the trigger curls the index finger (grip alone points).
+- The hand's directions are worked out from its bones, so the left and right hands cannot come out mirrored; same palm-centred frame as before, so the headset alignment is unchanged. The index fingertip follows the real fingertip bone for pressing buttons and rubbing jewels.
+- See-through while holding a token, as before. `--hand_model=shapes` brings back the old hands.
+- New tool `tools/hand_look.gd` (`--scene=match --hand_look --shots=DIR`): close-ups of open, fist, pointing, palm and side views.

@@ -40,7 +40,9 @@ func _ready() -> void:
 	ds.pose(1, scene.relic.global_position + Vector3(0, 0.06, 0)); await frames(3)
 	h.set_button("grip", false); await frames(3)
 	print("WORKSHOP step: ", scene.step)
-	ds.pose(1, scene.lid.global_position + Vector3(0, 0.02, 0.05), Vector3(0, 0, -1)); await frames(4)
+	# touch the lid with the index fingertip (wherever the hand model puts it)
+	ds.pose(1, scene.lid.global_position + Vector3(0, 0.02, 0.05), Vector3(0, 0, -1)); await frames(3)
+	ds.pose(1, scene.lid.global_position - (h.tip() - h.global_position), Vector3(0, 0, -1)); await frames(4)
 	ds.pose(1, scene.rig.head_pos() + Vector3(0.25, -0.4, -0.3)); await frames(3)
 	print("WORKSHOP step: ", scene.step)
 	await get_tree().create_timer(6.0).timeout

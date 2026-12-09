@@ -100,6 +100,10 @@ func _ready() -> void:
 		var vw = load("res://tools/vr_walkthrough.gd").new()
 		vw.scene = self
 		add_child(vw)
+	elif Game.args.has("hand_look"):
+		var hl = load("res://tools/hand_look.gd").new()
+		hl.scene = self
+		add_child(hl)
 	elif Game.args.has("token_look"):
 		var tl = load("res://tools/token_look.gd").new()
 		tl.scene = self

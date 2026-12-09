@@ -98,7 +98,7 @@ Where a rule was not written down, the plainest option was chosen so the build c
 62. **Podium height**: 7 m at life-size, about 2 m at courtyard scale, none below that.
 63. **A handful is three coins.** A handful cannot be thrown; let go of it on the brace, the table or the pouch.
 64. **The brace holds five coins.**
-65. **Laser placement** only works while you squeeze the trigger with a coin in hand; a plain release with a swing is still a physical throw.
+65. **Sending a token** (headset): the trigger sends a held token to the aim ring; letting go of grip never throws, it puts the token back. (Before: letting go of grip placed or threw it.) The desktop simulator keeps its look-and-release throw.
 66. **Jewel colours** are the 2D resource colours; the "missing" state is the same colour, darkened.
 
 ## Choices made porting the 2D mechanics
@@ -116,3 +116,4 @@ Where a rule was not written down, the plainest option was chosen so the build c
 76. **Map orientation**: the map behind you puts your horde nearest you, so left and right match the field as you see it when facing it. It is not a true-north copy.
 77. **Spyglass zoom steps**: 3°, 5°, 8° (start), 12° and 18° fields of view (about 20× down to 3×).
 78. **Hints retire** after 60 button presses; the wrist menu turns them back on.
+79. **Hands** are the CC0 low-poly hands from Godot XR Tools (no nails), shaded flat white with a soft rim and faded out at the wrist (Superhot-like), with no forearms. Their relaxed pose is the toolkit's "Grip 5" and the fist is "Grip".
