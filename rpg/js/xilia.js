@@ -11,6 +11,7 @@
    Most of the cottages can be gone into (interiors.js).
    ============================================================ */
 import * as THREE from 'three';
+import { REAL, NO_PUT, forest } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
@@ -475,14 +476,16 @@ export function buildXilia(scene) {
   }
 
   /* ---------- forests and trees ---------- */
+  const woods = forest(scene);
   function tree(x, z, s) {
     const g = heightAt(x, z), h = 4 + s * 3.5;
     trees.push({ x, z, g, h, r: 0.35 * s });
-    trunks.put(x, g + h / 2 - 0.4, z, 0.35 * s, h, 0.35 * s, 0, rng() * 6, 0, '#6b4128');
-    const lc = pick(LEAF);
+    trunks.ghost(x, g + h / 2 - 0.4, z, 0.35 * s, h, 0.35 * s, 0, rng() * 6, 0, '#6b4128');
+    const lc = pick(LEAF), cr = REAL.trees ? NO_PUT : crowns;
+    woods.put('broad', x, g, z, h + 3 * s, lc);
     for (let k = 0; k < 3 + Math.floor(rng() * 3); k++) {
       const r = (1.6 + rng() * 1.3) * s;
-      crowns.put(x + (rng() - 0.5) * 2.4 * s, g + h + (rng() - 0.2) * 1.8 * s, z + (rng() - 0.5) * 2.4 * s, r, r * 0.85, r, rng(), rng(), rng(), new THREE.Color(lc).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.1).getStyle());
+      cr.put(x + (rng() - 0.5) * 2.4 * s, g + h + (rng() - 0.2) * 1.8 * s, z + (rng() - 0.5) * 2.4 * s, r, r * 0.85, r, rng(), rng(), rng(), new THREE.Color(lc).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.1).getStyle());
     }
   }
   for (let i = 0; i < 1400 && trunks.mesh.count < 290; i++) {
@@ -573,15 +576,17 @@ export function buildXilia(scene) {
     const s = 0.8 + wrng() * 0.9, walk = inBounds(x, z);
     if (wrng() < 0.8 || !walk) {                     // a Xikia pine
       const h = (6 + wrng() * 5) * s;
-      wTrunks.put(x, g + h * 0.2, z, 0.5 * s, h * 0.45, 0.5 * s, 0, wrng() * 6, 0, '#5a3a26');
-      const pc = PINE[Math.floor(wrng() * PINE.length)];
-      wCones.put(x, g + h * 0.5, z, 2.6 * s, h * 0.6, 2.6 * s, 0, wrng() * 6, 0, pc);
-      wCones.put(x, g + h * 0.82, z, 1.8 * s, h * 0.45, 1.8 * s, 0, wrng() * 6, 0, pc);
+      wTrunks.ghost(x, g + h * 0.2, z, 0.5 * s, h * 0.45, 0.5 * s, 0, wrng() * 6, 0, '#5a3a26');
+      const pc = PINE[Math.floor(wrng() * PINE.length)], cn = REAL.trees ? NO_PUT : wCones;
+      woods.put('fir', x, g, z, h * 1.25, pc);
+      cn.put(x, g + h * 0.5, z, 2.6 * s, h * 0.6, 2.6 * s, 0, wrng() * 6, 0, pc);
+      cn.put(x, g + h * 0.82, z, 1.8 * s, h * 0.45, 1.8 * s, 0, wrng() * 6, 0, pc);
     } else {                                         // a broadleaf
       const h = (4 + wrng() * 3) * s;
-      wTrunks.put(x, g + h / 2 - 0.4, z, 0.4 * s, h, 0.4 * s, 0, wrng() * 6, 0, '#6b4128');
-      const lc = BROAD[Math.floor(wrng() * BROAD.length)];
-      for (let k = 0; k < 3; k++) { const rr = (1.8 + wrng() * 1.2) * s; wCrowns.put(x + (wrng() - 0.5) * 2.4 * s, g + h + (wrng() - 0.2) * 1.6 * s, z + (wrng() - 0.5) * 2.4 * s, rr, rr * 0.85, rr, wrng(), wrng(), wrng(), lc); }
+      wTrunks.ghost(x, g + h / 2 - 0.4, z, 0.4 * s, h, 0.4 * s, 0, wrng() * 6, 0, '#6b4128');
+      const lc = BROAD[Math.floor(wrng() * BROAD.length)], cr = REAL.trees ? NO_PUT : wCrowns;
+      woods.put('broad', x, g, z, h + 3 * s, lc);
+      for (let k = 0; k < 3; k++) { const rr = (1.8 + wrng() * 1.2) * s; cr.put(x + (wrng() - 0.5) * 2.4 * s, g + h + (wrng() - 0.2) * 1.6 * s, z + (wrng() - 0.5) * 2.4 * s, rr, rr * 0.85, rr, wrng(), wrng(), wrng(), lc); }
     }
   }
   for (let i = 0; i < 4000 && wRocks.mesh.count < 680; i++) {

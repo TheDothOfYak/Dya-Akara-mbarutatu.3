@@ -10,6 +10,7 @@
    still drift in the sky.
    ============================================================ */
 import * as THREE from 'three';
+import { REAL, NO_PUT, forest } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint as paintMat, waterMaterial } from './gfx.js';   // (paintMat: this file has its own paint(), the land's colouring)
 import { noSolid, folkSolid } from './solid.js';
@@ -652,15 +653,17 @@ export function buildWorld(scene) {
 
   /* ---------- trees: autumn-gold highland trees ---------- */
   const LEAF = ['#e0a33a', '#d98a2c', '#c9612a', '#e8c04a', '#b9a23a', '#a8b04a'];
+  const woods = forest(scene);
   function tree(x, z, s) {
     const g = heightAt(x, z), h = 4 + s * 3.5;
     trees.push({ x, z, g, h, r: 0.35 * s });
-    trunks.put(x, g + h / 2 - 0.4, z, 0.35 * s, h, 0.35 * s, (rng() - 0.5) * 0.15, rng() * 6, (rng() - 0.5) * 0.15, '#6b4128');
+    trunks.ghost(x, g + h / 2 - 0.4, z, 0.35 * s, h, 0.35 * s, (rng() - 0.5) * 0.15, rng() * 6, (rng() - 0.5) * 0.15, '#6b4128');
     const lc = pick(LEAF);
-    const n = 3 + Math.floor(rng() * 3);
+    const n = 3 + Math.floor(rng() * 3), cr = REAL.trees ? NO_PUT : crowns;
+    woods.put('broad', x, g, z, h + 3 * s, lc);
     for (let k = 0; k < n; k++) {
       const r = (1.6 + rng() * 1.3) * s;
-      crowns.put(x + (rng() - 0.5) * 2.4 * s, g + h + (rng() - 0.2) * 1.8 * s, z + (rng() - 0.5) * 2.4 * s, r, r * 0.85, r, rng(), rng(), rng(), new THREE.Color(lc).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.1).getStyle());
+      cr.put(x + (rng() - 0.5) * 2.4 * s, g + h + (rng() - 0.2) * 1.8 * s, z + (rng() - 0.5) * 2.4 * s, r, r * 0.85, r, rng(), rng(), rng(), new THREE.Color(lc).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.1).getStyle());
     }
   }
   for (let i = 0; i < 520 && trunks.mesh.count < 240; i++) {
@@ -809,19 +812,21 @@ export function buildWorld(scene) {
   const WLEAF = ['#d9822c', '#c9612a', '#e0a33a', '#b8452a', '#e8c04a', '#a8572a', '#c4a03a', '#9a3a22'];
   function wtree(x, z, s) {
     const g = heightAt(x, z), h = 4.5 + s * 4;
-    wTrunks.put(x, g + h / 2 - 0.4, z, 0.36 * s, h, 0.36 * s, (rng2() - 0.5) * 0.12, rng2() * 6, (rng2() - 0.5) * 0.12, '#5e3a24');
-    const lc = pick2(WLEAF), n = 2 + (rng2() < 0.5 ? 1 : 0);
+    wTrunks.ghost(x, g + h / 2 - 0.4, z, 0.36 * s, h, 0.36 * s, (rng2() - 0.5) * 0.12, rng2() * 6, (rng2() - 0.5) * 0.12, '#5e3a24');
+    const lc = pick2(WLEAF), n = 2 + (rng2() < 0.5 ? 1 : 0), cr = REAL.trees ? NO_PUT : wCrowns;
+    woods.put('broad', x, g, z, h + 3 * s, lc);
     for (let k = 0; k < n; k++) {
       const r = (2 + rng2() * 1.4) * s;
-      wCrowns.put(x + (rng2() - 0.5) * 2.4 * s, g + h + (rng2() - 0.1) * 1.6 * s, z + (rng2() - 0.5) * 2.4 * s, r, r * 0.8, r, rng2() * 3, rng2() * 3, rng2() * 3,
+      cr.put(x + (rng2() - 0.5) * 2.4 * s, g + h + (rng2() - 0.1) * 1.6 * s, z + (rng2() - 0.5) * 2.4 * s, r, r * 0.8, r, rng2() * 3, rng2() * 3, rng2() * 3,
         c.set(lc).offsetHSL((rng2() - 0.5) * 0.03, 0, (rng2() - 0.5) * 0.1).getStyle());
     }
   }
   function pine(x, z, s) {
     const g = heightAt(x, z);
     trees.push({ x, z, g, h: 8 * s, r: 0.3 * s });
-    wTrunks.put(x, g + 1.2, z, 0.3 * s, 3, 0.3 * s, 0, 0, 0, '#4a3020');
-    wCones.put(x, g + 2 + 4.5 * s, z, 2.2 * s, 9 * s, 2.2 * s, 0, rng2() * 3, 0, pick2(['#55602e', '#6a5a28', '#4a5530', '#7a6a2a']));
+    wTrunks.ghost(x, g + 1.2, z, 0.3 * s, 3, 0.3 * s, 0, 0, 0, '#4a3020');
+    const ry = rng2() * 3, pc = pick2(['#55602e', '#6a5a28', '#4a5530', '#7a6a2a']);
+    if (REAL.trees) woods.put('fir', x, g, z, 2 + 9 * s, pc); else wCones.put(x, g + 2 + 4.5 * s, z, 2.2 * s, 9 * s, 2.2 * s, 0, ry, 0, pc);
   }
   function deadTree(x, z, s) {
     const g = heightAt(x, z), h = 4 + s * 3.5;

@@ -7,6 +7,7 @@
    Pia'don's outer cloud as a pale band across the stars.
    ============================================================ */
 import * as THREE from 'three';
+import { REAL, cloudPicture } from './foliage.js';
 import { fbm, mulberry32 } from './util.js';
 import { glowSprite } from './gfx.js';
 import { noSolid } from './solid.js';
@@ -225,9 +226,9 @@ export function buildSky(scene, buildShip, palName = 'golden') {
     const bank = new THREE.Group();
     const n = 2 + Math.floor(rng() * 3);
     for (let j = 0; j < n; j++) {
-      const s2 = 70 + rng() * 90, m = new THREE.SpriteMaterial({ map: cloudTex, color: pal.puff, transparent: true, depthWrite: false, fog: false, opacity: 0.85 + rng() * 0.15 });
+      const s2 = 70 + rng() * 90, m = new THREE.SpriteMaterial({ map: REAL.on ? cloudPicture(i * 3 + j) : cloudTex, color: pal.puff, transparent: true, depthWrite: false, fog: false, opacity: 0.85 + rng() * 0.15 });
       cloudMats.push(m);
-      const sp = new THREE.Sprite(m); sp.scale.set(s2 * 2, s2, 1); sp.position.set((j - n / 2) * s2 * 0.9 + rng() * 20, rng() * s2 * 0.15, (rng() - 0.5) * s2 * 0.6);
+      const sp = new THREE.Sprite(m); sp.scale.set(s2 * 2, s2, 1); if (REAL.on) { sp.scale.multiplyScalar(1.6); sp.visible = j < 2 && i % 3 !== 2; } sp.position.set((j - n / 2) * s2 * 0.9 + rng() * 20, rng() * s2 * 0.15, (rng() - 0.5) * s2 * 0.6);
       bank.add(sp);
     }
     bank.position.set(Math.cos(a) * r, 230 + rng() * 260 + r * 0.08, Math.sin(a) * r);

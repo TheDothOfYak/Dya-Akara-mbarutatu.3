@@ -4,6 +4,7 @@
    sprites and a light CPU particle system.
    ============================================================ */
 import * as THREE from 'three';
+import { REAL } from './foliage.js';
 
 /* a 4-band light ramp — the "painted cel" look */
 let RAMP = null;
@@ -45,6 +46,7 @@ export function waterMaterial({ color = 0x4aa6c4, deep = 0x12566e, emissive = 0x
   const U = { uWaterT: WATER_T, uWaterDeep: { value: new THREE.Color(deep) }, uWaterSky: { value: new THREE.Color(0xcfe4f4) }, uWaterS: { value: scale } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
+    if (REAL.on) return realWater(sh);
     sh.vertexShader = 'varying vec3 vWaterP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWaterP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = `varying vec3 vWaterP; uniform float uWaterT; uniform vec3 uWaterDeep; uniform vec3 uWaterSky; uniform float uWaterS;
       float wH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -80,6 +82,44 @@ export function waterMaterial({ color = 0x4aa6c4, deep = 0x12566e, emissive = 0x
     if (scene && scene.fog) U.uWaterSky.value.copy(scene.fog.color).lerp(_wWhite, 0.45);
   };
   return m;
+}
+/* real water: many small moving waves, the sky mirrored more and more toward the far side, clear and deep when you
+   look straight down, and the sun broken up into glints */
+function realWater(sh) {
+  sh.vertexShader = 'varying vec3 vWaterP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWaterP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = `varying vec3 vWaterP; uniform float uWaterT; uniform vec3 uWaterDeep; uniform vec3 uWaterSky; uniform float uWaterS;
+    vec2 wH2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453) * 2.0 - 1.0; }
+    vec3 wG(vec2 p) {   // gradient noise: its height and its slope
+      vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+      vec2 a = wH2(i), b = wH2(i + vec2(1, 0)), c = wH2(i + vec2(0, 1)), d = wH2(i + vec2(1, 1));
+      float A = dot(a, f), B = dot(b, f - vec2(1, 0)), C = dot(c, f - vec2(0, 1)), D = dot(d, f - vec2(1, 1));
+      return vec3(A + u.x * (B - A) + u.y * (C - A) + u.x * u.y * (A - B - C + D), a + u.x * (b - a) + u.y * (c - a) + u.x * u.y * (a - b - c + d) + du * (u.yx * (A - B - C + D) + vec2(B, C) - A));
+    }
+    ` + sh.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 wp = vWaterP.xz * uWaterS; float wd = distance(cameraPosition, vWaterP), wt = uWaterT; vec2 wsl = vec2(0.0); float wh = 0.0;
+      mat2 wr = mat2(0.8, 0.6, -0.6, 0.8); mat2 wm = mat2(1.0); float wf = 0.2, wa = 0.62;
+      for (int i = 0; i < 6; i++) {
+        float keep = 1.0 - smoothstep(0.25, 0.9, fwidth(wp.x) * wf + fwidth(wp.y) * wf);   // waves too small to see at this distance lie flat
+        vec3 g = wG(wm * wp * wf + vec2(wt * (0.22 + 0.13 * float(i)), wt * 0.17 * (mod(float(i), 2.0) * 2.0 - 1.0)));
+        wsl += (g.yz * wm) * wa * wf * keep; wh += g.x * wa * keep; wm = wr * wm; wf *= 1.95; wa *= 0.52;
+      }
+      vec3 wn = normalize(vec3(-wsl.x, 1.0, -wsl.y)), wv = normalize(cameraPosition - vWaterP);
+      float wfr = 0.03 + 0.97 * pow(1.0 - max(dot(normalize(wn + vec3(0.0, 0.12, 0.0)), wv), 0.0), 5.0);
+      vec3 wrf = reflect(-wv, wn);
+      vec3 wsky = mix(uWaterSky, uWaterSky * vec3(0.38, 0.52, 0.78), smoothstep(0.0, 0.55, abs(wrf.y)));
+      vec3 wbody = mix(uWaterDeep * 0.55, diffuseColor.rgb * 0.75, clamp(0.35 + wh * 0.7, 0.0, 1.0));
+      diffuseColor.rgb = wbody;
+      diffuseColor.a = mix(diffuseColor.a * 0.94, 1.0, clamp(wfr * 1.2 + smoothstep(15.0, 90.0, wd) * 0.6, 0.0, 1.0));`)
+    .replace('#include <opaque_fragment>', `
+      { float wday = clamp(max(max(ambientLightColor.r, hemisphereLights[0].skyColor.r * 0.95), 0.12), 0.0, 1.0);
+        outgoingLight = mix(outgoingLight * 0.8, wsky * wday, clamp(wfr, 0.0, 0.92));
+        #if NUM_DIR_LIGHTS > 0
+          vec3 wl = normalize(inverseTransformDirection(directionalLights[0].direction, viewMatrix)), wq = normalize(wl + wv);
+          outgoingLight += directionalLights[0].color * (pow(max(dot(wn, wq), 0.0), 520.0) * 1.6 + pow(max(dot(wn, wq), 0.0), 60.0) * 0.05);
+        #endif
+      }
+      #include <opaque_fragment>`);
 }
 const _wWhite = new THREE.Color(0xa8d4f2);
 

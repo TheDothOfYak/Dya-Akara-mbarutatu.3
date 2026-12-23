@@ -77,3 +77,7 @@ All of them are from [Poly Haven](https://polyhaven.com), licence CC0 (public do
 ## Shapes (`shapes/`)
 
 `rocks.glb` holds nine boulders scanned from real ground, cut down to a few hundred faces each (positions only; the rock surface is laid on by the game). Every plain rock in the game takes one. From Poly Haven, CC0: rock_07, rock_09, rock_moss_set_01, boulder_01.
+
+## Real trees, plants and clouds (`foliage/`)
+
+`trees.glb` (four broadleaf trees, four firs, each at two levels of detail), `leaves.webp` (branches), `ground.webp` (grasses, wildflowers, ferns), `far.webp` (each tree seen from afar) and `clouds.webp`. The scripts that make them, and how to run them, are in `tools/foliage/`. The plants are photographed from Poly Haven scans, CC0: tree_small_02, island_tree_02, fir_sapling, grass_medium_01, grass_medium_02, celandine_01, dandelion_01, flower_heliophila, fern_02.

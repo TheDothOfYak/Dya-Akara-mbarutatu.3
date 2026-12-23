@@ -16,6 +16,7 @@
      RenderPass → depthTap → [bloom] → shadePass → [paint] → gradePass → OutputPass
    ============================================================ */
 import * as THREE from 'three';
+import { REAL } from './foliage.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -153,7 +154,7 @@ class GradePass extends Pass {
     this.material = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
-        uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: 1.05 }, uContrast: { value: 1.09 }, uVig: { value: 0.3 },
+        uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: REAL.on ? 0.93 : 1.05 }, uContrast: { value: REAL.on ? 1.0 : 1.09 }, uVig: { value: 0.3 },
         uCool: { value: new THREE.Color(0.93, 0.975, 1.09) }, uWarm: { value: new THREE.Color(1.05, 1.012, 0.945) },
       },
       vertexShader: VERT,

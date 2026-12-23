@@ -16,6 +16,7 @@
    push through).
    ============================================================ */
 import * as THREE from 'three';
+import { REAL, NO_PUT, forest } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
@@ -343,19 +344,23 @@ export function buildProperty(scene) {
   const PINE = ['#2f6a3a', '#3a7a40', '#2a5a34', '#467f44', '#356e3c', '#24502e'], BROAD = ['#6aa040', '#7ab04a', '#5a9a3a', '#8ab84a', '#c8a03a', '#4a8a3a'];
   const clearOf = (x, z) => pathDist(x, z) < 6.5 || laneDist(x, z) < 5 || nearBuildings(x, z) || !!inField(x, z) || (inPasture(x, z)) || Math.hypot(x - OUTCROP.x, z - OUTCROP.z) < 22
     || Math.hypot(x - HOLLOW.x, z - HOLLOW.z) < 14 || Math.hypot(x - POND.x, z - POND.z) < POND.r + 7 || Math.hypot(x - HIVES.x, z - HIVES.z) < 9 || Math.abs(x - BROOK_X(z)) < 5 && Math.abs(z) < 420 || colossusNear(x, z) || inGlade(x, z);
+  const woods = forest(scene);
   function pine(x, z, s, walk) {
     const g = heightAt(x, z), h = (9.5 + rng() * 7) * s;
-    trunks.put(x, g + h * 0.2, z, 0.56 * s, h * 0.45, 0.56 * s, 0, rng() * 6, 0, '#5a3a26');
-    const pc = pick(PINE);
-    cones.put(x, g + h * 0.5, z, 3.1 * s, h * 0.62, 3.1 * s, 0, rng() * 6, 0, pc);
-    cones.put(x, g + h * 0.82, z, 2.1 * s, h * 0.45, 2.1 * s, 0, rng() * 6, 0, pc);
+    trunks.ghost(x, g + h * 0.2, z, 0.56 * s, h * 0.45, 0.56 * s, 0, rng() * 6, 0, '#5a3a26');
+    const pc = pick(PINE), cn = REAL.trees ? NO_PUT : cones;
+    woods.put('fir', x, g, z, h * 1.2, pc);
+    cn.put(x, g + h * 0.5, z, 3.1 * s, h * 0.62, 3.1 * s, 0, rng() * 6, 0, pc);
+    cn.put(x, g + h * 0.82, z, 2.1 * s, h * 0.45, 2.1 * s, 0, rng() * 6, 0, pc);
     if (walk) { trees.push({ x, z, g, h, r: 0.5 * s }); }
   }
   function broad(x, z, s, walk, lc) {
     const g = heightAt(x, z), h = (6 + rng() * 4) * s;
-    trunks.put(x, g + h / 2 - 0.4, z, 0.48 * s, h, 0.48 * s, 0, rng() * 6, 0, '#6b4128');
+    trunks.ghost(x, g + h / 2 - 0.4, z, 0.48 * s, h, 0.48 * s, 0, rng() * 6, 0, '#6b4128');
     lc = lc || pick(BROAD);
-    for (let k = 0; k < 4; k++) { const rr = (2.2 + rng() * 1.6) * s; crowns.put(x + (rng() - 0.5) * 3.2 * s, g + h + (rng() - 0.2) * 2.2 * s, z + (rng() - 0.5) * 3.2 * s, rr, rr * 0.85, rr, rng(), rng(), rng(), new THREE.Color(lc).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.08).getStyle()); }
+    const cr = REAL.trees ? NO_PUT : crowns;
+    woods.put('broad', x, g, z, h + 3.4 * s, lc);
+    for (let k = 0; k < 4; k++) { const rr = (2.2 + rng() * 1.6) * s; cr.put(x + (rng() - 0.5) * 3.2 * s, g + h + (rng() - 0.2) * 2.2 * s, z + (rng() - 0.5) * 3.2 * s, rr, rr * 0.85, rr, rng(), rng(), rng(), new THREE.Color(lc).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.08).getStyle()); }
     if (walk) { trees.push({ x, z, g, h, r: 0.46 * s }); }
   }
   /* ---------------- the deepwood: the forest path under the old giants ----------------

@@ -15,7 +15,7 @@ const SCENES = {
   road: { flags: { young: true, pro: 'road', roadAt: 'day3' } },
   velki: null, market: { flags: { young: true, pro: 'road', roadAt: 'market' } }, escape: { flags: { young: true, pro: 'road', roadAt: 'escape' } },
 };
-const TYPES = { html: 'text/html', js: 'application/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', png: 'image/png', glb: 'model/gltf-binary', webmanifest: 'application/json' };
+const TYPES = { html: 'text/html', js: 'application/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', png: 'image/png', glb: 'model/gltf-binary', webp: 'image/webp', webmanifest: 'application/json' };
 (async () => {
   const pick = process.argv.slice(2), names = pick.length ? pick : Object.keys(SCENES);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

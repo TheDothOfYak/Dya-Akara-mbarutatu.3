@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ramp } from './gfx.js';
+import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -36,7 +37,7 @@ const SURF = { 11: surf('wood', 1.7), 10: surf('rock', 2.2), 1: surf('stone', 2.
 /* real shapes: boulders scanned from the ground (Poly Haven, CC0), cut down to a few hundred faces each. Every
    plain rock in the game (a dodecahedron) takes one of them, and the rock surface with it. */
 const ROCKS = [];
-let readyDone; export const ready = new Promise(r => { readyDone = r; });   // resolves once the shapes are in (or can't be had)
+let readyDone; export const ready = Promise.all([new Promise(r => { readyDone = r; }), foliageReady]);   // resolves once the shapes are in (or can't be had)
 function loadShapes() {
   if (typeof document === 'undefined') { readyDone(); return; }
   const done = setTimeout(readyDone, 6000);
@@ -76,7 +77,7 @@ function paintRamp() {
   const W = 256, out = new Uint8Array(W);
   for (let i = 0; i < W; i++) {
     const x = (i + 0.5) / W, t = Math.min(1, Math.max(0, (x - 0.22) / 0.62)), e = t * t * (3 - 2 * t);
-    out[i] = Math.round(70 + 185 * Math.pow(e, 0.85));
+    out[i] = REAL.on ? Math.round(255 * Math.max(0, x * 2 - 1)) : Math.round(70 + 185 * Math.pow(e, 0.85));   // realistic: plain daylight, dark where it's turned away
   }
   const R = ramp();
   R.image = { data: out, width: W, height: 1 };
@@ -162,7 +163,12 @@ const VERT_REST = `
     #endif
     vFlW = (modelMatrix * flw).xyz; vFlWN = normalize(mat3(modelMatrix) * flwn);
   #endif`;
-const VERT_ALL = VERT + HANG + VERT_REST;
+/* a trunk with a real tree standing in its place (Kit.ghost, terrain.js) is still solid, but not drawn */
+const GHOST = `
+  #ifdef USE_INSTANCING_COLOR
+    if (instanceColor.r < 0.0) transformed = vec3(0.0);
+  #endif`;
+const VERT_ALL = VERT + HANG + VERT_REST + GHOST;
 const VERT_PARS = `varying vec3 vFlP; varying vec3 vFlN; uniform float uFlT;
 #ifdef FL_HANG
   attribute vec3 aHang;
@@ -411,13 +417,16 @@ const FRAG_LIGHT = `
         outgoingLight += directionalLights[0].color * pow(max(dot(normal, flHv), 0.0), 18.0) * flNdl * (0.06 + flFr) * 0.16;
       #endif
     #endif
-    outgoingLight += diffuseColor.rgb * pow(1.0 - flNdv, 3.0) * 0.14;
+    outgoingLight += diffuseColor.rgb * pow(1.0 - flNdv, 3.0) * ${REAL.on ? '0.04' : '0.14'};
   }
   #include <opaque_fragment>`;
 /* toon materials without a ramp use three's built-in two-tone step: give them the painted falloff too */
 /* characters and creatures (FL_CEL) are drawn like the film's hand-animated cast instead: one crisp
    shadow shape, no gradient — the bold, graphic shading of Atlantis and Treasure Planet */
-const CEL_GRADIENT = `#if 1
+const CEL_GRADIENT = REAL.on ? `#if 1
+vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) { return vec3( clamp( dot( normal, lightDirection ) * 0.9 + 0.1, 0.0, 1.0 ) ); }
+#else
+` : `#if 1
 vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
   float d = clamp( dot( normal, lightDirection ) * 0.88 + 0.12, 0.0, 1.0 );
   return vec3( d * d * ( 3.0 - 2.0 * d ) * 0.94 + 0.06 );
@@ -425,7 +434,7 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 #else
 `;
 const HARD_STEP = 'return mix( vec3( 0.7 ), vec3( 1.0 ), smoothstep( 0.7 - fw.x, 0.7 + fw.x, coord.x ) );';
-const SOFT_STEP = 'float flT = smoothstep( 0.22, 0.84, coord.x ); return vec3( 0.55 + 0.45 * flT );';
+const SOFT_STEP = REAL.on ? 'return vec3( clamp( coord.x * 2.0 - 1.0, 0.0, 1.0 ) );' : 'float flT = smoothstep( 0.22, 0.84, coord.x ); return vec3( 0.55 + 0.45 * flT );';
 
 /* ---------------- geometry ---------------- */
 const TAU = Math.PI * 2;
@@ -617,11 +626,11 @@ function smoothGeometry(geo) {
 
 /* is this puff foliage? (a crown, a bush, a clump: something with the colour of leaves — not a cloud, a snowdrift or a stone) */
 const _lc = new THREE.Color(), _hsl = { h: 0, s: 0, l: 0 };
-function leafy(o) {
+function leafy(o, dark = 0.12) {
   const m = o.material;
   if (!m || Array.isArray(m) || !m.isMeshToonMaterial || m.map) return false;
   let n = 0, ok = 0;
-  const test = c => { c.getHSL(_hsl); n++; if (_hsl.s > 0.28 && _hsl.l > 0.12 && _hsl.l < 0.8 && _hsl.h > 0.02 && _hsl.h < 0.47) ok++; };   // reds and golds of autumn through to deep green
+  const test = c => { c.getHSL(_hsl); n++; if (_hsl.s > 0.28 && _hsl.l > dark && _hsl.l < 0.8 && _hsl.h > 0.02 && _hsl.h < 0.47) ok++; };   // reds and golds of autumn through to deep green
   if (o.isInstancedMesh && o.instanceColor) { const N = Math.min(o.count, 24); for (let i = 0; i < N; i++) { o.getColorAt(Math.floor(i * o.count / N), _lc); _lc.multiply(m.color); test(_lc); } }
   else test(_lc.copy(m.color));
   return n > 0 && ok / n > 0.7;
@@ -668,6 +677,23 @@ export function addLeafCards(o, cone = false) {
   cards.userData.keepFacets = true; cards.userData.noOutline = true; cards.userData.noSolid = true; cards.userData.leafCards = true;
   cards.computeBoundingSphere();
   o.userData.leafCards = cards; o.parent.add(cards); LEAF_CARDS.push(cards);
+}
+/* a leafy ball or a pine's cone, re-dressed in real leaves: same place, same size, same colour (foliage.js) */
+function realLeaves(o) {
+  const g = o.geometry, q = g.parameters, cone = g.type === 'ConeGeometry';
+  if (!q || !(cone || (g.type === 'IcosahedronGeometry' && q.detail <= 1)) || g.attributes.aHang || gemLike(o.material) || (o.material.defines && o.material.defines.FL_PAINT) || moving(o) || !leafy(o, 0.015)) return false;
+  if (cone && (q.height < 0.9 || q.radius < 0.6 || (!o.isInstancedMesh && q.radius < 2))) return false;   // (crops and little things keep their shape)
+  if (cone && q.radialSegments === 4) {   // a palm's or a fern's frond
+    o.geometry = frondCard(); o.material = leafMaterial({ color: o.material.color, map: groundTex(), mean: '0.075', key: 'frond' });
+    o.userData.noOutline = o.userData.noSolid = o.userData.keepFacets = true; return true;
+  }
+  const off = untouchedOffset(g); if (!off) return false;
+  const key = 'real:' + g.type + JSON.stringify(q) + off + (o.isInstancedMesh && o.count > 400); let r = cache.get(key);
+  if (!r) { r = (cone ? firCone() : leafPuff(!(o.isInstancedMesh && o.count > 400))).clone(); cone ? r.scale(q.radius, q.height, q.radius) : r.scale(q.radius, q.radius, q.radius); r.translate(...off); cache.set(key, r); }
+  o.userData.smFrom = g; o.geometry = r; o.material = leafMaterial({ color: o.material.color, key: 'puff' });
+  o.userData.noOutline = o.userData.noSolid = o.userData.keepFacets = true;
+  for (const k of o.children) if (k.name === 'outline') k.visible = false;
+  return true;
 }
 const pending = [];
 const FLT = { value: 0 };   // the wind's clock
@@ -719,6 +745,7 @@ function flush() {
         return;
       }
       if (o.geometry.type === 'ConeGeometry' && leafy(o)) o.userData.noSolid = true;   // a pine's needles, like any leaves: you brush through them (the trunk is solid)
+      if (REAL.on && realLeaves(o)) return;
       if (o.isInstancedMesh && o.geometry.type === 'ConeGeometry' && o.count <= 12000 && leafy(o) && o.geometry.parameters && o.geometry.parameters.height === 1) addLeafCards(o, true);   // pines: sprays of needles down the cone
       const g = o.geometry.type === 'IcosahedronGeometry'
         ? (o.geometry.parameters.detail <= 1 && !gemLike(o.material) ? smoothPuff(o.geometry, !o.isInstancedMesh ? 'hi' : o.instanceMatrix.count <= 3000 ? 'lo' : false) : o.geometry)

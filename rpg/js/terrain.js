@@ -5,6 +5,7 @@
    and wind-swayed grass.
    ============================================================ */
 import * as THREE from 'three';
+import { REAL, clumpGeometry, grassMaterial } from './foliage.js';
 import { fbm, clamp } from './util.js';
 import { ramp } from './gfx.js';
 import { noSolid } from './solid.js';
@@ -117,6 +118,12 @@ export class Kit {
     this.mesh.setColorAt(i, this.c.set(color));
     return i;
   }
+  /* a trunk where a real tree stands (foliage.js): as solid as ever, but not drawn */
+  ghost(...a) {
+    const i = this.put(...a);
+    if (i >= 0 && REAL.trees) this.mesh.setColorAt(i, this.c.setRGB(-1, -1, -1));
+    return i;
+  }
   done() { this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; this.mesh.computeBoundingSphere(); }
 }
 
@@ -125,6 +132,7 @@ export function buildGrass(scene, rng, ok, heightAt, tones = ['#a8b452', '#c4a84
   g.setAttribute('position', new THREE.Float32BufferAttribute([-0.09, 0, 0, 0.09, 0, 0, 0, 1, 0.02], 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute([0.55, 0.55, 0.45, 0.55, 0.55, 0.45, 1.05, 1.0, 0.85], 3));
+  if (REAL.on) return realGrass(scene, rng, ok, heightAt, tones, N, cx, cz, span);
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = { value: 0 };
@@ -168,6 +176,46 @@ export function buildGrass(scene, rng, ok, heightAt, tones = ['#a8b452', '#c4a84
    waves, and parts round whoever walks through it (MEADOW.who).
    ------------------------------------------------------------------ */
 export const MEADOW = { who: new THREE.Vector3(0, -9999, 0), on: true };
+/* a butterfly's wing: fore and hind, dark-edged and veined, the hinge at the left */
+function wingTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d');
+  const wing = (k, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(2, 50); g.bezierCurveTo(20, 50 - 50 * k, 90, 48 - 52 * k, 120 * k, 50 - 38 * k); g.bezierCurveTo(122 * k, 34, 80, 52, 2, 52); g.fill(); g.beginPath(); g.moveTo(2, 50); g.bezierCurveTo(50, 48, 96 * k, 56, 88 * k, 76 * k); g.bezierCurveTo(76, 96 * k, 30, 92 * k, 2, 54); g.fill(); };
+  wing(1, '#2a2018'); wing(0.86, '#c8c8c8'); g.strokeStyle = 'rgba(40,30,20,0.6)'; g.lineWidth = 1.5;
+  for (const [x, y] of [[96, 16], [100, 28], [78, 40], [74, 62], [60, 78], [36, 82]]) { g.beginPath(); g.moveTo(3, 51); g.lineTo(x, y); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const MEADOW_WIND = near => `
+      vec4 mwp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      float mD = distance(mwp.xz, uCam.xz), mk = ${near ? '1.0 - smoothstep(uFar * 0.6, uFar, mD)' : '1.0 - smoothstep(120.0, 170.0, mD)'};
+      vec4 mvPosition = instanceMatrix * vec4(transformed * vec3(1.0, mk, 1.0), 1.0);
+      float mh = position.y * position.y * mk;
+      float gust = sin(uTime * 1.1 + mwp.x * 0.09 + mwp.z * 0.06) * 0.5 + 0.5;
+      float sway = sin(uTime * 2.3 + mwp.x * 0.8 + mwp.z * 0.55) * 0.04 + gust * 0.14 + sin(uTime * 5.1 + mwp.x * 2.1) * 0.015 * gust;
+      mvPosition.x += sway * mh; mvPosition.z += sway * 0.6 * mh;
+      vec2 md = mwp.xz - uWho.xz; float ml = length(md);
+      float press = (1.0 - smoothstep(0.25, 1.25, ml)) * (1.0 - smoothstep(0.5, 2.5, abs(mwp.y - uWho.y)));
+      mvPosition.xz += md / max(ml, 0.05) * press * 0.45 * position.y; mvPosition.y -= press * 0.3 * position.y;
+      mvPosition = modelViewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`;
+const MEADOW_U = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWho: { value: MEADOW.who }, uFar: { value: 30 } };
+/* the country beyond the meadow: the same real grass, thinner, over the whole region */
+function realGrass(scene, rng, ok, heightAt, tones, N, cx, cz, span) {
+  const mesh = new THREE.InstancedMesh(clumpGeometry(), grassMaterial(MEADOW_U, MEADOW_WIND(false), 'grassfar'), N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cc = new THREE.Color(); let n = 0;
+  for (let i = 0; i < N * 3 && n < N; i++) {
+    const x = cx + (rng() - 0.5) * span, z = cz + (rng() - 0.5) * span;
+    if (!ok(x, z)) continue;
+    const clump = fbm(x * 0.06, z * 0.06, 2);
+    if (clump < 0.42 && rng() < 0.7) continue;
+    e.set((rng() - 0.5) * 0.4, rng() * Math.PI, (rng() - 0.5) * 0.4); q.setFromEuler(e);
+    const s = 0.6 + rng() * 0.9;
+    m.compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), q, new THREE.Vector3(s * 1.3, s * (0.7 + clump) * 1.0, s * 1.3));
+    mesh.setMatrixAt(n, m); mesh.setColorAt(n, cc.set(tones[Math.floor(rng() * tones.length)])); n++;
+  }
+  mesh.count = n; mesh.receiveShadow = true; mesh.userData.keepFacets = true; noSolid(mesh); mesh.computeBoundingSphere(); scene.add(mesh);
+  buildMeadow(scene, ok, heightAt, tones);
+  return mesh;
+}
 function buildMeadow(scene, ok, heightAt, tones) {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const C = 9, RAD = coarse ? 2 : 3, PER = coarse ? 420 : 1500, FAR = (RAD + 0.5) * C - 2, LOAD = RAD + 1;   // squares are laid a ring further out than the grass reaches, so none ever pops up in sight
@@ -183,8 +231,8 @@ function buildMeadow(scene, ok, heightAt, tones) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
     g.setIndex(I);
   }
-  const U = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWho: { value: MEADOW.who }, uFar: { value: FAR } };
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: THREE.DoubleSide });
+  const U = MEADOW_U; U.uFar.value = FAR;
+  let mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'uniform float uTime; uniform vec3 uCam; uniform vec3 uWho; uniform float uFar;\n' + sh.vertexShader.replace('#include <project_vertex>', `
@@ -204,6 +252,7 @@ function buildMeadow(scene, ok, heightAt, tones) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);');
   };
   mat.customProgramCacheKey = () => 'meadow';
+  if (REAL.on) mat = grassMaterial(U, MEADOW_WIND(true), 'meadow-real');
   const cols = tones.map(t => new THREE.Color(t));
   const hash = (x, z, k) => { let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul(k | 0, 0x9e3779b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const pool = [], live = new Map();
@@ -219,12 +268,12 @@ function buildMeadow(scene, ok, heightAt, tones) {
       const patch = fbm(x * 0.21 + 40, z * 0.21 - 17, 2);
       e.set((hash(cx, cz, i + 20000) - 0.5) * 0.5, r * 6.283, (hash(cx, cz, i + 40000) - 0.5) * 0.5); q.setFromEuler(e);
       const w = 0.5 + hash(cz, cx, i + 7777) * 0.55, h = (0.22 + clump * 0.36 + patch * 0.26) * (0.7 + r * 0.6);
-      m4.compose(v.set(x, heightAt(x, z) - 0.03, z), q, sc.set(w, h, w));
+      m4.compose(v.set(x, heightAt(x, z) - 0.03, z), q, REAL.on ? sc.set(0.55 + w * 0.5, h * 1.25 + 0.1, 0.55 + w * 0.5) : sc.set(w, h, w));
       mesh.setMatrixAt(n, m4);
       cc.copy(cols[Math.floor(hash(cx, cz, i + 60000) * cols.length) % cols.length]).multiplyScalar(0.86 + patch * 0.3);
       mesh.setColorAt(n, cc);
       n++;
-      if (patch > 0.42 && hash(cx, cz, i + 90000) < 0.035) fl.push([x, heightAt(x, z) - 0.03 + h * (0.85 + hash(cx, cz, i + 91000) * 0.3), z, hash(cx, cz, i + 92000)]);   // wildflowers where the grass is lush
+      if (!REAL.on && patch > 0.42 && hash(cx, cz, i + 90000) < 0.035) fl.push([x, heightAt(x, z) - 0.03 + h * (0.85 + hash(cx, cz, i + 91000) * 0.3), z, hash(cx, cz, i + 92000)]);   // wildflowers where the grass is lush
     }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.boundingSphere = mesh.boundingSphere || new THREE.Sphere();
@@ -233,7 +282,7 @@ function buildMeadow(scene, ok, heightAt, tones) {
   }
   function take() {
     if (pool.length) return pool.pop();
-    const mesh = new THREE.InstancedMesh(g, mat, PER);
+    const mesh = new THREE.InstancedMesh(REAL.on ? clumpGeometry() : g, mat, PER); mesh.userData.keepFacets = true;
     mesh.receiveShadow = true; mesh.castShadow = false; mesh.setColorAt(0, cc.set(0xffffff));
     group.add(mesh); return mesh;
   }
@@ -256,7 +305,7 @@ function buildMeadow(scene, ok, heightAt, tones) {
   tick.frustumCulled = false; tick.userData.noOutline = true; group.add(tick);
   /* butterflies over the meadow by day: a dozen or so drifting about ahead of you, wings beating, settling now and then */
   const BN = coarse ? 8 : 16, wingG = new THREE.PlaneGeometry(0.26, 0.2).translate(0.13, 0, 0);
-  const bfly = new THREE.InstancedMesh(wingG, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true }), BN * 2); bfly.frustumCulled = false; bfly.userData.noOutline = true; group.add(bfly);
+  const bfly = new THREE.InstancedMesh(wingG, new THREE.MeshBasicMaterial(Object.assign({ side: THREE.DoubleSide, fog: true }, REAL.on ? { map: wingTexture(), alphaTest: 0.5 } : {})), BN * 2); bfly.frustumCulled = false; bfly.userData.noOutline = true; group.add(bfly);
   const BC = [0xf2c84a, 0xffffff, 0xf08a3a, 0x8ac0ff, 0xd890e8], bs = [];
   for (let i = 0; i < BN; i++) { bs.push({ p: new THREE.Vector3(0, -999, 0), v: new THREE.Vector3(), ph: Math.random() * 9, rest: 0 }); const c = new THREE.Color(BC[i % BC.length]); bfly.setColorAt(i * 2, c); bfly.setColorAt(i * 2 + 1, c); }
   const bm = new THREE.Matrix4(), bq = new THREE.Quaternion(), be = new THREE.Euler(0, 0, 0, 'YXZ'), bS = new THREE.Vector3(1, 1, 1), bfog = new THREE.Color();

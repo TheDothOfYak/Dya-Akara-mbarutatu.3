@@ -18,6 +18,7 @@ import { loadLutut } from './lutut3d.js';
 import { createLututViewer, LUTUT_NOTE } from './lutut_viewer.js';
 import { clamp, lerp, damp, dampAngle, angleDiff, PITCH_MIN, PITCH_MAX, orbitPitch, tiltUp } from './util.js';
 import { Particles, Ripples, glowSprite, mistSprite, toon, addOutline, outlineAll, lightPools, paint } from './gfx.js';
+import { FOLIAGE } from './foliage.js';
 import { installSmoothStyle, ready as smoothReady, LEAF_CARDS } from './smooth.js';
 import { installDetailCull, setDetailCull } from './detail.js';
 import { latchAlongRay, trunkAt } from './vines.js';
@@ -65,7 +66,7 @@ const $ = id => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /* ---------------- settings ---------------- */
-const OPT = { sens: 1, invert: false, vol: 0.7, bloom: true, shadows: true, ao: true, auto: true, scale: 1 };
+const OPT = { sens: 1, invert: false, vol: 0.7, bloom: true, shadows: true, ao: true, auto: true, scale: 1, real: true };
 const QA = { scale: 1, step: 0, avg: 16.7, cool: 8 };
 const WIN_DAY = new THREE.Color(0x3c4650);   // window glass by day (the night lights them: frame loop)   // the automatic quality steps (autoQuality, by the frame loop)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('torcain-opts') || '{}')); } catch (e) { /* private mode */ }
@@ -2729,6 +2730,7 @@ bindOpt('opt-vol', 'vol', () => setVolume(OPT.vol));
 bindOpt('opt-bloom', 'bloom', () => { bloom.enabled = OPT.bloom; }, true);
 bindOpt('opt-ao', 'ao', () => { lens.shade.enabled = OPT.ao; }, true);
 bindOpt('opt-auto', 'auto', () => { if (!OPT.auto && QA.step) { QA.step = 0; QA.scale = 1; lens.shade.enabled = OPT.ao; MEADOW.on = true; for (const c of LEAF_CARDS) c.visible = true; resize(); } }, true);
+bindOpt('opt-real', 'real', () => { $('real-note').classList.remove('hidden'); }, true);   // read as the game loads (foliage.js)
 bindOpt('opt-shadows', 'shadows', () => { renderer.shadowMap.enabled = OPT.shadows; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }, true);
 bindOpt('opt-scale', 'scale', resize);
 bloom.enabled = OPT.bloom;
@@ -5237,7 +5239,7 @@ function autoQuality(gap) {
   if (QA.cool > 0 || QA.avg < 31 || QA.step >= 3) return;   // under ~32 frames a second, for a while
   QA.step++; QA.cool = 8; QA.avg = 20;
   if (QA.step === 1) { lens.shade.enabled = false; if (vkComposer) vkComposer.passes.forEach(p => { if (p.tap) p.enabled = false; }); }
-  else if (QA.step === 2) { MEADOW.on = false; for (const c of LEAF_CARDS) c.visible = false; }
+  else if (QA.step === 2) { MEADOW.on = false; FOLIAGE.near = 20; FOLIAGE.mid = 65; for (const c of LEAF_CARDS) c.visible = false; }
   else { QA.scale = 0.8; resize(); }
 }
 function frame(now) {
