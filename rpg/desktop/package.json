@@ -1,0 +1,28 @@
+{
+  "name": "torcains-run",
+  "productName": "Torcain's Run",
+  "version": "1.0.0",
+  "description": "Torcain's Run: a 3D adventure across the Mbaru Tatu. The full game.",
+  "author": "Isaac Flake",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "node pack.mjs",
+    "build": "node pack.mjs && electron-builder --publish never"
+  },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "app.flakegames.torcainsrun",
+    "copyright": "© 2026 Isaac Flake. All Rights Reserved.",
+    "artifactName": "Torcains-Run-${os}-${arch}.${ext}",
+    "files": ["main.cjs", "preload.cjs", "game/**/*"],
+    "asar": true,
+    "directories": { "output": "dist", "buildResources": "icon" },
+    "mac": { "category": "public.app-category.role-playing-games", "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "identity": "-", "hardenedRuntime": false },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }], "category": "Game" }
+  }
+}

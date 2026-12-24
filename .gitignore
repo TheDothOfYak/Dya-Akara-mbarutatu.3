@@ -4,3 +4,6 @@ node_modules/
 *.log
 backups/
 __pycache__/
+rpg/desktop/game/
+rpg/desktop/dist/
+rpg/desktop/app.log

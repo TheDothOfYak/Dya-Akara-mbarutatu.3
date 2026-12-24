@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ramp } from './gfx.js';
+import { TIER, FULL } from './tier.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -61,7 +62,7 @@ function loadSurfaces() {
   loadShapes();
   if (typeof document === 'undefined') return;
   const base = new URL('../assets/tex/', import.meta.url).href, L = new THREE.TextureLoader();
-  const set = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; };
+  const set = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TIER.maps; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; };
   fetch(base + 'means.json').then(r => r.json()).then(means => {
     for (const S of Object.values(SURF)) {
       const mean = means[S.name]; if (!mean) continue;

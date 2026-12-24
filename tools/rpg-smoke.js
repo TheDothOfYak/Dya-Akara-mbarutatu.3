@@ -3,6 +3,7 @@
    a few seconds, and reports any script error. No server needed: files are served straight from the repository.
    Needs Playwright with a Chromium (npm i -D playwright && npx playwright install chromium), then:
      node tools/rpg-smoke.js            every scene
+     TIER=full node tools/rpg-smoke.js  the app's full graphics (light, the web's, is the default)
      node tools/rpg-smoke.js xilia      just one (xilia, property, aakalay, leotik, velki, market, escape)
    The account gate is skipped and saves are faked in localStorage; nothing is sent anywhere. */
 const { chromium } = require('playwright');
@@ -29,14 +30,14 @@ const TYPES = { html: 'text/html', js: 'application/javascript', json: 'applicat
       try {
         let body = fs.readFileSync(f);
         if (f.endsWith(path.join('js', 'flake', 'account.js'))) body = Buffer.from(body + '\n;FLAKE.gate=()=>Promise.resolve(null);');
-        if (f.endsWith(path.join('rpg', 'js', 'main.js'))) body = Buffer.from(String(body).replace("samples: matchMedia('(pointer: coarse)').matches ? 2 : 4", 'samples: 0'));   // (multisampling leaks in the software renderer)
+        if (f.endsWith(path.join('rpg', 'js', 'main.js'))) body = Buffer.from(String(body).replaceAll('samples: TIER.samples', 'samples: 0'));   // (multisampling leaks in the software renderer)
         r.fulfill({ body, contentType: TYPES[f.split('.').pop()] || 'application/octet-stream' });
       } catch (e) { r.fulfill({ status: 404, body: '' }); }
     });
     await p.route(/supabase|googleapis|gstatic/, r => r.abort());
     const save = SCENES[name];
     await p.addInitScript(s => { if (s) localStorage.setItem('torcain-save-v2', JSON.stringify(Object.assign({ v: 5, difficulty: 'easy', region: 'xilia', shards: 0, ups: {}, lantern: null, lit: {}, flags: {}, cores: {}, chTime: {}, codex: {}, lost: null, time: 0, deaths: 0, kills: 0, cleared: {}, savedAt: Date.now(), runId: 'smoke' }, s))); }, save);
-    await p.goto('http://rpg.local/rpg/index.html');
+    await p.goto('http://rpg.local/rpg/index.html' + (process.env.TIER ? '?' + process.env.TIER : ''), { timeout: 120000 });
     const ok = await p.waitForFunction(() => window.__torcain, null, { timeout: 120000 }).then(() => true, () => false);
     if (ok) {
       await p.evaluate(v => { if (v) { document.getElementById('btn-begin').click(); document.getElementById('d-easy').click(); } else document.getElementById('btn-continue').click(); }, !save);

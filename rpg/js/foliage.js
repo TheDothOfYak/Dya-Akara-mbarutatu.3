@@ -19,19 +19,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from './util.js';
+import { TIER } from './tier.js';
 
 export const REAL = { on: true, trees: false };   // trees: the grown trees arrived, so nobody needs to build the old ones
 export const NO_PUT = { put() { return -1; } };       // takes a leafy ball's place (its dice are still thrown, so every world keeps its layout)
 try { if (JSON.parse(localStorage.getItem('torcain-opts') || '{}').real === false) REAL.on = false; } catch (e) { /* private mode */ }
 
-const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-export const FOLIAGE = { near: COARSE ? 24 : 42, mid: COARSE ? 70 : 130 };   // metres: where one level hands over to the next
+export const FOLIAGE = { near: TIER.near, mid: TIER.mid };   // metres: where one level hands over to the next
 const T = { value: 0 };
 const base = new URL('../assets/foliage/', import.meta.url).href;
 const L = typeof document !== 'undefined' ? new THREE.TextureLoader() : null;
 const tex = (url, flipY = true) => {
   if (!L) return null;
-  const t = L.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = flipY; return t;
+  const t = L.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = TIER.maps; t.flipY = flipY; return t;
 };
 let _leaf, _ground, _far;
 const leafTex = () => _leaf || (_leaf = tex(base + 'leaves.webp'));
@@ -171,7 +171,7 @@ function barkMaterial() {
 }
 /* the far picture: turned to face you about its own upright, lit as a round tree */
 function farMaterial() {
-  return leafMaterial({ map: farTex(), mean: '0.075', key: 'far', attr: false, extra: sh => {
+  return leafMaterial({ map: farTex(), mean: '0.115', key: 'far', attr: false, extra: sh => {
     sh.vertexShader = 'attribute float aCell; varying vec2 vFarUv;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `
         vec3 fC = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz; float fS = length(instanceMatrix[1].xyz), fW = length(instanceMatrix[0].xyz);

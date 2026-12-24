@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { REAL, clumpGeometry, grassMaterial } from './foliage.js';
 import { fbm, clamp } from './util.js';
+import { TIER } from './tier.js';
 import { ramp } from './gfx.js';
 import { noSolid } from './solid.js';
 
@@ -218,7 +219,7 @@ function realGrass(scene, rng, ok, heightAt, tones, N, cx, cz, span) {
 }
 function buildMeadow(scene, ok, heightAt, tones) {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  const C = 9, RAD = coarse ? 2 : 3, PER = coarse ? 420 : 1500, FAR = (RAD + 0.5) * C - 2, LOAD = RAD + 1;   // squares are laid a ring further out than the grass reaches, so none ever pops up in sight
+  const C = 9, RAD = TIER.grass.rad, PER = TIER.grass.per, FAR = (RAD + 0.5) * C - 2, LOAD = RAD + 1;   // squares are laid a ring further out than the grass reaches, so none ever pops up in sight
   // one blade: three tapering lengths, bowed over a little at the top; dark at the root, bright at the tip
   const g = new THREE.BufferGeometry();
   {

@@ -58,6 +58,7 @@ import { createEnemies, TYPES } from './enemies.js';
 import { hasBoard, offers as bountyOffers, bountyProgress } from './bounties.js';
 import * as DYA3 from './dya3d.js';
 import * as STORY from './story.js';
+import { TIER, APP, FULL } from './tier.js';
 import { DIFFICULTY, UPGRADES, upgradeCost, freshSave, loadSave, writeSave, clearSave, fmtTime, saveKey, newer, MIN_SAVE_V, migrateSave, isOldSave, tickTime, CHAPTERS } from './progress.js';
 import * as CLOUD from './cloud.js';
 import { initAudio, sfx, setVolume } from './audio.js';
@@ -66,7 +67,7 @@ const $ = id => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /* ---------------- settings ---------------- */
-const OPT = { sens: 1, invert: false, vol: 0.7, bloom: true, shadows: true, ao: true, auto: true, scale: 1, real: true };
+const OPT = { sens: 1, invert: false, vol: 0.7, bloom: true, shadows: true, ao: TIER.ao, auto: true, scale: 1, real: true };
 const QA = { scale: 1, step: 0, avg: 16.7, cool: 8 };
 const WIN_DAY = new THREE.Color(0x3c4650);   // window glass by day (the night lights them: frame loop)   // the automatic quality steps (autoQuality, by the frame loop)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('torcain-opts') || '{}')); } catch (e) { /* private mode */ }
@@ -79,7 +80,7 @@ installSmoothStyle();   // the film look: painted light and brushwork on every t
    signed in on the home page — no session sends you there first, and a ban
    from this game (or every game) stops here */
 $('loading').textContent = 'CHECKING YOUR ACCOUNT…';
-await window.FLAKE.gate('rpg');
+if (!APP || window.FLAKE.session()) await window.FLAKE.gate('rpg');   // the app plays without an account (and without the web); signed in, the run is shared with the website
 const WHO = CLOUD.identity();
 const KEY = saveKey(WHO && WHO.id);
 let localSave = loadSave(KEY);
@@ -167,8 +168,8 @@ const hemi = REGION === 'leotik' ? new THREE.HemisphereLight(0x9ab8b0, 0x3a4a30,
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(REGION === 'leotik' ? 0xc8d8c0 : 0xffd4a0, REGION === 'leotik' ? 1.6 : 2.7);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 });
+sun.shadow.mapSize.set(TIER.shadow, TIER.shadow);
+Object.assign(sun.shadow.camera, { left: -TIER.shadowSpan, right: TIER.shadowSpan, top: TIER.shadowSpan, bottom: -TIER.shadowSpan, near: 1, far: 260 });
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06;
 scene.add(sun, sun.target);
 const rim = new THREE.DirectionalLight(0x9ab8ff, 0.55); rim.position.set(60, 40, -80); scene.add(rim);
@@ -178,7 +179,7 @@ const hemiBase = hemi.intensity;
    and every toon outline and roof edge crawls as the camera moves (fewer samples on a phone) */
 function smoothTarget() {
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
-  return new THREE.WebGLRenderTarget(Math.max(1, sz.x), Math.max(1, sz.y), { type: THREE.HalfFloatType, samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 });
+  return new THREE.WebGLRenderTarget(Math.max(1, sz.x), Math.max(1, sz.y), { type: THREE.HalfFloatType, samples: TIER.samples });
 }
 const composer = new EffectComposer(renderer, smoothTarget());
 composer.addPass(new RenderPass(scene, camera));
@@ -192,7 +193,7 @@ let particles = null;
 let solids = null;   // everything you can see is solid (solid.js), once the world is built
 let VK = null, vkComposer = null;   // the Velki prologue's own little world, while it lasts
 function resize() {
-  const pr = Math.min(devicePixelRatio, 1.75) * OPT.scale * QA.scale;
+  const pr = Math.min(devicePixelRatio, TIER.pixels) * OPT.scale * QA.scale;
   renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -5239,7 +5240,7 @@ function autoQuality(gap) {
   if (QA.cool > 0 || QA.avg < 31 || QA.step >= 3) return;   // under ~32 frames a second, for a while
   QA.step++; QA.cool = 8; QA.avg = 20;
   if (QA.step === 1) { lens.shade.enabled = false; if (vkComposer) vkComposer.passes.forEach(p => { if (p.tap) p.enabled = false; }); }
-  else if (QA.step === 2) { MEADOW.on = false; FOLIAGE.near = 20; FOLIAGE.mid = 65; for (const c of LEAF_CARDS) c.visible = false; }
+  else if (QA.step === 2) { MEADOW.on = false; FOLIAGE.near = Math.min(20, TIER.near); FOLIAGE.mid = 65; for (const c of LEAF_CARDS) c.visible = false; }
   else { QA.scale = 0.8; resize(); }
 }
 function frame(now) {
@@ -5413,7 +5414,7 @@ function startVelki() {
       const c = new EffectComposer(renderer, smoothTarget());
       c.addPass(new RenderPass(sc, camera));
       addLens(c, camera, { bloom: new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.6, 1.05), paint: paintPass(ShaderPass), output: new OutputPass() }).shade.enabled = OPT.ao !== false;
-      const pr = Math.min(devicePixelRatio, 1.75) * OPT.scale; c.setPixelRatio(pr); c.setSize(innerWidth, innerHeight);
+      const pr = Math.min(devicePixelRatio, TIER.pixels) * OPT.scale; c.setPixelRatio(pr); c.setSize(innerWidth, innerHeight);
       vkComposer = c; return c;
     },
     say: (lines, cb) => dialog(lines, cb), bark: (w, t, d) => bark(w, t, d), hint: t => hint(t), toast: (t, d) => toast(t, d),
@@ -5469,7 +5470,7 @@ function vkCtx() {
       const c = new EffectComposer(renderer, smoothTarget());
       c.addPass(new RenderPass(sc, camera));
       addLens(c, camera, { bloom: new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 1.1), paint: paintPass(ShaderPass), output: new OutputPass() }).shade.enabled = OPT.ao !== false;
-      const pr = Math.min(devicePixelRatio, 1.75) * OPT.scale; c.setPixelRatio(pr); c.setSize(innerWidth, innerHeight);
+      const pr = Math.min(devicePixelRatio, TIER.pixels) * OPT.scale; c.setPixelRatio(pr); c.setSize(innerWidth, innerHeight);
       vkComposer = c; return c;
     },
     say: (lines, cb) => dialog(lines, cb), ask: (w, t, o) => ask(w, t, o), askName,
@@ -6822,6 +6823,7 @@ if (SAVE_AT_LOAD) {
 }
 function renderAccount() {
   const el = $('t-acct');
+  if (!WHO && APP) { el.innerHTML = 'Your run is saved on this computer. <a href="../index.html?signin=1&next=/rpg/index.html" style="color:var(--brass2)">Sign in</a> to share it with the website.'; return; }
   if (!WHO) { el.textContent = 'Progress is saved in this browser.'; return; }
   const where = !CLOUD.configured() ? 'saving in this browser only'
     : !CLOUD.state.available ? 'couldn’t reach your account — this session saves in this browser only (reload to try again)'
@@ -6830,6 +6832,7 @@ function renderAccount() {
 }
 renderAccount();
 
+if (APP) for (const l of document.querySelectorAll('a[href="../index.html"]')) { l.textContent = 'Quit'; l.removeAttribute('href'); l.style.cursor = 'pointer'; l.onclick = () => { flushSave(); setTimeout(() => window.torcainApp.quit(), 250); }; }
 if (matchMedia('(pointer: coarse)').matches) $('t-note').textContent = 'On a phone or tablet: left thumb moves, drag on the right to look, and the buttons fight. Turn your phone sideways for the best view.';
 $('btn-continue').onclick = () => startFromTitle(() => {
   if (REGION === 'property' && F_.pro === 'megla') startMegla(F_.meglaAt);

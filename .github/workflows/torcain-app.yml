@@ -1,0 +1,42 @@
+# © 2026 Isaac Flake. All Rights Reserved.
+name: Build Torcain's Run (the app)
+
+# Makes the downloadable game for Mac, Windows and Linux. Free on a public repository.
+# It only builds: the files are kept on the run's own page for 30 days, and nothing is published.
+on:
+  push:
+    branches: [claude/laughing-cray-p931f7]
+    paths: ['rpg/desktop/package.json', '.github/workflows/torcain-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rpg/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: torcains-run-${{ matrix.os }}
+          path: |
+            rpg/desktop/dist/*.dmg
+            rpg/desktop/dist/*.exe
+            rpg/desktop/dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
