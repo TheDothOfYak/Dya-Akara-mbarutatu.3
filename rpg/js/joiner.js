@@ -95,3 +95,30 @@ export function drawHearth(stone, wood, x, z, ry, big, top) {
   for (const [ly, lz, r, t] of [[0.2, 0.22, 0.15, 0.06], [0.2, 0.02, 0.16, -0.05], [0.33, 0.12, 0.13, 0.22]]) wd(POLE, 0, ly * big ** 0.5, lz, r, ow * 0.72, r, '#4a3020', 0, Math.PI / 2 + t * 0.4, t);
   for (let k = 0; k < 14; k++) wd(PAD, (R() - 0.5) * ow * 0.7, 0.09, R() * 0.4 - 0.1, 0.1 + R() * 0.08, 0.06, 0.1, k % 3 ? '#2a1c16' : '#c0501c', 0, 0, R() * 3);
 }
+/* a bale of hay: straw pressed into a block, ends sticking out all over it, bound twice with twine */
+const STALK = new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 1, true);
+const HAY = ['#d8b95e', '#c9a64a', '#e3cb7c', '#b8923e', '#cdb060'];
+export function drawBale(b, x, y, z, ry = 0, w = 1.2, h = 0.9, d = 0.9) {
+  const at = maker(b, x, y, z, ry), R = mulberry32(Math.round(x * 97 + y * 41 + z * 61 + 5) >>> 0), hue = () => HAY[Math.floor(R() * HAY.length)];
+  at(BOARD, 0, 0, 0, w * 0.96, h * 0.95, d * 0.95, '#a8873e');
+  for (let k = 0; k < 430; k++) {   // laid lengthways over the four long faces, poking out at the cut ends
+    const f = k % 6, u = R() - 0.5, v = R() - 0.5, l = 0.22 + R() * 0.3, t = 0.011 + R() * 0.007, q = (R() - 0.5) * 0.5;
+    if (f < 2) at(STALK, u * (w - l * 0.7), (f ? 1 : -1) * h * 0.485, v * d * 0.95, t, l, t, hue(), q * 0.2, Math.PI / 2 + (R() - 0.5) * 0.14, q);
+    else if (f < 4) at(STALK, u * (w - l * 0.7), v * h * 0.95, (f === 2 ? 1 : -1) * d * 0.485, t, l, t, hue(), 0, Math.PI / 2 + q, (R() - 0.5) * 0.14);
+    else at(STALK, (f === 4 ? 1 : -1) * w * 0.485, v * h * 0.92, u * d * 0.92, t, 0.09 + R() * 0.09, t, hue(), q, Math.PI / 2 + q);
+  }
+  for (const s of [-0.24, 0.24]) for (const e of [-1, 1]) { at(BOARD, s * w, e * h * 0.497, 0, 0.022, 0.018, d * 1.0, '#6a4a28'); at(BOARD, s * w, 0, e * d * 0.497, 0.022, h * 1.0, 0.018, '#6a4a28'); }
+}
+/* straw strewn on a floor */
+export function strewStraw(b, x, y, z, w, d, n) {
+  const at = maker(b, x, y, z, 0), R = mulberry32(Math.round(x * 53 + z * 71 + n) >>> 0);
+  for (let k = 0; k < n; k++) { const t = 0.01 + R() * 0.007, u = R() - 0.5, v = R() - 0.5; at(STALK, u * w * (0.7 + 0.5 * Math.abs(v)), 0.012 + R() * 0.03, v * d, t, 0.2 + R() * 0.3, t, HAY[Math.floor(R() * HAY.length)], 0, Math.PI / 2 + (R() - 0.5) * 0.12, R() * 6.28); }
+}
+/* a cart wheel standing on edge, its axle along x (turned by ry) */
+const RIM = new THREE.TorusGeometry(1, 0.075, 8, 32).rotateY(Math.PI / 2);
+export function drawWheel(b, x, y, z, r, ry = 0) {
+  const at = maker(b, x, y, z, ry), wood = '#5e3f26';
+  at(RIM, 0, 0, 0, r * 0.93, r * 0.93, r * 0.93, wood); at(RIM, 0, 0, 0, r * 0.62, r * 0.985, r * 0.985, '#3c3a3c');   // felloes, and the iron tyre round them
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; at(POLE, 0, Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52, 0.045, r * 0.82, 0.045, '#76502f', a); }
+  at(POLE, 0, 0, 0, r * 0.3, 0.24, r * 0.3, wood, 0, Math.PI / 2); at(POLE, 0, 0, 0, r * 0.16, 0.3, r * 0.16, '#3c3a3c', 0, Math.PI / 2);
+}

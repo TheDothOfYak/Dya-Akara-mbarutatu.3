@@ -21,6 +21,8 @@ import { flowerHead, toadstool } from './shapes.js';
 import { REAL, NO_PUT, forest, emberCrown } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { buildCampfire, seatLog, toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
+import { Batch } from './interiors.js';
+import { drawBale } from './joiner.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP, MEADOW } from './terrain.js';
 import { MANOR_SPOTS } from './interiors.js';
@@ -1127,11 +1129,13 @@ export function buildProperty(scene) {
     bp(F, pCyl, 0, 8 + 7 * Math.tan(0.8) + 3.8, 0, 0.05, 1.6, 0.05, '#3a2a1a'); bp(F, pBox, 0, 8 + 7 * Math.tan(0.8) + 4.3, 0, 1.2, 0.3, 0.06, '#c8a040');
     // the silo
     const sx = BARN.x - 12.5, sz = BARN.z + 4, sg = heightAt(sx, sz);
-    put2(pCyl, sx, sg + 6, sz, 3.6, 12, 3.6, 0, 0, 0, '#a89888');
+    put2(pCyl, sx, sg + 6, sz, 3.6, 12, 3.6, 0, 0, 0, REAL.on ? '#8f8d89' : '#a89888');
     for (let k = 1; k < 6; k++) put2(pCyl, sx, sg + k * 2, sz, 3.7, 0.18, 3.7, 0, 0, 0, '#7a6a5a');
     put2(pCone, sx, sg + 13.6, sz, 4.2, 3.2, 4.2, 0, 0, 0, '#5a3a24'); put2(pCyl, sx, sg + 15.6, sz, 0.06, 1.4, 0.06, 0, 0, 0, '#3a2a1a');
     // bales stacked by the door, and a water trough
-    for (let k = 0; k < 7; k++) { const [x, z] = W(F, 5 + (k % 3) * 1.25, 8.6 + Math.floor(k / 3) * 0); put2(pBox, x, barn.g + 0.45 + (k > 2 ? 0.9 : 0) + (k > 5 ? 0.9 : 0), z + (k % 2) * 0.1, 1.2, 0.9, 0.9, 0, (rng() - 0.5) * 0.2, 0, '#d8b85a'); }
+    const hay = new Batch();
+    for (let k = 0; k < 7; k++) { const [x, z] = W(F, 5 + (k % 3) * 1.25, 8.6 + Math.floor(k / 3) * 0); const by = barn.g + 0.45 + (k > 2 ? 0.9 : 0) + (k > 5 ? 0.9 : 0), bt = (rng() - 0.5) * 0.2; if (REAL.on) { drawBale(hay, x, by, z + (k % 2) * 0.1, bt); col.add(x, z + (k % 2) * 0.1, 0.6, 0.45, bt, by - 0.45, by + 0.45); } else put2(pBox, x, by, z + (k % 2) * 0.1, 1.2, 0.9, 0.9, 0, bt, 0, '#d8b85a'); }
+    if (REAL.on) { const m = hay.mesh(paint(toon(0xffffff, { vertexColors: true }), 'auto')); m.castShadow = m.receiveShadow = true; m.userData.keepFacets = m.userData.noOutline = true; scene.add(noSolid(m)); }
    
     bp(F, pBox, -6, 0.4, 8.6, 3, 0.8, 1, '#7a5232'); bp(F, pPane, -6, 0.75, 8.6, 2.6, 0.04, 0.7, '#ffffff');
   }

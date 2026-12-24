@@ -29,7 +29,7 @@ import { noSolid } from './solid.js';
 import { REAL, emberCrown } from './foliage.js';
 import { wovenRug } from './weave.js';
 import { flames } from './fire.js';
-import { drawChair, drawTable, drawArmchair, drawBed, drawHearth } from './joiner.js';
+import { drawChair, drawTable, drawArmchair, drawBed, drawHearth, drawBale, strewStraw, drawWheel } from './joiner.js';
 
 export const POCKET_X = 40000;           // every room lives out here, a long way past the edge of any land
 const ROOM_GAP = 220;
@@ -80,7 +80,7 @@ export const MANOR_SPOTS = {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _c = new THREE.Color(), _v = new THREE.Vector3();
 const NI = new WeakMap();
 const flat = geo => { let g = NI.get(geo); if (!g) { g = geo.index ? geo.toNonIndexed() : geo; if (!g.attributes.normal) g.computeVertexNormals(); NI.set(geo, g); } return g; };
-class Batch {
+export class Batch {
   constructor() { this.p = []; this.n = []; this.c = []; }
   add(geo, x, y, z, rx, ry, rz, sx, sy, sz, color) {
     const g = flat(geo), P = g.attributes.position, N = g.attributes.normal;
@@ -321,6 +321,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   function rug(g, x, z, w, d, color, y = 0) { if (REAL.on) { const r = wovenRug(w, d, color); r.position.set(x, y + 0.045, z); g.add(r); return; } box(g, x, y + 0.02, z, w, 0.03, d, color, false, { outline: false, shadow: false }); box(g, x, y + 0.025, z, w - 0.4, 0.03, d - 0.4, new THREE.Color(color).offsetHSL(0.04, 0, 0.1).getStyle(), false, { outline: false, shadow: false }); box(g, x, y + 0.03, z, w - 0.8, 0.03, d - 0.8, color, false, { outline: false, shadow: false }); }
   function barrel(g, x, z, y = 0) { cyl(g, x, y + 0.55, z, 0.42, 0.46, 1.1, '#7a4e2c', true); cyl(g, x, y + 0.85, z, 0.47, 0.47, 0.06, '#3a3a3a', false); cyl(g, x, y + 0.25, z, 0.47, 0.47, 0.06, '#3a3a3a', false); }
+  function bale(g, x, y, z, color) { if (made()) { block(g, x, y, z, 1.2, 0.9, 0.9, 0); drawBale(BT.furn, x, y, z); } else box(g, x, y, z, 1.2, 0.9, 0.9, color, true); }
   function crate(g, x, z, s = 0.8, y = 0, ry = 0) { box(g, x, y + s / 2, z, s, s, s, '#9a6a40', true, { ry }); box(g, x, y + s / 2, z, s + 0.02, 0.1, s + 0.02, '#6a4428', false, { ry, outline: false }); }
   function sack(g, x, z, y = 0) { put(SPHERE, x, y + 0.32, z, 0.34, 0.38, 0.3, '#c8b080'); put(SPHERE, x, y + 0.7, z, 0.12, 0.08, 0.12, '#a89060'); }
   function pot(g, x, y, z, c = 0xb06a3a, s = 1) { put(SPHERE, x, y + 0.2 * s, z, 0.22 * s, 0.2 * s, 0.22 * s, c); }
@@ -796,10 +797,11 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       for (const z of [-5, 3]) { win(g, 'z', -w / 2 + 0.02, z, 2.4, 1, 1.2, 1.2); win(g, 'z', w / 2 - 0.02, z, 2.4, -1, 1.2, 1.2); }
       // stalls along the west side
       for (let k = 0; k < 5; k++) { const z = -d / 2 + 1 + k * 3.6; box(g, -w / 2 + 3, 0.7, z, 0.2, 1.4, 0.2, '#6a4428', true); box(g, -w / 2 + 1.6, 0.9, z, 2.8, 1.8, 0.12, '#7a4e2c', true); box(g, -w / 2 + 1.6, 1.9, z, 2.8, 0.12, 0.16, '#5a3a22', false); }
-      for (let k = 0; k < 4; k++) { const z = -d / 2 + 2.8 + k * 3.6; box(g, -w / 2 + 0.6, 0.4, z, 0.8, 0.5, 1.2, '#7a5232', true); box(g, -w / 2 + 1.6, 0.04, z, 2.2, 0.06, 2.8, '#d8c070', false, { outline: false }); }
+      for (let k = 0; k < 4; k++) { const z = -d / 2 + 2.8 + k * 3.6; box(g, -w / 2 + 0.6, 0.4, z, 0.8, 0.5, 1.2, '#7a5232', true); if (made()) strewStraw(BT.flat, -w / 2 + 1.6, 0.02, z, 2.2, 2.8, 380); else box(g, -w / 2 + 1.6, 0.04, z, 2.2, 0.06, 2.8, '#d8c070', false, { outline: false }); }
       // the threshing floor: a cart, bales, a flail and pitchforks against a post
-      for (let k = 0; k < 9; k++) box(g, 3.2 + (k % 3) * 1.3, 0.45 + Math.floor(k / 3) * 0.9, 7.6 - (k % 2) * 1.2, 1.2, 0.9, 0.9, '#d8b85a', true);
-      box(g, -2, 1.0, 1, 2, 0.25, 3.4, '#8a5a36', true); for (const s of [-1, 1]) { box(g, -2 + s * 0.95, 1.4, 1, 0.1, 0.6, 3.4, '#7a4e2c', false); cyl(g, -2 + s * 1.15, 0.6, 1.8, 0.6, 0.6, 0.14, '#5a3a22', false, 12, { rz: Math.PI / 2 }); }
+      for (let k = 0; k < 9; k++) bale(g, 3.2 + (k % 3) * 1.3, 0.45 + Math.floor(k / 3) * 0.9, 7.6 - (k % 3 === 1 ? 0.22 : 0) + (k > 5 ? 0.08 : 0), '#d8b85a');
+      if (made()) { strewStraw(BT.flat, 3.6, 0.02, 4.6, 7, 5, 420); strewStraw(BT.flat, -6, 0.02, 3, 6, 9, 260); strewStraw(BT.flat, -3, LY, -d / 2 + 4.4, 13, 2.4, 420); }
+      box(g, -2, 1.0, 1, 2, 0.25, 3.4, '#8a5a36', true); for (const s of [-1, 1]) { box(g, -2 + s * 0.95, 1.4, 1, 0.1, 0.6, 3.4, '#7a4e2c', false); if (made()) { piece(g, -2 + s * 1.15, 0.6, 1.8, 0.14, 1.15, 1.0); drawWheel(BT.furn, -2 + s * 1.15, 0.6, 1.8, 0.6); } else cyl(g, -2 + s * 1.15, 0.6, 1.8, 0.6, 0.6, 0.14, '#5a3a22', false, 12, { rz: Math.PI / 2 }); }
       for (let k = 0; k < 3; k++) box(g, 5.6 + k * 0.15, 1.3, -4.3, 0.05, 2.6, 0.05, '#8a6a40', false, { rz: 0.15 - k * 0.05, outline: false });
       // the tack room, east, behind a partition with a door
       wall(g, 'z', 7, -d / 2, -1, 0, 3.6, '#7a4e2c', [[-5, 1.4, 2.6]], 0.2); wall(g, 'x', -1, 7, w / 2, 0, 3.6, '#7a4e2c', [], 0.2);
@@ -818,15 +820,16 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       stairs(g, st, 0.42);
       for (const ex of [w / 2 - 4.35, w / 2 - 2.85]) rails(g, st.map(([sx, sz], i) => [ex, (i + 1) * 0.42, sz]));   // railed both sides
       rails(g, [[w / 2 - 2.75, LY, -0.9], [w / 2 - 1.1, LY, -0.9]]);   // and the loft's edge on past the top of the stair
-      for (let k = 0; k < 8; k++) box(g, -8 + k * 1.4, LY + 0.45 + (k % 3 === 0 ? 0.9 : 0), -d / 2 + 2, 1.2, 0.9, 0.9, '#d8b85a', true);
-      for (let k = 0; k < 6; k++) box(g, -9 + k * 1.3, LY + 0.45, -d / 2 + 3, 1.2, 0.9, 0.9, '#e0c068', true);
+      for (let k = 0; k < 8; k++) { bale(g, -8 + k * 1.4, LY + 0.45, -d / 2 + 2, '#d8b85a'); if (k % 3 === 0) bale(g, -8 + k * 1.4, LY + 1.35, -d / 2 + 2.06, '#d8b85a'); }
+      for (let k = 0; k < 6; k++) bale(g, -9 + k * 1.3, LY + 0.45, -d / 2 + 3, '#e0c068');
       // the loft hideout: a blanket, a lantern, a little stash
       rug(g, 6, -4.5, 2.4, 1.6, 0x8a3a4a, LY);
       crate(g, 7.6, -5.6, 0.6, LY); put(SPHERE, 7.6, LY + 0.72, -5.6, 0.1, 0.1, 0.1, '#5aa0ff', { outline: false });
       for (let k = 0; k < 3; k++) put(SPHERE, 5 + k * 0.3, LY + 0.1, -3.6, 0.1, 0.08, 0.12, '#c89a6a');
       lamp(g, 6, LY + 1.6, -4.5, 0xffb060, 18, 12);
       lamp(g, 0, h - 1.5, 3, 0xffd090, 40, 30);
-      box(g, 0, h - 2.4, -d / 2 + 0.05, 3, 3, 0.1, '#fff0c0', false, { outline: false, shadow: false });
+      if (made()) { viewPane(0, h - 2.4, -d / 2 + 0.05, 3, 3, 0.1); for (const q of [-1, 1]) { box(g, q * 1.6, h - 2.4, -d / 2 + 0.1, 0.25, 3.4, 0.25, '#5a3a22', false, { outline: false }); box(g, 0, h - 2.4 + q * 1.6, -d / 2 + 0.1, 3.4, 0.25, 0.25, '#5a3a22', false, { outline: false }); } }
+      else box(g, 0, h - 2.4, -d / 2 + 0.05, 3, 3, 0.1, '#fff0c0', false, { outline: false, shadow: false });
       const sun = glowSprite(0xfff0c0, 7, 0.35); sun.position.set(0, h - 2.4, -d / 2 + 0.4); g.add(sun);   // the hay door, open to the sky
       return {
         w, d, h, folk: [],
