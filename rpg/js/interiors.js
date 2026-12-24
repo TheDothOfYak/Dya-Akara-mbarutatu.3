@@ -195,7 +195,8 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   function plain_candle(g, x, y, z, s = 1) { cyl(g, x, y + 0.12 * s, z, 0.05 * s, 0.05 * s, 0.24 * s, '#f4ecd8', false, 6, { outline: false }); const f = glowSprite(0xffc070, 0.35 * s, 0.9); f.position.set(x, y + 0.3 * s, z); g.add(f); }
   // a chandelier: an iron ring of candles on chains, and one light for the lot
   function chandelier(g, x, y, z, r = 1.2, power = 55, dist = 30) {
-    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; box(g, x + Math.cos(a) * r * 0.5, y + 0.9, z + Math.sin(a) * r * 0.5, 0.03, 1.8, 0.03, '#2a2a2a', false, { rz: Math.cos(a) * 0.28, rx: -Math.sin(a) * 0.28, outline: false }); }
+    const up = y < 5 ? 0.98 : 1.8, len = Math.hypot(r - 0.08, up), lean = Math.atan2(r - 0.08, up);   // from the ring in to one hook overhead (downstairs the ceiling is close: long chains came up through the floor above)
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, m = (r + 0.08) / 2; box(g, x + Math.cos(a) * m, y + up / 2, z + Math.sin(a) * m, 0.03, len, 0.03, '#2a2a2a', false, { ry: -a, rz: lean, outline: false }); }
     put(geoOf('tor' + r, () => new THREE.TorusGeometry(1, 0.05, 6, 24)), x, y, z, r, r, r, '#3a3030', { rx: Math.PI / 2 });
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; candle(g, x + Math.cos(a) * r, y + 0.02, z + Math.sin(a) * r, 0.9); }
     return lamp(g, x, y + 0.3, z, 0xffc878, power, dist);
@@ -807,7 +808,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
           box(g, -27.4, y + 1.1, 13.2, 0.6, 0.06, 1.8, '#6a4428', false);
           plant(g, -26.8, 3.3, y, 0.9);
           // a tapestry of the lake on the east wall, a rocking chair by the window, books stacked by the bed
-          swap(() => { box(g, -8.3, y + 2.6, 13, 0.06, 2.6, 3.6, '#3a5a6a', false, { outline: false }); box(g, -8.32, y + 2.2, 13, 0.06, 1.0, 3.4, '#4a7a5a', false, { outline: false }); put(SPHERE, -8.33, y + 3.3, 12.2, 0.02, 0.35, 0.35, '#f2d24a', { outline: false }); }, (T, D) => { PLAN.frames.push([-8.24, y + 1.7, 13, -Math.PI / 2, 3.4, true, 4]); });
+          swap(() => { box(g, -8.3, y + 2.6, 13, 0.06, 2.6, 3.6, '#3a5a6a', false, { outline: false }); box(g, -8.32, y + 2.2, 13, 0.06, 1.0, 3.4, '#4a7a5a', false, { outline: false }); put(SPHERE, -8.33, y + 3.3, 12.2, 0.02, 0.35, 0.35, '#f2d24a', { outline: false }); }, (T, D) => { PLAN.frames.push([-8.24, y + 2.42, 13, -Math.PI / 2, 3.0, true, 4]); });
           swap(() => { box(g, -8.3, y + 3.95, 13, 0.14, 0.12, 4.0, '#6a4428', false); }, (T, D) => {  });
           chair(g, -24, 16.6, Math.PI * 0.8, y, '#6a3a22'); for (const q of [-0.25, 0.25]) put(halfTorus(0.5, 0.03), -24 + q, y + 0.5, 16.6, 1, 0.3, 1, '#5a3a22', { ry: Math.PI * 0.8 + Math.PI / 2, rz: Math.PI });
           for (let k = 0; k < 4; k++) box(g, -15.2, y + 0.06 + k * 0.1, 2.9 + (k % 2) * 0.05, 0.42, 0.1, 0.3, BOOK[k], false, { ry: k * 0.2, outline: false });
@@ -1099,7 +1100,9 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
         turned(UNIT_BOX, x, y + h + 0.02, z, w + 0.3, 0.06, 0.06, ry, '#4a2c18');
       },
     };
-    plan.frames.forEach(([x, y, z, ry, size, wide, i], k) => kit.picture(x, y, z, ry, size, wide, i ?? k));
+    plan.frames.forEach(([x, y, z, ry, size, wide, i], k) => {   // (and nothing stands in front of one)
+      kit.picture(x, y, z, ry, size, wide, i ?? k); const ax = Math.abs(Math.sin(ry)) < 0.5, h = 0.605 * size + 0.12; plan.wins.push({ axis: ax ? 'x' : 'z', at: ax ? z : x, c: ax ? x : z, y: y + h / 2, w: (wide ? 0.84 : 0.52) * size + 0.15, h });
+    });
     for (const [x, y, z, rz, i] of plan.drawings) { const m = drawing(i); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); }
     dressRoom(plan, kit);
     if (manor) { T.zone = plan.style; }

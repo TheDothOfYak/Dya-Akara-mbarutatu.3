@@ -22,3 +22,5 @@ The full game, with full graphics, free.
 These warnings come up because the game isn't signed with a paid Apple or Microsoft certificate.
 
 F11 switches full screen on and off. A PS4 controller works. If it runs slowly, the game lowers its own sharpness; you can also turn things down under Settings.
+
+The free things in the rooms and meadows are from Poly Haven (CC0). Thank you to the people who make them.

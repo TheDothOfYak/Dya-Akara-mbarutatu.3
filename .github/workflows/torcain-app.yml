@@ -6,7 +6,7 @@ name: Build Torcain's Run (the app)
 on:
   push:
     branches: [claude/laughing-cray-p931f7]
-    paths: ['rpg/desktop/package.json', '.github/workflows/torcain-app.yml']
+    paths: ['rpg/desktop/package.json', 'rpg/desktop/RELEASE.md', '.github/workflows/torcain-app.yml']
   workflow_dispatch:
 
 permissions:
