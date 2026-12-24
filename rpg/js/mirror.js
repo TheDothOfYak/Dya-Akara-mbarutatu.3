@@ -33,7 +33,8 @@ export class MirrorPass extends Pass {
           float d0 = texture2D(tDepth, vUv).x; if (d0 >= 0.99999) return;
           vec3 p = vpos(vUv, d0); vec3 w = (uWorld * vec4(p, 1.0)).xyz; float dist = -p.z;
           // the waves' lean here, less and less of it with distance
-          vec2 q = w.xz; float e = 0.08, a = 0.05 / (1.0 + dist * 0.03);
+          vec2 q = w.xz; float e = 0.08, a = 0.05 / (1.0 + dist * 0.03) * (1.0 - smoothstep(25.0, 90.0, dist));   // (far waves are smaller than a pixel: still water)
+         
           #define WV(o) (n((q + o) * 0.9 + uT * vec2(0.5, 0.3)) + 0.5 * n((q + o) * 2.3 - uT * vec2(0.4, 0.7)))
           float w0 = WV(vec2(0.0)); vec2 sl = vec2(WV(vec2(e, 0.0)) - w0, WV(vec2(0.0, e)) - w0) / e * a;
           vec3 nw = normalize(vec3(-sl.x, 1.0, -sl.y)), nv = normalize(mat3(uView) * nw), v = normalize(p), r = reflect(v, nv);
@@ -45,7 +46,7 @@ export class MirrorPass extends Pass {
             vec4 c = uProj * vec4(s, 1.0); uv = c.xy / c.w * 0.5 + 0.5;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
             float d = texture2D(tDepth, uv).x, z = vpos(uv, d).z;
-            if (d < 0.99999 && s.z < z && s.z > z - (t - pt) * 1.5 - 0.6) {
+            if (d < 0.99999 && s.z < z && s.z > z - (t - pt) * 2.0 - 0.6 && texture2D(tDiffuse, uv).a > 0.5) {   // (the water itself is no obstacle)
               float lo = pt, hi = t;                                             // walked past it: close in on where
               for (int k = 0; k < 5; k++) { float m = (lo + hi) * 0.5; vec3 b = p + r * m; vec4 bc = uProj * vec4(b, 1.0); vec2 bu = bc.xy / bc.w * 0.5 + 0.5; if (b.z < vpos(bu, texture2D(tDepth, bu).x).z) { hi = m; uv = bu; } else lo = m; }
               hit = 1.0; break;

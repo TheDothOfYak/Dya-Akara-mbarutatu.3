@@ -212,6 +212,23 @@ varying vec3 vFlW; varying vec3 vFlWN;
 float flH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float flN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(flH(i), flH(i + vec2(1, 0)), f.x), mix(flH(i + vec2(0, 1)), flH(i + vec2(1, 1)), f.x), f.y); }
+#if defined(FL_FULL) && FL_PAINT == 6
+/* the same photograph, but slid about from patch to patch (each patch eased into the next), so no eye finds the repeat */
+vec3 flGx, flGy;   // how fast the ground runs by under each pixel (taken once, outside any branch)
+vec3 flVar(sampler2D t, vec2 u, vec2 dx, vec2 dy) {
+  float k = flN(u * 0.31 + 4.3) * 9.0, i = floor(k), f = smoothstep(0.35, 0.65, k - i);
+  vec3 c = f < 0.99 ? textureGrad(t, u + sin(vec2(3.1, 7.3) * i) * 3.7, dx, dy).rgb : vec3(0.0);
+  return f > 0.01 ? mix(c, textureGrad(t, u + sin(vec2(3.1, 7.3) * (i + 1.0)) * 3.7, dx, dy).rgb, f) : c;
+}
+/* rock at one size (k: turns of the picture to a metre): its colour, and its relief added on. Only the sides the face looks toward are read */
+vec3 flRockAt(float k, float off, vec3 w, float rel, inout vec3 bump, inout float ao) {
+  vec3 p = vFlW * k + off, gx = flGx * k, gy = flGy * k, c = vec3(0.0), n; float z = 0.0;
+  if (w.x > 0.03) { c += flVar(uPaintA2, p.zy, gx.zy, gy.zy) * w.x; n = flVar(uPaintN2, p.zy, gx.zy, gy.zy) * 2.0 - 1.0; bump += vec3(0.0, n.y, n.x) * w.x * rel; z += n.z * w.x; }
+  if (w.y > 0.03) { c += flVar(uPaintA2, p.xz, gx.xz, gy.xz) * w.y; n = flVar(uPaintN2, p.xz, gx.xz, gy.xz) * 2.0 - 1.0; bump += vec3(n.x, 0.0, n.y) * w.y * rel; z += n.z * w.y; }
+  if (w.z > 0.03) { c += flVar(uPaintA2, p.xy, gx.xy, gy.xy) * w.z; n = flVar(uPaintN2, p.xy, gx.xy, gy.xy) * 2.0 - 1.0; bump += vec3(n.x, n.y, 0.0) * w.z * rel; z += n.z * w.z; }
+  ao *= mix(1.0, z * 0.5 + 0.5, min(1.0, rel) * 0.7); return c / uPaintM2;
+}
+#endif
 float flF(vec2 p) { return flN(p) * 0.6 + flN(p * 2.3 + 7.1) * 0.3 + flN(p * 5.1 + 3.3) * 0.1; }
 /* courses of dressed stone: per-stone tone, dark mortar, a lit top edge and a shadowed foot */
 float flStone(vec2 uv, vec2 sz) {
@@ -346,10 +363,26 @@ const FRAG_ALBEDO = `#include <color_fragment>
       vec3 flRP = vFlW / (flS * 2.4);
       // rock on the steep faces: close to, the rock picture; far off, the same rock drawn eight times larger, with
       // strata running along the face, so a cliff a kilometre away still reads as rock and not a smooth wall
-      vec3 flRock = mix(flTriA(uPaintA2, flRP * 0.125 + 0.21, flW) / uPaintM2, flTriA(uPaintA2, flRP, flW) / uPaintM2, flNearK);
+      #ifdef FL_FULL
+        // three sizes of it: boulders close to, slabs across the middle distance, whole buttresses beyond
+        vec3 flRock = vec3(1.0), flRk = vec3(0.0); float flRa = 1.0; flGx = dFdx(vFlW); flGy = dFdy(vFlW);
+        if (flCliff > 0.01) {
+          float flMidK = 1.0 - smoothstep(60.0, 320.0, length(vViewPosition)), flK = 1.0 / (flS * 2.4);
+          vec3 flBig = flRockAt(flK * 0.045, 0.4, flW, 0.9, flRk, flRa), flSlab = flRockAt(flK * 0.19, 0.21, flW, 0.35 + 0.55 * flMidK, flRk, flRa);
+          flRock = mix(flBig, flSlab, 0.35 + 0.4 * flMidK);
+          if (flNearK > 0.01) flRock = mix(flRock, flRockAt(flK, 0.0, flW, flNearK, flRk, flRa) * mix(vec3(1.0), flSlab, 0.5), flNearK);
+          flRock *= mix(vec3(1.0), flBig, 0.45);
+        }
+      #else
+        vec3 flRock = mix(flTriA(uPaintA2, flRP * 0.125 + 0.21, flW) / uPaintM2, flTriA(uPaintA2, flRP, flW) / uPaintM2, flNearK);
+      #endif
       flRock *= 0.82 + 0.3 * flN(vec2(vFlW.y * 0.09 + flN(vFlW.xz * 0.004) * 6.0, (vFlW.x + vFlW.z) * 0.006));
       flDet = mix(flDet, flRock, flCliff);
-      flRel = mix(flRel, flTriN(uPaintN2, flRP, flW) * 1.4, flCliff);
+      #ifdef FL_FULL
+        flRel = mix(flRel, flRk * 1.4, flCliff); flAo = flRa;
+      #else
+        flRel = mix(flRel, flTriN(uPaintN2, flRP, flW) * 1.4, flCliff);
+      #endif
       #ifdef FL_FULL
         flAo = mix(mix(1.0, flGA, flNearK), flAo, flCliff);
       #endif
@@ -362,7 +395,8 @@ const FRAG_ALBEDO = `#include <color_fragment>
       flDet = mix(flDet, mix(vec3(1.0), flDet, 0.45), wPlas); flRel *= 1.0 - 0.6 * wPlas;
     #endif
     #if FL_PAINT == 6 && ${REAL.on ? '1' : '0'}
-      { float flG = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 6.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.06, 1.08, 0.52), flG * 0.55); }   // turf is olive, not billiard cloth
+      { float flG = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 6.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.06, 1.08, 0.52), flG * 0.55);
+        ${FULL ? 'float flFarG = smoothstep(8.0, 80.0, length(vViewPosition)) * flG; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.65, 0.58) * (0.62 + 0.76 * flF(vFlW.xz * 0.11 + flN(vFlW.xz * 0.03) * 2.0)), flFarG);' : ''} }   // turf is olive, not billiard cloth
     #endif
     #if FL_PAINT == 9 || FL_PAINT == 3
       diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.14, 1.0, 0.82), ${REAL.on ? '0.5' : '0.0'});   // bark and timber are browner and greyer than paint
@@ -458,6 +492,17 @@ const FRAG_LIGHT = `
     // glassy: light gathers along the edges and deep inside, and the faces flash as you pass
     vec3 gV = normalize(vViewPosition), gN = normal; float gF = pow(1.0 - max(dot(gN, gV), 0.0), 2.5), gI = pow(max(dot(refract(-gV, gN, 0.66), vec3(0.0, 0.7, -0.7)), 0.0), 4.0);
     outgoingLight = outgoingLight * (0.35 + 0.35 * gF) + totalEmissiveRadiance * (gF * 1.5 + gI * 1.2) + vec3(0.8, 0.78, 1.0) * (pow(max(dot(reflect(-gV, gN), normalize(vec3(0.35, 0.8, 0.45))), 0.0), 40.0) * 0.9 + gF * 0.12);
+    #ifdef FL_GEMDEEP
+      // looking into it: clouds, and old cracks that catch the light, lying at three depths behind the face
+      vec3 gD = (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, gP = cameraPosition + gD, gR = normalize(refract(normalize(gD), normalize(inverseTransformDirection(gN, viewMatrix)), 0.62)), gC = vec3(0.0); float gK = 1.0 - smoothstep(18.0, 45.0, vViewPosition.z);
+      if (gK > 0.0) { for (int i = 0; i < 3; i++) {
+        vec3 q = gP + gR * (0.05 + 0.16 * float(i)), w = q * (5.5 - float(i));
+        float cl = sin(w.x * 1.3 + 2.0 * sin(w.y * 0.9)) * sin(w.y * 1.1 + 2.0 * sin(w.z * 1.2)) * sin(w.z * 1.4 + 1.7 * sin(w.x));
+        float cr = abs(dot(q, normalize(vec3(0.8, 0.5 - float(i) * 0.6, 0.6))) * 2.3 + 0.035 * sin(w.y * 3.4) + 0.02 * sin(w.x * 7.0)); cr = smoothstep(0.975, 1.0, abs(fract(cr) - 0.5) * 2.0) * smoothstep(-0.1, 0.5, sin(w.x * 1.7 + w.z * 2.3 + float(i) * 2.0));
+        gC += (smoothstep(0.05, 0.9, cl) * 0.55 + cr * 0.55) * (0.75 - 0.2 * float(i));
+      }
+      outgoingLight = outgoingLight * mix(1.0, 0.36, gK) + (totalEmissiveRadiance * 1.15 + vec3(0.05, 0.045, 0.07)) * gC * gK; }
+    #endif
   }
   #endif
   #include <opaque_fragment>`;
@@ -793,7 +838,7 @@ function flush() {
       // an ink outline always takes the very shape its mesh ended up with
       if (o.name === 'outline' && o.parent && o.parent.isMesh) { if (o.parent.userData.smFrom === o.geometry) o.geometry = o.parent.geometry; return; }
       const from = o.geometry;
-      if (REAL.on && o.userData.crystal) { const m = o.material; if (o.userData.crystal > 1) { o.geometry = cache.get('cry' + o.userData.crystal) || (cache.set('cry' + o.userData.crystal, crystals(o.userData.crystal)), cache.get('cry' + o.userData.crystal)); o.userData.smFrom = from; } if (!(m.defines && m.defines.FL_GEM)) { m.defines = Object.assign({}, m.defines, { FL_GEM: 1 }); m.needsUpdate = true; } return; }
+      if (REAL.on && o.userData.crystal) { const m = o.material; if (o.userData.crystal > 1) { o.geometry = cache.get('cry' + o.userData.crystal) || (cache.set('cry' + o.userData.crystal, crystals(o.userData.crystal)), cache.get('cry' + o.userData.crystal)); o.userData.smFrom = from; } if (!(m.defines && m.defines.FL_GEM)) { m.defines = Object.assign({}, m.defines, { FL_GEM: 1 }, FULL ? { FL_GEMDEEP: 1 } : {}); m.needsUpdate = true; } return; }
       if (REAL.on && o.userData.masonry && from.type === 'TorusGeometry') { o.geometry = masonry(from.parameters); o.userData.smFrom = from; const m = o.material; if (!m.vertexColors) { m.vertexColors = true; m.defines = Object.assign({}, m.defines, { FL_PAINT: 1 }); m.needsUpdate = true; } return; }
       if (o.isInstancedMesh && o.material.isMeshBasicMaterial && o.instanceMatrix.count > 60) return;   // small lights by the hundred: nothing to round off
       if (from.type === 'DodecahedronGeometry' && !gemLike(o.material) && o.material.isMeshToonMaterial && !o.material.map) {

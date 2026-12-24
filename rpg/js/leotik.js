@@ -19,6 +19,9 @@ import { mulberry32, fbm, smooth, lerp, clamp } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP } from './terrain.js';
+import { REAL } from './foliage.js';
+import { toadstool } from './shapes.js';
+import { capMaps, stalk } from './trove.js';
 export { STEP };
 
 const KEEP = { x: 0, z: -140 };
@@ -442,6 +445,10 @@ export function buildLeotik(scene) {
   const fronds2 = new Kit(scene, new THREE.ConeGeometry(1, 1, 4, 1, true), toon(0xffffff, { side: THREE.DoubleSide }), 3200, false); noSolid(fronds2.mesh);
   const shrooms = new Kit(scene, new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshToonMaterial({ color: 0xffffff, emissive: 0x2a4a6a, emissiveIntensity: 0.7, gradientMap: ramp() }), 600, false);
   const stems = new Kit(scene, new THREE.CylinderGeometry(1, 1, 1, 6), toon(0xe8e0d0), 600, false);
+  if (REAL.on) {   // real caps, spotted and gilled, on real stalks (trove.js); you still bump into the plain ones
+    const M = capMaps(), m = shrooms.mesh; m.userData.shroom = true; m.userData.smFrom = m.geometry; m.geometry = toadstool(); m.material = toon(0xffffff, { map: M.map, emissive: 0x6fb4d8, emissiveMap: M.glow, emissiveIntensity: 0.85, side: THREE.DoubleSide });
+    stems.mesh.userData.smFrom = stems.mesh.geometry; stems.mesh.geometry = stalk();
+  }
   const rocks = new Kit(scene, new THREE.DodecahedronGeometry(1, 0), toon(0xffffff), 1000); folkSolid(rocks.mesh);
   const lava = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 400, false);
 
