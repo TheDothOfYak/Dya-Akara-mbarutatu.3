@@ -16,6 +16,7 @@ const COARSE = has && typeof matchMedia !== 'undefined' && matchMedia('(pointer:
 
 export const TIER = FULL ? {
   name: 'full',
+  people: true,                            // real bodies for the Eikar (people.js)
   pixels: 2, samples: 4, ao: true,
   shadow: 4096, shadowSpan: 90,            // the shadow picture's size, and how far each way from you it reaches (metres)
   near: 60, mid: 220,                      // trees: near, then mid, then far pictures
@@ -23,6 +24,7 @@ export const TIER = FULL ? {
   maps: 16,                                // texture sharpness at a slant (anisotropy)
 } : {
   name: 'light',
+  people: false,
   pixels: COARSE ? 1.25 : 1.5, samples: 2, ao: false,
   shadow: COARSE ? 1024 : 2048, shadowSpan: 55,
   near: COARSE ? 14 : 22, mid: COARSE ? 55 : 85,

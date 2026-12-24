@@ -10,7 +10,7 @@ One game, one set of code, one save. `rpg/js/tier.js` decides which it is: **lig
 ## To do, in order
 - [x] 1. The light/full switch, and the light web settings
 - [ ] 2. The app (Electron): plays without the web, optional sign-in; Mac, Windows and Linux built free by GitHub Actions
-- [ ] 3. Full: real people (MakeHuman, CC0) for Torcain, Tanoc, Phorus and the named folk
+- [x] 3. Full: real people (MakeHuman, CC0) for Torcain, Tanoc, Phorus and the named folk
 - [ ] 4. Full: finer ground, rock, wood and wall surfaces (Poly Haven 2K, CC0)
 - [ ] 5. Full: thicker woods and grass seen further, longer sharper shadows, sky light, reflections in water
 - [ ] 6. Full: scanned props and plants (Poly Haven, CC0)

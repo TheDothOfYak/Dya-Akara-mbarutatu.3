@@ -154,12 +154,12 @@ class GradePass extends Pass {
     this.material = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
-        uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: REAL.on ? 0.93 : 1.05 }, uContrast: { value: REAL.on ? 1.0 : 1.09 }, uVig: { value: 0.3 },
+        uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: REAL.on ? 0.86 : 1.05 }, uLoud: { value: REAL.on ? 0.5 : 0.3 }, uContrast: { value: REAL.on ? 1.0 : 1.09 }, uVig: { value: 0.3 },
         uCool: { value: new THREE.Color(0.93, 0.975, 1.09) }, uWarm: { value: new THREE.Color(1.05, 1.012, 0.945) },
       },
       vertexShader: VERT,
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; uniform float uSat; uniform float uContrast; uniform float uVig;
+        uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; uniform float uSat; uniform float uLoud; uniform float uContrast; uniform float uVig;
         uniform vec3 uCool; uniform vec3 uWarm; varying vec2 vUv;
         void main() {
           vec4 src = texture2D(tDiffuse, vUv);
@@ -172,7 +172,7 @@ class GradePass extends Pass {
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = max(mix(vec3(l), c, uSat), 0.0);                                   // colour
           { float mxc = max(c.r, max(c.g, c.b)), mnc = min(c.r, min(c.g, c.b)), st = (mxc - mnc) / max(mxc, 1e-3);
-            c = mix(c, vec3(l), smoothstep(0.6, 1.0, st) * 0.3); }                // the loudest colours brought back toward what a camera sees
+            c = mix(c, vec3(l), smoothstep(0.5, 1.0, st) * uLoud); }                // the loudest colours brought back toward what a camera sees
           c *= mix(uCool, uWarm, smoothstep(0.03, 0.75, l));                     // cool shadows, warm lights
           c = mix(pow(c / 0.2, vec3(uContrast)) * 0.2, c, smoothstep(0.5, 1.6, l)); // contrast, about a mid grey (bright haze and glows left as they are)
           vec2 q = (vUv - 0.5) * vec2(1.0, 0.82);

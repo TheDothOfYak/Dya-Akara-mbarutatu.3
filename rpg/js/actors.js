@@ -20,6 +20,7 @@ import { toon, ramp, glowSprite, outlineAll, addOutline, paint, celAll } from '.
 import { lerp, clamp, mulberry32 } from './util.js';
 import { noSolid } from './solid.js';
 import { dress } from './assets.js';
+import { flesh, realize, fineCape } from './people.js';
 
 const TAU = Math.PI * 2;
 
@@ -745,7 +746,7 @@ export function buildEikar(o = {}) {
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.015, 0.06, 6), stemMat); stem.position.set(0.004, CR * ct + 0.025, 0); stem.rotation.z = -0.35; hat.add(stem);
   const stemTip = new THREE.Mesh(new THREE.SphereGeometry(0.01, 5, 4), stemMat); stemTip.position.set(0.016, CR * ct + 0.054, 0); hat.add(stemTip);
   const emb = new THREE.Mesh(new THREE.CircleGeometry(0.022, 10), new THREE.MeshBasicMaterial({ color: o.emblem || 0xf3dca0 }));
-  emb.position.set(0, CR * ct * 0.42, CR * 0.92); emb.rotation.x = -0.5; emb.userData.noOutline = true; hat.add(emb);
+  emb.position.set(0, CR * ct * 0.42, CR * 0.92); emb.rotation.x = -0.5; emb.userData.noOutline = emb.userData.gear = true; hat.add(emb);
 
   // the Tukang relic (or any relic) at the belt
   let relic = null;
@@ -759,17 +760,18 @@ export function buildEikar(o = {}) {
   const flaskCol = o.flaskColor || (kalo ? 0x7ad8ff : 0xffa040);
   if (o.flasks !== false) {
     for (let i = 0; i < 2; i++) {
-      const f = makeFlask(flaskCol); f.scale.setScalar(0.8); f.position.set(0.1 * bw + i * 0.035, -0.03 - i * 0.012, 0.07 - i * 0.05); f.rotation.z = 0.15; torso.add(f);
+      const f = makeFlask(flaskCol); f.userData.gear = true; f.scale.setScalar(0.8); f.position.set(0.1 * bw + i * 0.035, -0.03 - i * 0.012, 0.07 - i * 0.05); f.rotation.z = 0.15; torso.add(f);
     }
   }
   if (o.satchel) {
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.16), toon(o.satchel === true ? 0x7a5a3a : o.satchel)); bag.position.set(-0.155 * bw, -0.05, 0.0); torso.add(bag);
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.05, 0.165), beltMat); flap.position.set(-0.155 * bw, 0.025, 0); torso.add(flap);
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.16), toon(o.satchel === true ? 0x7a5a3a : o.satchel)); bag.position.set(-0.155 * bw, -0.05, 0.0); bag.userData.gear = true; torso.add(bag);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.05, 0.165), beltMat); flap.position.set(-0.155 * bw, 0.025, 0); flap.userData.gear = true; torso.add(flap);
   }
 
   // a cape from the shoulders, for the swagger (it can be put on and taken off: setCape below)
-  let cape = null, capeG = null, capeMat = null, wing = null, capeSim = null;
+  let fine = null, cape = null, capeG = null, capeMat = null, wing = null, capeSim = null;
   const _cInv = new THREE.Matrix4(), _cv = new THREE.Vector3(), _cl = new THREE.Vector3();
+  const FN = Array.from({ length: 9 }, () => new THREE.Vector3());
   function capeTick(dt, t, k) {
     const C = capeSim, n = C.n, pv = C.prev;
     cape.rotation.x = 0; cape.updateWorldMatrix(true, false);
@@ -805,10 +807,11 @@ export function buildEikar(o = {}) {
       _cl.copy(n[r]).applyMatrix4(_cInv);
       for (let c = 0; c < 5; c++) { const i = r * 5 + c; pos.setXYZ(i, _cl.x + R[i * 3], _cl.y, _cl.z + R[i * 3 + 2] + Math.sin(t * 7.3 + r * 1.1 + c * 1.7) * 0.006 * (0.3 + k) * r / 8); }
     }
-    pos.needsUpdate = true; cape.geometry.computeVertexNormals();
+    pos.needsUpdate = true;
+    if (fine) { for (let r = 0; r < 9; r++) FN[r].copy(n[r]).applyMatrix4(_cInv); fine.move(FN, t, k); } else cape.geometry.computeVertexNormals();
   }
   function makeCape(color) {
-    capeG = new THREE.Group(); torso.add(capeG);
+    capeG = new THREE.Group(); capeG.userData.gear = true; torso.add(capeG);
     capeMat = paint(toon(color, { side: THREE.DoubleSide }), 'cloth');
     const W = 0.36, LEN = 0.82;
     const cg = new THREE.PlaneGeometry(W, LEN, 4, 8); cg.translate(0, -LEN / 2, 0);
@@ -822,13 +825,14 @@ export function buildEikar(o = {}) {
     cape = new THREE.Mesh(cg, capeMat);
     cape.position.set(0, 0.39, -0.1); capeG.add(cape);
     cape.frustumCulled = false;
+    fine = fineCape(color, bw); if (fine) { capeG.add(fine.mesh, fine.collar); fine.mesh.position.copy(cape.position); fine.mesh.position.z -= 0.03; cape.layers.disableAll(); }
     // the cloth is real: a chain of points down its middle, hung from the shoulders, that swing, trail and settle
     capeSim = { rest: Float32Array.from(pp.array), n: [], prev: [], seg: LEN / 8, live: false };
     for (let r = 0; r < 9; r++) { capeSim.n.push(new THREE.Vector3()); capeSim.prev.push(new THREE.Vector3()); }
     for (const s of [-1, 1]) {
-      const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 5), toon(0xe6b84a)); clasp.position.set(s * 0.1, 0.375, 0.07); capeG.add(clasp);
+      const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 10), toon(0xe6b84a)); clasp.position.set(s * 0.1, 0.375, 0.07); capeG.add(clasp); if (fine) { clasp.scale.setScalar(0.62); clasp.position.set(s * 0.088, 0.352, 0.098); }
     }
-    const mantle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 5, 14, Math.PI), capeMat); mantle.rotation.x = Math.PI / 2; mantle.rotation.z = Math.PI; mantle.scale.set(bw * 1.15, 0.85, 1); mantle.position.set(0, 0.385, -0.0); capeG.add(mantle);
+    const mantle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 5, 14, Math.PI), capeMat); mantle.rotation.x = Math.PI / 2; mantle.rotation.z = Math.PI; mantle.scale.set(bw * 1.15, 0.85, 1); mantle.position.set(0, 0.385, -0.0); capeG.add(mantle); if (fine) mantle.visible = false;
     /* gliding, the cape becomes a wing: arms flung straight out, the cloth stretched from wrist to wrist across the
        shoulders and down to the ankles, scalloped between — drawn in the torso's own space, so it moves with him */
     const HX = SX + 0.5, sh = new THREE.Shape();
@@ -903,6 +907,8 @@ export function buildEikar(o = {}) {
 
   // the weapon, in hand. The bow is held in the left hand; everything else in the right.
   let kind = o.weapon || 'axe';
+  let twoHands = false;   // both hands are on the weapon
+  const carried = [];
   let W = kind === 'bow' ? arms[1] : arms[0], Fr = kind === 'bow' ? arms[0] : arms[1];
   let off = null, kit = {};   // what's in the other hand (a shield, a second blade), and how the weapon is held (see setArms)
   let weapon = kind === 'spear' ? makeSpear() : kind === 'sword' ? makeSword(!!o.short) : kind === 'bow' ? makeBow() : kind === 'flask' ? makeFlask(flaskCol) : kind === 'none' ? new THREE.Group() : makeAxe();
@@ -918,13 +924,13 @@ export function buildEikar(o = {}) {
   // gear on the back
   const backItem = o.back || null;
   if (backItem === 'bow') {
-    const bb = makeBow(); bb.position.set(0, 0.2, -0.125 * DZ / 0.68); bb.rotation.set(0, Math.PI, 0.62); torso.add(bb);
-    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.34, 8), toon(o.quiver || 0x5a3a24)); quiver.position.set(0.09, 0.22, -0.135 * DZ / 0.68); quiver.rotation.z = -0.45; torso.add(quiver);
+    const bb = makeBow(); bb.position.set(0, 0.2, -0.125 * DZ / 0.68); bb.rotation.set(0, Math.PI, 0.62); bb.userData.gear = true; torso.add(bb);
+    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.34, 8), toon(o.quiver || 0x5a3a24)); quiver.position.set(0.09, 0.22, -0.135 * DZ / 0.68); quiver.rotation.z = -0.45; quiver.userData.gear = true; torso.add(quiver);
     for (let i = 0; i < 3; i++) {
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.06, 3), toon(0xe8e0d0)); fl.position.set(0.17 + i * 0.012, 0.39 - i * 0.012, -0.135 * DZ / 0.68 + (i - 1) * 0.015); fl.rotation.z = -0.45; torso.add(fl);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.06, 3), toon(0xe8e0d0)); fl.position.set(0.17 + i * 0.012, 0.39 - i * 0.012, -0.135 * DZ / 0.68 + (i - 1) * 0.015); fl.rotation.z = -0.45; fl.userData.gear = true; torso.add(fl);
     }
   } else if (backItem === 'sword') {
-    const sb = makeSword(false); sb.position.set(0, 0.16, -0.125 * DZ / 0.68); sb.rotation.set(0, 0, Math.PI + 0.6); torso.add(sb);
+    const sb = makeSword(false); sb.position.set(0, 0.16, -0.125 * DZ / 0.68); sb.rotation.set(0, 0, Math.PI + 0.6); sb.userData.gear = true; torso.add(sb);
   }
 
   // Phorus carries a little Nur-light
@@ -934,6 +940,8 @@ export function buildEikar(o = {}) {
   outlineAll(root, 0.012);
   celAll(root);   // drawn like the film's cast: crisp two-tone shading
   const shade = footShade(0.36 * bw); root.add(shade);
+  const FS = { blink: 0, talk: 0, brow: 0, lookX: 0, lookY: 0 };   // what the face is doing, for a real one (people.js)
+  let body3 = null;
   const rootScale = o.scale || 1;
   root.scale.setScalar(rootScale);
   const own = new Set(root.children);
@@ -964,7 +972,7 @@ export function buildEikar(o = {}) {
   bio.glow(0);
 
   /* ---- the wardrobe's pieces (see setOutfit) ---- */
-  const inkG = g => { g.traverse(m => { if (m.isMesh && m.name !== 'outline' && !m.userData.noOutline) { addOutline(m, 0.012); } }); celAll(g); };
+  const inkG = g => { g.traverse(m => { if (m.isMesh && m.name !== 'outline' && !m.userData.noOutline) { addOutline(m, 0.012); } }); celAll(g); realize(g); };
   const seamMat = c => new THREE.MeshBasicMaterial({ color: c });
   const DZW = 0.68 * (kalo ? 1.08 : 1);
   function buildPiece(slot, look, glow, key) {
@@ -1059,7 +1067,7 @@ export function buildEikar(o = {}) {
     setCape(color) {
       if (color == null) { if (capeG) capeG.visible = false; return; }
       if (!capeG) makeCape(color);
-      capeMat.color.set(color); capeG.visible = true;
+      capeMat.color.set(color); if (fine) fine.dye(color); capeG.visible = true;
     },
     get hasCape() { return !!(capeG && capeG.visible); },
     /* what else he wears, each shown only while it's on. Each slot takes null (nothing) or { c: colour, look, glow }:
@@ -1071,6 +1079,7 @@ export function buildEikar(o = {}) {
         if (!(slot in o2)) continue;
         let spec = o2[slot]; if (spec != null && typeof spec !== 'object') spec = { c: spec };
         const cur = outfit[slot], look = spec ? spec.look || (slot === 'body' ? 'vest' : slot === 'hands' ? 'bracer' : 'boot') : null, key = spec ? look + ':' + (spec.glow ?? '') : null;
+        if (body3 && body3.wear(slot, spec, look)) continue;
         if (cur && cur.key !== key) { cur.gs.forEach(g => g.parent && g.parent.remove(g)); outfit[slot] = null; }
         if (!spec) continue;
         if (!outfit[slot]) outfit[slot] = buildPiece(slot, look, spec.glow, key);
@@ -1176,7 +1185,7 @@ export function buildEikar(o = {}) {
       if (glide > 0.01) { sT.set(s * (SX + 0.5), SH + 0.01, -0.03); wT.lerp(sT, glide); sD.set(s, 0, 0); wD.lerp(sD, glide); }   // arms flung straight out
 
       // ---- the free hand ----
-      drinkFlask.visible = !!st.drink;
+      drinkFlask.visible = !!st.drink; twoHands = !!sw && !st.drink && ((sw.kind === 3 && kind !== 'none' && kind !== 'flask' && kind !== 'whip' && !kit.dual && !kit.shield) || !!kit.two);
       if (arrow) arrow.visible = !!sw && b > 0.5;
       if (st.drink) { fT.set(-s * 0.03, 0.5, 0.15); fD.set(0, 0.45, -1); fB.set(1, 0, 0); ln = -0.12; }
       else if (sw && kind === 'bow') { fT.set(-0.02, 0.43, 0.1); fD.set(0, 0, 1); fB.set(0, 1, 0); }
@@ -1321,6 +1330,7 @@ export function buildEikar(o = {}) {
       lookT -= dt;
       if (lookT <= 0) { lookT = 0.8 + Math.random() * 2.2; lookTX = sw ? 0 : (Math.random() - 0.5) * 1.4; lookTY = sw ? 0 : (Math.random() - 0.5) * 0.6; }
       lookX = lerp(lookX, lookTX, 1 - Math.exp(-18 * dt)); lookY = lerp(lookY, lookTY, 1 - Math.exp(-18 * dt));
+      FS.blink = Math.sin(Math.min(1, blink) * Math.PI); FS.lookX = lookX; FS.lookY = lookY;
       for (const E of eyes) { E.g.scale.y = lidK; E.pupil.position.set(lookX * 0.006, lookY * 0.005, 0); }
       // brows: knit for a fight, lift as they talk
       browK = lerp(browK, sw ? -1 : st.talking ? 0.6 + Math.sin(t * 3.1) * 0.4 : 0, 1 - Math.exp(-10 * dt));
@@ -1328,6 +1338,7 @@ export function buildEikar(o = {}) {
       // talk: the jaw flaps in syllables
       talkK = lerp(talkK, st.talking ? 1 : 0, 1 - Math.exp(-12 * dt));
       const syl = Math.max(0, Math.sin(t * 13 + Math.sin(t * 5.3) * 2)) * talkK;
+      FS.talk = syl; FS.brow = browK;
       mouthIn.scale.y = 0.05 + syl * 0.75; mouthIn.visible = syl > 0.02; mouth.position.y = -0.06 + syl * 0.004;
       if (slung && !sw) { wT.set(s * (0.23 - 0.07 * runK * walkK * Math.max(0, upW)), -0.15 + walkK * (runK * (0.25 + 0.08 * upW) + 0.02 * upW), 0.03 + upW * (0.1 + 0.16 * runK) * walkK); wD.set(0, 1, 0.2); wB.set(-s, 0, 0); if (tuck > 0.001) { sT.set(s * 0.14, 0.12, 0.2); wT.lerp(sT, tuck * 0.8); } }   // an empty hand swings like the other
       if (swimK > 0.001) {   // reach forward together, sweep out round to the sides, draw in under the chest
@@ -1357,7 +1368,7 @@ export function buildEikar(o = {}) {
       // the shade at his feet: under the pelvis, gone when he leaves the ground or sits a mount
       { const sk = Math.max(0, 1 - airK * 1.6) * (1 - rideK) * (1 - glide) * (1 - lieK) * (1 - swimK); shade.visible = sk > 0.02; shade.material.opacity = 0.8 * sk; shade.position.set(body.position.x, 0.03, body.position.z * 0.6); shade.scale.setScalar(1 + stK * 0.35 + tuck * 0.3); }
 
-      if (wing) { wing.visible = glide > 0.08; wing.scale.set(Math.max(0.01, glide), 1, 1); cape.visible = glide < 0.5; if (cloakTrim) cloakTrim.visible = cape.visible; }
+      if (wing) { wing.visible = glide > 0.08; wing.scale.set(Math.max(0.01, glide), 1, 1); cape.visible = glide < 0.5; if (fine) fine.mesh.visible = cape.visible; if (cloakTrim) cloakTrim.visible = cape.visible; }
       if (cape && cape.visible && capeG.visible && dt > 0) capeTick(dt, t, k);
       if (relic) { relic.rotation.y += dt * 3; relic.userData.glow.scale.setScalar(0.22 + (st.heat || 0) * 0.3 + Math.sin(t * 8) * 0.02); }
       if (nur) nur.position.set(0.55 + Math.sin(t * 1.3) * 0.12, 1.7 + Math.sin(t * 2.1) * 0.12, -0.2);
@@ -1376,11 +1387,15 @@ export function buildEikar(o = {}) {
         for (const m of markGlows) { m.material.opacity = clamp(glowA, 0, 1); m.visible = glowA > 0.01; m.scale.setScalar((duat ? 0.12 : 0.085) * (0.8 + glowA * 0.6)); }
       }
     },
-    flash(v) { mats.forEach(m => m.emissive.setRGB(v + 0.07, v * 0.9 + 0.055, v * 0.8 + 0.04)); },
+    flash(v) { mats.forEach(m => m.emissive.setRGB(v + 0.07, v * 0.9 + 0.055, v * 0.8 + 0.04)); if (body3) body3.flash(v); },
     /* v = 0 bright day .. 1 full night: the markings (and grain-dots) glow */
-    glow(v) { bio.glow(v); },
+    glow(v) { bio.glow(v); if (body3) body3.glow(v); },
     bio,
   };
+  // the full game: a real body on these same bones (people.js). What is carried or worn over it stays.
+  for (const g of [weapon, drinkFlask, arrow, capeG, backMount, relic, relic && relic.userData.glow, nur, ...carried]) if (g) g.userData.gear = true;
+  body3 = flesh(A, o, { kalo, FS, tunic: tunicMat.color.getHex(), held: arm => (arm === W ? !slung && weapon.visible && kind !== 'none' : (!!off && off.visible) || drinkFlask.visible || (!!arrow && arrow.visible) || twoHands) });
+  if (body3) { for (const g of [weapon, drinkFlask, arrow, capeG, ...torso.children]) if (g && g.userData.gear) realize(g); A.body3 = body3; const step = A.animate; A.animate = (dt, st) => { step(dt, st); body3.after(dt, st); }; }
   return dress(A, o.model || 'eikar', o.model ? 'eikar' : null);   // played by a model of your own, if rpg/assets/models.json has one for them (assets.js)
 }
 
