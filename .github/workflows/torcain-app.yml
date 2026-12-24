@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-latest, macos-14, windows-latest, ubuntu-latest]   # (three sorts of Mac: free ones are scarce, any one of them makes both Mac versions)
+        os: [macos-15-intel, macos-latest, windows-latest, ubuntu-latest]   # (two sorts of Mac: free ones are scarce, any one of them makes both Mac versions)
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ startsWith(matrix.os, 'macos') }}   # one Mac is enough: the release checks that there was one
     defaults:
@@ -65,7 +65,7 @@ jobs:
           tag="torcains-run-v$(node -p "require('./rpg/desktop/package.json').version")"
           if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already up: raise the version to release again"; exit 0; fi
           mkdir files; cp got/torcains-run-windows-latest/* got/torcains-run-ubuntu-latest/* files/
-          for m in macos-15-intel macos-latest macos-14; do if ls got/torcains-run-$m/*.dmg >/dev/null 2>&1; then echo "Mac version from $m"; cp got/torcains-run-$m/* files/; break; fi; done
+          for m in macos-15-intel macos-latest; do if ls got/torcains-run-$m/*.dmg >/dev/null 2>&1; then echo "Mac version from $m"; cp got/torcains-run-$m/* files/; break; fi; done
           for f in mac-arm64.dmg mac-x64.dmg win-x64.exe linux-x86_64.AppImage; do test -s "files/Torcains-Run-$f" || { echo "missing $f: run the failed jobs again"; exit 1; }; done
           (cd files && sha256sum * | tee SHA256SUMS.txt)
           gh release create "$tag" files/* --prerelease --target "$GITHUB_SHA" --title "Torcain's Run ${tag##*-}" --notes-file rpg/desktop/RELEASE.md

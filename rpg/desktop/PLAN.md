@@ -12,12 +12,16 @@ One game, one set of code, one save. `rpg/js/tier.js` decides which it is: **lig
 - [x] 2. The app (Electron): plays without the web, optional sign-in; Mac, Windows and Linux built free by GitHub Actions
 - [x] 3. Full: real people (MakeHuman, CC0) for Torcain, Tanoc, Phorus and the named folk
 - [x] 4. Full: finer ground, rock, wood and wall surfaces (Poly Haven 2K, CC0)
-- [ ] 5. Full: thicker woods and grass seen further, longer sharper shadows, sky light, reflections in water
+- [x] 5. Full: thicker woods and grass seen further, longer sharper shadows, sky light, reflections in water
 - [x] 6. Full: scanned props and plants (Poly Haven, CC0)
 - [x] 7. Full: creatures
 - [x] 8. A "Download the full game" button on the web version (once there is a download to point at)
-- [ ] 9. Final checks: npm test, tools/rpg-smoke.js in both tiers, before/after pictures
+- [x] 9. Final checks: npm test, tools/rpg-smoke.js in both tiers, before/after pictures
 
 The downloads go up as a release each time the version in `package.json` is raised (`.github/workflows/torcain-app.yml`).
+
+1.2.0 is up (2026-12-24): checked on Linux without a graphics card. Not yet tried: how fast it runs on real graphics cards, and opening it on a real Mac or Windows PC.
+
+If no free Mac turns up for a build, run its failed jobs again on GitHub.
 
 Waiting on Isaac: putting the light version on the live site (main), and the VR code from his Mac.
