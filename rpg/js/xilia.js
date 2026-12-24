@@ -15,7 +15,7 @@ import { REAL, NO_PUT, forest } from './foliage.js';
 import { isletGeometry } from './shapes.js';
 import { prop, propsOn, wares, awning } from './props.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
-import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
+import { buildCampfire, toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { still } from './fuse.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP, makePass } from './terrain.js';
@@ -411,9 +411,10 @@ export function buildXilia(scene) {
   // the town hearth
   const hearth = { x: SQUARE.x + 8, z: SQUARE.z + 10 };
   {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 5, 12), paint(toon(0x7a6a5a), 'stone')); ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, SQ_H + 0.15, hearth.z); scene.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 5, 12), paint(toon(0x7a6a5a), 'stone')); ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, SQ_H + 0.15, hearth.z);
+    if (REAL.on) { const f = buildCampfire(1.35); f.position.set(hearth.x, SQ_H + 0.04, hearth.z); scene.add(f); } else scene.add(ring);
   }
-  const hearthFire = glowSprite(0xff8a3a, 3.2, 0.95); hearthFire.position.set(hearth.x, SQ_H + 0.9, hearth.z); scene.add(hearthFire);
+  const hearthFire = glowSprite(0xff8a3a, 3.2, REAL.on ? 0.25 : 0.95); hearthFire.position.set(hearth.x, SQ_H + 0.9, hearth.z); scene.add(hearthFire);
 
   /* cottages around the square and along the roads */
   for (let i = 0; i < 12; i++) {

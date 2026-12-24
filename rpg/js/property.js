@@ -20,7 +20,7 @@ import { FULL } from './tier.js';
 import { flowerHead, toadstool } from './shapes.js';
 import { REAL, NO_PUT, forest, emberCrown } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
-import { toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
+import { buildCampfire, seatLog, toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP, MEADOW } from './terrain.js';
 import { MANOR_SPOTS } from './interiors.js';
@@ -1214,10 +1214,11 @@ export function buildProperty(scene) {
   const washing = [];
   {
     const g = heightAt(hearth.x, hearth.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.3, 5, 12), toon(0x7a6a5a)); ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, g + 0.15, hearth.z); scene.add(ring);
-    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; rocks.put(hearth.x + Math.cos(a) * 1.35, g + 0.2, hearth.z + Math.sin(a) * 1.35, 0.4, 0.3, 0.35, rng(), rng(), rng(), '#8a8478'); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.3, 5, 12), toon(0x7a6a5a)); ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, g + 0.15, hearth.z);
+    if (REAL.on) { const f = buildCampfire(1.45); f.position.set(hearth.x, g, hearth.z); scene.add(f); fire.material.opacity = 0.25; } else scene.add(ring);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, r = [rng(), rng(), rng()]; if (!REAL.on) rocks.put(hearth.x + Math.cos(a) * 1.35, g + 0.2, hearth.z + Math.sin(a) * 1.35, 0.4, 0.3, 0.35, ...r, '#8a8478'); }
     fire.position.set(hearth.x, g + 0.9, hearth.z); scene.add(fire);
-    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; blocks.put(hearth.x + Math.cos(a) * 3, g + 0.25, hearth.z + Math.sin(a) * 3, 2, 0.5, 0.5, 0, -a, 0, '#7a5232'); }
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; if (REAL.on) { const l = seatLog(2 + (k % 2) * 0.3, 0.26 + (k % 3) * 0.02), lx = hearth.x + Math.cos(a) * 3.1, lz = hearth.z + Math.sin(a) * 3.1; l.position.set(lx, heightAt(lx, lz) + 0.2, lz); l.rotation.y = Math.PI / 2 - a; scene.add(l); } else blocks.put(hearth.x + Math.cos(a) * 3, g + 0.25, hearth.z + Math.sin(a) * 3, 2, 0.5, 0.5, 0, -a, 0, '#7a5232'); }
     // a spit over the fire
     for (const q of [-1, 1]) put2(pBox, hearth.x + q * 1.2, g + 0.8, hearth.z, 0.1, 1.6, 0.1, 0, 0, q * 0.15, '#4a3a2a');
     put2(pBox, hearth.x, g + 1.55, hearth.z, 2.6, 0.06, 0.06, 0, 0, 0, '#4a4a50');
@@ -1442,19 +1443,32 @@ export function buildProperty(scene) {
   const GREENHOUSE_DOOR = { x: GREENHOUSE.x, z: GREENHOUSE.z - 3 };
   const ok = (x, z) => !nearBuildings(x, z, -40) && pathDist(x, z) > 3 && laneDist(x, z) > 3 && !inField(x, z) && !inPasture(x, z);
   // flagstone walks: porch to yard, yard to the workshop doors, the back terrace to the garden gate, the garden to the greenhouse
+  /* a flagstone as it is quarried: many-cornered, a hand thick, sunk to its shoulders in the turf (one drawing for them all) */
+  const flags = [];
+  const layFlag = (_k, x, y, z, sx, _sy, sz, _a, ry, _b, c) => flags.push([x, y, z, sx, sz, ry, c]);
   const flagWalk = pts => {
     const L = pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
     for (let d = 0; d < L; d += 1.15) {
       let acc = 0, x = pts[0][0], z = pts[0][1], nx = 0, nz = 1;
       for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= d) { const t = (d - acc) / sl; x = lerp(pts[i - 1][0], pts[i][0], t); z = lerp(pts[i - 1][1], pts[i][1], t); nx = -(pts[i][1] - pts[i - 1][1]) / sl; nz = (pts[i][0] - pts[i - 1][0]) / sl; break; } acc += sl; }
       pave(x, z, 1.4);
-      for (const q of [-0.6, 0.6]) { const fx = x + nx * q + (rng() - 0.5) * 0.25, fz = z + nz * q + (rng() - 0.5) * 0.25, s = 0.45 + rng() * 0.2; put2(pCyl, fx, heightAt(fx, fz) + 0.03, fz, s * 1.15, 0.12, s, 0, rng() * 6, 0, pick(['#b8b0a0', '#a8a094', '#c8bca8', '#9a9488'])); }
+      for (const q of [-0.6, 0.6]) { const fx = x + nx * q + (rng() - 0.5) * 0.25, fz = z + nz * q + (rng() - 0.5) * 0.25, s = 0.45 + rng() * 0.2; (REAL.on ? layFlag : put2)(pCyl, fx, heightAt(fx, fz) + 0.03, fz, s * 1.15, 0.12, s, 0, rng() * 6, 0, pick(['#b8b0a0', '#a8a094', '#c8bca8', '#9a9488'])); }
     }
   };
   flagWalk([[HOUSE.x + 13.6, HOUSE.z], [HOUSE.x + 20, HOUSE.z + 6], [YARD.x - 4, YARD.z - 10], [YARD.x, YARD.z - 2]]);
   flagWalk([[YARD.x - 6, YARD.z], [WORKSHOP.x + 8.5, WORKSHOP.z]]);
   flagWalk([[HOUSE.x - 13, HOUSE.z + 10], [192.6, 2]]);
   flagWalk([[GREENHOUSE_DOOR.x, GREENHOUSE_DOOR.z - 1.5], [GREENHOUSE_DOOR.x + 6, 12], [192.6, 4]]);
+  if (flags.length) {
+    const R = mulberry32(4711);
+    for (let k = 0; k < 4; k++) {   // four cuts of stone, turned every way
+      const mine = flags.filter((_, i) => i % 4 === k), n = 6 + k % 3, at = Array.from({ length: n }, (_, i) => { const a = (i + 0.3 * R()) / n * Math.PI * 2, r = 0.88 + R() * 0.2; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); });
+      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(at), { depth: 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.022, bevelSegments: 2 }); geo.rotateX(-Math.PI / 2); geo.translate(0, -0.075, 0);
+      const m = new THREE.InstancedMesh(geo, paint(toon(0xffffff), 'rock'), mine.length), o = new THREE.Object3D(), c = new THREE.Color();
+      mine.forEach((f, i) => { o.position.set(f[0], f[1] + 0.02, f[2]); o.rotation.set((R() - 0.5) * 0.04, f[5], (R() - 0.5) * 0.04); o.scale.set(f[3] * 0.93, 1, f[4] * 0.93); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(f[6]).multiplyScalar(0.8)); });
+      m.receiveShadow = true; m.userData.noOutline = m.userData.keepFacets = true; scene.add(noSolid(m));
+    }
+  }
   // the lane and the path, edged with white stones and lit with lanterns on posts
   const edge = (pts, from, to, off) => {
     let acc = 0;

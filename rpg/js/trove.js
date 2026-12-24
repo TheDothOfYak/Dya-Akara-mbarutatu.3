@@ -121,6 +121,37 @@ export function forgedSword(L, wd = 0.026, thick = 0.007) {
   }
   return skin(rings, true);
 }
+/* a spear's head, point up from y 0: a round socket, a neck, then a leaf with a ridge down each face and ground edges (±z) */
+export function forgedPoint(L, w, thick = 0.012, sock = 0.02) {
+  const rings = [], N = 18;
+  for (let i = 0; i <= N; i++) {
+    const f = i / N, y = L * f, k = Math.min(1, Math.max(0, (f - 0.2) / 0.1)), u = Math.max(0, (f - 0.24) / 0.76), leaf = w * Math.max(0.015, Math.pow(Math.sin(Math.min(1, 0.12 + u * 0.95) * Math.PI), 0.8) * (1 - 0.25 * u)), rs = sock * (1 - 0.35 * Math.min(1, f / 0.24)), t = Math.max(0.0008, thick * (1 - 0.8 * u)), ring = [];
+    for (let j = 0; j < 12; j++) {
+      const a = -j / 12 * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), g = Math.abs(d), rx = c * t * Math.max(0, 1 - g * 0.85) * 1.1, edge = g > 0.8;
+      ring.push([c * rs * (1 - k) + rx * k, y, d * rs * (1 - k) + Math.sign(d) * Math.pow(g, 0.9) * leaf * k, (f < 0.04 ? 0.6 : 0.85) * (1 - k) + (edge ? 1.5 : g < 0.2 ? 1.05 : 0.72) * k]);
+    }
+    rings.push(ring);
+  }
+  return skin(rings, true);
+}
+/* a war hammer's head, along x, striking face at +x: a waisted block, faces dished and chamfered, a beak behind */
+export function forgedHammer(L, h) {
+  const rings = [], prof = [[-0.5, 0.05, 0.8], [-0.44, 0.16, 0.85], [-0.3, 0.42, 0.8], [-0.16, 0.6, 0.75], [-0.14, 0.7, 1.1], [0.14, 0.7, 1.1], [0.16, 0.6, 0.75], [0.28, 0.66, 0.85], [0.36, 0.86, 0.95], [0.4, 0.98, 1.3], [0.47, 0.98, 1.2], [0.5, 0.86, 1.4], [0.495, 0.3, 0.8]];
+  for (const [x, k, c] of prof) rings.push(Array.from({ length: 16 }, (_, j) => { const a = -(j + 0.5) / 16 * Math.PI * 2, C = Math.cos(a), S = Math.sin(a), q = 1 / Math.pow(Math.pow(Math.abs(C), 5) + Math.pow(Math.abs(S), 5), 0.2), drop = x < -0.16 ? (x + 0.16) * h * 0.9 : 0; return [x * L, S * q * h / 2 * k + drop, C * q * h / 2 * k, c * (0.94 + ((j * 5) % 3) * 0.05)]; }));
+  return skin(rings, true);
+}
+/* a scythe's blade, reaching out along +x and curving down: thin, ground on the inside, stiffened along its back */
+export function forgedScythe(L) {
+  const rings = [], N = 20; for (let i = 0; i <= N; i++) { const f = i / N, x = L * f, y = 0.06 * Math.sin(f * 2.4) * (1 - f) + 0.02 - 0.2 * Math.pow(f, 2.2), w = 0.085 * Math.pow(1 - f, 0.55) * (0.75 + 0.25 * Math.min(1, f * 6)) + 0.002, t = 0.0055 * (1 - f * 0.7); rings.push([[x, y, t, 0.7], [x, y - w * 0.12, t * 0.6, 0.95], [x, y - w * 0.8, t * 0.35, 0.8], [x, y - w, 0, 1.5], [x, y - w * 0.8, -t * 0.35, 0.8], [x, y - w * 0.12, -t * 0.6, 0.95], [x, y, -t, 0.7]].reverse()); }
+  return skin(rings, true);
+}
+/* a recurved bow standing along y, its belly toward -z: limbs that thin and flatten to the nocks at (±ey, ez) and curl away past them */
+export function bentBow(ey, ez) {
+  const pts = []; for (let i = -15; i <= 15; i++) { const v = i / 15, a = Math.abs(v), y = v * ey * 1.13, k = a / 0.885; pts.push([y, k <= 1 ? ez * Math.pow(k, 2.3) : ez + (k - 1) * 0.42, a]); }
+  const rings = pts.map(([y, z, a], i) => { const p = pts[Math.max(0, i - 1)], n = pts[Math.min(pts.length - 1, i + 1)], dy = n[0] - p[0], dz = n[1] - p[1], l = Math.hypot(dy, dz) || 1, wd = 0.021 * (1 - 0.68 * a) + (a > 0.86 && a < 0.92 ? -0.002 : 0), th = 0.0155 * (1 - 0.62 * a);
+    return Array.from({ length: 10 }, (_, j) => { const an = -j / 10 * Math.PI * 2, X = Math.cos(an) * wd, T = Math.sin(an) * th; return [X, y - T * dz / l, z + T * dy / l, (T > 0 ? 1.15 : 0.75) * (0.92 + ((i * 3 + j) % 4) * 0.04) * (a > 0.93 ? 0.6 : 1)]; }); });
+  return skin(rings, true);
+}
 /* a haft: a little swelling and a curve to it, oval in the hand, knobbed at the butt */
 export function haftShape(L, r0, r1) {
   const rings = []; for (let i = 0; i <= 12; i++) { const f = i / 12, y = (f - 0.5) * L, r = (r0 + (r1 - r0) * f) * (1 + 0.1 * Math.sin(f * 9)) * (f < 0.05 ? 1.3 : f < 0.1 ? 1.2 : 1), z = 0; rings.push(Array.from({ length: 10 }, (_, k) => { const a = -k / 10 * 6.2832; return [Math.cos(a) * r * 1.12, y, Math.sin(a) * r * 0.86 + z, 0.9 + ((k * 7 + i) % 5) * 0.04]; })); }

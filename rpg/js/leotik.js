@@ -448,7 +448,7 @@ export function buildLeotik(scene) {
   }
 
   /* ---------- kits ---------- */
-  const blocks = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), paint(toon(0xffffff), 'stone'), 3600); folkSolid(blocks.mesh);
+  const blocks = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), paint(toon(0xffffff), 'ruin'), 3600); folkSolid(blocks.mesh);
   // (what's drawn here is solid exactly as drawn — solid.js; folkSolid for what folk walk round too. No box gets placed
   // round a drawn thing by hand: those never matched it, and stood out past it into thin air)
   const trunks = new Kit(scene, new THREE.CylinderGeometry(0.7, 1, 1, 7), paint(toon(0xffffff), 'bark', 0.13), 1300); folkSolid(trunks.mesh);

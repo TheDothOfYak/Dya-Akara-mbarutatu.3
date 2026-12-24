@@ -20,7 +20,7 @@ import { toon, ramp, glowSprite, outlineAll, addOutline, paint, celAll } from '.
 import { lerp, clamp, mulberry32 } from './util.js';
 import { noSolid } from './solid.js';
 import { REAL } from './foliage.js';
-import { forgedBit, forgedSword, haftShape, metal } from './trove.js';
+import { forgedBit, forgedSword, haftShape, metal, forgedPoint, forgedHammer, forgedScythe, bentBow } from './trove.js';
 import { dress } from './assets.js';
 import { flesh, realize, fineCape } from './people.js';
 
@@ -371,8 +371,19 @@ function makeAxe() {
   return g;
 }
 
+/* cord bound round a haft from y0 to y1 */
+function bound(g, r, y0, y1, col = 0x2a1a10) { const n = Math.round((y1 - y0) / 0.0105), geo = new THREE.TorusGeometry(r, 0.0052, 5, 12).rotateX(Math.PI / 2), mat = toon(col); for (let i = 0; i <= n; i++) { const w = new THREE.Mesh(geo, mat); w.position.y = y0 + (y1 - y0) * i / n; w.rotation.z = 0.1; w.scale.set(1.08, 1, 0.95); g.add(w); } }
+/* a spearhead of blue stygian, or of steel */
+const spearHead = (L, w, sock, blue) => new THREE.Mesh(forgedPoint(L, w, 0.013, sock), blue ? metal(new THREE.MeshToonMaterial({ color: 0x5f90a8, emissive: 0x2a9ad0, emissiveIntensity: 0.16, gradientMap: ramp(), vertexColors: true }), true) : metal(new THREE.MeshToonMaterial({ color: 0xc4c8d0, gradientMap: ramp(), vertexColors: true })));
 function makeSpear() {
   const g = new THREE.Group();
+  if (REAL.on) {
+    g.add(rod(0.016, 0.02, 1.72, 0.31, 0x6a4a2a)); const tip = spearHead(0.31, 0.044, 0.022, true); tip.position.y = 1.125; g.add(tip);
+    bound(g, 0.019, 1.065, 1.12, 0xb09050); bound(g, 0.0215, -0.09, 0.1);
+    const butt = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.07, 10), metal(toon(0x5a5064))); butt.rotation.x = Math.PI; butt.position.y = -0.57; g.add(butt);
+    const gl = glowSprite(0x6ad0ff, 0.35, 0.35); gl.position.y = 1.28; g.add(gl);
+    g.userData.glow = gl; g.userData.blade = tip; g.userData.len = 1.36; g.userData.butt = -0.55; return g;
+  }
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 1.72, 6), toon(0x6a4a2a)); shaft.position.y = 0.31; g.add(shaft);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.22, 4), new THREE.MeshToonMaterial({ color: 0x9fd8ee, emissive: 0x2a9ad0, emissiveIntensity: 0.6, gradientMap: ramp() }));
   tip.position.y = 1.27; tip.scale.z = 0.45; g.add(tip);
@@ -406,11 +417,11 @@ function makeBow() {
   const g = new THREE.Group();
   const R = 0.5, arc = 0.88;
   const lg = new THREE.TorusGeometry(R, 0.013, 4, 16, arc * 2); lg.rotateZ(-arc); lg.translate(-R, 0, 0); lg.rotateY(-Math.PI / 2);
-  const limbs = new THREE.Mesh(lg, toon(0x6a4422)); g.add(limbs);
   const ey = R * Math.sin(arc), ez = -(R - R * Math.cos(arc));
+  const limbs = new THREE.Mesh(REAL.on ? bentBow(ey, ez) : lg, REAL.on ? WOODEN(0x7a4a24) : toon(0x6a4422)); g.add(limbs);
   const string = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, ey * 2, 3), new THREE.MeshBasicMaterial({ color: 0xe8e0c8 }));
   string.position.z = ez; string.userData.noOutline = true; g.add(string);
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 6), toon(0x2a3a4a)); g.add(wrap);
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 6), toon(0x2a3a4a)); if (REAL.on) { bound(g, 0.0195, -0.055, 0.055, 0x3a2a1c); for (const s of [-1, 1]) bound(g, 0.0125, s * 0.27 - 0.012, s * 0.27 + 0.012, 0xb09050); } else g.add(wrap);
   g.userData.len = ey; g.userData.butt = -ey; g.userData.string = string;
   return g;
 }
@@ -427,6 +438,13 @@ function makeFlask(col = 0xffa040) {
 
 function makeArrow() {
   const g = new THREE.Group();
+  if (REAL.on) {
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.62, 8), toon(0xb8935e)); sh.position.y = 0.31; g.add(sh);
+    const tip = spearHead(0.075, 0.012, 0.006, false); tip.position.y = 0.605; g.add(tip);
+    const vane = new THREE.Shape(); vane.moveTo(0, 0); vane.lineTo(0.017, 0.006); vane.lineTo(0.019, 0.05); vane.lineTo(0, 0.095); const vg = new THREE.ShapeGeometry(vane), vm = toon(0xe8e0d0, { side: THREE.DoubleSide }), vr = toon(0xa03a2a, { side: THREE.DoubleSide });
+    for (let k = 0; k < 3; k++) { const v = new THREE.Mesh(vg, k ? vm : vr); v.position.y = 0.015; v.rotation.y = k * 2.094; v.userData.noOutline = true; g.add(v); }   // three feathers, one red: the one that stands away from the string
+    return g;
+  }
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.62, 4), toon(0xc8a878)); sh.position.y = 0.31; g.add(sh);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 4), toon(0x8ab8d0)); tip.position.y = 0.64; g.add(tip);
   const fl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.003), toon(0xe8e0d0)); fl.position.y = 0.04; g.add(fl);
@@ -456,6 +474,12 @@ function makeBattleAxe() {
 function makeHammer() {
   const g = new THREE.Group();
   g.add(rod(0.02, 0.024, 1.06, 0.28, 0x5a3a22));
+  if (REAL.on) {
+    const m = steel(0x7c7e88); m.vertexColors = true; const head = new THREE.Mesh(forgedHammer(0.38, 0.2), m); head.position.y = 0.8; g.add(head);
+    for (const y of [0.72, 0.88]) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 6, 14), shiny(toon(0xb08840))); b.rotation.x = Math.PI / 2; b.position.y = y; g.add(b); }
+    const top = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.07, 10), steel(0x7c7e88)); top.position.y = 0.92; g.add(top); bound(g, 0.026, -0.12, 0.1);
+    g.userData.blade = head; g.userData.len = 0.9; g.userData.butt = -0.24; return g;
+  }
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.16), steel(0x6a6c74)); head.position.y = 0.8; g.add(head);
   const face = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.19, 0.19), toon(0x3a3a42)); face.position.set(0.18, 0.8, 0); g.add(face);
   const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.18), toon(0x8a5a2a)); band.position.y = 0.8; g.add(band);
@@ -476,6 +500,7 @@ function makeShield(r, buckler) {   // the face looks along +x (posed forward wh
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 4, buckler ? 14 : 18), steel(0x8a8c96)); rim.rotation.y = Math.PI / 2; rim.position.x = 0.06; g.add(rim);
   const boss = new THREE.Mesh(new THREE.SphereGeometry(r * 0.28, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), steel(0xb8bcc6)); boss.rotation.z = -Math.PI / 2; boss.position.x = 0.075; g.add(boss);
   if (!buckler) for (const a of [0, Math.PI / 2]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.01, r * 1.9, 0.03), steel(0x8a8c96)); st.rotation.x = a; st.position.x = 0.072; g.add(st); }
+  if (REAL.on) { const rv = new THREE.SphereGeometry(buckler ? 0.007 : 0.009, 8, 6), rm = steel(0xc0c4cc), n = buckler ? 10 : 16; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2, q = new THREE.Mesh(rv, rm); q.position.set(0.073, Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95); g.add(q); } }
   g.userData.blade = boss; g.userData.shield = true;
   return g;
 }
@@ -483,7 +508,7 @@ function makeLance() {
   const g = new THREE.Group(), tipM = steel(0xd8dce4);
   g.add(rod(0.018, 0.03, 2.3, 0.7, 0x7a5a32));
   const vamp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 10, 1, true), steel(0x9a9ca6)); vamp.position.y = 0.2; vamp.material.side = THREE.DoubleSide; g.add(vamp);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.3, 5), tipM); tip.position.y = 1.98; g.add(tip);
+  const tip = REAL.on ? spearHead(0.4, 0.034, 0.021, false) : new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.3, 5), tipM); tip.position.y = REAL.on ? 1.8 : 1.98; g.add(tip); if (REAL.on) bound(g, 0.031, -0.12, 0.08);
   const pen = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), new THREE.MeshToonMaterial({ color: 0xc83a2a, side: THREE.DoubleSide, gradientMap: ramp() })); pen.position.set(0, 1.72, 0.09); pen.rotation.y = Math.PI / 2; pen.userData.noOutline = true; g.add(pen);
   g.userData.blade = tip; g.userData.len = 2.1; g.userData.butt = -0.45;
   return g;
@@ -492,10 +517,10 @@ function makeDoubleSpear() {
   const g = new THREE.Group(), tipM = new THREE.MeshToonMaterial({ color: 0x9fd8ee, emissive: 0x2a9ad0, emissiveIntensity: 0.4, gradientMap: ramp() });
   g.add(rod(0.017, 0.017, 1.8, 0, 0x6a4a2a));
   for (const sd of [1, -1]) {
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.24, 4), tipM); tip.scale.z = 0.45; tip.position.y = sd * 1.0; if (sd < 0) tip.rotation.z = Math.PI; g.add(tip);
+    const tip = REAL.on ? spearHead(0.3, 0.044, 0.022, true) : new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.24, 4), tipM); if (!REAL.on) tip.scale.z = 0.45; tip.position.y = sd * (REAL.on ? 0.86 : 1.0); if (sd < 0) tip.rotation.z = Math.PI; g.add(tip);
     const tie = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.009, 4, 10), toon(0xe0c070)); tie.rotation.x = Math.PI / 2; tie.position.y = sd * 0.86; g.add(tie);
   }
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.3, 7), toon(0x2a1a10)); g.add(wrap);
+  if (REAL.on) bound(g, 0.02, -0.15, 0.15); else g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.3, 7), toon(0x2a1a10)));
   g.userData.blade = g.children[1]; g.userData.len = 1.1; g.userData.butt = -1.1;
   return g;
 }
@@ -525,7 +550,7 @@ function makeScythe() {
   const sh = new THREE.Shape();
   sh.moveTo(0, 0.04); sh.quadraticCurveTo(0.42, 0.12, 0.72, -0.18); sh.quadraticCurveTo(0.4, -0.02, 0, -0.04); sh.lineTo(0, 0.04);
   const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1 }); bg.translate(0, 0, -0.006);
-  const blade = new THREE.Mesh(bg, steel(0xb8bcc6)); blade.position.set(0.01, 1.26, 0); g.add(blade);
+  const blade = new THREE.Mesh(REAL.on ? forgedScythe(0.74) : bg, steel(0xb8bcc6)); if (REAL.on) blade.material.vertexColors = true; blade.position.set(0.01, 1.26, 0); g.add(blade);
   const hand = rod(0.012, 0.012, 0.16, 0, 0x5a3a22); hand.rotation.z = Math.PI / 2; hand.position.set(-0.08, 0.55, 0); g.add(hand);
   g.userData.blade = blade; g.userData.len = 1.3; g.userData.butt = -0.4;
   return g;

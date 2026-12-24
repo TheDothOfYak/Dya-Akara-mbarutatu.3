@@ -21,10 +21,11 @@ export function ramp() {
 }
 
 /* painted surface detail for a toon material (see smooth.js): 'stone' | 'plaster' | 'wood' | 'shingle' | 'cobble' | 'land' | 'cloth' | 'brick' | 'bark' */
-const PAINT_KINDS = { stone: 1, plaster: 2, wood: 3, shingle: 4, cobble: 5, land: 6, cloth: 7, brick: 8, bark: 9, rock: 10, auto: 11 };   // auto: each piece by its own colour (timber, plaster or stone)
+const PAINT_KINDS = { stone: 1, plaster: 2, wood: 3, shingle: 4, cobble: 5, land: 6, cloth: 7, brick: 8, bark: 9, rock: 10, auto: 11, ruin: 11 };   // auto: each piece by its own colour (timber, plaster or stone)
 export function paint(mat, kind, scale) {
   mat.defines = Object.assign({}, mat.defines, { FL_PAINT: PAINT_KINDS[kind] || 1 });
   if (scale != null) mat.defines.FL_PSCALE = Number(scale).toFixed(3);   // how big the pattern is drawn (bark: 1 = an everyday tree)
+  if (kind === 'ruin') { if (REAL.on) mat.defines.FL_RUIN = 1; else mat.defines.FL_PAINT = 1; }   // (a ruin's kit: stone, but for its deep browns, which are planks, and its greens, which are moss)
   mat.needsUpdate = true;
   return mat;
 }
@@ -387,6 +388,14 @@ function flameTongue(h, w, lean = 0, seg = 8) {
   const g = new THREE.LatheGeometry(pts, seg), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h; p.setX(i, p.getX(i) + lean * h * t * t); }
   g.computeVertexNormals();
+  return g;
+}
+/* a seat by the fire: a length of log lying on the ground, along x */
+export function seatLog(len = 2.1, r = 0.27) {
+  const g = new THREE.Group(), q = new THREE.CylinderGeometry(r * 0.94, r, len, 18, 6), p = q.attributes.position;
+  for (let k = 0; k < p.count; k++) { const a = Math.atan2(p.getZ(k), p.getX(k)), f = Math.hypot(p.getX(k), p.getZ(k)) < r * 0.5 ? 1 : 1 + 0.05 * Math.sin(a * 3 + len) + 0.03 * Math.sin(p.getY(k) * 5 + a * 2); p.setX(k, p.getX(k) * f); p.setZ(k, p.getZ(k) * f); }
+  q.rotateZ(Math.PI / 2); q.computeVertexNormals(); const m = new THREE.Mesh(q, paint(toon(0x5e4430), 'bark')); m.userData.keepFacets = true; m.castShadow = m.receiveShadow = true; g.add(m);
+  for (const s of [-1, 1]) for (const [k, c] of [[0.86, 0xc09a68], [0.56, 0xa8804e], [0.26, 0x8e683c]]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * k, 0.012, 18).rotateZ(Math.PI / 2), toon(c)); e.position.x = s * (len / 2 + 0.004 + (1 - k) * 0.012); e.userData.keepFacets = e.userData.noOutline = e.userData.noSolid = true; g.add(e); }
   return g;
 }
 /* a real campfire: a ring of stones, a teepee of logs (charred where they meet), and flames that lick and

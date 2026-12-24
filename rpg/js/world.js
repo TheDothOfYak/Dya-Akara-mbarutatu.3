@@ -364,7 +364,7 @@ export function buildWorld(scene) {
   }
 
   /* ---------- kits ---------- */
-  const blocks = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), paintMat(toon(0xffffff), 'stone'), 6500); folkSolid(blocks.mesh);   // the ruins: dressed stone
+  const blocks = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), paintMat(toon(0xffffff), 'ruin'), 6500); folkSolid(blocks.mesh);   // the ruins: dressed stone
   // (the stones, columns, trunks and rocks below are made solid exactly as they're drawn — solid.js, folkSolid — never by a box
   // placed round them by hand, which stood out past them into thin air)
   // fluted drums: shallow grooves cut round the shaft, and a slight swell in the middle (entasis)

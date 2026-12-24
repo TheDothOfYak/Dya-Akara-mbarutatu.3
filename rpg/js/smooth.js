@@ -345,7 +345,15 @@ const FRAG_ALBEDO = `#include <color_fragment>
       // pale ones plaster, the greys stone
       vec3 flC = diffuseColor.rgb; float flMx = max(flC.r, max(flC.g, flC.b)), flMn = min(flC.r, min(flC.g, flC.b)), flSat = (flMx - flMn) / max(flMx, 1e-3);
       float flLum = dot(flC, vec3(0.3, 0.59, 0.11));
+      #ifdef FL_RUIN
+        // the ruins' kit: tan and grey are its stone; only deep browns are timber, and the greens are moss, grown on in patches
+        float wPlas = step(flC.r * 1.02, flC.g), wWood = (1.0 - wPlas) * step(0.7, flSat) * (1.0 - step(0.25, flLum)), wStone = 1.0 - wWood - wPlas;
+        { float flUp = smoothstep(0.55, 0.9, normalize(vFlWN).y), flM = smoothstep(0.42, 0.6, flF(vFlW.xz * 1.1 + vFlW.y * 0.3));
+          vec3 flMoss = vec3(0.13, 0.17, 0.045) * (0.7 + 0.6 * flN(vFlW.xz * 14.0)), flBareS = vec3(0.34, 0.27, 0.17);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(flBareS, flMoss, flM), wPlas); diffuseColor.rgb = mix(diffuseColor.rgb, flMoss, wStone * flUp * smoothstep(0.5, 0.68, flF(vFlW.xz * 0.8 + 9.0)) * 0.7); }
+      #else
       float wWood = step(0.18, flSat) * step(flC.b, flC.r) * (1.0 - step(0.62, flLum)), wPlas = (1.0 - wWood) * step(0.42, flLum), wStone = 1.0 - wWood - wPlas;
+      #endif
       vec3 flDet = (flTriA(uPaintA, flP, flW) / uPaintM) * wWood + (flTriA(uPaintA2, vFlW / 3.2, flW) / uPaintM2) * wPlas + (flTriA(uPaintA3, vFlW / 2.6, flW) / uPaintM3) * wStone;
       // (each with its own crevices: the shade in the hollows comes back in flAo from whichever was read last)
       vec3 flRel = flTriN(uPaintN, flP, flW) * wWood; float flA11 = flAo * wWood;
@@ -879,7 +887,7 @@ function flush() {
       if (o.name === 'outline' && o.parent && o.parent.isMesh) { if (o.parent.userData.smFrom === o.geometry) o.geometry = o.parent.geometry; return; }
       const from = o.geometry;
       if (REAL.on && o.userData.crystal) { const m = o.material; if (o.userData.crystal > 1) { o.geometry = cache.get('cry' + o.userData.crystal) || (cache.set('cry' + o.userData.crystal, crystals(o.userData.crystal)), cache.get('cry' + o.userData.crystal)); o.userData.smFrom = from; } if (!(m.defines && m.defines.FL_GEM)) { m.defines = Object.assign({}, m.defines, { FL_GEM: 1 }, FULL ? { FL_GEMDEEP: 1 } : {}); m.needsUpdate = true; } return; }
-      if (REAL.on && o.userData.masonry && from.type === 'TorusGeometry') { o.geometry = masonry(from.parameters); o.userData.smFrom = from; const m = o.material; if (!m.vertexColors) { m.vertexColors = true; m.defines = Object.assign({}, m.defines, { FL_PAINT: 1 }); m.needsUpdate = true; } return; }
+      if (REAL.on && o.userData.masonry && from.type === 'TorusGeometry') { o.geometry = masonry(from.parameters); o.userData.smFrom = from; const m = o.material; if (!m.vertexColors) { m.vertexColors = true; m.defines = Object.assign({}, m.defines, { FL_PAINT: 10 }); m.needsUpdate = true; } return; }
       if (o.isInstancedMesh && o.material.isMeshBasicMaterial && o.instanceMatrix.count > 60) return;   // small lights by the hundred: nothing to round off
       if (from.type === 'DodecahedronGeometry' && !gemLike(o.material) && o.material.isMeshToonMaterial && !o.material.map) {
         const g = realRock(from);
