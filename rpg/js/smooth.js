@@ -23,7 +23,7 @@ import { ramp } from './gfx.js';
 import { TIER, FULL } from './tier.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
-import { shingled, bole } from './shapes.js';
+import { shingled, shingledSlab, bole } from './shapes.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 let installed = false;
@@ -644,9 +644,10 @@ function smoothGeometry(geo, mat) {
   if (REAL.on && q0 && !geo.userData.keepFacets && !geo.attributes.aHang) {
     const roof = kind === 4 && ((geo.type === 'SphereGeometry' && q0.thetaLength > 1.4 && q0.thetaLength < 1.7 && q0.phiLength > 6) || (geo.type === 'ConeGeometry' && q0.radialSegments > 6 && q0.radius >= 0.9 && q0.height >= 0.9));
     const tree = kind === 9 && geo.type === 'CylinderGeometry' && q0.radialSegments >= 7;
-    const off = (roof || tree) && untouchedOffset(geo);
+    const slab = kind === 4 && geo.type === 'BoxGeometry' && geo.userData.eave;
+    const off = (roof || tree || slab) && untouchedOffset(geo);
     if (off) {
-      const mk = fine => { const key = (roof ? 'roof:' : 'bole:') + fine + geo.type + JSON.stringify(q0) + off; let g = cache.get(key); if (!g) { g = (roof ? shingled(geo.type, q0, fine) : bole(q0, fine)).translate(...off); cache.set(key, g); } return g; };
+      const mk = fine => { const key = (roof ? 'roof:' : slab ? 'slab' + slab + ':' : 'bole:') + fine + geo.type + JSON.stringify(q0) + off; let g = cache.get(key); if (!g) { g = (roof ? shingled(geo.type, q0, fine) : slab ? shingledSlab(q0.width, q0.height, q0.depth, slab, fine) : bole(q0, fine)).translate(...off); cache.set(key, g); } return g; };
       out = mk(FULL); out.userData.lowMade = () => mk(false);
       done.set(geo, out); return out;
     }
@@ -789,6 +790,9 @@ function flush() {
         const g = realRock(from);
         if (g !== from) { o.geometry = g; o.userData.smFrom = from; const m = o.material; if (!(m.defines && m.defines.FL_PAINT)) { m.defines = Object.assign({}, m.defines, { FL_PAINT: 10 }); m.needsUpdate = true; } }
         return;
+      }
+      if (REAL.on && from.type === 'IcosahedronGeometry' && from.parameters.detail === 0 && o.isInstancedMesh && !from.attributes.aHang && !gemLike(o.material) && o.material.isMeshToonMaterial && !leafy(o, 0.015)) {   // pebbles: stones, like any rock
+        const g = realRock(from); if (g !== from) { o.geometry = g; o.userData.smFrom = from; if (!(o.material.defines && o.material.defines.FL_PAINT)) { o.material.defines = Object.assign({}, o.material.defines, { FL_PAINT: 10 }); o.material.needsUpdate = true; } return; }
       }
       if (o.geometry.type === 'ConeGeometry' && leafy(o)) o.userData.noSolid = true;   // a pine's needles, like any leaves: you brush through them (the trunk is solid)
       if (REAL.on && realLeaves(o)) return;

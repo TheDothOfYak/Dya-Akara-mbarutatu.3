@@ -16,6 +16,7 @@ import { addLens } from './lens.js';
 import { loadModels, placeProps } from './assets.js';
 import { loadPeople } from './people.js';
 import { loadProps } from './props.js';
+import { loadBeasts } from './beasts.js';
 import { REAL } from './foliage.js';
 import { loadLutut } from './lutut3d.js';
 import { createLututViewer, LUTUT_NOTE } from './lutut_viewer.js';
@@ -142,7 +143,7 @@ addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 
 $('loading').textContent = 'LOADING…';
-await Promise.all([loadModels(), loadPeople(), loadProps(), smoothReady, loadLutut()]);   // your own models, if rpg/assets/models.json names any (assets.js), and the Lútut's (lutut3d.js)
+await Promise.all([loadModels(), loadPeople(), loadProps(), loadBeasts(), smoothReady, loadLutut()]);   // your own models, if rpg/assets/models.json names any (assets.js), and the Lútut's (lutut3d.js)
 
 /* ---------------- renderer ---------------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

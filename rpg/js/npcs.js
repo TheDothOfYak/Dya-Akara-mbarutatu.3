@@ -9,8 +9,10 @@
    fights with one. KARNEN are their own small, quick, angular folk
    in worn triangular hats.
    ============================================================ */
+import { sculpt } from './beasts.js';
 import * as THREE from 'three';
-import { toon, ramp, glowSprite, outlineAll } from './gfx.js';
+import { toon, ramp, glowSprite, outlineAll, paint } from './gfx.js';
+import { peopleOn, realize } from './people.js';
 import { dress } from './assets.js';
 import { buildEikar, cartoon, faceActing, rigArm, poseArm, rigLeg, strideLegs, bioKit, bioDots, bioMesh } from './actors.js';
 import { mulberry32, lerp, clamp, railing } from './util.js';
@@ -175,6 +177,21 @@ export function buildKeilia(o = {}) {
   }
   const capeMesh = scaleMesh(cs, scaleMat); cape.add(capeMesh);
 
+  // the full game: a real body, the Keilia's own scales on it
+  if (peopleOn()) {
+    const K = 1.32, hex = '#' + skin.color.clone().multiply(new THREE.Color('#5a3a24')).multiplyScalar(1.5).getHexString();
+    const E = buildEikar({ body: 'keilia', seed: o.seed || 11, skin: hex, marking: kGlow, tunic: o.cloth || 0x4a5a34, leg: o.trousers || 0x4a3a28, foot: 0x3a2414, beltColor: 0x3a2414, trim: 0x8a7a5a, build: 1.15, flasks: false, eye: o.eye, weapon: 'none', model: 'keilia_real' });
+    if (o.hammer !== false) { const hm = makeHammer(); hm.scale.setScalar(0.72); hm.position.set(-0.19, -0.27, 0.05); hm.rotation.set(0.12, 0, 0.1); E.body.add(hm); realize(hm); }   // the Kalo-made hammer, hung on his belt
+    paint(scaleMat, 'wood');
+    crest.scale.set(0.6, 0.7, 0.76); crest.position.set(0, 0.016, 0.008); E.head.add(crest); cape.scale.set(0.92 / K, 1 / K, 0.92 / K); cape.position.set(0, 0.6 / K - 0.035, -0.02); E.torso.add(cape);
+    for (const m of [crest, capeMesh]) { m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; }
+    E.root.scale.multiplyScalar(K * (o.scale || 1));
+    const step = E.animate; E.mats.push(scaleMat); let k = 0;
+    E.animate = (dt, st) => { step(dt, st); k += (clamp((st.speed || 0) / 5, 0, 1.2) - k) * Math.min(1, dt * 6); cape.rotation.x = 0.02 + k * 0.14 + Math.sin((st.t || 0) * 1.2) * 0.015; };
+    const fl = E.flash; E.flash = v => { fl(v); scaleMat.emissive.setRGB(v, v * 0.9, v * 0.8); };
+    return E;
+  }
+
   // arms and hands (hands of bare wood; wrapped forearms)
   const armOpts = { L1: 0.33, L2: 0.36, ru: 0.06, rf: 0.05, rh: 0.055, skin, cuff: toon(0x6a5a3a) };
   const arms = [-1, 1].map(s => rigArm(torso, s, new THREE.Vector3(s * 0.235, 0.47, 0), armOpts));
@@ -288,6 +305,7 @@ export function buildKarnen(o = {}) {
   for (const L of legs) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), skin); L.knee.add(kn); bioMesh(bioDots([[0, 0, 0.03, 0, 0, 1, 0.008, 0.6]]), markM, L.knee); }
   const sack = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 5), toon(0x8a7a5a)); sack.scale.set(0.8, 1, 0.7); sack.position.set(0.1, -0.03, -0.05); torso.add(sack);
 
+  sculpt(root);   // the full game: one skin over all the parts (beasts.js)
   outlineAll(root, 0.01);
   root.traverse(m => { if (m.isMesh && m.name !== 'outline') m.castShadow = true; });
   root.scale.setScalar(o.scale || 1);
@@ -324,15 +342,15 @@ export function buildKarnen(o = {}) {
 /* ---------------- who lives where ---------------- */
 export const NPC_LOOKS = {
   buhkon: { skin: '#b8804a', cap: '#5a3018', emblem: 0xff9a3a, build: 1.12, weapon: 'axe', leg: 0x5a3420, foot: 0x3a2010, beltColor: 0x8a5a2a, tunic: 0x7a5a32, trim: 0xe0b060, relic: 0xffb050, scale: 1.04, capTall: 0.75 },
-  v1: { skin: '#c89a6a', cap: '#6a3a1a', emblem: 0xd8c070, build: 1.0, weapon: 'none', satchel: 0xd8c8a0, leg: 0x5a3a20, foot: 0x3a2412, beltColor: 0x2f6f8a, tunic: 0xd8b878, trim: 0x2f6f8a, scale: 0.97 },
+  v1: { body: 'woman', skin: '#c89a6a', cap: '#6a3a1a', emblem: 0xd8c070, build: 1.0, weapon: 'none', satchel: 0xd8c8a0, leg: 0x5a3a20, foot: 0x3a2412, beltColor: 0x2f6f8a, tunic: 0xd8b878, trim: 0x2f6f8a, scale: 0.97 },
   v2: { skin: '#a8784a', cap: '#3a2a1a', emblem: 0xc89070, build: 1.1, weapon: 'axe', leg: 0x4a3a2a, foot: 0x2a1a0a, beltColor: 0x8a3a2a, tunic: 0x6a7a3a, trim: 0x8a3a2a, scale: 1.0 },
   v3: { skin: '#d8b080', cap: '#7a4a2a', emblem: 0xff9ac8, build: 0.92, weapon: 'spear', leg: 0x6a4a30, foot: 0x3a2a1a, beltColor: 0x5a8a3a, tunic: 0x8a4a6a, trim: 0xffd27a, scale: 0.95 },
   v4: { skin: '#9a7050', cap: '#4a2a14', emblem: 0xb0d070, build: 1.15, weapon: 'axe', leg: 0x3a2a1a, foot: 0x2a1a0a, beltColor: 0xc28b2c, tunic: 0x3a5a7a, trim: 0xc28b2c, scale: 1.03 },
-  hemla: { skin: '#7a8aa0', cap: '#334458', marking: 0xbfeaff, emblem: 0x7ad8ff, build: 1.05, kalo: true, weapon: 'none', satchel: 0x4a5a6a, leg: 0x3a4a5a, foot: 0x2a3440, beltColor: 0xc8a050, tunic: 0x3a6a7a, trim: 0xc8a050, cape: 0x2a5a6a, scale: 0.98 },
+  hemla: { body: 'woman', skin: '#7a8aa0', cap: '#334458', marking: 0xbfeaff, emblem: 0x7ad8ff, build: 1.05, kalo: true, weapon: 'none', satchel: 0x4a5a6a, leg: 0x3a4a5a, foot: 0x2a3440, beltColor: 0xc8a050, tunic: 0x3a6a7a, trim: 0xc8a050, cape: 0x2a5a6a, scale: 0.98 },
   duro: { skin: '#9a6a3a', cap: '#4a2a14', emblem: 0xff8a3a, build: 1.2, weapon: 'axe', leg: 0x4a2c1a, foot: 0x2a160c, beltColor: 0x2a1a10, tunic: 0x5a3a2a, trim: 0xff8a3a, relic: 0xff7a2a, scale: 1.04 },
-  ruut: { skin: '#a08050', cap: '#5a4a2a', emblem: 0xb0d070, build: 1.15, weapon: 'spear', leg: 0x5a4a30, foot: 0x3a2a14, beltColor: 0x6a5a2a, tunic: 0x7a8a5a, trim: 0x6a5a2a, scale: 0.95, capTall: 0.5 },
+  ruut: { body: 'old', skin: '#a08050', cap: '#5a4a2a', emblem: 0xb0d070, build: 1.15, weapon: 'spear', leg: 0x5a4a30, foot: 0x3a2a14, beltColor: 0x6a5a2a, tunic: 0x7a8a5a, trim: 0x6a5a2a, scale: 0.95, capTall: 0.5 },
   sefa: { skin: '#b08a5a', cap: '#6a3a2a', emblem: 0xff8ac8, build: 0.85, weapon: 'none', flasks: false, leg: 0x6a4a30, foot: 0x3a2a1a, beltColor: 0x8a3a5a, tunic: 0xd87a5a, trim: 0xffe0a0, scale: 0.72 },
-  ila: { skin: '#7a9a6a', cap: '#2a4a2a', emblem: 0x9aff6a, build: 0.95, weapon: 'flask', flaskColor: 0x9aff6a, satchel: 0x5a6a3a, leg: 0x2a3a2a, foot: 0x1a2a1a, beltColor: 0x4a6a3a, tunic: 0x4a6a4a, trim: 0xc8ff9a, cape: 0x3a5a2a, scale: 1.0 },
+  ila: { body: 'woman', skin: '#7a9a6a', cap: '#2a4a2a', emblem: 0x9aff6a, build: 0.95, weapon: 'flask', flaskColor: 0x9aff6a, satchel: 0x5a6a3a, leg: 0x2a3a2a, foot: 0x1a2a1a, beltColor: 0x4a6a3a, tunic: 0x4a6a4a, trim: 0xc8ff9a, cape: 0x3a5a2a, scale: 1.0 },
   kesh: { skin: '#3a3444', cap: '#1a1420', marking: 0xb070ff, emblem: 0x6a3aaa, build: 1.0, weapon: 'sword', duat: 0.5, leg: 0x1a1420, foot: 0x0c0810, beltColor: 0x3a1a5a, tunic: 0x2a2236, trim: 0x6a3aaa, cape: 0x221630, scale: 1.03 },
 };
 

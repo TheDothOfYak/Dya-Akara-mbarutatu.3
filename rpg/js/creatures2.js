@@ -39,6 +39,7 @@
    body; place it at altitude). opts: seed, scale (+ per-builder extras).
    st = { speed, t, windup 0..1, attack 0..1, airborne }.
    ============================================================ */
+import { sculpt } from './beasts.js';
 import * as THREE from 'three';
 import { toon, glowSprite, outlineAll } from './gfx.js';
 import { bioKit, bioDots, bioMesh } from './actors.js';
@@ -71,6 +72,7 @@ function mesh(geo, m, parent, x = 0, y = 0, z = 0) {
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (parent) parent.add(o); return o;
 }
 function finish(root, thick) {
+  sculpt(root);   // the full game: one skin over all its parts (beasts.js)
   outlineAll(root, thick);
   root.traverse(m => { if (m.isMesh && m.name !== 'outline' && !(m.material && m.material.transparent)) m.castShadow = true; });
 }

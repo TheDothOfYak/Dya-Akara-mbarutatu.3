@@ -41,8 +41,39 @@ export async function loadPeople() {
       tex('skin', true), tex('skin_n', false), tex('marks', false), tex('eye', true), tex('lashes', true), tex('brows', true),
       tex('linen', true, true), tex('linen_n', false, true), tex('wool', true, true), tex('wool_n', false, true), tex('leather', true, true), tex('leather_n', false, true),
     ]);
-    on = true;
+    on = true; LIB.keilia = oneEyed(LIB.man);
   } catch (e) { console.warn('[people] not loaded, using the simple figures:', e && e.message); }
+}
+
+
+/* a Keilia has one eye, in the middle: the two sockets are drawn shut like a sheet and one is opened between them */
+function oneEyed(M) {
+  const src = M.geo.skin, g = src.clone(), p = g.attributes.position, V = p.count, eR = M.rig.eye.R, eL = M.rig.eye.L, y0 = 1.19, key = new Map(), id = new Int32Array(V), at = [];
+  for (let i = 0; i < V; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 2e4)).join(); if (!key.has(k)) { key.set(k, at.length); at.push([p.getX(i), p.getY(i), p.getZ(i)]); } id[i] = key.get(k); }
+  const near = at.map(a => a[2] > 0 && Math.min(...[eR, eL].map(e => Math.hypot((a[0] - e[0]) * 0.85, a[1] - y0 - e[1], (a[2] - e[2]) * 0.6))) < 0.031), nb = at.map(() => new Set()), I = src.index.array;
+  for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = id[I[i + k]], b = id[I[i + (k + 1) % 3]]; if (near[a]) nb[a].add(b); if (near[b]) nb[b].add(a); }
+  for (let n = 0; n < 160; n++) { const nx = at.map((a, i) => { if (!near[i] || !nb[i].size) return a; const q = [0, 0, 0]; for (const j of nb[i]) for (let c = 0; c < 3; c++) q[c] += at[j][c] / nb[i].size; return q; }); for (let i = 0; i < at.length; i++) at[i] = nx[i]; }
+  // a shallow bowl for the eye
+  const mid = [0, y0 + (eR[1] + eL[1]) / 2 + 0.004];
+  for (const a of at) { if (a[2] < 0.03) continue; const d = Math.hypot(a[0], (a[1] - mid[1]) * 1.25); if (d < 0.045) { const u = 1 - d / 0.045; a[2] -= 0.02 * u * u * (3 - 2 * u); } }
+  for (let i = 0; i < V; i++) p.setXYZ(i, ...at[id[i]]);
+  for (const k in g.morphAttributes) g.morphAttributes[k] = g.morphAttributes[k].map(a => { const b = a.clone(); for (let i = 0; i < V; i++) if (near[id[i]]) b.setXYZ(i, 0, 0, 0); return b; });
+  const n0 = src.attributes.normal.clone(); g.computeVertexNormals();
+  const n1 = g.attributes.normal; for (let i = 0; i < V; i++) { const a = at[id[i]]; if (!near[id[i]] && !(a[2] > 0.03 && Math.hypot(a[0], a[1] - mid[1]) < 0.05)) n1.setXYZ(i, n0.getX(i), n0.getY(i), n0.getZ(i)); }
+  const geo = Object.assign({}, M.geo, { skin: g }); delete geo.lashes; delete geo.brows; delete geo.eyes;
+  return { geo, rig: M.rig, inv: M.inv, eye: M.geo.eyes, mid: [0, mid[1] - y0, eR[2]] };
+}
+/* the eye itself, with lids that close: {g, look(x, y), blink(k)}, to be hung on the head */
+export function keiliaEye(color, skin) {
+  const K = LIB.keilia, e = K.rig.eye.R, src = K.eye.toNonIndexed(), p = src.attributes.position, uv = src.attributes.uv, P = [], U = [];
+  for (let i = 0; i < p.count; i += 3) if (p.getX(i) < 0 && p.getX(i + 1) < 0 && p.getX(i + 2) < 0) for (let k = i; k < i + 3; k++) { P.push(p.getX(k) - e[0], p.getY(k) - 1.19 - e[1], p.getZ(k) - e[2]); U.push(uv.getX(k), uv.getY(k)); }
+  const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); b.computeVertexNormals(); b.computeBoundingSphere();
+  const r = b.boundingSphere.radius, g = new THREE.Group(), ball = new THREE.Mesh(b, new THREE.MeshStandardMaterial({ map: TEX.eye, roughness: 0.1, color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6) }));
+  const lidM = new THREE.MeshStandardMaterial({ map: TEX.skin, normalMap: TEX.skin_n, roughness: 0.6, side: THREE.DoubleSide }); lidM.color.copy(skin); fill(lidM);
+  const lid = (a0, a1) => { const l = new THREE.Mesh(new THREE.SphereGeometry(r * 1.07, 28, 12, 0, Math.PI * 2, a0, a1), lidM); l.scale.set(1.12, 1, 1.02); return l; }, up = lid(0, Math.PI / 2), low = lid(Math.PI / 2, Math.PI / 2);
+  for (const m of [ball, up, low]) { m.userData.noOutline = m.userData.noSolid = m.userData.gear = true; m.receiveShadow = true; g.add(m); }
+  g.position.set(...K.mid); g.position.z += 0.004; g.scale.setScalar(1.62); g.userData.gear = true;
+  const o = { g, lidM, look(x, y) { ball.rotation.set(-y * 0.16, x * 0.35, 0); }, blink(k) { up.rotation.x = -0.5 + k * 0.72; low.rotation.x = 0.42 - k * 0.2; } }; o.blink(0); return o;
 }
 
 /* ---------------- materials ---------------- */
@@ -172,11 +203,12 @@ export function flesh(A, o, F) {
   hide(root);
   const grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
   const hands = A.arms.map((arm, i) => { const LP = B.rig.palm[i ? 'L' : 'R']; return { palmL: LP, twist: grp(arm.fore, 0, -LP * 0.55, 0), palm: grp(arm.fore, 0, -LP, 0), last: new THREE.Vector3(0, 0, 1), held: 0, holding: F.held }; });
+  const one = kind === 'keilia' ? keiliaEye(o.eye || 0x7a8a2a, new THREE.Color(o.skin || '#a8743e').multiplyScalar(2)) : null; if (one) head.add(one.g);
   const eyes = ['R', 'L'].map(k => grp(head, ...B.rig.eye[k])), lg = A.legs;
   const at = { body: A.body, torso: A.torso, head, upR: A.arms[0].upper, foR: A.arms[0].fore, twR: hands[0].twist, paR: hands[0].palm, upL: A.arms[1].upper, foL: A.arms[1].fore, twL: hands[1].twist, paL: hands[1].palm,
     thR: lg[0].thigh, knR: lg[0].knee, anR: lg[0].ankle, thL: lg[1].thigh, knL: lg[1].knee, anL: lg[1].ankle, eyR: eyes[0], eyL: eyes[1] };
   const skel = new THREE.Skeleton(B.rig.bones.map(b => at[b]), B.inv);
-  const duat = o.duat === true ? 1 : o.duat || 0, mark = new THREE.Color(duat ? 0x14061e : F.kalo ? 0x142430 : 0x1c0c05), glow = duat ? 0x7a28ff : o.marking || 0xffc46a;
+  const duat = o.duat === true ? 1 : o.duat || 0, mark = new THREE.Color(kind === 'keilia' ? new THREE.Color(o.skin).multiplyScalar(0.7).getHex() : duat ? 0x14061e : F.kalo ? 0x142430 : 0x1c0c05), glow = duat ? 0x7a28ff : o.marking || 0xffc46a;
   const tunicC = F.tunic, M = {
     skin: skinMaterial(o.skin || '#a8743e', mark, h % 3, glow),
     eyes: new THREE.MeshStandardMaterial({ map: TEX.eye, roughness: 0.12, color: 0xe8e0d8, emissive: glow, emissiveIntensity: 0 }),
@@ -199,7 +231,7 @@ export function flesh(A, o, F) {
   const capM = new THREE.MeshStandardMaterial({ map: F.bark || null, vertexColors: true, roughness: 0.88 }); fill(capM); capM.color.set(o.cap || '#4a2a14').multiplyScalar(F.bark ? 3.2 : 1.6);
   for (const [n, geo] of Object.entries(CAP)) { const m = new THREE.Mesh(geo, capM); m.castShadow = m.receiveShadow = true; m.userData.noOutline = m.userData.noSolid = true; cap.add(m); }
   const rimY = ey + (top - ey) * 0.30;
-  cap.scale.set(W, Math.max(top - rimY + 0.014, 0.17 * ct), W * 1.2); cap.position.set(0, rimY - A.hat.position.y, 0.03 - A.hat.position.z); A.hat.add(cap);
+  cap.scale.set(W, Math.max(top - rimY + 0.014, 0.17 * ct), W * 1.2); cap.position.set(0, rimY - A.hat.position.y, 0.03 - A.hat.position.z); if (!one) A.hat.add(cap);   // (the Aagac is the Eikar's; a Keilia has his scales)
   const mats = [M.skin, M.tunic, M.trousers, M.boots, M.belt, M.jerkin, M.bracers, capM];
   const set = (n, v) => { for (const m of faces) { const i = m.morphTargetDictionary[n]; if (i !== undefined) m.morphTargetInfluences[i] = v; } };
   const BASE = { tunic: tunicC, boots: o.foot || 0x3a2212, bracers: o.beltColor || 0x5a3420 };
@@ -209,6 +241,7 @@ export function flesh(A, o, F) {
       seat(A.arms[0], hands[0]); seat(A.arms[1], hands[1]);
       const S = F.FS; set('fistR', hands[0].held); set('fistL', hands[1].held);
       set('blink', S.blink); set('talk', S.talk); set('browUp', clamp(S.brow, 0, 1)); set('browDown', clamp(-S.brow, 0, 1)); set('smile', st.talking ? 0.35 : 0.08);
+      if (one) { one.look(S.lookX, S.lookY); one.blink(S.blink); }
       for (const e of eyes) e.rotation.set(-S.lookY * 0.16, S.lookX * 0.3, 0);
     },
     glow(v) { M.skin.userData.U.uMarkK.value = duat ? 0.5 + v * 1.2 : F.kalo ? 0.25 + v * 1.3 : v * 1.1; },

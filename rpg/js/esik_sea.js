@@ -41,6 +41,7 @@
    SKITH GRASS   — a ~0.5 m tuft of green blades with white tips.
    MEGLA AAGAC   — a single giant ~20 m dark-wood tree, faint dark aura.
    ============================================================ */
+import { sculpt } from './beasts.js';
 import * as THREE from 'three';
 import { toon, ramp, glowSprite, outlineAll } from './gfx.js';
 import { noSolid } from './solid.js';
@@ -64,6 +65,7 @@ function add(parent, geo, m, x = 0, y = 0, z = 0) {
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o;
 }
 function finish(root, thick = 0.03) {
+  sculpt(root);   // the full game: one skin over all its parts (beasts.js)
   outlineAll(root, thick);
   root.traverse(m => { if (m.isMesh && m.name !== 'outline' && !(m.material && m.material.transparent)) m.castShadow = true; });
 }

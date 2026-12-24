@@ -111,3 +111,26 @@ export function isletGeometry(s, seed, grass, rock) {
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
+
+/* one slope of a pitched roof, shingled: a slab w wide, d down the slope and t thick, the eaves toward +z (or -z) */
+export function shingledSlab(w, t, d, eave, fine) {
+  const P = [], N = [], T = [], I = [], rng = mulberry32(Math.round(w * 31 + d * 17)), wide = fine ? 0.5 : 1.0, tall = wide * 1.15, step = tall * 0.6, rows = Math.ceil(d / step), n = Math.round(w / wide), cu = fine ? 4 : 2, cv = fine ? 2 : 1;
+  const flip = eave < 0;
+  const tri = (a, b, c) => flip ? I.push(a, c, b) : I.push(a, b, c);
+  for (let r = 0; r < rows; r++) for (let k = 0; k < n + (r % 2); k++) {
+    const x0 = -w / 2 + (k + 0.5 - (r % 2) * 0.5) * w / n + (rng() - 0.5) * wide * 0.08, z0 = r * step - tall * 0.12 + (rng() - 0.5) * tall * 0.12, ww = w / n * (1.05 + rng() * 0.08), lift = tall * (0.12 + rng() * 0.07), tone = 0.72 + rng() * 0.5, b = P.length / 3;
+    for (let j = 0; j <= cv; j++) for (let i = 0; i <= cu; i++) {
+      const u = i / cu * 2 - 1, v = j / cv, lip = (1 - Math.sqrt(Math.max(0, 1 - u * u * 0.8))) * 0.4 * (1 - v), up = Math.min(d, z0 + (v + lip) * tall * 1.15);
+      P.push(Math.max(-w / 2 - 0.04, Math.min(w / 2 + 0.04, x0 + u * ww / 2)), t / 2 + lift * (1 - v) * (1 - 0.3 * u * u) + 0.015, (d / 2 - up) * eave); T.push(tone * (1 - v * 0.12)); N.push(0, 0, 0);
+    }
+    for (let j = 0; j < cv; j++) for (let i = 0; i < cu; i++) { const q = b + j * (cu + 1) + i, q2 = q + cu + 1; tri(q, q + 1, q2); tri(q + 1, q2 + 1, q2); }
+    const b2 = P.length / 3;
+    for (let i = 0; i <= cu; i++) { const o = (b + i) * 3; P.push(P[o], P[o + 1], P[o + 2], P[o], P[o + 1] - tall * 0.12, P[o + 2] - 0.01 * eave); N.push(0, 0, 0, 0, 0, 0); T.push(tone * 0.6, tone * 0.45); }
+    for (let i = 0; i < cu; i++) { const q = b2 + i * 2; tri(q, q + 1, q + 2); tri(q + 1, q + 3, q + 2); }
+  }
+  const a = new THREE.BufferGeometry(); a.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); a.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); a.setIndex(I); a.computeVertexNormals();
+  const u = new THREE.BoxGeometry(w, t, d), g = new THREE.BufferGeometry(), cat = (x, y) => { const o = new Float32Array(x.length + y.length); o.set(x); o.set(y, x.length); return o; };
+  g.setAttribute('position', new THREE.BufferAttribute(cat(a.attributes.position.array, u.attributes.position.array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(a.attributes.normal.array, u.attributes.normal.array), 3));
+  g.setAttribute('aTone', new THREE.BufferAttribute(cat(new Float32Array(T), new Float32Array(u.attributes.position.count).fill(0.5)), 1));
+  const n0 = P.length / 3; g.setIndex(I.concat(Array.from(u.index.array, i => i + n0))); g.computeBoundingSphere(); return g;
+}

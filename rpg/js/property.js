@@ -920,7 +920,7 @@ export function buildProperty(scene) {
     for (let y = 0; y < 140; y += 14) for (let x = (y / 14) % 2 ? 7 : 0; x < 140; x += 14) { g.beginPath(); g.arc(x, y, 8, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 2); return t;
   })();
-  const roofMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: capTex, gradientMap: ramp() });
+  const roofMat = REAL.on ? paint(toon(0x7a4c30), 'shingle') : new THREE.MeshToonMaterial({ color: 0xffffff, map: capTex, gradientMap: ramp() });
   const winMat = new THREE.MeshBasicMaterial({ color: 0xffd890 });
   const glowWindows = [];
   /* small-detail kits for the buildings: boxes turned in YXZ order (so a slab can pitch and then turn), cylinders,
@@ -964,14 +964,16 @@ export function buildProperty(scene) {
     scene.add(grp);
   }
   /* a building block: walls, a roof, windows, and its collider. Door on local +z. */
+  const surf = (c, k) => REAL.on ? paint(toon(c), k) : toon(c);
   function hall(x, z, rot, w, d, h, wallC, opts = {}) {
+    const wallK = wallC === '#8a3a2a' || wallC === '#8a6a4a' || wallC === '#7a6a5a' ? 'wood' : 'plaster';   // boarded barns and sheds, limewashed houses
     const g = heightAt(x, z), grp = new THREE.Group(); grp.position.set(x, g, z); grp.rotation.y = rot;
     const F = frame(x, g, z, rot);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 1.6, d + 0.8), toon(opts.footC || 0x9a8a78)); foot.position.y = -0.4; grp.add(foot);
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(wallC)); wall.position.y = h / 2; grp.add(wall);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 1.6, d + 0.8), surf(opts.footC || 0x9a8a78, 'stone')); foot.position.y = -0.4; grp.add(foot);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), surf(wallC, wallK)); wall.position.y = h / 2; grp.add(wall);
     // timber framing
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, 0.5), toon(0x5a3a22)); p.position.set(sx * w / 2, h / 2, sz * d / 2); grp.add(p); }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.4, d + 0.2), toon(0x5a3a22)); beam.position.y = h; grp.add(beam);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, 0.5), surf(0x5a3a22, 'wood')); p.position.set(sx * w / 2, h / 2, sz * d / 2); grp.add(p); }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.4, d + 0.2), surf(0x5a3a22, 'wood')); beam.position.y = h; grp.add(beam);
     if (opts.band) for (const by of opts.band) { bp(F, pBox, 0, by, d / 2 + 0.06, w + 0.1, 0.28, 0.14, '#5a3a22'); bp(F, pBox, 0, by, -d / 2 - 0.06, w + 0.1, 0.28, 0.14, '#5a3a22'); bp(F, pBox, w / 2 + 0.06, by, 0, 0.14, 0.28, d + 0.1, '#5a3a22'); bp(F, pBox, -w / 2 - 0.06, by, 0, 0.14, 0.28, d + 0.1, '#5a3a22'); }
     const pitch = opts.pitch || 0.62;
     if (opts.roof !== 'none') {
@@ -982,9 +984,9 @@ export function buildProperty(scene) {
       } else {
         // a pitched roof of two slabs, with a ridge beam and brackets under the eaves
         const half = d / 2 + 0.8, slab = half / Math.cos(pitch);
-        for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 0.35, slab), opts.roofC ? toon(opts.roofC) : roofMat); r.rotation.x = s * pitch; r.position.set(0, h + Math.sin(pitch) * slab / 2, s * half / 2); grp.add(r); }
+        for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 0.35, slab), opts.roofC ? surf(opts.roofC, 'shingle') : roofMat); r.geometry.userData.eave = s; r.rotation.x = s * pitch; r.position.set(0, h + Math.sin(pitch) * slab / 2, s * half / 2); grp.add(r); }
         const gable = new THREE.Shape(); gable.moveTo(-d / 2, 0); gable.lineTo(d / 2, 0); gable.lineTo(0, Math.tan(pitch) * d / 2); gable.lineTo(-d / 2, 0);
-        for (const s of [-1, 1]) { const gm = new THREE.Mesh(new THREE.ShapeGeometry(gable), toon(opts.gableC || wallC, { side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(s * w / 2, h, 0); grp.add(gm); }
+        for (const s of [-1, 1]) { const gm = new THREE.Mesh(new THREE.ShapeGeometry(gable), REAL.on ? paint(toon(opts.gableC || wallC, { side: THREE.DoubleSide }), wallK) : toon(opts.gableC || wallC, { side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(s * w / 2, h, 0); grp.add(gm); }
         bp(F, pBox, 0, h + Math.tan(pitch) * half + 0.1, 0, w + 1.6, 0.35, 0.45, '#4a2a14');
         for (let bx = -w / 2 + 1; bx <= w / 2 - 0.9; bx += 2.2) for (const s of [-1, 1]) bp(F, pBox, bx, h - 0.35, s * (d / 2 + 0.35), 0.22, 0.5, 0.7, '#5a3a22');
         // a round vent high in each gable
