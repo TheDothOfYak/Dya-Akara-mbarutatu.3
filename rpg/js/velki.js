@@ -12,6 +12,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { toon, ramp, addOutline, outlineAll, glowSprite, mistSprite, Particles, paint, waterMaterial, lightPools } from './gfx.js';
+import { forgetFused, still, stillLoose } from './fuse.js';
 import { buildEikar, placeWalker } from './actors.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, orbitPitch, tiltUp, railing } from './util.js';
 import * as STORY from './story.js';
@@ -326,6 +327,7 @@ export function createVelki(ctx) {
   const rng = mulberry32(307);
   const lamps = [];
   const PLAZA = { x: 0, z: 34 };                      // the little fountain square in the south of the city, where Tanoc starts
+  const fixed = [];   // the makes of what never moves
   const kit = createCityKit(scene, { rng, heightAt, box, cyl, palette: 'velki' });
   const HOUSES = [];   // every house built, for the folk who climb onto the roofs to watch
   const RINGS = [18, 28.5, 39, 49.5];
@@ -368,7 +370,7 @@ export function createVelki(ctx) {
   /* the spire: a stone needle with a stair winding up its outside */
   const SPIRE_TOP = 27, STEP_R = 4.5, NSTEPS = 48;
   {
-    const sm = paint(toon(0xd0b090), 'stone'), dark = paint(toon(0x8a6a50), 'stone');
+    const sm = paint(toon(0xd0b090), 'stone'), dark = paint(toon(0x8a6a50), 'stone'); fixed.push(sm, dark);
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 6.8, 0.6, 32), dark); plinth.position.y = 0.3; plinth.receiveShadow = true; addOutline(plinth, 0.04); scene.add(plinth);
     cyl(0, 0, 6.4, -1, 0.6);
     const core = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.7, SPIRE_TOP, 24), sm); core.position.y = SPIRE_TOP / 2; core.castShadow = core.receiveShadow = true; addOutline(core, 0.05); scene.add(core);
@@ -431,7 +433,7 @@ export function createVelki(ctx) {
   const gateBar = { on: true };   // the warden keeps you inside until you've seen it from the top
   const portcullis = new THREE.Group();
   {
-    const wm = paint(toon(0xb8987a), 'brick');   // the city wall is brick, crisp-cornered
+    const wm = paint(toon(0xb8987a), 'brick'); fixed.push(wm);   // the city wall is brick, crisp-cornered
     // segment by segment round its whole bowed line, each sat on the ground where it stands
     const pts = []; for (let a = 0; a < TAU - 1e-6;) { const r = wallR(a); pts.push(a); a += Math.min(0.08, 6.2 / r); }
     pts.forEach((a, i) => {
@@ -457,7 +459,7 @@ export function createVelki(ctx) {
     for (let x = -span / 2; x <= span / 2 + 1e-6; x += 0.55) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 9.2, 0.14), iron); b.position.set(x, gy + 4.4, -WALL_R); portcullis.add(b); }
     for (const y of [1.2, 4.4, 7.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(span, 0.16, 0.18), iron); b.position.set(0, gy + y, -WALL_R); portcullis.add(b); }
     for (const m of [...portcullis.children]) addOutline(m, 0.02);
-    scene.add(portcullis);
+    scene.add(portcullis); still(portcullis);
   }
   /* banners on the wall, streaming toward the battle */
   const banners = [];
@@ -899,9 +901,11 @@ export function createVelki(ctx) {
     ], () => { camPos.copy(camera.position); done && done(); });
   }
 
+  stillLoose(scene, [...fixed, kit.poleMat]);
   const allSolid = createSolids(scene, { col: auto, heightAt, solidAt: solidYou, focus: () => P.pos, reach: (x, z) => Math.hypot(x, z) < 325 });   // (resolve keeps you inside 320)
 
   function dispose() {
+    forgetFused(scene);
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     composer.dispose && composer.dispose();
   }

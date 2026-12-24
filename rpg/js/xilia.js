@@ -16,6 +16,7 @@ import { isletGeometry } from './shapes.js';
 import { prop, propsOn, wares, awning } from './props.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
+import { still } from './fuse.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP, makePass } from './terrain.js';
 export { STEP };
@@ -377,7 +378,7 @@ export function buildXilia(scene) {
     const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 1.6, 6), paint(toon(0x8a6a50), 'stone')); chim.position.set(r * 0.6, H + 0.6, -r * 0.3); grp.add(chim);
     outlineAll(grp, 0.05);
     grp.traverse(m => { if (m.isMesh && m.name !== 'outline') { m.castShadow = true; m.receiveShadow = true; } });
-    scene.add(folkSolid(grp));
+    scene.add(folkSolid(grp)); still(grp);
     houses.push({ x, z, r, chim: new THREE.Vector3(x + Math.cos(rot) * r * 0.6 + Math.sin(rot) * -r * 0.3, g + H + 1.4, z) });
     // most of the cottages open: walk up to the door and press E
     if (opts.door !== false && rng() < 0.85) doors.push({ id: 'x_c' + houses.length, name: opts.name || 'a cottage', kind: 'cottage', seed: 7000 + houses.length * 31, x: x + Math.sin(rot) * (r + 0.9), z: z + Math.cos(rot) * (r + 0.9), yaw: rot });

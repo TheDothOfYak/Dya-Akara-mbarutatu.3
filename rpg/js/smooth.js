@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ramp } from './gfx.js';
 import { TIER, FULL } from './tier.js';
+import { fuseSome } from './fuse.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
 import { shingled, shingledSlab, bole, crystals, masonry } from './shapes.js';
@@ -916,5 +917,5 @@ export function installSmoothStyle() {
     return add.apply(this, objs);
   };
   const render = EffectComposer.prototype.render;
-  EffectComposer.prototype.render = function (dt) { flush(); return render.call(this, dt); };
+  EffectComposer.prototype.render = function (dt) { flush(); fuseSome(this.passes[0] && this.passes[0].camera); return render.call(this, dt); };
 }

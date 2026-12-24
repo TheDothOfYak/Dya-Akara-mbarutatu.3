@@ -18,6 +18,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { toon, ramp, addOutline, outlineAll, glowSprite, paint } from './gfx.js';
+import { still } from './fuse.js';
 import { buildEikar } from './actors.js';
 import { buildStryx } from './esik_land.js';
 import { damp, dampAngle, clamp } from './util.js';
@@ -93,7 +94,7 @@ export function createCityKit(scene, o) {
   }
   function lantern(x, y, z, color = 0xffb060, size = 1.5) {
     const l = glowSprite(color, size, 0.85); l.position.set(x, y, z); scene.add(l); lamps.push(l);
-    const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.36, 6), toon(0x3a2a1a)); cage.position.set(x, y + 0.05, z); scene.add(cage);
+    const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.36, 6), toon(0x3a2a1a)); cage.position.set(x, y + 0.05, z); scene.add(cage); cage.userData.still = true;
     return l;
   }
   /* a house: kind cottage | tall | tower | arcade; front (the door side) faces local +z, turned to `ry` */
@@ -150,7 +151,7 @@ export function createCityKit(scene, o) {
       for (let k = 1; k < 3; k++) { const band = new THREE.Mesh(new THREE.TorusGeometry(r + 0.05, 0.12, 5, 20), trim); band.rotation.x = Math.PI / 2; band.position.y = h * k / 3; grp.add(band); }
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 1.35, 4.2, 14), roof); cap.position.y = h + 2.1; grp.add(cap);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 5), trim); pole.position.y = h + 5.3; grp.add(pole);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.7), toon(pick(PAL.awn), { side: THREE.DoubleSide })); flag.position.set(0.65, h + 6.2, 0); grp.add(flag); flags.push(flag);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.7), toon(pick(PAL.awn), { side: THREE.DoubleSide })); flag.position.set(0.65, h + 6.2, 0); grp.add(flag); flags.push(flag); flag.userData.live = true;
       doorAt(r - 0.02);
       for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.8, yy = 3 + k * (h - 4) / 4; windowAt(grp, Math.sin(a) * (r + 0.02), yy, Math.cos(a) * (r + 0.02), a, 0.8, 1.1, false); }
     } else {   // an arcade: a long building with an open colonnade along its front
@@ -169,7 +170,7 @@ export function createCityKit(scene, o) {
       const br = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 1.0, 10), paint(toon(0x7a4e2c), 'wood')); br.position.set(px, g + 0.5, pz); addOutline(br, 0.025); br.castShadow = true; scene.add(br);
       cyl(px, pz, 0.48, g - 1, g + 1.0);
     }
-    finish(grp);
+    finish(grp); still(grp);
     const swap = Math.abs(Math.sin(ry)) > 0.5;
     if (Math.abs(Math.sin(ry * 2)) < 0.2) box(x, z, (swap ? hd : hw), (swap ? hw : hd), g - 1, g + top);
     else cyl(x, z, Math.max(hw, hd) * 1.0, g - 1, g + top);
@@ -177,8 +178,8 @@ export function createCityKit(scene, o) {
   }
   function lampPost(x, z) {
     const g = heightAt(x, z);
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.4, 6), toon(0x3a2a1a)); p.position.set(x, g + 1.7, z); p.castShadow = true; addOutline(p, 0.02); scene.add(p);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.07), toon(0x3a2a1a)); arm.position.set(x + 0.32, g + 3.3, z); scene.add(arm);
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.4, 6), toon(0x3a2a1a)); p.position.set(x, g + 1.7, z); p.castShadow = true; addOutline(p, 0.02); scene.add(p); p.userData.still = true;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.07), toon(0x3a2a1a)); arm.position.set(x + 0.32, g + 3.3, z); scene.add(arm); arm.userData.still = true;
     lantern(x + 0.62, g + 3.0, z, 0xffc070, 1.8);
     cyl(x, z, 0.18, g - 1, g + 3.4);
   }
@@ -188,7 +189,7 @@ export function createCityKit(scene, o) {
   const buntings = [];
   function bunting(a, b, sag = 1.6) {
     const pts = []; for (let i = 0; i <= 16; i++) { const k = i / 16; pts.push(new THREE.Vector3().lerpVectors(a, b, k).add(V3(0, -Math.sin(k * Math.PI) * sag, 0))); }
-    const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.025, 4), toon(0x3a2a1a)); scene.add(rope);
+    const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.025, 4), toon(0x3a2a1a)); scene.add(rope); rope.userData.still = true;
     const n = Math.max(4, Math.floor(a.distanceTo(b) / 0.9)), grp = new THREE.Group(); scene.add(grp);
     for (let i = 1; i < n; i++) {
       const k = i / n, p = new THREE.Vector3().lerpVectors(a, b, k).add(V3(0, -Math.sin(k * Math.PI) * sag, 0));
@@ -216,13 +217,13 @@ export function createCityKit(scene, o) {
     for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 2.22), toon(0xf4ead4)); st.position.set(-1.36 + k * 0.68, 2.76, 0); st.rotation.x = 0.18; grp.add(st); }
     if (goods) for (let k = 0; k < 6; k++) { const gd = new THREE.Mesh(k % 2 ? new THREE.SphereGeometry(0.2, 8, 6) : new THREE.BoxGeometry(0.34, 0.26, 0.34), toon([0xe08a3a, 0xd04a3a, 0xe8c84a, 0x6aa04a, 0x8a5ad0, 0xc8a070][(k + i) % 6])); gd.position.set(-1.1 + k * 0.44, 1.14, (k % 2 - 0.5) * 0.4); grp.add(gd); }
     const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.4, 10), toon(0xb8904a)); basket.position.set(1.8, 0.2, 0.4); grp.add(basket);
-    finish(grp);
+    finish(grp); still(grp);
     const sw = Math.abs(Math.sin(ry)) > 0.7;
     box(x, z, sw ? 0.75 : 1.55, sw ? 1.55 : 0.75, g - 1, g + 1.0);
     return grp;
   }
   return {
-    house, lampPost, bunting, paving, stall, lantern, lamps, smokes, flags, windows, buntings,
+    house, lampPost, bunting, paving, stall, lantern, poleMat, lamps, smokes, flags, windows, buntings,
     update(t, dt, particles, night = 0) {
       lamps.forEach((l, i) => { l.material.opacity = 0.7 + Math.sin(t * 5 + i) * 0.12; });
       flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 2.4 + i) * 0.4; });

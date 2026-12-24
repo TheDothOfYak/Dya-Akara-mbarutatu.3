@@ -21,6 +21,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { toon, addOutline, outlineAll, glowSprite, Particles, paint, buildCampfire, waterMaterial, lightPools } from './gfx.js';
+import { forgetFused, stillLoose } from './fuse.js';
 import { buildHomeTree, buildForest } from './hometree.js';
 import { buildEikar, placeWalker, cartoon } from './actors.js';
 import { buildWildPunk, buildKofi, buildRodak, buildDomesticPunk, buildKipsu } from './esik_land.js';
@@ -2075,6 +2076,7 @@ export function createRoad(ctx) {
     if (at === 'escape') { resumeEscape(); return; }
     if (at === 'day1') startDay1(); else if (at === 'day2') { D1 = { pebble: true }; startDay2(); } else if (at === 'day3') { K.on = true; startDay3(); } else if (at === 'day4') { K.on = true; startDay4(); } else startMarket();
   }
+  stillLoose(scene, [kit.poleMat]);
   const allSolid = createSolids(scene, {
     col: auto, heightAt, solidAt: solidYou, focus: () => P.pos,
     // where resolve lets you go: the city, then the valley either side of the road, as far as its end
@@ -2082,6 +2084,7 @@ export function createRoad(ctx) {
   });
 
   function dispose() {
+    forgetFused(scene);
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     composer.dispose && composer.dispose();
   }
