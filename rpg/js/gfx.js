@@ -4,6 +4,7 @@
    sprites and a light CPU particle system.
    ============================================================ */
 import * as THREE from 'three';
+import { flames } from './fire.js';
 import { REAL } from './foliage.js';
 import { FULL } from './tier.js';
 import { MIRROR } from './mirror.js';
@@ -413,6 +414,11 @@ export function buildCampfire(scale = 1) {
     const m = new THREE.Mesh(flameTongue(h, w, lean), mat); m.position.set(x, 0.06, z); m.rotation.y = ry; m.renderOrder = 2; m.userData.noOutline = true; g.add(m);
     tongues.push({ m, ph: Math.random() * 6.3, f: 7 + Math.random() * 7, h0: 1 }); return m;
   };
+  if (REAL.on) {
+    const f = flames(1.25, 1.7); f.position.y = 0.05; g.add(f); const glow = glowSprite(0xff8a3a, 3.2, 0.4); glow.position.y = 0.7; g.add(glow);
+    g.userData.update = t => { glow.material.opacity = 0.34 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.03; };
+    return g;
+  }
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; tongue(0.75 + (i % 2) * 0.3, 0.2, Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0.25, -a, outer); }
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.6; tongue(0.85 + (i % 2) * 0.25, 0.15, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.18, -a, mid); }
   tongue(1.25, 0.16, 0, 0, 0.05, 0, mid);

@@ -28,6 +28,8 @@ import { mulberry32, railing } from './util.js';
 import { noSolid } from './solid.js';
 import { REAL, emberCrown } from './foliage.js';
 import { wovenRug } from './weave.js';
+import { flames } from './fire.js';
+import { drawChair, drawTable, drawArmchair, drawBed, drawHearth } from './joiner.js';
 
 export const POCKET_X = 40000;           // every room lives out here, a long way past the edge of any land
 const ROOM_GAP = 220;
@@ -213,8 +215,8 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   // a window on the inside face of a wall: bright glass, a frame and cross-bars, a sill
   function win(g, axis, at, c, y, s, w = 1.4, h = 1.7) {
-    if (axis === 'x') { viewPane(c, y, at, w, h, 0.05); box(g, c, y, at + s * 0.04, 0.1, h, 0.08, TRIM, false, { shadow: false, outline: false }); box(g, c, y + h * 0.1, at + s * 0.04, w, 0.08, 0.08, TRIM, false, { shadow: false, outline: false }); box(g, c, y, at + s * 0.05, w + 0.3, h + 0.3, 0.06, '#6a4428', false, { shadow: false, outline: false }); box(g, c, y - h / 2 - 0.12, at + s * 0.16, w + 0.4, 0.12, 0.34, '#7a5232', false, { shadow: false }); }
-    else { viewPane(at, y, c, 0.05, h, w); box(g, at + s * 0.04, y, c, 0.08, h, 0.1, TRIM, false, { shadow: false, outline: false }); box(g, at + s * 0.04, y + h * 0.1, c, 0.08, 0.08, w, TRIM, false, { shadow: false, outline: false }); box(g, at + s * 0.05, y, c, 0.06, h + 0.3, w + 0.3, '#6a4428', false, { shadow: false, outline: false }); box(g, at + s * 0.16, y - h / 2 - 0.12, c, 0.34, 0.12, w + 0.4, '#7a5232', false, { shadow: false }); }
+    if (axis === 'x') { viewPane(c, y, at, w, h, 0.05); box(g, c, y, at + s * 0.04, 0.1, h, 0.08, TRIM, false, { shadow: false, outline: false }); box(g, c, y + h * 0.1, at + s * 0.04, w, 0.08, 0.08, TRIM, false, { shadow: false, outline: false }); for (const q of [-1, 1]) { box(g, c + q * (w / 2 + 0.06), y, at + s * 0.06, 0.18, h + 0.3, 0.12, '#6a4428', false, { shadow: false, outline: false }); box(g, c, y + q * (h / 2 + 0.06), at + s * 0.055, w + 0.3, 0.18, 0.12, '#6a4428', false, { shadow: false, outline: false }); } box(g, c, y - h / 2 - 0.12, at + s * 0.16, w + 0.4, 0.12, 0.34, '#7a5232', false, { shadow: false }); }
+    else { viewPane(at, y, c, 0.05, h, w); box(g, at + s * 0.04, y, c, 0.08, h, 0.1, TRIM, false, { shadow: false, outline: false }); box(g, at + s * 0.04, y + h * 0.1, c, 0.08, 0.08, w, TRIM, false, { shadow: false, outline: false }); for (const q of [-1, 1]) { box(g, at + s * 0.06, y, c + q * (w / 2 + 0.06), 0.12, h + 0.3, 0.18, '#6a4428', false, { shadow: false, outline: false }); box(g, at + s * 0.055, y + q * (h / 2 + 0.06), c, 0.12, 0.18, w + 0.3, '#6a4428', false, { shadow: false, outline: false }); } box(g, at + s * 0.16, y - h / 2 - 0.12, c, 0.34, 0.12, w + 0.4, '#7a5232', false, { shadow: false }); }
     // a little of the day comes in with it
     const sp = glowSprite(0xfff0d0, Math.max(w, h) * 1.6, 0.16); sp.position.set(axis === 'x' ? c : at + s * 0.6, y, axis === 'x' ? at + s * 0.6 : c); g.add(sp);
   }
@@ -250,7 +252,11 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
 
   /* ---------------- furniture ---------------- */
+  /* in the real look the joiner draws the piece (joiner.js); what stops you is the same plain shape as ever */
+  const made = () => REAL.on && BT;
+  const block = (g, x, y, z, w, h, d, ry) => world.col.add(g.position.x + x, g.position.z + z, w / 2, d / 2, ry || 0, y - h / 2, y + h / 2);
   function table(g, x, z, w = 2.2, d = 1.2, ry = 0, y = 0, color = '#8a5a36') {
+    if (made()) { block(g, x, y + 0.86, z, w, 0.12, d, ry); drawTable(BT.furn, x, y, z, w, d, ry, color); return; }
     box(g, x, y + 0.86, z, w, 0.12, d, color, true, { ry });
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const lx = a * (w / 2 - 0.12), lz = b * (d / 2 - 0.12);
@@ -258,18 +264,28 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     }
   }
   function chair(g, x, z, ry, y = 0, color = '#7a4e2c') {
+    if (made()) { piece(g, x, y + 0.5, z, 0.55, 0.08, 0.55, 0, ry); piece(g, x - Math.sin(ry) * 0.25, y + 0.9, z - Math.cos(ry) * 0.25, 0.55, 0.75, 0.08, 0, ry); drawChair(BT.furn, x, y, z, ry, color); return; }
     box(g, x, y + 0.5, z, 0.55, 0.08, 0.55, color, false, { ry });
     box(g, x - Math.sin(ry) * 0.25, y + 0.9, z - Math.cos(ry) * 0.25, 0.55, 0.75, 0.08, color, false, { ry });
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(g, x + a * 0.22, y + 0.25, z + b * 0.22, 0.06, 0.5, 0.06, '#5a3a22', false, { outline: false });
   }
   function armchair(g, x, z, ry, color = 0x8a3a3a, y = 0) {
     const fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry);
+    if (made()) {
+      block(g, x, y + 0.35, z, 1.0, 0.5, 0.95, ry); piece(g, x - fx * 0.42, y + 0.95, z - fz * 0.42, 1.0, 0.9, 0.2, 0, ry); for (const q of [-1, 1]) piece(g, x + sx * q * 0.45, y + 0.72, z + sz * q * 0.45, 0.16, 0.36, 0.9, 0, ry);
+      drawArmchair(BT.furn, x, y, z, ry, color); return;
+    }
     box(g, x, y + 0.35, z, 1.0, 0.5, 0.95, color, true, { ry });
     box(g, x - fx * 0.42, y + 0.95, z - fz * 0.42, 1.0, 0.9, 0.2, color, false, { ry });
     for (const q of [-1, 1]) box(g, x + sx * q * 0.45, y + 0.72, z + sz * q * 0.45, 0.16, 0.36, 0.9, color, false, { ry });
     box(g, x, y + 0.64, z + fz * 0.05, 0.75, 0.1, 0.75, new THREE.Color(color).offsetHSL(0, 0, 0.08).getStyle(), false, { ry, outline: false });
   }
   function bed(g, x, z, ry = 0, quilt = 0x8a3a2a, y = 0, w = 1.4, l = 2.4) {
+    if (made()) {
+      const s = Math.sin(ry), c = Math.cos(ry); block(g, x, y + 0.35, z, w, 0.5, l, ry); piece(g, x + s * 0.2, y + 0.66, z + c * 0.2, w - 0.1, 0.14, l - 0.5, 0, ry);
+      piece(g, x - s * (l / 2 - 0.05), y + 0.9, z - c * (l / 2 - 0.05), w, 1.1, 0.12, 0, ry); piece(g, x + s * (l / 2 - 0.05), y + 0.6, z + c * (l / 2 - 0.05), w, 0.55, 0.1, 0, ry);
+      drawBed(BT.furn, x, y, z, ry, quilt, w, l); return;
+    }
     box(g, x, y + 0.35, z, w, 0.5, l, '#7a4e2c', true, { ry });
     box(g, x + Math.sin(ry) * 0.2, y + 0.66, z + Math.cos(ry) * 0.2, w - 0.1, 0.14, l - 0.5, quilt, false, { ry });
     box(g, x - Math.sin(ry) * (l / 2 - 0.3), y + 0.7, z - Math.cos(ry) * (l / 2 - 0.3), w * 0.65, 0.18, 0.45, '#f0e8d8', false, { ry });
@@ -278,12 +294,16 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   function hearth(g, x, z, ry = 0, big = 1, power = 9) {
     const fx = Math.sin(ry), fz = Math.cos(ry);
-    box(g, x, 1.2 * big, z, 2.6 * big, 2.4 * big, 0.9, '#9a8a78', true, { ry });
-    box(g, x + fx * 0.3, 0.55 * big, z + fz * 0.3, 1.4 * big, 1.1 * big, 0.6, '#2a1a10', false, { ry, outline: false });
-    box(g, x + fx * 0.55, 2.45 * big, z + fz * 0.55, 3.0 * big, 0.2, 0.5, '#6a4428', false, { ry });   // the mantel
-    box(g, x, 2.4 * big + 1.6, z - fz * 0.1, 1.8 * big, 3.2, 0.7, '#8a7a68', false, { ry, shadow: false });   // the chimney breast
-    for (let k = 0; k < 3; k++) cyl(g, x + fx * 0.6 + Math.cos(ry) * (k - 1) * 0.3 * big, 0.15, z + fz * 0.6 - Math.sin(ry) * (k - 1) * 0.3 * big, 0.08, 0.08, 0.9, '#5a3a22', false, 6, { rx: Math.PI / 2, ry });
-    const fire = glowSprite(0xff8a3a, 1.6 * big, 0.95); fire.position.set(x + fx * 0.55, 0.5 * big, z + fz * 0.55); g.add(fire);
+    if (made()) { block(g, x, 1.2 * big, z, 2.6 * big, 2.4 * big, 0.9, ry); piece(g, x + fx * 0.55, 2.45 * big, z + fz * 0.55, 3.0 * big, 0.2, 0.5, 0, ry); drawHearth(BT.flags, BT.furn, x, z, ry, big, 2.4 * big + 3.2); }
+    else {
+      box(g, x, 1.2 * big, z, 2.6 * big, 2.4 * big, 0.9, '#9a8a78', true, { ry });
+      box(g, x + fx * 0.3, 0.55 * big, z + fz * 0.3, 1.4 * big, 1.1 * big, 0.6, '#2a1a10', false, { ry, outline: false });
+      box(g, x + fx * 0.55, 2.45 * big, z + fz * 0.55, 3.0 * big, 0.2, 0.5, '#6a4428', false, { ry });   // the mantel
+      box(g, x, 2.4 * big + 1.6, z - fz * 0.1, 1.8 * big, 3.2, 0.7, '#8a7a68', false, { ry, shadow: false });   // the chimney breast
+      for (let k = 0; k < 3; k++) cyl(g, x + fx * 0.6 + Math.cos(ry) * (k - 1) * 0.3 * big, 0.15, z + fz * 0.6 - Math.sin(ry) * (k - 1) * 0.3 * big, 0.08, 0.08, 0.9, '#5a3a22', false, 6, { rx: Math.PI / 2, ry });
+    }
+    const fire = glowSprite(0xff8a3a, 1.6 * big, REAL.on ? 0.35 : 0.95); fire.position.set(x + fx * 0.55, 0.5 * big, z + fz * 0.55); g.add(fire);
+    if (made()) { const f = flames(1.05 * big, 0.95 * big); f.position.set(x + fx * 0.16, 0.14, z + fz * 0.16); g.add(f); }
     const l = new THREE.PointLight(0xff8a3a, power, 14 * big, 1.6); l.position.copy(fire.position).y += 0.4; g.add(l);
     flickers.push(fire);
     return { fire, l };
@@ -528,10 +548,11 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
 
       /* ---- the kitchen: the range, a scrubbed table, pans, herbs drying, a pantry of jars ---- */
       // the range: a stone hearth with an iron stove in it and a great hood
-      box(g, -19, 1.0, -19.2, 6, 2.0, 1.4, '#9a8a78', true); box(g, -19, 3.6, -19.4, 6.4, 3.2, 1.2, '#8a7a68', false, { shadow: false });
+      const RANGE = REAL.on ? '#8c8983' : '#9a8a78', HOOD = REAL.on ? '#7e7b76' : '#8a7a68';
+      box(g, -19, 1.0, -19.2, 6, 2.0, 1.4, RANGE, true); box(g, -19, 3.6, -19.4, 6.4, 3.2, 1.2, HOOD, false, { shadow: false });
       box(g, -19, 2.15, -18.7, 6.6, 0.3, 2.0, '#6a4428', false);
       box(g, -19, 1.2, -18.48, 2.4, 1.0, 0.1, '#2a2a2e', false, { outline: false });
-      const kf = glowSprite(0xff8a3a, 1.4, 0.9); kf.position.set(-19, 1.0, -18.3); g.add(kf); flickers.push(kf);
+      const kf = glowSprite(0xff8a3a, 1.4, 0.9); kf.position.set(-19, 1.0, -18.3); g.add(kf); flickers.push(kf); if (made()) { kf.material.opacity = 0.3; const f = flames(1.7, 0.8); f.position.set(-19, 0.76, -18.36); g.add(f); }
       const kl = new THREE.PointLight(0xff8a3a, 7, 12, 1.6); kl.position.set(-19, 1.6, -17.6); g.add(kl);
       cyl(g, -20.6, 2.1, -18.9, 0.35, 0.3, 0.45, '#2a2a2e', false, 12); cyl(g, -17.4, 2.05, -18.9, 0.4, 0.4, 0.3, '#8a5a3a', false, 12);
       const ks = glowSprite(0xffffff, 0.9, 0.25); ks.position.set(-20.6, 2.6, -18.9); g.add(ks); flickers.push(ks);
@@ -642,9 +663,10 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       cyl(g, 59.5, 0.9, 4.5, 0.5, 0.5, 0.14, '#a8a094', false, 16, { rz: Math.PI / 2 }); box(g, 59.5, 0.45, 4.5, 0.6, 0.9, 0.3, '#6a4428', true);
       box(g, 38.5, 0.6, -3, 1.6, 0.6, 0.9, '#a8784a', true); for (const q of [-1, 1]) put(halfTorus(0.5, 0.05), 38.5 + q * 0.75, 0.55, -3, 1, 1, 1, '#8a5a36', { ry: Math.PI / 2, rz: Math.PI });
       // the forge and the stygian anvil, cold and violet, on the west side
-      box(g, 37.6, 0.7, -14, 2.2, 1.4, 2.6, '#8a6a5a', true); box(g, 37.6, 1.42, -14, 1.6, 0.06, 1.8, '#2a1a10', false, { outline: false });
-      box(g, 37.2, 4.2, -14, 1.4, 5.6, 1.6, '#7a5a4a', false, { shadow: false }); box(g, 37.8, 2.3, -14, 2.4, 1.0, 2.6, '#6a4a3a', false, { rz: -0.4 });
-      const forge = glowSprite(0xff7a2a, 1.6, 0.85); forge.position.set(37.8, 1.5, -14); g.add(forge); flickers.push(forge);
+      box(g, 37.6, 0.7, -14, 2.2, 1.4, 2.6, REAL.on ? '#86837e' : '#8a6a5a', true); box(g, 37.6, 1.42, -14, 1.6, 0.06, 1.8, '#2a1a10', false, { outline: false });
+      box(g, 37.2, 4.2, -14, 1.4, 5.6, 1.6, REAL.on ? '#767370' : '#7a5a4a', false, { shadow: false });
+      if (made()) box(g, 37.5, 2.95, -14, 2.2, 0.5, 2.6, '#5a5856', false); else box(g, 37.8, 2.3, -14, 2.4, 1.0, 2.6, '#6a4a3a', false, { rz: -0.4 });
+      const forge = glowSprite(0xff7a2a, 1.6, 0.85); forge.position.set(37.8, 1.5, -14); g.add(forge); flickers.push(forge); if (made()) { forge.material.opacity = 0.35; const f = flames(1.0, 1.1); f.position.set(37.8, 1.44, -14); g.add(f); }
       const fl = new THREE.PointLight(0xff7a2a, 8, 12, 1.6); fl.position.set(38.4, 2.0, -14); g.add(fl);
       box(g, 38.5, 1.0, -16.2, 1.0, 0.5, 0.6, '#6a3a22', false, { rz: 0.2 });   // the bellows
       box(g, 40.6, 0.6, -14, 1.2, 1.2, 0.8, '#3a3446', true, { mat: { emissive: 0x3a1a6a, emissiveIntensity: 0.4 } });
@@ -954,10 +976,11 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     // are boards, rugs, skirting and legs. Cut up whole, a house's worth of rooms in one mesh, it came out in coarse
     // cells that filled the doorways, blocked the stairs and laid invisible slabs over the floors.)
     const bake = (b, mat, cast, ink) => { const m = b.mesh(mat); if (!m) return; m.castShadow = cast; m.receiveShadow = true; if (ink) addOutline(m, 0.025); noSolid(m); g.add(m); };
+    const inside = m => { if (REAL.on) m.defines = Object.assign({}, m.defines, { FL_IN: 1 }); return m; };   // (walls limewashed smooth: weather hasn't been at them)
     bake(BT.flags, paint(toon(0xffffff, { vertexColors: true }), 'rock'), false, false);
-    bake(BT.furn, paint(toon(0xffffff, { vertexColors: true }), 'auto'), true, true);
-    bake(BT.struct, paint(toon(0xffffff, { vertexColors: true }), 'auto'), false, true);
-    bake(BT.flat, REAL.on ? paint(toon(0xffffff, { vertexColors: true }), 'auto') : toon(0xffffff, { vertexColors: true }), false, false);
+    bake(BT.furn, inside(paint(toon(0xffffff, { vertexColors: true }), 'auto')), true, true);
+    bake(BT.struct, inside(paint(toon(0xffffff, { vertexColors: true }), 'auto')), false, true);
+    bake(BT.flat, REAL.on ? inside(paint(toon(0xffffff, { vertexColors: true }), 'auto')) : toon(0xffffff, { vertexColors: true }), false, false);
     bake(BT.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false, false);
     const viewMat = makeViewMat(host.yaw || 0);
     bake(BT.view, viewMat, false, false);

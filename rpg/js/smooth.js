@@ -325,6 +325,11 @@ const FRAG_ALBEDO = `#include <color_fragment>
   #ifdef FL_PAINT
   #if FL_PAINT != 7
   {
+    #ifdef FL_IN
+      #define FL_PLAO 0.12
+    #else
+      #define FL_PLAO 0.6
+    #endif
     // a real surface: its photographed colour (as light and shade and tint on the thing's own colour, so every
     // region keeps its palette) and its relief, laid on in world space from whichever sides the face looks along
     vec3 flAn = abs(normalize(vFlWN)), flW = pow(flAn, vec3(6.0)); flW /= (flW.x + flW.y + flW.z);
@@ -342,7 +347,10 @@ const FRAG_ALBEDO = `#include <color_fragment>
       float flLum = dot(flC, vec3(0.3, 0.59, 0.11));
       float wWood = step(0.18, flSat) * step(flC.b, flC.r) * (1.0 - step(0.62, flLum)), wPlas = (1.0 - wWood) * step(0.42, flLum), wStone = 1.0 - wWood - wPlas;
       vec3 flDet = (flTriA(uPaintA, flP, flW) / uPaintM) * wWood + (flTriA(uPaintA2, vFlW / 3.2, flW) / uPaintM2) * wPlas + (flTriA(uPaintA3, vFlW / 2.6, flW) / uPaintM3) * wStone;
-      vec3 flRel = flTriN(uPaintN, flP, flW) * wWood + flTriN(uPaintN2, vFlW / 3.2, flW) * wPlas + flTriN(uPaintN3, vFlW / 2.6, flW) * wStone;
+      // (each with its own crevices: the shade in the hollows comes back in flAo from whichever was read last)
+      vec3 flRel = flTriN(uPaintN, flP, flW) * wWood; float flA11 = flAo * wWood;
+      flRel += flTriN(uPaintN2, vFlW / 3.2, flW) * wPlas; flA11 += mix(1.0, flAo, FL_PLAO) * wPlas;
+      flRel += flTriN(uPaintN3, vFlW / 2.6, flW) * wStone; flAo = flA11 + flAo * wStone;
     #else
     vec3 flDet = flTriA(uPaintA, flP, flW) / uPaintM;
     vec3 flRel = flTriN(uPaintN, flP, flW);
@@ -393,7 +401,11 @@ const FRAG_ALBEDO = `#include <color_fragment>
     #if FL_PAINT == 2
       flDet = mix(vec3(1.0), flDet, 0.45);   // limewash: the plaster's stains and patches only faintly through it
     #elif FL_PAINT == 11
-      flDet = mix(flDet, mix(vec3(1.0), flDet, 0.45), wPlas); flRel *= 1.0 - 0.6 * wPlas;
+      #ifdef FL_IN
+        flDet = mix(flDet, mix(vec3(1.0), flDet, 0.13), wPlas); flRel *= 1.0 - 0.88 * wPlas;
+      #else
+        flDet = mix(flDet, mix(vec3(1.0), flDet, 0.45), wPlas); flRel *= 1.0 - 0.6 * wPlas;
+      #endif
     #endif
     #if FL_PAINT == 6 && ${REAL.on ? '1' : '0'}
       { float flG = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 6.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.06, 1.08, 0.52), flG * 0.55);
