@@ -51,7 +51,8 @@ const TAU = Math.PI * 2;
 const M = STORY.MEGLA;
 
 /* ---------------- the lay of the land (north is -z) ---------------- */
-const RX = z => 14 * Math.sin(z * 0.006) + 6 * Math.sin(z * 0.017);          // the river road up the pass
+const SOUTH = 440;   // the valley you came up goes on behind you, and bends away between its hills
+const RX = z => 14 * Math.sin(z * 0.006) + 6 * Math.sin(z * 0.017) + (z > 50 ? 190 * smooth(50, 360, z) : 0);          // the river road up the pass
 const FX = z => 9 * Math.sin(z * 0.011) + 4 * Math.sin(z * 0.031);           // the old path through the forest
 const pathX = z => (z > -600 ? RX(z) : z > -660 ? lerp(RX(z), FX(z), smooth(-600, -660, z)) : FX(z));
 const riverX = z => RX(z) + 11 + 3 * Math.sin(z * 0.02);
@@ -184,7 +185,7 @@ export function createMegla(ctx) {
 
   /* ---------------- the ground ---------------- */
   {
-    const W = 360, L = 1300, geo = new THREE.PlaneGeometry(W, L, 150, 540); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 20 - L / 2);
+    const W = 360, L = 1280 + SOUTH, geo = new THREE.PlaneGeometry(W, L, 150, Math.round(L * 540 / 1300)); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, SOUTH - L / 2);
     const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c = new THREE.Color();
     const grass = new THREE.Color(0x7aa456), grass2 = new THREE.Color(0x9ab45a), moss = new THREE.Color(0x3a5a34), moss2 = new THREE.Color(0x2a4430), rock = new THREE.Color(0x8a8478),
       dirt = new THREE.Color(0x8a6a48), bed = new THREE.Color(0x5a7a7a), stone = new THREE.Color(0x9a9488);
@@ -205,7 +206,7 @@ export function createMegla(ctx) {
     const m = new THREE.Mesh(geo, paint(toon(0xffffff, { vertexColors: true }), 'land')); m.receiveShadow = true; scene.add(m);
     // grass: thick on the floor of the pass, thin and dark under the great trees, none on the scree, the path or the river
     const grows = (x, z) => {
-      if (z > 60 || z < END_Z - 20) return false;
+      if (z > SOUTH - 6 || z < END_Z - 20) return false;
       const zz = zoneOf(z), lat = Math.abs(x - pathX(z)), n = fbm(x * 0.3, z * 0.3, 2);
       if (lat < 1.7 + n || (zz === 'pass' || zz === 'foot' ? lat > 30 + n * 14 : lat > 125)) return false;
       if (z > PASS1 - 30 && Math.abs(x - riverX(z)) < 4.6) return false;
@@ -215,8 +216,8 @@ export function createMegla(ctx) {
     };
     buildMeadow(scene, grows, heightAt, ['#93a850', '#7f9a44', '#a2a850', '#88a04a'], (x, z) => (zoneOf(z) === 'forest' ? 0.42 : 0.9));
     // the river: a ribbon of water down the pass
-    const pts = [], idx = [], N = 220;
-    for (let i = 0; i <= N; i++) { const z = 20 + (PASS1 - 40 - 20) * i / N, x = riverX(z), y = Math.min(heightAt(x - 4, z), heightAt(x + 4, z), heightAt(x, z) + 1.4) - 0.2; pts.push(x - 3.4, y, z, x + 3.4, y, z); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+    const pts = [], idx = [], N = 340;
+    for (let i = 0; i <= N; i++) { const z = SOUTH + (PASS1 - 40 - SOUTH) * i / N, x = riverX(z), y = Math.min(heightAt(x - 4, z), heightAt(x + 4, z), heightAt(x, z) + 1.4) - 0.2; pts.push(x - 3.4, y, z, x + 3.4, y, z); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); rg.setIndex(idx); rg.computeVertexNormals();
     scene.add(new THREE.Mesh(rg, waterMaterial({ color: 0x6ab0c8, deep: 0x2a6a80, emissive: 0x1a5a70, emissiveIntensity: 0.35, opacity: 0.88, scale: 2.4, side: THREE.DoubleSide })));
   }
@@ -241,6 +242,17 @@ export function createMegla(ctx) {
     put(trunks, x, g + h * 0.2, z, 0.5 * s, h * 0.45, 0.5 * s, 0, rng() * 6, 0, '#4a3426');
     put(cones, x, g + h * 0.5, z, 2.8 * s, h * 0.65, 2.8 * s, 0, rng() * 6, 0, c); put(cones, x, g + h * 0.82, z, 1.8 * s, h * 0.45, 1.8 * s, 0, rng() * 6, 0, c);
     if (lat < 24) cyl(x, z, 0.5 * s, g - 1, g + 8);
+  }
+  {   // and on down the valley behind (its own dice and its own kits: the rest of the land falls as it always did)
+    const R = mulberry32(8811), tk = kit(new THREE.CylinderGeometry(0.7, 1, 1, 9, 1, true), paint(toon(0xffffff), 'bark', 0.12), 700), ck = noSolid(kit(new THREE.ConeGeometry(1, 1, 7, 1, true), toon(0xffffff), 1400));
+    const shades = ['#2f5a3a', '#3a6a40', '#2a4a34', '#406a44'];
+    for (let i = 0; i < 5000 && tk.count < 700; i++) {
+      const z = 12 + R() * (SOUTH - 20), x = pathX(z) + (R() - 0.5) * 300, lat = Math.abs(x - pathX(z)); if (lat < 15 || Math.abs(x - riverX(z)) < 7) continue;
+      const g = heightAt(x, z), s = 0.9 + R() * 1.2, h = (8 + R() * 8) * s, c = shades[Math.floor(R() * 4)];
+      put(tk, x, g + h * 0.2, z, 0.5 * s, h * 0.45, 0.5 * s, 0, R() * 6, 0, '#4a3426');
+      put(ck, x, g + h * 0.5, z, 2.8 * s, h * 0.65, 2.8 * s, 0, R() * 6, 0, c); put(ck, x, g + h * 0.82, z, 1.8 * s, h * 0.45, 1.8 * s, 0, R() * 6, 0, c);
+    }
+    for (const k of [tk, ck]) { k.instanceMatrix.needsUpdate = true; if (k.instanceColor) k.instanceColor.needsUpdate = true; k.computeBoundingSphere(); }
   }
   // the Megla Aagac: trees so big their tops are lost in the fog, and the light that lives among them
   const clearOfWorks = (x, z, pad) => Math.hypot(x - RUINS.x, z - RUINS.z) < RUINS.r + pad || (Math.abs(x - KEEP.x) < KEEP.h + 14 + pad && Math.abs(z - KEEP.z) < KEEP.h + 14 + pad) || Math.hypot(x - FIRE1.x, z - FIRE1.z) < 14 + pad;

@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { toon, ramp, addOutline, outlineAll, glowSprite, paint } from './gfx.js';
 import { still } from './fuse.js';
+import { REAL } from './foliage.js';
 import { buildEikar } from './actors.js';
 import { buildStryx } from './esik_land.js';
 import { damp, dampAngle, clamp } from './util.js';
@@ -75,7 +76,7 @@ export function createCityKit(scene, o) {
   }
   /* quoins: dressed corner stones, long and short in turn, standing a hand proud of the wall up
      every corner — the way real masonry houses are finished (one instanced batch for the town) */
-  const quoins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toon(0xffffff), 9000);
+  const quoins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), REAL.on ? paint(toon(0xffffff), 'rock') : toon(0xffffff), 9000);
   quoins.count = 0; quoins.castShadow = quoins.receiveShadow = true; quoins.frustumCulled = false; scene.add(quoins);
   const qm = new THREE.Matrix4(), qp = new THREE.Vector3(), qs = new THREE.Vector3(), qq = new THREE.Quaternion(), qc = new THREE.Color();
   function addQuoins(grp, w, d, h, wallColor, cz = 0) {

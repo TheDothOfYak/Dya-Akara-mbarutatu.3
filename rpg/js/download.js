@@ -3,7 +3,7 @@
    graphics, as an app for Mac, Windows and Linux (rpg/desktop/), or in this very browser on a strong computer. */
 import { APP, FULL } from './tier.js';
 
-export const RELEASE = 'torcains-run-v1.1.0';                       // the release the links point to: made by .github/workflows/torcain-app.yml
+export const RELEASE = 'torcains-run-v1.2.0';                       // the release the links point to: made by .github/workflows/torcain-app.yml
 const BASE = 'https://github.com/TheDothOfYak/Dya-Akara-mbarutatu.3/releases/download/' + RELEASE + '/';
 const FILES = [
   ['mac', 'Mac (M1 or newer)', 'Torcains-Run-mac-arm64.dmg'], ['mac', 'Mac (Intel)', 'Torcains-Run-mac-x64.dmg'],
