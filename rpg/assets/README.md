@@ -93,3 +93,4 @@ Only the app (and `?full`) loads these. Every source is free to use, CC0 unless 
 | `models/props.glb` | Fruit, crates, baskets, barrels and other things on the stalls | Poly Haven: `food_apple_01`, `food_pomegranate_01`, `food_pears_asian_01`, `food_lime_01`, `wooden_crate_01`, `wicker_basket_01`, `wooden_barrels_01`, `wooden_bucket_01`, `dead_tree_trunk`, `tree_stump_01`, `wooden_lantern_01`, `stone_fire_pit`, `wooden_bowl_01`, `jug_01`, `wooden_stool_01`. Packed by `tools/props/pack.py` |
 | `beasts/` | One skin over every creature, and its fur, hide, scales, rind, feathers and stone | Made from the game's own creatures by `tools/beasts/` |
 | `fonts/` | Cinzel and IM Fell English (both versions of the game) | SIL Open Font License, included beside them |
+| `title.webp` | The picture behind the title, in both versions | Taken in the full game |
