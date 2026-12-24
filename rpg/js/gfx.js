@@ -394,6 +394,26 @@ function flameTongue(h, w, lean = 0, seg = 8) {
    set the group's visible to put it out. */
 export function buildCampfire(scale = 1) {
   const g = new THREE.Group(); g.scale.setScalar(scale);
+  if (REAL.on) {   // a ring of field stones shoulder to shoulder, a heap of ash with embers in it, split logs leaning in
+    const lump = (r, seed) => { const q = new THREE.SphereGeometry(r, 16, 12), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + 0.13 * Math.sin(x * 3.1 + seed) * Math.sin(y * 2.7 + seed * 2) + 0.1 * Math.sin(z * 4.3 + seed * 3 + x * 2); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } q.computeVertexNormals(); return q; };
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.keepFacets = true; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+    const rock = [0x8a8278, 0x766f66, 0x978d80].map(c => paint(toon(c), 'rock')), bark = paint(toon(0x4e3524), 'bark'), char = toon(0x17110d), ashM = paint(toon(0x4a4440), 'rock'), ember = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.42, 0.08) });
+    for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, r = 0.8 + 0.05 * Math.sin(i * 2.4), m = add(lump(0.21 + 0.035 * Math.sin(i * 3.7), i * 1.7), rock[i % 3], Math.cos(a) * r, 0.07, Math.sin(a) * r); m.scale.set(1, 0.78, 1.08); m.rotation.y = -a; }
+    const heap = add(lump(0.62, 2), ashM, 0, 0, 0); heap.scale.y = 0.16;
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.09 + 0.025 * i, m = add(lump(0.045 + (i % 3) * 0.014, i), i % 3 ? ember : char, Math.cos(a) * r, 0.1 - r * 0.05, Math.sin(a) * r); m.castShadow = false; m.userData.noOutline = true; }
+    const top = new THREE.Vector3(0, 0.66, 0), foot = new THREE.Vector3();
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + 0.3 + (i % 2) * 0.22, far = 0.46 + (i % 3) * 0.06; foot.set(Math.cos(a) * far, 0.07, Math.sin(a) * far);
+      const len = 0.86 + (i % 3) * 0.13, q = new THREE.CylinderGeometry(0.052, 0.082, len, 12, 5), p = q.attributes.position;
+      for (let k = 0; k < p.count; k++) { const an = Math.atan2(p.getZ(k), p.getX(k)), f = 1 + 0.12 * Math.sin(an * 3 + i) + 0.08 * Math.sin(p.getY(k) * 9 + an * 2); p.setX(k, p.getX(k) * f + 0.018 * Math.sin(p.getY(k) * 5 + i)); p.setZ(k, p.getZ(k) * f); }
+      q.translate(0, len / 2, 0).rotateX(Math.PI / 2); q.computeVertexNormals();
+      const m = add(q, bark, foot.x, foot.y, foot.z); m.lookAt(top.x + Math.sin(i * 2.1) * 0.07, top.y, top.z + Math.cos(i * 1.7) * 0.07);
+      const tip = add(new THREE.CylinderGeometry(0.056, 0.064, len * 0.42, 12).translate(0, len * 0.81, 0).rotateX(Math.PI / 2), char, foot.x, foot.y, foot.z); tip.quaternion.copy(m.quaternion);   // (burnt black where they meet)
+    }
+    const f = flames(1.15, 1.6); f.position.y = 0.06; g.add(f); const glow = glowSprite(0xff8a3a, 3.2, 0.3); glow.position.y = 0.7; g.add(glow);
+    g.userData.update = t => { glow.material.opacity = 0.26 + Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03; };
+    return g;
+  }
   const stone = toon(0x8a8278), stone2 = toon(0x6e675e), log = toon(0x5a3a22), ash = toon(0x2a1c14);
   for (let i = 0; i < 10; i++) {
     const a = i / 10 * Math.PI * 2, s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.19, 0), i % 3 ? stone : stone2);
@@ -414,11 +434,6 @@ export function buildCampfire(scale = 1) {
     const m = new THREE.Mesh(flameTongue(h, w, lean), mat); m.position.set(x, 0.06, z); m.rotation.y = ry; m.renderOrder = 2; m.userData.noOutline = true; g.add(m);
     tongues.push({ m, ph: Math.random() * 6.3, f: 7 + Math.random() * 7, h0: 1 }); return m;
   };
-  if (REAL.on) {
-    const f = flames(1.25, 1.7); f.position.y = 0.05; g.add(f); const glow = glowSprite(0xff8a3a, 3.2, 0.4); glow.position.y = 0.7; g.add(glow);
-    g.userData.update = t => { glow.material.opacity = 0.34 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.03; };
-    return g;
-  }
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; tongue(0.75 + (i % 2) * 0.3, 0.2, Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0.25, -a, outer); }
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.6; tongue(0.85 + (i % 2) * 0.25, 0.15, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.18, -a, mid); }
   tongue(1.25, 0.16, 0, 0, 0.05, 0, mid);
