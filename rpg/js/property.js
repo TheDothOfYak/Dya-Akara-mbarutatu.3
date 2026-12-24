@@ -1214,7 +1214,7 @@ export function buildProperty(scene) {
   const washing = [];
   {
     const g = heightAt(hearth.x, hearth.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.3, 5, 12), toon(0x7a6a5a)); ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, g + 0.15, hearth.z); scene.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.3, 5, 12), toon(0x7a6a5a)); ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, g + 0.15, hearth.z); scene.add(ring);
     for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; rocks.put(hearth.x + Math.cos(a) * 1.35, g + 0.2, hearth.z + Math.sin(a) * 1.35, 0.4, 0.3, 0.35, rng(), rng(), rng(), '#8a8478'); }
     fire.position.set(hearth.x, g + 0.9, hearth.z); scene.add(fire);
     for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; blocks.put(hearth.x + Math.cos(a) * 3, g + 0.25, hearth.z + Math.sin(a) * 3, 2, 0.5, 0.5, 0, -a, 0, '#7a5232'); }

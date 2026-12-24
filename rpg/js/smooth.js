@@ -23,7 +23,7 @@ import { ramp } from './gfx.js';
 import { TIER, FULL } from './tier.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
-import { shingled, shingledSlab, bole, crystals } from './shapes.js';
+import { shingled, shingledSlab, bole, crystals, masonry } from './shapes.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 let installed = false;
@@ -359,7 +359,7 @@ const FRAG_ALBEDO = `#include <color_fragment>
     #if FL_PAINT == 2
       flDet = mix(vec3(1.0), flDet, 0.45);   // limewash: the plaster's stains and patches only faintly through it
     #elif FL_PAINT == 11
-      flDet = mix(flDet, mix(vec3(1.0), flDet, 0.45), wPlas);
+      flDet = mix(flDet, mix(vec3(1.0), flDet, 0.45), wPlas); flRel *= 1.0 - 0.6 * wPlas;
     #endif
     #if FL_PAINT == 6 && ${REAL.on ? '1' : '0'}
       { float flG = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 6.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.06, 1.08, 0.52), flG * 0.55); }   // turf is olive, not billiard cloth
@@ -794,6 +794,7 @@ function flush() {
       if (o.name === 'outline' && o.parent && o.parent.isMesh) { if (o.parent.userData.smFrom === o.geometry) o.geometry = o.parent.geometry; return; }
       const from = o.geometry;
       if (REAL.on && o.userData.crystal) { const m = o.material; if (o.userData.crystal > 1) { o.geometry = cache.get('cry' + o.userData.crystal) || (cache.set('cry' + o.userData.crystal, crystals(o.userData.crystal)), cache.get('cry' + o.userData.crystal)); o.userData.smFrom = from; } if (!(m.defines && m.defines.FL_GEM)) { m.defines = Object.assign({}, m.defines, { FL_GEM: 1 }); m.needsUpdate = true; } return; }
+      if (REAL.on && o.userData.masonry && from.type === 'TorusGeometry') { o.geometry = masonry(from.parameters); o.userData.smFrom = from; const m = o.material; if (!m.vertexColors) { m.vertexColors = true; m.defines = Object.assign({}, m.defines, { FL_PAINT: 1 }); m.needsUpdate = true; } return; }
       if (o.isInstancedMesh && o.material.isMeshBasicMaterial && o.instanceMatrix.count > 60) return;   // small lights by the hundred: nothing to round off
       if (from.type === 'DodecahedronGeometry' && !gemLike(o.material) && o.material.isMeshToonMaterial && !o.material.map) {
         const g = realRock(from);

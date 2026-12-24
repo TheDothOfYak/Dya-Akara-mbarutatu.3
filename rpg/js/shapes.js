@@ -157,3 +157,33 @@ export function toadstool() {
   const flip = g.index.array; for (let i = 0; i < flip.length; i += 3) { const t = flip[i]; flip[i] = flip[i + 1]; flip[i + 1] = t; }
   g.computeVertexNormals(); return g;
 }
+/* a ring or an arch laid as a mason would: cut stones set side by side along the curve, each its own length and height,
+   edges knocked off, a joint between them. It stands exactly where the plain ring (a TorusGeometry) stood */
+export function masonry(q) {
+  const R = q.radius, t = q.tube, arc = q.arc, rng = mulberry32(Math.round(R * 91 + t * 37)), P = [], N = [], T = [], I = [];
+  const mean = Math.max(t * 1.7, 0.42), n = Math.max(7, Math.round(R * arc / mean)), cuts = [0];
+  for (let i = 0; i < n; i++) cuts.push(cuts[i] + 0.75 + rng() * 0.5);
+  const all = cuts[n], gap = Math.min(0.03, t * 0.07) / R;
+  for (let i = 0; i < n; i++) {
+    const a0 = cuts[i] / all * arc + gap, a1 = cuts[i + 1] / all * arc - gap, dr = (rng() - 0.5) * t * 0.16, dz = (rng() - 0.5) * t * 0.2;
+    const r0 = R - t * 0.98 + dr, r1 = R + t * 0.98 + dr, z1 = t * 0.95 + dz, z0 = -t, b = t * 0.16, tone = 0.86 + rng() * 0.28, seg = Math.max(1, Math.round((a1 - a0) / 0.16)), ba = b / R;
+    // the stone's cross-section, corners cut; carried along the curve, and drawn in a little at each end
+    const prof = [[r0, z0 + b], [r0, z1 - b], [r0 + b, z1], [r1 - b, z1], [r1, z1 - b], [r1, z0 + b], [r1 - b, z0], [r0 + b, z0]], cr = (r0 + r1) / 2, cz = (z0 + z1) / 2;
+    const st = [[a0, 1 - b / t], [a0 + ba, 1]]; for (let k = 1; k < seg; k++) st.push([a0 + (a1 - a0) * k / seg, 1]); st.push([a1 - ba, 1], [a1, 1 - b / t]);
+    const pt = (s, k) => { const r = cr + (prof[k][0] - cr) * s[1], z = cz + (prof[k][1] - cz) * s[1]; return [Math.cos(s[0]) * r, Math.sin(s[0]) * r, z]; };
+    const face = (...v) => {   // flat-faced: every facet its own normal
+      const [A, B, C] = v, ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2];
+      let x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx; const l = Math.hypot(x, y, z) || 1, o = P.length / 3;
+      for (const p of v) { P.push(...p); N.push(x / l, y / l, z / l); T.push(tone, tone, tone); }
+      for (let k = 2; k < v.length; k++) I.push(o, o + k - 1, o + k);
+    };
+    for (let s = 0; s + 1 < st.length; s++) for (let k = 0; k < 8; k++) { const m = (k + 1) % 8; face(pt(st[s], k), pt(st[s], m), pt(st[s + 1], m), pt(st[s + 1], k)); }
+    face(...[7, 6, 5, 4, 3, 2, 1, 0].map(k => pt(st[0], k))); face(...[0, 1, 2, 3, 4, 5, 6, 7].map(k => pt(st[st.length - 1], k)));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(T, 3)); g.setIndex(I);
+  // which way the faces were wound is settled by the shape itself: outward from each stone
+  { const p = g.attributes.position, nn = g.attributes.normal; let v = 0; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]]; v += p.getX(a) * (p.getY(b) * p.getZ(c) - p.getZ(b) * p.getY(c)) - p.getY(a) * (p.getX(b) * p.getZ(c) - p.getZ(b) * p.getX(c)) + p.getZ(a) * (p.getX(b) * p.getY(c) - p.getY(b) * p.getX(c)); }
+    if (v < 0) { for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; } g.setIndex(I); for (let i = 0; i < nn.array.length; i++) nn.array[i] *= -1; } }
+  return g;
+}

@@ -6,7 +6,7 @@
    in spells and Hurst seeds.
    ============================================================ */
 import * as THREE from 'three';
-import { toon, ramp, glowSprite, addOutline } from './gfx.js';
+import { toon, ramp, glowSprite, addOutline, paint } from './gfx.js';
 import { mulberry32 } from './util.js';
 
 const TAU = Math.PI * 2;
@@ -91,7 +91,7 @@ export function buildFeatures(scene, world, region, save) {
   });
   spots(world, rng, 11, { gap: 18 }).forEach(p => {
     const g = new THREE.Group();
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 4, 9), new THREE.MeshToonMaterial({ color: 0x6b2f1e, emissive: 0x5a1a08, emissiveIntensity: 0.4, gradientMap: ramp() }));
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 4, 9), paint(new THREE.MeshToonMaterial({ color: 0x6b3a26, emissive: 0x5a1a08, emissiveIntensity: 0.22, gradientMap: ramp() }), 'bark', 0.3));
     log.rotation.z = Math.PI / 2; log.rotation.y = rng() * TAU; log.position.y = 0.4; addOutline(log, 0.04); g.add(log);
     addNode('bark', p, g, 'bark', 'Peel fire-tree bark');
   });

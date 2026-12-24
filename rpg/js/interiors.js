@@ -26,6 +26,8 @@ import { toon, addOutline, glowSprite, paint, waterMaterial } from './gfx.js';
 import { buildEikar } from './actors.js';
 import { mulberry32, railing } from './util.js';
 import { noSolid } from './solid.js';
+import { REAL, emberCrown } from './foliage.js';
+import { wovenRug } from './weave.js';
 
 export const POCKET_X = 40000;           // every room lives out here, a long way past the edge of any land
 const ROOM_GAP = 220;
@@ -218,8 +220,17 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   // a floor slab with its boards (or flags), top at y; upper floors get a collider
   function floorRect(g, x0, x1, z0, z1, y, color, kind = 'boards', col = y > 0.05) {
+    if (kind === 'flags' && REAL.on) {   // flagstones, worn and a little uneven, in courses broken like brickwork
+      box(g, (x0 + x1) / 2, y - 0.22, (z0 + z1) / 2, x1 - x0, 0.4, z1 - z0, '#4a4038', col, { shadow: false, outline: false });
+      const R = mulberry32(Math.round(x0 * 31 + z0 * 17 + 5) >>> 0), c = new THREE.Color(color), t = new THREE.Color();
+      for (let z = z0; z < z1 - 0.05;) { const dz = Math.min(z1 - z, 0.9 + R() * 0.4); for (let x = x0; x < x1 - 0.05;) { let dx = 0.8 + R() * 0.9; if (x1 - x - dx < 0.5) dx = x1 - x; t.copy(c).offsetHSL((R() - 0.5) * 0.02, -0.04, (R() - 0.5) * 0.09); BT.flags.add(UNIT_BOX, x + dx / 2, y - 0.02 + R() * 0.008, z + dz / 2, 0, 0, 0, dx - 0.03, 0.05, dz - 0.03, t); x += dx; } z += dz; }
+      return;
+    }
     box(g, (x0 + x1) / 2, y - 0.2, (z0 + z1) / 2, x1 - x0, 0.4, z1 - z0, color, col, { shadow: false, outline: false });
-    if (kind === 'boards') for (let x = x0 + 0.6; x < x1; x += 1.2) box(g, x, y + 0.01, (z0 + z1) / 2, 0.04, 0.02, z1 - z0, '#5a3a22', false, { outline: false, shadow: false });
+    if (kind === 'boards' && REAL.on) {   // boards laid edge to edge, each its own shade, ends butted where they fall
+      const R = mulberry32(Math.round(x0 * 31 + z0 * 17 + y * 7) >>> 0), c = new THREE.Color(color), t = new THREE.Color();
+      for (let x = x0 + 0.15; x < x1; x += 0.3) for (let z = z0; z < z1;) { const l = Math.min(z1 - z, 2.2 + R() * 2.6); t.copy(c).offsetHSL((R() - 0.5) * 0.012, 0, (R() - 0.5) * 0.07); box(g, x, y + 0.006 + R() * 0.006, z + l / 2, 0.288, 0.012, l - 0.012, t.getStyle(), false, { outline: false, shadow: false }); z += l; }
+    } else if (kind === 'boards') for (let x = x0 + 0.6; x < x1; x += 1.2) box(g, x, y + 0.01, (z0 + z1) / 2, 0.04, 0.02, z1 - z0, '#5a3a22', false, { outline: false, shadow: false });
     else if (kind === 'flags') { const c2 = new THREE.Color(color).offsetHSL(0, 0, -0.06).getStyle(); for (let x = x0 + 0.8; x < x1 - 0.4; x += 1.6) for (let z = z0 + 0.8; z < z1 - 0.4; z += 1.6) if ((Math.round((x - x0) / 1.6) + Math.round((z - z0) / 1.6)) % 2) box(g, x, y + 0.01, z, 1.56, 0.02, 1.56, c2, false, { outline: false, shadow: false }); }
   }
   function ceilRect(g, x0, x1, z0, z1, y, color = '#6a4428', beams = true, pad = 0.8) {
@@ -288,13 +299,15 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       }
     }
   }
-  function rug(g, x, z, w, d, color, y = 0) { box(g, x, y + 0.02, z, w, 0.03, d, color, false, { outline: false, shadow: false }); box(g, x, y + 0.025, z, w - 0.4, 0.03, d - 0.4, new THREE.Color(color).offsetHSL(0.04, 0, 0.1).getStyle(), false, { outline: false, shadow: false }); box(g, x, y + 0.03, z, w - 0.8, 0.03, d - 0.8, color, false, { outline: false, shadow: false }); }
+  function rug(g, x, z, w, d, color, y = 0) { if (REAL.on) { const r = wovenRug(w, d, color); r.position.set(x, y + 0.045, z); g.add(r); return; } box(g, x, y + 0.02, z, w, 0.03, d, color, false, { outline: false, shadow: false }); box(g, x, y + 0.025, z, w - 0.4, 0.03, d - 0.4, new THREE.Color(color).offsetHSL(0.04, 0, 0.1).getStyle(), false, { outline: false, shadow: false }); box(g, x, y + 0.03, z, w - 0.8, 0.03, d - 0.8, color, false, { outline: false, shadow: false }); }
   function barrel(g, x, z, y = 0) { cyl(g, x, y + 0.55, z, 0.42, 0.46, 1.1, '#7a4e2c', true); cyl(g, x, y + 0.85, z, 0.47, 0.47, 0.06, '#3a3a3a', false); cyl(g, x, y + 0.25, z, 0.47, 0.47, 0.06, '#3a3a3a', false); }
   function crate(g, x, z, s = 0.8, y = 0, ry = 0) { box(g, x, y + s / 2, z, s, s, s, '#9a6a40', true, { ry }); box(g, x, y + s / 2, z, s + 0.02, 0.1, s + 0.02, '#6a4428', false, { ry, outline: false }); }
   function sack(g, x, z, y = 0) { put(SPHERE, x, y + 0.32, z, 0.34, 0.38, 0.3, '#c8b080'); put(SPHERE, x, y + 0.7, z, 0.12, 0.08, 0.12, '#a89060'); }
   function pot(g, x, y, z, c = 0xb06a3a, s = 1) { put(SPHERE, x, y + 0.2 * s, z, 0.22 * s, 0.2 * s, 0.22 * s, c); }
   function jar(g, x, y, z, c) { cyl(g, x, y + 0.14, z, 0.1, 0.12, 0.28, c, false, 8, { outline: false }); cyl(g, x, y + 0.31, z, 0.08, 0.08, 0.06, '#c8b080', false, 8, { outline: false }); }
-  function plant(g, x, z, y = 0, s = 1) { cyl(g, x, y + 0.3 * s, z, 0.35 * s, 0.28 * s, 0.6 * s, '#a8603a', true); put(CONE, x, y + 1.0 * s, z, 0.5 * s, 1.2 * s, 0.5 * s, '#4a8a3a'); put(SPHERE, x + 0.2 * s, y + 0.9 * s, z, 0.3 * s, 0.3 * s, 0.3 * s, '#5a9a40'); }
+  function plant(g, x, z, y = 0, s = 1) { cyl(g, x, y + 0.3 * s, z, 0.35 * s, 0.28 * s, 0.6 * s, '#a8603a', true);
+    if (REAL.on) { cyl(g, x, y + 0.6 * s, z, 0.31 * s, 0.31 * s, 0.04, '#3a2a1c', false); const L = emberCrown([[x, y + 0.95 * s, z, 0.42 * s, 0x5a8a3c], [x + 0.1 * s, y + 1.35 * s, z, 0.34 * s, 0x6a9a44], [x - 0.2 * s, y + 0.85 * s, z + 0.12 * s, 0.3 * s, 0x4e7e36]], 5, 0x000000); g.add(L); return; }
+    put(CONE, x, y + 1.0 * s, z, 0.5 * s, 1.2 * s, 0.5 * s, '#4a8a3a'); put(SPHERE, x + 0.2 * s, y + 0.9 * s, z, 0.3 * s, 0.3 * s, 0.3 * s, '#5a9a40'); }
   function stairs(g, list, rise, y0 = 0) {   // [[x, z, w, d]] climbing by `rise` each step
     list.forEach(([x, z, w, d], i) => { const top = y0 + (i + 1) * rise; box(g, x, (y0 + top) / 2, z, w, top - y0 + 0.001, d, i % 2 ? '#9a6a40' : '#a8784a', true, { shadow: false }); box(g, x, top - 0.02, z, w + 0.06, 0.06, d + 0.04, '#6a4428', false, { outline: false, shadow: false }); });
   }
@@ -930,7 +943,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     const host = doors.find(d => d.id === key) || door;
     const g = new THREE.Group(); g.position.set(POCKET_X + (slot++) * ROOM_GAP, 0, 0); scene.add(g);
     const R = mulberry32(host.seed || (host.id.length * 7919 + 13));
-    BT = { furn: new Batch(), struct: new Batch(), flat: new Batch(), glow: new Batch(), view: new Batch() };
+    BT = { flags: new Batch(), furn: new Batch(), struct: new Batch(), flat: new Batch(), glow: new Batch(), view: new Batch() };
     BG = g;
     const info = (KINDS[host.kind] || KINDS.cottage)(g, R, host);
     if (info.extra) for (const it of info.extra) (info.items = info.items || []).push(it);
@@ -941,9 +954,10 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     // are boards, rugs, skirting and legs. Cut up whole, a house's worth of rooms in one mesh, it came out in coarse
     // cells that filled the doorways, blocked the stairs and laid invisible slabs over the floors.)
     const bake = (b, mat, cast, ink) => { const m = b.mesh(mat); if (!m) return; m.castShadow = cast; m.receiveShadow = true; if (ink) addOutline(m, 0.025); noSolid(m); g.add(m); };
+    bake(BT.flags, paint(toon(0xffffff, { vertexColors: true }), 'rock'), false, false);
     bake(BT.furn, paint(toon(0xffffff, { vertexColors: true }), 'auto'), true, true);
     bake(BT.struct, paint(toon(0xffffff, { vertexColors: true }), 'auto'), false, true);
-    bake(BT.flat, toon(0xffffff, { vertexColors: true }), false, false);
+    bake(BT.flat, REAL.on ? paint(toon(0xffffff, { vertexColors: true }), 'auto') : toon(0xffffff, { vertexColors: true }), false, false);
     bake(BT.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false, false);
     const viewMat = makeViewMat(host.yaw || 0);
     bake(BT.view, viewMat, false, false);

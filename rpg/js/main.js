@@ -5384,7 +5384,7 @@ function frame(now) {
   sun.target.position.copy(focus);
   const indoors = !!interiors.inside;
   if (sun.castShadow === indoors) sun.castShadow = !indoors && OPT.shadows;
-  if (indoors) sun.intensity *= 0.15;
+  if (indoors) { sun.intensity *= 0.15; if (REAL.on) hemi.intensity *= 1.35; }
   composer.render();
 }
 

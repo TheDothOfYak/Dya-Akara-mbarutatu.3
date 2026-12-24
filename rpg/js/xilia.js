@@ -410,7 +410,7 @@ export function buildXilia(scene) {
   // the town hearth
   const hearth = { x: SQUARE.x + 8, z: SQUARE.z + 10 };
   {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 5, 12), paint(toon(0x7a6a5a), 'stone')); ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, SQ_H + 0.15, hearth.z); scene.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 5, 12), paint(toon(0x7a6a5a), 'stone')); ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(hearth.x, SQ_H + 0.15, hearth.z); scene.add(ring);
   }
   const hearthFire = glowSprite(0xff8a3a, 3.2, 0.95); hearthFire.position.set(hearth.x, SQ_H + 0.9, hearth.z); scene.add(hearthFire);
 

@@ -463,9 +463,9 @@ export function buildWorld(scene) {
     column(s * 5.5, gateZ - 4, 1, 9);
   }
   {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(9, 1.3, 8, 20, Math.PI * 0.62), toon(0xd8b582));
-    arch.position.set(0, heightAt(0, gateZ) + 11, gateZ); arch.rotation.z = Math.PI * 0.12;
-    arch.castShadow = true; scene.add(arch);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(9, 1.3, 8, 28, Math.PI), toon(0xd8b582));
+    arch.position.set(0, heightAt(0, gateZ) + 13, gateZ);   // springing from the top of one pier to the other
+    arch.userData.masonry = true; arch.castShadow = true; scene.add(arch);
   }
 
   /* ---------- the Zahreh plaza and the Oath Stone ---------- */
@@ -475,7 +475,7 @@ export function buildWorld(scene) {
   const ringMat = toon(0xa8865e);
   for (const r of [12, 22]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.3, 4, 64), ringMat);
-    ring.rotation.x = -Math.PI / 2; ring.position.set(PLAZA.x, plazaY + 0.08, PLAZA.z); scene.add(ring);
+    ring.userData.masonry = true; ring.rotation.x = -Math.PI / 2; ring.position.set(PLAZA.x, plazaY + 0.08, PLAZA.z); scene.add(ring);
   }
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * Math.PI * 2;
@@ -622,7 +622,7 @@ export function buildWorld(scene) {
   {
     const { x, z } = SITES.garden, g = heightAt(x, z);
     const basin = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.7, 6, 28), toon(0xcdb08a));
-    basin.rotation.x = -Math.PI / 2; basin.position.set(x, g + 0.5, z); addOutline(basin, 0.05); scene.add(folkSolid(basin));
+    basin.userData.masonry = true; basin.rotation.x = -Math.PI / 2; basin.position.set(x, g + 0.5, z); addOutline(basin, 0.05); scene.add(folkSolid(basin));
     gardenWater = new THREE.Mesh(new THREE.CircleGeometry(5, 28), new THREE.MeshToonMaterial({ color: 0x4fb6c8, emissive: 0x1a5a70, emissiveIntensity: 0.5, gradientMap: ramp() }));
     gardenWater.rotation.x = -Math.PI / 2; gardenWater.position.set(x, g + 0.55, z); scene.add(gardenWater);
     for (let i = 0; i < 8; i++) {
