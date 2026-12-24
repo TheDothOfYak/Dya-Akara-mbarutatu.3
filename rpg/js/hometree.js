@@ -32,6 +32,8 @@ import { toon, addOutline, paint } from './gfx.js';
 import { mulberry32, lerp } from './util.js';
 import { noSolid } from './solid.js';
 import { addLeafCards } from './smooth.js';
+import { REAL, emberCrown } from './foliage.js';
+import { TIER } from './tier.js';
 
 const TAU = Math.PI * 2;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -650,7 +652,13 @@ export function buildHomeTree(scene, x, z, g, opts = {}) {
     for (const b of [inBox, inStep, inRope, inRib, inGlow, inLamp, inCloth, inRug, inPot, inHam]) b.done();
   }
   leafB.done();
-  addLeafCards(leafB.mesh);   // sprays of leaves round every cloud of the crown (smooth.js)
+  if (REAL.on && TIER.props) {
+    // the full game: every cloud of the crown is real leaf. The old clouds stay on, unseen, to throw the shade
+    const M = new THREE.Matrix4(), p = V3(), s = V3(), q = new THREE.Quaternion(), c = new THREE.Color(), balls = [], lm = leafB.mesh;
+    for (let i = 0; i < lm.count; i++) { lm.getMatrixAt(i, M); M.decompose(p, q, s); lm.getColorAt(i, c); balls.push([p.x, p.y, p.z, s.x * 1.15, c.multiplyScalar(1.25).getHex(), 0.6]); }
+    const crown = emberCrown(balls, 5, 0x000000, true); crown.castShadow = false; root.add(crown);
+    lm.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); lm.userData.noOutline = lm.userData.keepFacets = true;
+  } else addLeafCards(leafB.mesh);   // sprays of leaves round every cloud of the crown (smooth.js)
 
   /* ---- walking it: the bark and the heartwood are a wall all the way round but at the door; the floors and the stair
      are ground; the well has a rail round it on every floor, and off the floors the stair has one on its open side ---- */

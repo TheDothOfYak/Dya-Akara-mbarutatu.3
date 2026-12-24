@@ -92,7 +92,7 @@ function skyDome(pal) {
 }
 
 /* a painted planet texture: oceans, land, cloud bands */
-function planetTexture(seed, pal) {
+export function planetTexture(seed, pal) {
   if (REAL.on) return { seed, pal };   // (worked out as it is drawn: realPlanet)
   const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), img = g.createImageData(W, H);
@@ -150,7 +150,7 @@ function realPlanet({ seed, pal }, atmo) {
         gl_FragColor = vec4(mix(col, haze, clamp(0.36 - uLift * 1.03, 0.0, 0.36)), 1.0);
       }` });
 }
-function planet(radius, tex, atmo, pos) {
+export function planet(radius, tex, atmo, pos) {
   const grp = new THREE.Group();
   const mat = REAL.on ? realPlanet(tex, atmo) : new THREE.ShaderMaterial({
     uniforms: { uMap: { value: tex }, uSun: { value: SKY_SUN }, uAtmo: { value: new THREE.Color(atmo) }, uLift: PLANET_LIFT },

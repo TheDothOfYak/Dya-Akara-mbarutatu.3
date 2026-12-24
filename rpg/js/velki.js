@@ -25,7 +25,9 @@ const TAU = Math.PI * 2;
 /* the folk of the sky live in skyfolk.js now; these stay importable from here */
 export { buildAngel, buildSniller } from './skyfolk.js';
 import { createSkyWar } from './skyfolk.js';
-import { Colliders } from './terrain.js';
+import { Colliders, buildMeadow, MEADOW } from './terrain.js';
+import { storyPlanet, storyClouds } from './storysky.js';
+import { REAL } from './foliage.js';
 import { createSolids, inColliders } from './solid.js';
 
 /* young Tanoc, thirteen, in his own first hat, with nothing in his hands */
@@ -65,10 +67,11 @@ export function createVelki(ctx) {
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), skyMat));
   // Xikia and two Kalo low in the east, pale in the dusk
   for (const [x, y, z, r, c] of [[1500, 520, 900, 230, 0x9fc8e8], [1300, 900, -500, 60, 0xe8e0d0], [900, 700, 1400, 40, 0xd8c8b8]]) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: 0.7 }));
+    const m = REAL.on ? storyPlanet(r > 100 ? 'xikia' : 'moon', r, SUN, r > 100 ? null : r) : new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: 0.7 }));
     m.position.set(x, y, z); scene.add(m);
   }
 
+  const clouds = storyClouds(scene, { n: 24, low: 240, seed: 29, color: 0xffb49a, opacity: 0.85 });   // banks of it, lit from below by the going sun
   const hemi = new THREE.HemisphereLight(0xffc0a0, 0x40243a, 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xff9a5a, 2.4); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
@@ -161,6 +164,13 @@ export function createVelki(ctx) {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, paint(new THREE.MeshToonMaterial({ vertexColors: true }), 'land')); ground.receiveShadow = true; scene.add(ground);
+    // dry autumn grass over the plain and round the walls: not on the beach, the fields or the roads
+    const grows = (x, z) => {
+      if (Math.hypot(x, z) > 640 || inWalls(x, z, 5) || x - SHORE(z) < 30 || fieldAt(x, z)) return false;
+      if (Math.abs(x) < 5 && z < 0 && z > -260 || x < 0 && Math.abs(z - 8) < 4.2) return false;
+      return !HOMES_OUT.some(T => Math.hypot(x - T.x, z - T.z) < T.R * 1.9) && !inHomeZone(x, z);
+    };
+    buildMeadow(scene, grows, heightAt, ['#a89a4a', '#94944a', '#b8a050', '#8a8c44'], (x, z) => (forestAt(x, z) > 0.2 ? 0.6 : 0.95));
   }
 
   /* ---------------- colliders: boxes and posts with a top and a bottom ---------------- */
@@ -872,6 +882,7 @@ export function createVelki(ctx) {
     sun.color.copy(SUN_DAY).lerp(SUN_LOW, sunK); sun.intensity = lerp(2.4, 1.55, sunK);
     if (!pools) pools = lightPools(scene, (x, z) => groundAt(x, z, 60), heightAt);   // and the lamps' light pools on the streets as it goes down
     pools.material.opacity = 0.18 + 0.4 * sunK;
+    MEADOW.who.copy(P.pos); clouds.update(dt, camera.position);
     sun.position.copy(P.pos).addScaledVector(SUN, 140); sun.target.position.copy(P.pos);
   }
   let G_warned = false;

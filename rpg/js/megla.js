@@ -40,7 +40,9 @@ import { createCine } from './cine.js';
 import { latchAlongRay } from './vines.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, fbm, orbitPitch, tiltUp } from './util.js';
 import * as STORY from './story.js';
-import { Colliders } from './terrain.js';
+import { Colliders, buildMeadow, MEADOW } from './terrain.js';
+import { storyPlanet, storyClouds } from './storysky.js';
+import { REAL } from './foliage.js';
 import { createSolids, inColliders, noSolid } from './solid.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -99,8 +101,10 @@ export function createMegla(ctx) {
   scene.add(sky);
   const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
   { const pts = []; for (let i = 0; i < 900; i++) { const a = Math.random() * TAU, h = 0.08 + Math.random() * 0.92, r = 3600; pts.push(Math.cos(a) * Math.sqrt(1 - h * h) * r, h * r, Math.sin(a) * Math.sqrt(1 - h * h) * r); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); sky.add(new THREE.Points(sg, starMat)); }
-  const velki = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.MeshBasicMaterial({ color: 0x8fc4e8, fog: false })); scene.add(velki);
-  const velkiGlow = glowSprite(0x9fd6ff, 1500, 0.3); velkiGlow.material.fog = false; scene.add(velkiGlow);
+  const VSUN = V3(-0.75, 0.55, 0.35).normalize();
+  const velki = REAL.on ? storyPlanet('velki', 420, VSUN) : new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.MeshBasicMaterial({ color: 0x8fc4e8, fog: false })); scene.add(velki);
+  const clouds = storyClouds(scene, { n: 26, low: 260, seed: 17, color: 0xe8ecee }), cloudC = new THREE.Color(0xe8ecee);
+  const velkiGlow = glowSprite(0x9fd6ff, 1500, REAL.on ? 0.12 : 0.3); velkiGlow.material.fog = false; scene.add(velkiGlow);
   const hemi = new THREE.HemisphereLight(0xd8e4ec, 0x4a5a3a, 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d8, 1.6); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
@@ -124,6 +128,7 @@ export function createMegla(ctx) {
     const a = 1 - Math.exp(-1.2 * dt);
     skyU.uTop.value.lerp(lc.top.set(look.top), a); skyU.uLow.value.lerp(lc.low.set(look.low), a); fog.color.lerp(lc.fogC.set(look.fogC), a);
     sun.intensity = lerp(sun.intensity, look.sun, a); hemi.intensity = lerp(hemi.intensity, look.hemi, a);
+    clouds.light(cloudC.copy(skyU.uLow.value).lerp(lc.low.set(0xffffff), 0.35 * (1 - look.stars)), 1 - 0.45 * look.stars);
     starMat.opacity = lerp(starMat.opacity, look.stars, a); skyU.uWarm.value = lerp(skyU.uWarm.value, look.warm, a);
   }
 
@@ -197,6 +202,17 @@ export function createMegla(ctx) {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, paint(toon(0xffffff, { vertexColors: true }), 'land')); m.receiveShadow = true; scene.add(m);
+    // grass: thick on the floor of the pass, thin and dark under the great trees, none on the scree, the path or the river
+    const grows = (x, z) => {
+      if (z > 60 || z < END_Z - 20) return false;
+      const zz = zoneOf(z), lat = Math.abs(x - pathX(z)), n = fbm(x * 0.3, z * 0.3, 2);
+      if (lat < 1.7 + n || (zz === 'pass' || zz === 'foot' ? lat > 30 + n * 14 : lat > 125)) return false;
+      if (z > PASS1 - 30 && Math.abs(x - riverX(z)) < 4.6) return false;
+      if (Math.abs(x - KEEP.x) < KEEP.h + 2 && Math.abs(z - KEEP.z) < KEEP.h + 2) return false;
+      if (zz === 'forest' && fbm(x * 0.09 + 7, z * 0.09, 2) < 0.42) return false;                  // bare needles between the patches
+      return Math.hypot(x - RUINS.x, z - RUINS.z) > RUINS.r - 8 || n > 0.55;
+    };
+    buildMeadow(scene, grows, heightAt, ['#93a850', '#7f9a44', '#a2a850', '#88a04a'], (x, z) => (zoneOf(z) === 'forest' ? 0.42 : 0.9));
     // the river: a ribbon of water down the pass
     const pts = [], idx = [], N = 220;
     for (let i = 0; i <= N; i++) { const z = 20 + (PASS1 - 40 - 20) * i / N, x = riverX(z), y = Math.min(heightAt(x - 4, z), heightAt(x + 4, z), heightAt(x, z) + 1.4) - 0.2; pts.push(x - 3.4, y, z, x + 3.4, y, z); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
@@ -1570,6 +1586,7 @@ export function createMegla(ctx) {
     if (look === LOOKS.eclipse) eclipseK = Math.min(1, eclipseK + dt * 0.25); else eclipseK = Math.max(0, eclipseK - dt * 0.25);
     const vOff = V3(1700, 900, 2300).lerp(SUN_DIR.clone().multiplyScalar(3000), eclipseK);
     velki.position.copy(camera.position).add(vOff); velkiGlow.position.copy(velki.position);
+    MEADOW.who.copy(P.pos); clouds.update(dt, camera.position);
     sun.position.copy(P.pos).addScaledVector(SUN_DIR, 140); sun.target.position.copy(P.pos);
     if (shake > 0) shake = Math.max(0, shake - dt * 1.5);
     ctx.hp(P.hp / 100);
@@ -1652,7 +1669,7 @@ export function createMegla(ctx) {
   }
   return { solids: allSolid,
     start, update, render: () => composer.render(), interact, prompt, jump, attack, resize, dispose, useSlot, skip: () => cine.skip(), vine: vineButton, riding: () => !!P.ride,
-    get cinematic() { return cine.active; }, get stage() { return stage; }, get sub() { return sub; }, get done() { return done; }, P, foes, items,
-    debug: { get GYN() { return GYN; }, vines, get vineN() { return vineN; }, tanoc, punk, get boltCd() { return boltCd; }, get cineOn() { return cine.active; }, rockfall, bolts, cairns, patrols, erupt, gyngeHalf, gyngeDie, harvest, startDay2, startKeep, knockedDown, emerge, church, cleanse, arriveClearing, thud, get D() { return D; } },
+    scene, get cinematic() { return cine.active; }, get stage() { return stage; }, get sub() { return sub; }, get done() { return done; }, P, foes, items,
+    debug: { heightAt, get GYN() { return GYN; }, vines, get vineN() { return vineN; }, tanoc, punk, get boltCd() { return boltCd; }, get cineOn() { return cine.active; }, rockfall, bolts, cairns, patrols, erupt, gyngeHalf, gyngeDie, harvest, startDay2, startKeep, knockedDown, emerge, church, cleanse, arriveClearing, thud, get D() { return D; } },
   };
 }

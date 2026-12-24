@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { lowTwin } from './smooth.js';
+import { FULL } from './tier.js';
 
 const DRAWN = 1, PARKED = 2;   // layer masks: layer 0 is what cameras draw, layer 1 is never drawn
 const MAX_R = 1.2;             // bigger parts (metres) are left alone: they stay above a pixel for kilometres
@@ -29,7 +30,8 @@ const PER_FRAME = 2500;        // parts re-measured each frame
 const RESCAN_MS = 2500;
 // in pixels on screen: a part's radius, a glow's radius, an outline's width below which it is parked;
 // and the radius below which a round part takes its lighter cut
-const PART_PX = 0.15, GLOW_PX = 0.08, LINE_PX = 0.08, LOW_PX = 4;
+const SHADE_PX = 5;            // and a part smaller than this casts no shadow of its own (its shadow would be a few pixels too)
+const PART_PX = FULL ? 0.5 : 0.15, GLOW_PX = 0.08, LINE_PX = 0.08, LOW_PX = 4;
 const BACK = 1.25;
 const FIELD_MIN = 200;         // instanced meshes with at least this many copies are split near/far
 const FIELD_MOVE = 1.5;        // metres the camera moves before a field is re-sorted
@@ -47,15 +49,17 @@ function restore(o) {
   const u = o.userData;
   if (u._hi) { if (o.geometry === u._lo) setGeometry(o, u._lo, u._hi); u._hi = u._lo = null; }
   if (o.layers.mask === PARKED) o.layers.mask = DRAWN;
+  if (u._cs) { o.castShadow = true; u._cs = false; }
   u._dcR = false;
 }
 
 function scan(st, scene) {
   const id = ++scanId, list = [];
-  const fields = [];
+  const fields = [], folk = [];
   scene.traverse(o => {
     if (o.isInstancedMesh && !o.userData._proxy && o.instanceMatrix.count >= FIELD_MIN && !Array.isArray(o.material) && lowTwin(o.geometry)
         && !Object.values(o.geometry.attributes).some(a => a.isInstancedBufferAttribute) && !o.morphTexture) { o.userData._dc = id; fields.push(o); return; }
+    if (o.isSkinnedMesh && o.geometry && o.geometry.index && o.geometry.index.count > FOLK_MIN * 3) { folk.push(o); return; }
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled || !o.geometry) return;
     if (o.layers.mask !== DRAWN && o.layers.mask !== PARKED) return;   // someone else's layers: leave them be
     // a .clone() of a lightened part copies its userData as plain JSON: what was the full cut is no geometry any more
@@ -72,7 +76,7 @@ function scan(st, scene) {
   for (const o of st.reduced) if (o.userData._dc !== id) restore(o);
   st.reduced = st.reduced.filter(o => o.userData._dc === id);
   for (const f of st.fields) if (f.userData._dc !== id) unsplit(f);
-  st.fields = fields; st.fi = 0;
+  st.fields = fields; st.fi = 0; st.folk = folk;
   st.list = list; st.i = 0; st.at = performance.now();
 }
 
@@ -142,6 +146,48 @@ function fieldDue(f, cx, cy, cz) {
   return dx * dx + dy * dy + dz * dz > FIELD_MOVE * FIELD_MOVE;
 }
 
+/* ---------------- people and creatures, far off ----------------
+   Each is one skin of thousands of faces. Past a couple of dozen metres it is drawn with a lighter cut of the same skin:
+   the same points and bones, but those within a few centimetres of each other run together, so nine faces in ten go. */
+const FOLK_MIN = 700, FOLK_FAR = 24, cuts = new WeakMap();
+function lightSkin(g) {
+  if (cuts.has(g)) return cuts.get(g);
+  const p = g.attributes.position, ix = g.index.array, bb = g.boundingBox || (g.computeBoundingBox(), g.boundingBox);
+  const size = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z), cell = size / 34, at = new Map(), rep = new Uint32Array(p.count), out = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.round(p.getX(i) / cell) + ',' + Math.round(p.getY(i) / cell) + ',' + Math.round(p.getZ(i) / cell);
+    if (!at.has(k)) at.set(k, i); rep[i] = at.get(k);
+  }
+  const groups = g.groups.length ? g.groups : [{ start: 0, count: ix.length, materialIndex: 0 }], G = [];
+  for (const gr of groups) {
+    const from = out.length;
+    for (let i = gr.start, e = Math.min(ix.length, gr.start + gr.count); i + 2 < e; i += 3) { const a = rep[ix[i]], b = rep[ix[i + 1]], c = rep[ix[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+    G.push({ start: from, count: out.length - from, materialIndex: gr.materialIndex });
+  }
+  if (out.length > ix.length * 0.6) { cuts.set(g, null); return null; }
+  const lo = new THREE.BufferGeometry();
+  for (const k in g.attributes) lo.setAttribute(k, g.attributes[k]);
+  lo.morphAttributes = g.morphAttributes; lo.morphTargetsRelative = g.morphTargetsRelative;
+  lo.setIndex(out); if (g.groups.length) for (const q of G) lo.addGroup(q.start, q.count, q.materialIndex);
+  lo.boundingBox = g.boundingBox; lo.boundingSphere = g.boundingSphere; lo.userData = g.userData;
+  cuts.set(g, lo); return lo;
+}
+function farFolk(folk, camera) {
+  if (!folk) return;
+  const e = camera.matrixWorld.elements, zoom = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / 0.577; let made = 0;
+  for (const o of folk) {
+    const m = o.matrixWorld.elements, u = o.userData;
+    const g = u._fg || o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    const s = Math.hypot(m[0], m[1], m[2]), big = Math.max(1, g.boundingSphere.radius * s);   // a giant is near for longer
+    const d = Math.hypot(m[12] - e[12], m[13] - e[13], m[14] - e[14]) * zoom / big;
+    if (u._fg) { if (d < FOLK_FAR) { if (o.geometry === u._fl) o.geometry = u._fg; u._fg = u._fl = null; } }
+    else if (d > FOLK_FAR * 1.12) {
+      if (!cuts.has(g) && made++ > 1) continue;   // a couple cut each frame, never a hitch
+      const lo = lightSkin(g); if (lo) { u._fg = g; u._fl = lo; o.geometry = lo; }
+    }
+  }
+}
+
 /* measure one part; returns true while it is parked or lightened */
 function check(o, cx, cy, cz, k) {
   const u = o.userData, e = o.matrixWorld.elements;
@@ -171,7 +217,9 @@ function check(o, cx, cy, cz, k) {
     if (o.geometry === u._lo) setGeometry(o, u._lo, u._hi);
     u._hi = u._lo = null;
   }
-  return o.layers.mask === PARKED || !!u._hi;
+  const small = px < (u._cs ? SHADE_PX * BACK : SHADE_PX);
+  if (small && o.castShadow) { o.castShadow = false; u._cs = true; } else if (!small && u._cs) { o.castShadow = true; u._cs = false; }
+  return o.layers.mask === PARKED || !!u._hi || !!u._cs;
 }
 
 function cull(scene, camera, renderer) {
@@ -180,6 +228,7 @@ function cull(scene, camera, renderer) {
   if (!st) { st = { list: [], reduced: [], fields: [], fi: 0, i: 0, at: -1e9, cx: 0, cy: 0, cz: 0 }; states.set(scene, st); seen.add(scene); }
   if (performance.now() - st.at > RESCAN_MS) scan(st, scene);
   const list = st.list, n = list.length;
+  farFolk(st.folk, camera);
   const k = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / (camera.zoom || 1));
   const c = camera.matrixWorld.elements, cx = c[12], cy = c[13], cz = c[14];
   // instanced fields: any the game changed this frame, or all of them after a camera cut, are re-sorted now,
@@ -220,7 +269,7 @@ function cull(scene, camera, renderer) {
 let enabled = true;
 export function setDetailCull(on) {
   enabled = !!on;
-  if (!enabled) for (const sc of seen) { const st = states.get(sc); if (st) { for (const o of st.reduced) restore(o); st.reduced.length = 0; for (const f of st.fields) unsplit(f); st.at = -1e9; } }
+  if (!enabled) for (const sc of seen) { const st = states.get(sc); if (st) { for (const o of st.reduced) restore(o); st.reduced.length = 0; for (const f of st.fields) unsplit(f); for (const o of st.folk || []) if (o.userData._fg) { o.geometry = o.userData._fg; o.userData._fg = o.userData._fl = null; } st.at = -1e9; } }
 }
 const seen = new Set();
 

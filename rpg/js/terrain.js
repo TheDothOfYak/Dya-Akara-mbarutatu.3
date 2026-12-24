@@ -217,7 +217,7 @@ function realGrass(scene, rng, ok, heightAt, tones, N, cx, cz, span) {
   buildMeadow(scene, ok, heightAt, tones);
   return mesh;
 }
-function buildMeadow(scene, ok, heightAt, tones) {
+export function buildMeadow(scene, ok, heightAt, tones, shade = null) {   // shade(x, z): how much light the grass stands in, for a land with its own
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const C = 9, RAD = TIER.grass.rad, PER = TIER.grass.per, FAR = (RAD + 0.5) * C - 2, LOAD = RAD + 1;   // squares are laid a ring further out than the grass reaches, so none ever pops up in sight
   // one blade: three tapering lengths, bowed over a little at the top; dark at the root, bright at the tip
@@ -271,7 +271,7 @@ function buildMeadow(scene, ok, heightAt, tones) {
       const w = 0.5 + hash(cz, cx, i + 7777) * 0.55, h = (0.22 + clump * 0.36 + patch * 0.26) * (0.7 + r * 0.6);
       m4.compose(v.set(x, heightAt(x, z) - 0.03, z), q, REAL.on ? sc.set(0.55 + w * 0.5, h * 1.25 + 0.1, 0.55 + w * 0.5) : sc.set(w, h, w));
       mesh.setMatrixAt(n, m4);
-      cc.copy(cols[Math.floor(hash(cx, cz, i + 60000) * cols.length) % cols.length]).multiplyScalar((0.86 + patch * 0.3) * (REAL.on && MEADOW.shade ? MEADOW.shade(x, z) : 1));
+      cc.copy(cols[Math.floor(hash(cx, cz, i + 60000) * cols.length) % cols.length]).multiplyScalar((0.86 + patch * 0.3) * (!REAL.on ? 1 : shade ? shade(x, z) : MEADOW.shade ? MEADOW.shade(x, z) : 1));
       mesh.setColorAt(n, cc);
       n++;
       if (!REAL.on && patch > 0.42 && hash(cx, cz, i + 90000) < 0.035) fl.push([x, heightAt(x, z) - 0.03 + h * (0.85 + hash(cx, cz, i + 91000) * 0.3), z, hash(cx, cz, i + 92000)]);   // wildflowers where the grass is lush

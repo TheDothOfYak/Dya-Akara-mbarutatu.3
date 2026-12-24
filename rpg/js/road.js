@@ -32,7 +32,9 @@ import { NPC_LOOKS } from './npcs.js';
 import { buildAngel, buildSniller } from './velki.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, fbm, orbitPitch, tiltUp } from './util.js';
 import * as STORY from './story.js';
-import { Colliders } from './terrain.js';
+import { Colliders, buildMeadow, MEADOW } from './terrain.js';
+import { storyPlanet, farPeaks } from './storysky.js';
+import { REAL, cloudPicture } from './foliage.js';
 import { createSolids, inColliders, noSolid } from './solid.js';
 import { buildLututActor, lututSfx } from './lutut3d.js';
 
@@ -65,6 +67,7 @@ function heightAt(x, z) {
   let h = baseH(z) + smooth(14, 70, lat) * walls * (0.7 + 0.6 * fbm(x * 0.02 + 3, z * 0.02, 3));
   h += (fbm(x * 0.05, z * 0.05, 2) - 0.5) * (zz === 'pass' ? 3 : 1.4) * smooth(5, 14, lat);
   if (z > GATE_Z - 30) h = lerp(h, 0, smooth(GATE_Z - 30, GATE_Z, z));
+  h = lerp(h, Math.min(h, -4), smooth(128, 164, Math.abs(x)));                          // the hills go down again on their far sides, out of reach
   h -= 2.6 * smooth(7, 3, Math.abs(z - FORD_Z));                                         // the ford's stream
   return h;
 }
@@ -115,11 +118,12 @@ export function createRoad(ctx) {
   const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
   { const pts = []; for (let i = 0; i < 900; i++) { const a = Math.random() * TAU, h = 0.08 + Math.random() * 0.92, r = 3600; pts.push(Math.cos(a) * Math.sqrt(1 - h * h) * r, h * r, Math.sin(a) * Math.sqrt(1 - h * h) * r); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); sky.add(new THREE.Points(sg, starMat)); }
   // Velki hangs in Xikia's sky — the boy's whole world, up there
-  const velki = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.MeshBasicMaterial({ color: 0x8fc4e8, fog: false }));
+  const VSUN = V3(-0.75, 0.55, -0.35).normalize();   // the sun as Velki has it: a crescent's worth of night on it
+  const velki = REAL.on ? storyPlanet('velki', 420, VSUN) : new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.MeshBasicMaterial({ color: 0x8fc4e8, fog: false }));
   scene.add(velki);
   const VOFF_LOW = V3(1700, 900, 2300), VOFF_UP = V3(700, 2700, 400), VOFF = VOFF_LOW.clone();
-  const velkiGlow = glowSprite(0x9fd6ff, 1500, 0.35); velkiGlow.material.fog = false; scene.add(velkiGlow);
-  const kalo = [[700, 1100, -2300, 70, 0xe8e0d0], [-1500, 900, -2100, 50, 0xd8c8b8]].map(([x, y, z, r, c]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color: c, fog: false })); m.userData.off = V3(x, y, z); scene.add(m); return m; });
+  const velkiGlow = glowSprite(0x9fd6ff, 1500, REAL.on ? 0.12 : 0.35); velkiGlow.material.fog = false; scene.add(velkiGlow);
+  const kalo = [[700, 1100, -2300, 70, 0xe8e0d0], [-1500, 900, -2100, 50, 0xd8c8b8]].map(([x, y, z, r, c]) => { const m = REAL.on ? storyPlanet('moon', r, VSUN, r) : new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color: c, fog: false })); m.userData.off = V3(x, y, z); scene.add(m); return m; });
 
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a6a3a, 1.2); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.3); sun.castShadow = true;
@@ -128,7 +132,8 @@ export function createRoad(ctx) {
   const SUN_DIR = V3(0.3, 0.8, 0.2).normalize();
   /* how late in the day: 0 noon, 1 dusk */
   let warm = 0;
-  let pools = null;   // lamplight on the ground, laid the first time it gets dark
+  const cloudDusk = new THREE.Color(0xe08a78);
+  let clouds = null, pools = null;   // lamplight on the ground, laid the first time it gets dark
   function setDusk(k) {
     warm = k;
     if (k > 0.05 && !pools) pools = lightPools(scene, (x, z, y) => groundAt(x, z, y ?? 3), heightAt);
@@ -138,7 +143,9 @@ export function createRoad(ctx) {
     skyU.uWarm.value = k;
     SUN_DIR.set(lerp(0.3, -0.8, k), lerp(0.8, 0.12, k), lerp(0.2, -0.3, k)).normalize(); skyU.uSun.value.copy(SUN_DIR);
     sun.color.set(0xfff0d8).lerp(new THREE.Color(0xff8a4a), k); sun.intensity = lerp(2.3, 0.5, Math.pow(k, 1.4));
-    hemi.intensity = lerp(1.2, 0.48, k);   // by the fire it is properly evening: the flames light the faces, the sky does the rest fog.color.set(0xcfe0f0).lerp(new THREE.Color(0xc07a6a), k);
+    hemi.intensity = lerp(1.2, 0.48, k);   // by the fire it is properly evening: the flames light the faces, the sky does the rest
+    if (clouds) for (const c of clouds) c.material.color.set(0xfff6ee).lerp(cloudDusk, k);
+    fog.color.set(0xcfe0f0).lerp(new THREE.Color(0xc07a6a), k);
     starMat.opacity = smooth(0.55, 1, k);
   }
 
@@ -158,11 +165,23 @@ export function createRoad(ctx) {
       if (zz === 'pass') c.lerp(rock, smooth(0, 30, y - 30));
       c.lerp(snow, smooth(85, 110, y));
       if (z > GATE_Z && Math.hypot(x - CITY.x, z - CITY.z) < CITY_R) c.copy(pave);
-      else c.lerp(dirt, smooth(4, 2, lat) * 0.9);
+      else c.multiplyScalar(REAL.on ? 0.8 : 1).lerp(dirt, smooth(4, 2, lat) * 0.9);
       cols.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, paint(new THREE.MeshToonMaterial({ vertexColors: true }), 'land')); ground.receiveShadow = true; scene.add(ground);
+    // the meadow either side of the road, thick underfoot: not on the farm strips, in the ford, or up among the rocks
+    const fire = [CAMP1, CAMP2].map(c => [roadX(c.z), c.z]);
+    const grows = (x, z) => {
+      if (z > GATE_Z - 8 && Math.hypot(x - CITY.x, z - CITY.z) < CITY_R + 5 || z < END - 30 || Math.abs(z - FORD_Z) < 6.5) return false;
+      const lat = Math.abs(x - roadX(z)), zz = zone(z);
+      if (lat < 2.7 + 1.1 * fbm(x * 0.3, z * 0.3, 2) || lat > 120) return false;
+      if (zz === 'low' && Math.sin(x * 0.08) > 0.6 && lat > 16 && lat < 50) return false;
+      if (zz === 'pass' && heightAt(x, z) > baseH(z) + 14) return false;
+      for (const [fx, fz] of fire) if (Math.hypot(x - fx, z - fz) < 9) return false;
+      return true;
+    };
+    buildMeadow(scene, grows, heightAt, ['#9cc252', '#8fb84c', '#aebf56', '#93bd4a', '#bdb654'], (x, z) => (zone(z) === 'forest' ? 0.6 : 0.95));
   }
 
   /* ---------------- colliders (boxes and posts with a top and bottom) ---------------- */
@@ -424,6 +443,7 @@ export function createRoad(ctx) {
     const rockC = [new THREE.Color(0x8a8a9a), new THREE.Color(0x6e6e80)], snowC = new THREE.Color(0xf4f6fa), cc = new THREE.Color();
     /* one cone per mountain, its snow painted onto its own faces — a ragged cap down the top quarter or so,
        reaching further down the gullies than the ridges — never a second, smaller mountain sat on top */
+    const real = [];
     const peak = (x, z, h, r, snow) => {
       const seg = 7 + Math.floor(rng() * 4), geo = new THREE.ConeGeometry(r, h, seg, 6).toNonIndexed(), pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
       const rc = rockC[rng() < 0.5 ? 0 : 1], line = 0.7 + rng() * 0.08, ph = rng() * 6;
@@ -434,11 +454,14 @@ export function createRoad(ctx) {
         for (let k = 0; k < 3; k++) cols.set([cc.r, cc.g, cc.b], (i + k) * 3);
       }
       geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, peakM); m.position.set(x, h / 2 - 3, z); m.rotation.y = rng() * 6; m.scale.z = 0.6 + rng() * 0.6; scene.add(m);
+      const m = new THREE.Mesh(geo, peakM); m.position.set(x, h / 2 - 3, z); m.rotation.y = rng() * 6; m.scale.z = 0.6 + rng() * 0.6;
+      if (REAL.on) { real.push({ x: x + Math.sign(x) * r * 0.9, z, h: h * 1.25, r: r * 2.3, sz: 0.7 + m.scale.z * 0.4, turn: m.rotation.y, snow }); geo.dispose(); return; }
+      scene.add(m);
       const skirt = new THREE.Mesh(new THREE.ConeGeometry(r * 1.04, h * 0.2, seg), pineM); skirt.position.set(x, h * 0.1 - 3, z); skirt.rotation.y = m.rotation.y; skirt.scale.z = m.scale.z; scene.add(skirt);
     };
     for (const sd of [-1, 1]) for (let k = 0; k < 26; k++) { const z = 260 - k * 70 - rng() * 40, x = sd * (520 + rng() * 520); peak(x, z, 180 + rng() * 300, 120 + rng() * 120, rng() < 0.7); }
     for (let k = 0; k < 18; k++) peak(-1600 + k * 190 + rng() * 60, -1900 - rng() * 400, 380 + rng() * 300, 180 + rng() * 140, true);
+    if (REAL.on) farPeaks(scene, real);
     // a town far below at the end of the pass, chimney smoke going up
     for (let k = 0; k < 34; k++) {
       const a = rng() * TAU, r = rng() * 46, x = roadX(END) + 30 + Math.cos(a) * r, z = -1480 + Math.sin(a) * r * 0.7, h = 3 + rng() * 2;
@@ -447,11 +470,11 @@ export function createRoad(ctx) {
     }
     var townSmoke = V3(roadX(END) + 30, 4, -1480);
     // clouds, soft and slow
-    var clouds = [];
+    clouds = [];
     const cloudTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 9; i++) { const x = 30 + Math.random() * 68, y = 40 + Math.random() * 48, r = 18 + Math.random() * 26, grd = g.createRadialGradient(x, y, 0, x, y, r); grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     for (let k = 0; k < 40; k++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
-      sp.position.set((rng() - 0.5) * 3000, 260 + rng() * 220, 300 - rng() * 2600); sp.scale.set(260 + rng() * 260, 110 + rng() * 80, 1); scene.add(sp); clouds.push(sp);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: REAL.on ? cloudPicture(k) : cloudTex, color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
+      sp.position.set((rng() - 0.5) * 3000, 260 + rng() * 220, 300 - rng() * 2600); sp.scale.set(260 + rng() * 260, 110 + rng() * 80, 1); if (REAL.on) { sp.scale.multiplyScalar(1.35); sp.scale.y = sp.scale.x * 0.5; sp.material.opacity = 0.92; } scene.add(sp); clouds.push(sp);
     }
   }
 
@@ -484,7 +507,7 @@ export function createRoad(ctx) {
       rocks.push([x, heightAt(x, z) + s * 0.3, z, s]); if (s > 0.55) cyl(x, z, s * 1.05, heightAt(x, z) - 1, heightAt(x, z) + s * 0.95);
     }
     const inst = (geo, mat, list, put) => { const m = new THREE.InstancedMesh(geo, mat, list.length); const o = new THREE.Object3D(); list.forEach((v, i) => { put(o, v); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
-    inst(trunkG, toon(0x6b4128), trunks, (o, [x, y, z, s, h]) => { o.position.set(x, y, z); o.scale.set(s, h, s); o.rotation.set(0, 0, 0); });
+    inst(trunkG, paint(toon(0x6b4a34), 'bark', 0.12), trunks, (o, [x, y, z, s, h]) => { o.position.set(x, y, z); o.scale.set(s, h, s); o.rotation.set(0, 0, 0); });
     noSolid(inst(crownG, toon(0x6aa040), crowns, (o, [x, y, z, r]) => { o.position.set(x, y, z); o.scale.set(r, r * 0.85, r); o.rotation.set(rng(), rng(), rng()); }));
     noSolid(inst(coneG, toon(0x2f6a3a), cones, (o, [x, y, z, r, h]) => { o.position.set(x, y, z); o.scale.set(r, h, r); o.rotation.set(0, rng() * 6, 0); }));   // leaves and needles: you brush through them
     inst(new THREE.DodecahedronGeometry(1, 0), toon(0x9a9284), rocks, (o, [x, y, z, s]) => { o.position.set(x, y, z); o.scale.set(s * 1.2, s * 0.75, s); o.rotation.set(rng() * 3, rng() * 3, 0); });
@@ -2019,6 +2042,7 @@ export function createRoad(ctx) {
     VOFF.lerp(MK && MK.lying ? VOFF_UP : VOFF_LOW, 1 - Math.exp(-0.6 * dt));
     velki.position.set(camera.position.x + VOFF.x, camera.position.y + VOFF.y, camera.position.z + VOFF.z); velkiGlow.position.copy(velki.position);
     for (const k of kalo) k.position.copy(camera.position).add(k.userData.off);
+    MEADOW.who.copy(P.pos);
     sun.position.copy(P.pos).addScaledVector(SUN_DIR, 140); sun.target.position.copy(P.pos);
     ctx.hp(P.hp / 100);
   }
@@ -2063,6 +2087,6 @@ export function createRoad(ctx) {
   }
   return { solids: allSolid,
     start, update, render: () => composer.render(), interact, prompt, jump: () => { if (P.inCart) hopDown(); else P.jumpBuf = 0.15; }, attack, resize, dispose, useSlot, skip: () => cine.skip(),
-    get cinematic() { return cine.active; }, get stage() { return stage; }, get sub() { return sub; }, get done() { return done; }, P, foes, items, B, camps, debug: { solidAt, groundAt, get HT() { return HT; }, marketMaterialize, CART, hitFoe, escSwing, get fountain() { return fountain; }, kofiCaught, startDay2, startDay3, startDay4, marketHatOn, chopLog, fixCart, get MK() { return MK; }, get EV() { return EV; }, get D3() { return D3; }, get D4() { return D4; } },
+    scene, get cinematic() { return cine.active; }, get stage() { return stage; }, get sub() { return sub; }, get done() { return done; }, P, foes, items, B, camps, debug: { heightAt, solidAt, groundAt, get HT() { return HT; }, marketMaterialize, CART, hitFoe, escSwing, get fountain() { return fountain; }, kofiCaught, startDay2, startDay3, startDay4, marketHatOn, chopLog, fixCart, get MK() { return MK; }, get EV() { return EV; }, get D3() { return D3; }, get D4() { return D4; } },
   };
 }
