@@ -279,13 +279,13 @@ export function grassMaterial(uniforms, project, key) {
 
 /* the crown of a fire tree: the same real leaves, burning. balls: [x, y, z, radius, colour] — each leafy ball it was made
    of becomes a drift of sprays, bright inside and darker at the edges, that sways with the rest */
-export function emberCrown(balls, per = 9, glow = 0x7a2204) {
+export function emberCrown(balls, per = 9, glow = 0x7a2204, lite = false) {
   const m = leafMaterial({ key: 'puff', tint: '0.95', mean: '0.12' }), r = mulberry32(balls.length * 13 + 5); m.emissive.set(glow);
-  const k = new THREE.InstancedMesh(leafPuff(true), m, balls.length * per), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  const k = new THREE.InstancedMesh(leafPuff(!lite), m, balls.length * per), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), v = new THREE.Vector3(), s = new THREE.Vector3();
   let n = 0;
-  for (const [x, y, z, R, col] of balls) for (let i = 0; i < per; i++) {
+  for (const [x, y, z, R, col, flat = 0.8] of balls) for (let i = 0; i < per; i++) {
     const u = r() * 2 - 1, a = r() * 6.283, w = Math.sqrt(1 - u * u), d = R * (0.35 + 0.6 * r()), S = R * (0.36 + r() * 0.16);
-    M.compose(v.set(x + Math.cos(a) * w * d, y + u * d * 0.8, z + Math.sin(a) * w * d), q.setFromEuler(e.set(r() * 0.6, r() * 6.283, r() * 0.6)), s.set(S, S * 0.85, S));
+    M.compose(v.set(x + Math.cos(a) * w * d, y + u * d * flat, z + Math.sin(a) * w * d), q.setFromEuler(e.set(r() * 0.6, r() * 6.283, r() * 0.6)), s.set(S, S * 0.85, S));
     k.setMatrixAt(n, M); k.setColorAt(n++, c.set(col).offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.6) * 0.16));
   }
   k.castShadow = k.receiveShadow = true; k.userData.keepFacets = k.userData.noOutline = k.userData.noSolid = true; k.computeBoundingSphere(); return k;

@@ -27,6 +27,7 @@ import { installSmoothStyle, ready as smoothReady, LEAF_CARDS } from './smooth.j
 import { installDetailCull, setDetailCull } from './detail.js';
 import { latchAlongRay, trunkAt } from './vines.js';
 import { MEADOW } from './terrain.js';
+import { downloadButton } from './download.js';
 import { routineFor, isIndoor, INDOORS } from './routines.js';
 import { createAmbient } from './ambient.js';
 import { buildSky, SUN_DIR } from './sky.js';
@@ -5241,11 +5242,13 @@ let refreshMs = 1000 / 60, lastTick = 0, tickN = 0;
 function autoQuality(gap) {
   if (OPT.auto === false || G.mode !== 'play' || G.paused || document.hidden || gap > 250) return;
   QA.avg += (gap - QA.avg) * 0.03; QA.cool -= gap / 1000;
-  if (QA.cool > 0 || QA.avg < 31 || QA.step >= 3) return;   // under ~32 frames a second, for a while
+  if (QA.cool > 0 || QA.avg < 31 || QA.step >= (FULL ? 5 : 3)) return;   // under ~32 frames a second, for a while
   QA.step++; QA.cool = 8; QA.avg = 20;
-  if (QA.step === 1) { lens.shade.enabled = false; if (vkComposer) vkComposer.passes.forEach(p => { if (p.tap) p.enabled = false; }); }
-  else if (QA.step === 2) { MEADOW.on = false; FOLIAGE.near = Math.min(20, TIER.near); FOLIAGE.mid = 65; for (const c of LEAF_CARDS) c.visible = false; }
-  else { QA.scale = 0.8; resize(); }
+  const shade = () => { lens.shade.enabled = false; if (vkComposer) vkComposer.passes.forEach(p => { if (p.tap) p.enabled = false; }); };
+  const land = () => { MEADOW.on = false; FOLIAGE.near = Math.min(20, TIER.near); FOLIAGE.mid = 65; for (const c of LEAF_CARDS) c.visible = false; };
+  const sharp = k => { QA.scale = k; resize(); };
+  if (FULL) [() => sharp(0.8), shade, () => sharp(0.65), () => { FOLIAGE.near = 24; FOLIAGE.mid = 90; sharp(0.5); }, land][QA.step - 1]();   // the full look is kept as long as it can be: sharpness goes first, the grass last
+  else [shade, land, () => sharp(0.8)][QA.step - 1]();
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -6815,7 +6818,7 @@ $('t-title').textContent = IN_CH1 ? STORY.YOUNG.title : REGION === 'leotik' ? 'T
 $('t-sub').textContent = STORY.TITLE.sub;
 $('t-riddle').innerHTML = (REGION === 'leotik' ? STORY.NEXT_RIDDLE : STORY.RIDDLE).join('<br>');
 $('loading').textContent = 'THE HIGHLAND IS READY';
-$('btn-begin').disabled = false;
+$('btn-begin').disabled = false; downloadButton();
 $('d-easy-p').textContent = DIFFICULTY.easy.blurb;
 $('d-real-p').textContent = DIFFICULTY.realistic.blurb;
 if (!SAVE_AT_LOAD && HAD_OLD) $('t-save').textContent = 'Torcain’s Run has a new beginning in Beuhk — every earlier run was reset. Begin anew!';

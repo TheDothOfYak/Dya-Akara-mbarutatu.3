@@ -2,7 +2,7 @@
 name: Build Torcain's Run (the app)
 
 # Makes the downloadable game for Mac, Windows and Linux. Free on a public repository.
-# It only builds: the files are kept on the run's own page for 30 days, and nothing is published.
+# Each new version number in rpg/desktop/package.json is also put up as a release of its own to download. Old releases are never touched.
 on:
   push:
     branches: [claude/laughing-cray-p931f7]
@@ -40,3 +40,24 @@ jobs:
             rpg/desktop/dist/*.AppImage
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Put this version up to download, unless it already is
+        run: |
+          tag="torcains-run-v$(node -p "require('./rpg/desktop/package.json').version")"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already up: raise the version to release again"; exit 0; fi
+          (cd files && sha256sum * | tee SHA256SUMS.txt)
+          gh release create "$tag" files/* --prerelease --target "$GITHUB_SHA" --title "Torcain's Run ${tag##*-}" --notes-file rpg/desktop/RELEASE.md

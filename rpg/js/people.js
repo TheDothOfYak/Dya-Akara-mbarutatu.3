@@ -65,7 +65,7 @@ function oneEyed(M) {
 }
 /* the eye itself, with lids that close: {g, look(x, y), blink(k)}, to be hung on the head */
 export function keiliaEye(color, skin) {
-  const K = LIB.keilia, e = K.rig.eye.R, src = K.eye.toNonIndexed(), p = src.attributes.position, uv = src.attributes.uv, P = [], U = [];
+  const K = LIB.keilia, e = K.rig.eye.R, src = K.eye.index ? K.eye.toNonIndexed() : K.eye, p = src.attributes.position, uv = src.attributes.uv, P = [], U = [];
   for (let i = 0; i < p.count; i += 3) if (p.getX(i) < 0 && p.getX(i + 1) < 0 && p.getX(i + 2) < 0) for (let k = i; k < i + 3; k++) { P.push(p.getX(k) - e[0], p.getY(k) - 1.19 - e[1], p.getZ(k) - e[2]); U.push(uv.getX(k), uv.getY(k)); }
   const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); b.computeVertexNormals(); b.computeBoundingSphere();
   const r = b.boundingSphere.radius, g = new THREE.Group(), ball = new THREE.Mesh(b, new THREE.MeshStandardMaterial({ map: TEX.eye, roughness: 0.1, color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6) }));

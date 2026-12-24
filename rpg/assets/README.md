@@ -81,3 +81,15 @@ All of them are from [Poly Haven](https://polyhaven.com), licence CC0 (public do
 ## Real trees, plants and clouds (`foliage/`)
 
 `trees.glb` (four broadleaf trees, four firs, each at two levels of detail), `leaves.webp` (branches), `ground.webp` (grasses, wildflowers, ferns), `far.webp` (each tree seen from afar) and `clouds.webp`. The scripts that make them, and how to run them, are in `tools/foliage/`. The plants are photographed from Poly Haven scans, CC0: tree_small_02, island_tree_02, fir_sapling, grass_medium_01, grass_medium_02, celandine_01, dandelion_01, flower_heliophila, fern_02.
+
+## The full game's own files
+
+Only the app (and `?full`) loads these. Every source is free to use, CC0 unless it says otherwise.
+
+| Folder | What | From |
+| --- | --- | --- |
+| `people/` | The Eikar's and Keilia's bodies, skin and clothes | MakeHuman's base body and asset packs, and Poly Haven's `rough_linen`, `brown_leather`, `poly_wool_herringbone`. Made by `tools/people/` |
+| `texf/` | Finer land, rock, stone, wood, bark, roof and wall surfaces | Poly Haven: `forrest_ground_01`, `forest_ground_04`, `rock_face_03`, `medieval_blocks_02`, `white_rough_plaster`, `weathered_planks`, `clay_roof_tiles_03`, `cobblestone_floor_08`, `medieval_red_brick`, `bark_brown_02`. Made by `tools/foliage/surfaces.py` |
+| `models/props.glb` | Fruit, crates, baskets, barrels and other things on the stalls | Poly Haven: `food_apple_01`, `food_pomegranate_01`, `food_pears_asian_01`, `food_lime_01`, `wooden_crate_01`, `wicker_basket_01`, `wooden_barrels_01`, `wooden_bucket_01`, `dead_tree_trunk`, `tree_stump_01`, `wooden_lantern_01`, `stone_fire_pit`, `wooden_bowl_01`, `jug_01`, `wooden_stool_01`. Packed by `tools/props/pack.py` |
+| `beasts/` | One skin over every creature, and its fur, hide, scales, rind, feathers and stone | Made from the game's own creatures by `tools/beasts/` |
+| `fonts/` | Cinzel and IM Fell English (both versions of the game) | SIL Open Font License, included beside them |

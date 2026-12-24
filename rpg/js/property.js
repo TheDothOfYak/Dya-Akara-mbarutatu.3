@@ -17,12 +17,12 @@
    ============================================================ */
 import * as THREE from 'three';
 import { FULL } from './tier.js';
-import { flowerHead } from './shapes.js';
-import { REAL, NO_PUT, forest } from './foliage.js';
+import { flowerHead, toadstool } from './shapes.js';
+import { REAL, NO_PUT, forest, emberCrown } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
-import { Colliders, Kit, buildGrass, STEP } from './terrain.js';
+import { Colliders, Kit, buildGrass, STEP, MEADOW } from './terrain.js';
 import { MANOR_SPOTS } from './interiors.js';
 import { hanging, swing } from './smooth.js';
 export { STEP };
@@ -400,6 +400,7 @@ export function buildProperty(scene) {
   }
   const gTrunks = new Kit(scene, new THREE.CylinderGeometry(0.72, 1, 1, 12, 1, true), paint(toon(0xffffff), 'bark', 0.7), 260, false); folkSolid(gTrunks.mesh);
   const gLimbs = new Kit(scene, new THREE.CylinderGeometry(0.55, 1, 1, 7, 1, true), paint(toon(0xffffff), 'bark', 0.5), 1900, false); folkSolid(gLimbs.mesh);
+  const roofBalls = [];   // the full look: leaf-clouds of real leaves
   const gLeaves = new Kit(scene, new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), 1500, false); noSolid(gLeaves.mesh);
   const seams = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), glowMat, 3400, false);
   const beads = new Kit(scene, new THREE.OctahedronGeometry(1, 0), glowMat, 17000, false); noSolid(beads.mesh);   // specks of light: nothing to trip on
@@ -408,10 +409,10 @@ export function buildProperty(scene) {
   const dropKit = new Kit(scene, new THREE.OctahedronGeometry(1, 0), glowMat, 2000, false), drops = hanging(dropKit);
   const shelfG = new THREE.CylinderGeometry(1, 0.6, 0.18, 9, 1, false, 0, Math.PI); 
   const shelves = new Kit(scene, shelfG, glowMat, 1200, false);
-  const mossCaps = new Kit(scene, new THREE.IcosahedronGeometry(1, 1), glowMat, 500, false);
+  const mossCaps = new Kit(scene, new THREE.IcosahedronGeometry(1, REAL.on ? 3 : 1), REAL.on ? paint(toon(0xffffff, { emissive: 0x0a2a1c }), 'land', 2) : glowMat, 500, false); if (REAL.on) mossCaps.mesh.userData.keepFacets = true;
   const floorGlow = new Kit(scene, new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), glowMat, 700, false);
   const stems = new Kit(scene, new THREE.CylinderGeometry(0.08, 0.11, 1, 5), toon(0xe8e0d0), 2400, false);
-  const caps = new Kit(scene, new THREE.SphereGeometry(1, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), glowMat, 2400, false);
+  const caps = new Kit(scene, REAL.on ? toadstool() : new THREE.SphereGeometry(1, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), REAL.on ? toon(0xffffff, { emissive: 0x3f6a62, side: THREE.DoubleSide }) : glowMat, 2400, false);
   const halos = [];
   const glowCol = () => new THREE.Color(pick(GLOWS)).multiplyScalar(0.55 + rng() * 0.2);
   const V = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -516,6 +517,11 @@ export function buildProperty(scene) {
         stems.put(sx, g + s * 0.3, sz, s, s * 0.6, s, 0, 0, 0, '#e0d8c8');
         caps.put(sx, g + s * 0.58, sz, s * 0.36, s * 0.26, s * 0.36, 0, 0, 0, c);
       }
+    }
+    if (REAL.on) {
+      const M = new THREE.Matrix4(), P = new THREE.Vector3(), R = new THREE.Vector3(), q = new THREE.Quaternion(), c = new THREE.Color(), hs = {};
+      for (let i = 0; i < gLeaves.mesh.count; i++) { gLeaves.mesh.getMatrixAt(i, M); M.decompose(P, q, R); gLeaves.mesh.getColorAt(i, c); c.getHSL(hs); c.setHSL(hs.h, hs.s * 0.75, Math.min(0.3, hs.l * 2.4 + 0.05)); roofBalls.push([P.x, P.y, P.z, Math.max(R.x, R.z), c.getHex(), 0.42]); }
+      const crown = emberCrown(roofBalls, 7, 0x04100a, true); crown.castShadow = false; scene.add(crown); gLeaves.mesh.visible = false; gLeaves.mesh.layers.disableAll();
     }
     for (const k of [gTrunks, gLimbs, gLeaves, seams, beads, threadKit, dropKit, shelves, mossCaps, floorGlow, stems, caps]) k.done();
   }
@@ -1672,6 +1678,7 @@ export function buildProperty(scene) {
   for (const k of [pBox, pCyl, pPyr, pCone, pPrism, pPane, pLamp, pGlass, pDome, pebbles, blooms, reeds, pads, glowPods, glowStrands]) k.done();
 
   blocks.done(); trunks.done(); boughs.done(); cones.done(); crowns.done(); tufts.done(); crops.done(); rocks.done();
+  MEADOW.shade = (x, z) => 1 - 0.62 * shadeAt(x, z);   // the grass under the giants stands in their shade
   const grass = buildGrass(scene, rng, (x, z) => onLand(x, z) && heightAt(x, z) > WATER_LEVEL + 0.6 && pathDist(x, z) > 2.5 && laneDist(x, z) > 2 && Math.hypot(x - YARD.x, z - YARD.z) > 20 && !inField(x, z) && !nearBuildings(x, z, -60) && Math.hypot(x - POND.x, z - POND.z) > POND.r + 0.5 && !onSolid(x, z) && !onPaved(x, z),
     heightAt, ['#8fbf52', '#a8c45a', '#7ab04a', '#c0c860', '#98b850'], 30000, 60, 0, 560);
 

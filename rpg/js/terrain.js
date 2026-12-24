@@ -271,7 +271,7 @@ function buildMeadow(scene, ok, heightAt, tones) {
       const w = 0.5 + hash(cz, cx, i + 7777) * 0.55, h = (0.22 + clump * 0.36 + patch * 0.26) * (0.7 + r * 0.6);
       m4.compose(v.set(x, heightAt(x, z) - 0.03, z), q, REAL.on ? sc.set(0.55 + w * 0.5, h * 1.25 + 0.1, 0.55 + w * 0.5) : sc.set(w, h, w));
       mesh.setMatrixAt(n, m4);
-      cc.copy(cols[Math.floor(hash(cx, cz, i + 60000) * cols.length) % cols.length]).multiplyScalar(0.86 + patch * 0.3);
+      cc.copy(cols[Math.floor(hash(cx, cz, i + 60000) * cols.length) % cols.length]).multiplyScalar((0.86 + patch * 0.3) * (REAL.on && MEADOW.shade ? MEADOW.shade(x, z) : 1));
       mesh.setColorAt(n, cc);
       n++;
       if (!REAL.on && patch > 0.42 && hash(cx, cz, i + 90000) < 0.035) fl.push([x, heightAt(x, z) - 0.03 + h * (0.85 + hash(cx, cz, i + 91000) * 0.3), z, hash(cx, cz, i + 92000)]);   // wildflowers where the grass is lush

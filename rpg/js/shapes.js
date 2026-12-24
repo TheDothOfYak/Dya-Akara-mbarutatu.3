@@ -148,3 +148,12 @@ export function crystals(seed = 3) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
 }
+
+/* a toadstool's cap, radius 1 and height 1 like the half ball it stands for: a rolled rim, a dimpled crown, gills beneath */
+export function toadstool() {
+  const pts = [[0.001, 0.9], [0.2, 0.96], [0.45, 0.92], [0.72, 0.72], [0.93, 0.36], [1.02, 0.06], [1.0, -0.08], [0.92, -0.1], [0.6, 0.12], [0.25, 0.16], [0.12, -0.05]].map(([x, y]) => new THREE.Vector2(x, y));
+  const g = new THREE.LatheGeometry(new THREE.SplineCurve(pts).getSpacedPoints(16), 24), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(a * 3 + 1) * 0.04 + Math.sin(a * 5) * 0.025; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  const flip = g.index.array; for (let i = 0; i < flip.length; i += 3) { const t = flip[i]; flip[i] = flip[i + 1]; flip[i + 1] = t; }
+  g.computeVertexNormals(); return g;
+}
