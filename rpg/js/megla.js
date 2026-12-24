@@ -31,6 +31,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { toon, addOutline, outlineAll, glowSprite, mistSprite, Particles, paint, waterMaterial } from './gfx.js';
+import { forgetThinned } from './thin.js';
 import { forgetFused } from './fuse.js';
 import { buildEikar, placeWalker, cartoon } from './actors.js';
 import { buildDomesticPunk, buildWildPunk, buildRodak, buildGynge, buildMalstiPunk, buildSruVorn } from './esik_land.js';
@@ -1677,7 +1678,7 @@ export function createMegla(ctx) {
 
   function dispose() {
     gyngeBar.remove();
-    forgetFused(scene);
+    forgetFused(scene); forgetThinned(scene);
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     composer.dispose && composer.dispose();
   }

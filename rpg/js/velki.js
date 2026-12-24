@@ -12,6 +12,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { toon, ramp, addOutline, outlineAll, glowSprite, mistSprite, Particles, paint, waterMaterial, lightPools } from './gfx.js';
+import { forgetThinned } from './thin.js';
 import { forgetFused, still, stillLoose } from './fuse.js';
 import { buildEikar, placeWalker } from './actors.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, orbitPitch, tiltUp, railing } from './util.js';
@@ -905,7 +906,7 @@ export function createVelki(ctx) {
   const allSolid = createSolids(scene, { col: auto, heightAt, solidAt: solidYou, focus: () => P.pos, reach: (x, z) => Math.hypot(x, z) < 325 });   // (resolve keeps you inside 320)
 
   function dispose() {
-    forgetFused(scene);
+    forgetFused(scene); forgetThinned(scene);
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     composer.dispose && composer.dispose();
   }

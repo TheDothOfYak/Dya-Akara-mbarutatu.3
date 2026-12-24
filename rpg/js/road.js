@@ -21,6 +21,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { toon, addOutline, outlineAll, glowSprite, Particles, paint, buildCampfire, waterMaterial, lightPools } from './gfx.js';
+import { forgetThinned } from './thin.js';
 import { forgetFused, stillLoose } from './fuse.js';
 import { buildHomeTree, buildForest } from './hometree.js';
 import { buildEikar, placeWalker, cartoon } from './actors.js';
@@ -2084,7 +2085,7 @@ export function createRoad(ctx) {
   });
 
   function dispose() {
-    forgetFused(scene);
+    forgetFused(scene); forgetThinned(scene);
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
     composer.dispose && composer.dispose();
   }

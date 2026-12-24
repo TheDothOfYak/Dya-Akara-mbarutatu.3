@@ -22,6 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ramp } from './gfx.js';
 import { TIER, FULL } from './tier.js';
 import { fuseSome } from './fuse.js';
+import { thin, thinSome } from './thin.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
 import { shingled, shingledSlab, bole, crystals, masonry } from './shapes.js';
@@ -578,9 +579,9 @@ const cache = new Map();             // param key → shared smooth geometry
 /* a box with a slim chamfered edge — the light catches it the way it does on cut stone and timber in
    a painted background, but the shape stays crisp (no rounding: walls and brickwork stay square).
    (The swell/lean terms are kept at zero; normals are analytic.) */
-function organicBox(w, h, d) {
+function organicBox(w, h, d, lean) {
   const size = [w, h, d], half = [w / 2, h / 2, d / 2], mn = Math.min(w, h, d);
-  const r = Math.min(mn * 0.06, 0.07), k = 2, m = 1, n = 2 * k + m;   // a slim chamfer that catches the light: masonry stays crisp
+  const r = Math.min(mn * 0.06, 0.07), k = mn < 0.5 || lean ? 1 : 2, m = 1, n = 2 * k + m;   // a slim chamfer that catches the light: masonry stays crisp
   const g = new THREE.BoxGeometry(w, h, d, n, n, n);
   if (r <= 1e-5) return g;
   const bulge = 0, taper = 0;
@@ -838,6 +839,7 @@ function realLeaves(o) {
   const key = 'real:' + g.type + JSON.stringify(q) + off + (o.isInstancedMesh && o.count > 400); let r = cache.get(key);
   if (!r) { r = (cone ? firCone() : leafPuff(!(o.isInstancedMesh && o.count > 400))).clone(); cone ? r.scale(q.radius, q.height, q.radius) : r.scale(q.radius, q.radius, q.radius); r.translate(...off); cache.set(key, r); }
   o.userData.smFrom = g; o.geometry = r; o.material = leafMaterial({ color: o.material.color, key: 'puff' });
+  if (o.isInstancedMesh) { const lk = key + 'lean'; let l = cache.get(lk); if (!l) { l = (cone ? firCone(true) : leafPuff('lean')).clone(); cone ? l.scale(q.radius, q.height, q.radius) : l.scale(q.radius, q.radius, q.radius); l.translate(...off); cache.set(lk, l); } thin(o, l, cone ? 1 : 2); }
   o.userData.noOutline = o.userData.noSolid = o.userData.keepFacets = true;
   for (const k of o.children) if (k.name === 'outline') k.visible = false;
   return true;
@@ -886,6 +888,11 @@ function flush() {
       // an ink outline always takes the very shape its mesh ended up with
       if (o.name === 'outline' && o.parent && o.parent.isMesh) { if (o.parent.userData.smFrom === o.geometry) o.geometry = o.parent.geometry; return; }
       const from = o.geometry;
+      if (o.isMesh && o.castShadow && o.material.isMeshBasicMaterial) o.castShadow = false;   // what shines by itself throws no shadow
+      if (REAL.on && o.isInstancedMesh && from.type === 'BoxGeometry' && !from.attributes.aHang && o.instanceMatrix.count > 100 && !gemLike(o.material)) {   // boxes by the hundred: one bevel, not two
+        const q = from.parameters, off = untouchedOffset(from), k = 'leanbox' + JSON.stringify(q) + off;
+        if (off && q.widthSegments === 1) { let g = cache.get(k); if (!g) { g = organicBox(q.width, q.height, q.depth, true); g.translate(...off); cache.set(k, g); } o.geometry = g; o.userData.smFrom = from; return; }
+      }
       if (REAL.on && o.userData.crystal) { const m = o.material; if (o.userData.crystal > 1) { o.geometry = cache.get('cry' + o.userData.crystal) || (cache.set('cry' + o.userData.crystal, crystals(o.userData.crystal)), cache.get('cry' + o.userData.crystal)); o.userData.smFrom = from; } if (!(m.defines && m.defines.FL_GEM)) { m.defines = Object.assign({}, m.defines, { FL_GEM: 1 }, FULL ? { FL_GEMDEEP: 1 } : {}); m.needsUpdate = true; } return; }
       if (REAL.on && o.userData.masonry && from.type === 'TorusGeometry') { o.geometry = masonry(from.parameters); o.userData.smFrom = from; const m = o.material; if (!m.vertexColors) { m.vertexColors = true; m.defines = Object.assign({}, m.defines, { FL_PAINT: 10 }); m.needsUpdate = true; } return; }
       if (o.isInstancedMesh && o.material.isMeshBasicMaterial && o.instanceMatrix.count > 60) return;   // small lights by the hundred: nothing to round off
@@ -937,5 +944,5 @@ export function installSmoothStyle() {
     return add.apply(this, objs);
   };
   const render = EffectComposer.prototype.render;
-  EffectComposer.prototype.render = function (dt) { flush(); fuseSome(this.passes[0] && this.passes[0].camera); return render.call(this, dt); };
+  EffectComposer.prototype.render = function (dt) { flush(); const eye = this.passes[0] && this.passes[0].camera; fuseSome(eye); thinSome(eye); return render.call(this, dt); };
 }

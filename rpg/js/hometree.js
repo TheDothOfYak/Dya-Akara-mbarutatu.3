@@ -657,6 +657,7 @@ export function buildHomeTree(scene, x, z, g, opts = {}) {
     const M = new THREE.Matrix4(), p = V3(), s = V3(), q = new THREE.Quaternion(), c = new THREE.Color(), balls = [], lm = leafB.mesh;
     for (let i = 0; i < lm.count; i++) { lm.getMatrixAt(i, M); M.decompose(p, q, s); lm.getColorAt(i, c); balls.push([p.x, p.y, p.z, s.x * 1.15, c.multiplyScalar(1.25).getHex(), 0.6]); }
     const crown = emberCrown(balls, 5, 0x000000, true); crown.castShadow = false; root.add(crown);
+    lm.geometry.computeBoundingSphere(); { const b = lm.geometry.boundingSphere, k = new THREE.IcosahedronGeometry(b.radius * 0.95, 1); k.translate(b.center.x, b.center.y, b.center.z); lm.geometry = k; }   // (a shadow needs no finer ball than this)
     lm.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); lm.userData.noOutline = lm.userData.keepFacets = true;
   } else addLeafCards(leafB.mesh);   // sprays of leaves round every cloud of the crown (smooth.js)
 

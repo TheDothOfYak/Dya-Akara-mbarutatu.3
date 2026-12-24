@@ -112,26 +112,27 @@ function cards(list, cellRow) {   // [centre, up, side, w, h, normal fn, ao]
 const geoCache = new Map();
 /* a ball of leaves, radius 1 */
 export function leafPuff(full) {
-  const key = 'p' + full; if (geoCache.has(key)) return geoCache.get(key);
-  const r = mulberry32(91), n = full ? 46 : 22, out = [], q = new THREE.Vector3();
+  const lean = full === 'lean'; if (lean) full = false;   // (lean: for far off, a few great sprays)
+  const key = 'p' + (lean ? 'lean' : full); if (geoCache.has(key)) return geoCache.get(key);
+  const r = mulberry32(91), n = lean ? 15 : full ? 46 : 22, out = [], q = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const y = 1 - 2 * (i + 0.5) / n, a = i * 2.39996, s = Math.sqrt(1 - y * y), d = new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s), rr = 0.5 + r() * 0.28;
     const up = d.clone().multiplyScalar(0.9).add(new THREE.Vector3(r() - 0.5, r() - 0.3, r() - 0.5).multiplyScalar(1.1)).normalize();
-    const side = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(up).normalize(), w = (full ? 0.95 : 1.25) * (0.85 + r() * 0.4);
+    const side = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(up).normalize(), w = (lean ? 1.42 : full ? 0.95 : 1.25) * (0.85 + r() * 0.4);
     out.push([d.multiplyScalar(rr), up, side, w, w, v => q.copy(v).add(new THREE.Vector3(0, 0.25, 0)).normalize(), v => Math.min(1, 0.3 + 0.6 * Math.pow(Math.min(1.1, v.length()), 1.5) + 0.12 * v.y)]);
   }
   const g = cards(out, 0); geoCache.set(key, g); return g;
 }
 /* a cone of fir branches, radius 1 at the foot, height 1, centred like three's own cone */
-export function firCone() {
-  if (geoCache.has('c')) return geoCache.get('c');
-  const r = mulberry32(17), out = [], q = new THREE.Vector3(), n = 64;
+export function firCone(lean) {
+  const key = lean ? 'cl' : 'c', big = lean ? 1.55 : 1; if (geoCache.has(key)) return geoCache.get(key);
+  const r = mulberry32(17), out = [], q = new THREE.Vector3(), n = lean ? 20 : 64;
   for (let i = 0; i < n; i++) {
     const t = Math.pow(i / n, 1.15), y = -0.5 + t * 0.97, R = (1 - t) * (0.85 + r() * 0.3) + 0.06, a = i * 2.39996 + r() * 0.4, o = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), s0 = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     const up = o.clone().add(new THREE.Vector3(0, -0.05 + t * 0.35, 0)).normalize(), roll = i % 2 ? 0.25 : 1.1, side = s0.clone().multiplyScalar(Math.cos(roll)); side.y += Math.sin(roll) * 0.35;
-    out.push([new THREE.Vector3(0, y, 0).addScaledVector(up, R * 0.5), up, side, R * 1.15, R, v => q.set(v.x, 0.35, v.z).normalize(), v => Math.min(1, 0.32 + 0.7 * Math.hypot(v.x, v.z) / (R + 0.1))]);
+    out.push([new THREE.Vector3(0, y, 0).addScaledVector(up, R * 0.5), up, side, R * 1.15 * big, R * (lean ? 1.2 : 1), v => q.set(v.x, 0.35, v.z).normalize(), v => Math.min(1, 0.32 + 0.7 * Math.hypot(v.x, v.z) / (R + 0.1))]);
   }
-  const g = cards(out, 1); geoCache.set('c', g); return g;
+  const g = cards(out, 1); geoCache.set(key, g); return g;
 }
 
 /* one long frond, standing where a stretched cone stood (1 wide each way, 1 tall, bent a little) */
