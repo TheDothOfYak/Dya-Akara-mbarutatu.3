@@ -12,7 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { paintPass } from './paint.js';
-import { addLens } from './lens.js';
+import { addLens, gradeIndoors } from './lens.js';
 import { loadModels, placeProps } from './assets.js';
 import { loadPeople } from './people.js';
 import { loadProps } from './props.js';
@@ -5385,7 +5385,8 @@ function frame(now) {
   sun.target.position.copy(focus);
   const indoors = !!interiors.inside;
   if (sun.castShadow === indoors) sun.castShadow = !indoors && OPT.shadows;
-  if (indoors) { sun.intensity *= 0.15; if (REAL.on) hemi.intensity *= 1.35; }
+  if (indoors) { sun.intensity *= 0.15; if (REAL.on) hemi.intensity *= FULL ? 1.8 : 1.35; }
+  if (FULL) gradeIndoors(lens.grade, indoors);
   composer.render();
 }
 

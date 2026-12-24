@@ -2,7 +2,9 @@
 
 The full game, with full graphics, free.
 
-**New in 1.2.0:** rooms worth going into, with fireplaces of cut stone, real fire, turned chairs, stuffed armchairs, windows you can see out of, and a barn of real straw; campfires that burn; every weapon forged; cliffs of real rock, palms, waves on the sea at Leotik, new chests, mushrooms and crystals; the Megla valley goes on behind you; and the city of Velki asks about half as much of your computer.
+**New in 1.3.0:** houses that people live in. Every room indoors is furnished with things scanned from real ones: beds, dressers, armchairs, a wall of real books, tea sets, chess, spinning wheels, tools, casks and baskets of roots, over a hundred kinds in all, with paintings of the game's own lands on the walls and woven hangings between them. Warmer light indoors, and softer shadows in every corner. Outdoors, ferns, flowers, mossy stones and windfallen wood grow among the grass in every land.
+
+**In 1.2.0:** rooms worth going into, with fireplaces of cut stone, real fire, turned chairs, stuffed armchairs, windows you can see out of, and a barn of real straw; campfires that burn; every weapon forged; cliffs of real rock, palms, waves on the sea at Leotik, new chests, mushrooms and crystals; the Megla valley goes on behind you; and the city of Velki asks about half as much of your computer.
 
 **In 1.1.0:** water that mirrors the shore, the clouds and the planets; the story's first lands (Velki, the road north, the Megla Aagac) with thick meadows, real clouds, real mountains and real trees; woven rugs, laid floors and living plants indoors; arches of cut stone; rounder glows at night; and less work for your computer in crowds.
 

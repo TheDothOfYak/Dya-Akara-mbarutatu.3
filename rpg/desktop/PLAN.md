@@ -25,3 +25,13 @@ The downloads go up as a release each time the version in `package.json` is rais
 If no free Mac turns up for a build, run its failed jobs again on GitHub.
 
 Waiting on Isaac: putting the light version on the live site (main), and the VR code from his Mac.
+
+## 1.3.0 (2026-12-24): the rooms filled
+
+Isaac: "look even better with as many free assets as you can find", and "a lot of the rooms look pretty empty".
+
+- Free scanned things (Poly Haven, CC0): `house.glb`, `more.glb`, `things.glb` indoors, `wild.glb` and `lean.glb` outdoors, packed by `tools/props/pack2.py`; `js/props.js` loads them, the full game only.
+- `js/dresser.js` fills every room: scenes along the bare walls, something hung above, groups on wide floors. Doorways, stairs and the story's places stay clear (checked by walking every kind of room from its door).
+- `js/wild.js` grows plants among the meadow, square by square.
+- A big house draws only the rooms you could see from where you stand.
+- `js/lens.js`: corner shading smoothed; indoors has its own, warmer grade.

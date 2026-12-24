@@ -29,6 +29,8 @@ import { noSolid } from './solid.js';
 import { REAL, emberCrown } from './foliage.js';
 import { wovenRug } from './weave.js';
 import { flames } from './fire.js';
+import { Things, has, sizeOf } from './props.js';
+import { dressRoom } from './dresser.js';
 import { drawChair, drawTable, drawArmchair, drawBed, drawHearth, drawBale, strewStraw, drawWheel } from './joiner.js';
 
 export const POCKET_X = 40000;           // every room lives out here, a long way past the edge of any land
@@ -64,6 +66,8 @@ const BOOKS = [
 /* The Carpenter's house, in room-space (relative to the room group): where things are that the story
    needs to find. The token bench is in the workshop wing; stand at `stand`, facing `yaw`, and the bench
    top is 1.3 m ahead at y≈0.97 (main.js puts the Okid'Relic and the chip there). */
+/* which rooms of the Carpenter's house open into which */
+const NEXT = { hall: ['dining', 'library', 'token', 'gallery'], dining: ['hall', 'kitchen'], library: ['hall'], kitchen: ['dining', 'token'], token: ['hall', 'kitchen', 'store'], store: ['token', 'way'], way: ['store', 'workshop'], workshop: ['way'], gallery: ['hall', 'bedroom', 'loft'], bedroom: ['gallery'], loft: ['gallery'] };
 export const MANOR_SPOTS = {
   tokenBench: { door: 'p_workshop', stand: { x: 56.5, y: 0, z: -17.3 }, yaw: Math.PI, top: { x: 56.5, y: 0.97, z: -18.6 }, buhkon: { x: 58.6, y: 0, z: -16.9 } },
   workshopDoor: { x: 49, y: 0, z: 5.2 },
@@ -113,6 +117,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   const doors = [];
   let BT = null;                // the batches for the room being built
   let BG = null;                // and its group
+  let PLAN = null;              // and where its walls, doors, windows, floors and ceilings are (for dresser.js)
 
   /* the land's own rules stop at the pocket: a flat floor, always in bounds, never water */
   {
@@ -154,6 +159,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   const furnished = (col, opts) => BT && !col && opts.outline !== false && opts.shadow !== false;   // into the furniture batch, with no collider of its own
   function box(g, x, y, z, w, h, d, color, col, opts = {}) {
+    if (PLAN && opts.outline === false && Math.max(w, h, d) > 0.5 && y - h / 2 > 0.9) PLAN.hung.push([x, y, z, w / 2, h / 2, d / 2]);
     let m = null;
     if (furnished(col, opts) && !opts.mat && !opts.mesh) piece(g, x, y, z, w, h, d, opts.rx, opts.ry, opts.rz);
     if (BT && !opts.mat && !opts.mesh) pick3(opts).add(UNIT_BOX, x, y, z, opts.rx || 0, opts.ry || 0, opts.rz || 0, w, h, d, color);
@@ -183,10 +189,10 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   const viewPane = (x, y, z, w, h, d) => BT.view.add(UNIT_BOX, x, y, z, 0, 0, 0, w, h, d, '#ffffff');
   function lamp(g, x, y, z, color = 0xffc070, power = 40, dist = 26) {
     const l = new THREE.PointLight(color, power * 0.38, dist, 1.6); l.position.set(x, y, z); g.add(l);
-    const s = glowSprite(color, 1.3, 0.6); s.position.set(x, y, z); g.add(s);
+    const s = glowSprite(color, 1.3, 0.6); s.position.set(x, y, z); g.add(s); if (PLAN) PLAN.lamps.push([x, y, z, s]);
     return { l, s };
   }
-  function candle(g, x, y, z, s = 1) { cyl(g, x, y + 0.12 * s, z, 0.05 * s, 0.05 * s, 0.24 * s, '#f4ecd8', false, 6, { outline: false }); const f = glowSprite(0xffc070, 0.35 * s, 0.9); f.position.set(x, y + 0.3 * s, z); g.add(f); }
+  function plain_candle(g, x, y, z, s = 1) { cyl(g, x, y + 0.12 * s, z, 0.05 * s, 0.05 * s, 0.24 * s, '#f4ecd8', false, 6, { outline: false }); const f = glowSprite(0xffc070, 0.35 * s, 0.9); f.position.set(x, y + 0.3 * s, z); g.add(f); }
   // a chandelier: an iron ring of candles on chains, and one light for the lot
   function chandelier(g, x, y, z, r = 1.2, power = 55, dist = 30) {
     for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; box(g, x + Math.cos(a) * r * 0.5, y + 0.9, z + Math.sin(a) * r * 0.5, 0.03, 1.8, 0.03, '#2a2a2a', false, { rz: Math.cos(a) * 0.28, rx: -Math.sin(a) * 0.28, outline: false }); }
@@ -197,6 +203,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   /* walls with doorways: a run along x at z (or along z at x), from a0 to a1, between heights y0 and y1.
      gaps: [[centre, width, height]] — each gets a timber frame, and the wall goes on over the top */
   function wall(g, axis, at, a0, a1, y0, y1, color, gaps = [], T = 0.4) {
+    if (PLAN) PLAN.walls.push({ axis, at, a0, a1, y0, y1, gaps, T });
     const seg = (c0, c1, b0, b1) => {
       if (c1 - c0 < 0.01 || b1 - b0 < 0.01) return;
       const m = (c0 + c1) / 2, ym = (b0 + b1) / 2;
@@ -215,6 +222,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   // a window on the inside face of a wall: bright glass, a frame and cross-bars, a sill
   function win(g, axis, at, c, y, s, w = 1.4, h = 1.7) {
+    if (PLAN) PLAN.wins.push({ axis, at, c, y, w, h });
     if (axis === 'x') { viewPane(c, y, at, w, h, 0.05); box(g, c, y, at + s * 0.04, 0.1, h, 0.08, TRIM, false, { shadow: false, outline: false }); box(g, c, y + h * 0.1, at + s * 0.04, w, 0.08, 0.08, TRIM, false, { shadow: false, outline: false }); for (const q of [-1, 1]) { box(g, c + q * (w / 2 + 0.06), y, at + s * 0.06, 0.18, h + 0.3, 0.12, '#6a4428', false, { shadow: false, outline: false }); box(g, c, y + q * (h / 2 + 0.06), at + s * 0.055, w + 0.3, 0.18, 0.12, '#6a4428', false, { shadow: false, outline: false }); } box(g, c, y - h / 2 - 0.12, at + s * 0.16, w + 0.4, 0.12, 0.34, '#7a5232', false, { shadow: false }); }
     else { viewPane(at, y, c, 0.05, h, w); box(g, at + s * 0.04, y, c, 0.08, h, 0.1, TRIM, false, { shadow: false, outline: false }); box(g, at + s * 0.04, y + h * 0.1, c, 0.08, 0.08, w, TRIM, false, { shadow: false, outline: false }); for (const q of [-1, 1]) { box(g, at + s * 0.06, y, c + q * (w / 2 + 0.06), 0.12, h + 0.3, 0.18, '#6a4428', false, { shadow: false, outline: false }); box(g, at + s * 0.055, y + q * (h / 2 + 0.06), c, 0.12, 0.18, w + 0.3, '#6a4428', false, { shadow: false, outline: false }); } box(g, at + s * 0.16, y - h / 2 - 0.12, c, 0.34, 0.12, w + 0.4, '#7a5232', false, { shadow: false }); }
     // a little of the day comes in with it
@@ -222,6 +230,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   // a floor slab with its boards (or flags), top at y; upper floors get a collider
   function floorRect(g, x0, x1, z0, z1, y, color, kind = 'boards', col = y > 0.05) {
+    if (PLAN) PLAN.floors.push({ x0, x1, z0, z1, y });
     if (kind === 'flags' && REAL.on) {   // flagstones, worn and a little uneven, in courses broken like brickwork
       box(g, (x0 + x1) / 2, y - 0.22, (z0 + z1) / 2, x1 - x0, 0.4, z1 - z0, '#4a4038', col, { shadow: false, outline: false });
       const R = mulberry32(Math.round(x0 * 31 + z0 * 17 + 5) >>> 0), c = new THREE.Color(color), t = new THREE.Color();
@@ -236,6 +245,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     else if (kind === 'flags') { const c2 = new THREE.Color(color).offsetHSL(0, 0, -0.06).getStyle(); for (let x = x0 + 0.8; x < x1 - 0.4; x += 1.6) for (let z = z0 + 0.8; z < z1 - 0.4; z += 1.6) if ((Math.round((x - x0) / 1.6) + Math.round((z - z0) / 1.6)) % 2) box(g, x, y + 0.01, z, 1.56, 0.02, 1.56, c2, false, { outline: false, shadow: false }); }
   }
   function ceilRect(g, x0, x1, z0, z1, y, color = '#6a4428', beams = true, pad = 0.8) {
+    if (PLAN) PLAN.ceils.push({ x0, x1, z0, z1, y });
     box(g, (x0 + x1) / 2, y + 0.2, (z0 + z1) / 2, x1 - x0 + pad, 0.4, z1 - z0 + pad, color, true, { shadow: false });
     if (beams) for (let z = z0 + 1.5; z < z1 - 0.5; z += 3) box(g, (x0 + x1) / 2, y - 0.18, z, x1 - x0, 0.36, 0.36, '#5a3a22', false, { shadow: false });
   }
@@ -245,6 +255,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   }
   // the way out: a door in the wall with daylight round its edges
   function outDoor(g, x, z, w = 1.6, h = 2.5, y = 0) {
+    if (PLAN) PLAN.outs.push({ x, z, w, h, y });
     box(g, x, y + h / 2, z, w - 0.1, h - 0.05, 0.12, '#6a3a1e', true);
     for (let k = 0; k < 3; k++) box(g, x - w / 2 + 0.3 + k * (w - 0.6) / 2, y + h / 2, z - 0.08, 0.05, h - 0.3, 0.04, '#4a2a14', false, { outline: false });
     box(g, x + w * 0.32, y + 1.1, z - 0.12, 0.12, 0.12, 0.12, '#c8a040', false, { outline: false });
@@ -255,7 +266,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
   /* in the real look the joiner draws the piece (joiner.js); what stops you is the same plain shape as ever */
   const made = () => REAL.on && BT;
   const block = (g, x, y, z, w, h, d, ry) => world.col.add(g.position.x + x, g.position.z + z, w / 2, d / 2, ry || 0, y - h / 2, y + h / 2);
-  function table(g, x, z, w = 2.2, d = 1.2, ry = 0, y = 0, color = '#8a5a36') {
+  function plain_table(g, x, z, w = 2.2, d = 1.2, ry = 0, y = 0, color = '#8a5a36') {
     if (made()) { block(g, x, y + 0.86, z, w, 0.12, d, ry); drawTable(BT.furn, x, y, z, w, d, ry, color); return; }
     box(g, x, y + 0.86, z, w, 0.12, d, color, true, { ry });
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -263,13 +274,13 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       box(g, x + lx * Math.cos(ry) + lz * Math.sin(ry), y + 0.4, z - lx * Math.sin(ry) + lz * Math.cos(ry), 0.12, 0.8, 0.12, '#6a4428', false, { outline: false });
     }
   }
-  function chair(g, x, z, ry, y = 0, color = '#7a4e2c') {
+  function plain_chair(g, x, z, ry, y = 0, color = '#7a4e2c') {
     if (made()) { piece(g, x, y + 0.5, z, 0.55, 0.08, 0.55, 0, ry); piece(g, x - Math.sin(ry) * 0.25, y + 0.9, z - Math.cos(ry) * 0.25, 0.55, 0.75, 0.08, 0, ry); drawChair(BT.furn, x, y, z, ry, color); return; }
     box(g, x, y + 0.5, z, 0.55, 0.08, 0.55, color, false, { ry });
     box(g, x - Math.sin(ry) * 0.25, y + 0.9, z - Math.cos(ry) * 0.25, 0.55, 0.75, 0.08, color, false, { ry });
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(g, x + a * 0.22, y + 0.25, z + b * 0.22, 0.06, 0.5, 0.06, '#5a3a22', false, { outline: false });
   }
-  function armchair(g, x, z, ry, color = 0x8a3a3a, y = 0) {
+  function plain_armchair(g, x, z, ry, color = 0x8a3a3a, y = 0) {
     const fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry);
     if (made()) {
       block(g, x, y + 0.35, z, 1.0, 0.5, 0.95, ry); piece(g, x - fx * 0.42, y + 0.95, z - fz * 0.42, 1.0, 0.9, 0.2, 0, ry); for (const q of [-1, 1]) piece(g, x + sx * q * 0.45, y + 0.72, z + sz * q * 0.45, 0.16, 0.36, 0.9, 0, ry);
@@ -280,7 +291,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     for (const q of [-1, 1]) box(g, x + sx * q * 0.45, y + 0.72, z + sz * q * 0.45, 0.16, 0.36, 0.9, color, false, { ry });
     box(g, x, y + 0.64, z + fz * 0.05, 0.75, 0.1, 0.75, new THREE.Color(color).offsetHSL(0, 0, 0.08).getStyle(), false, { ry, outline: false });
   }
-  function bed(g, x, z, ry = 0, quilt = 0x8a3a2a, y = 0, w = 1.4, l = 2.4) {
+  function plain_bed(g, x, z, ry = 0, quilt = 0x8a3a2a, y = 0, w = 1.4, l = 2.4) {
     if (made()) {
       const s = Math.sin(ry), c = Math.cos(ry); block(g, x, y + 0.35, z, w, 0.5, l, ry); piece(g, x + s * 0.2, y + 0.66, z + c * 0.2, w - 0.1, 0.14, l - 0.5, 0, ry);
       piece(g, x - s * (l / 2 - 0.05), y + 0.9, z - c * (l / 2 - 0.05), w, 1.1, 0.12, 0, ry); piece(g, x + s * (l / 2 - 0.05), y + 0.6, z + c * (l / 2 - 0.05), w, 0.55, 0.1, 0, ry);
@@ -293,6 +304,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     box(g, x + Math.sin(ry) * (l / 2 - 0.05), y + 0.6, z + Math.cos(ry) * (l / 2 - 0.05), w, 0.55, 0.1, '#6a4428', false, { ry });
   }
   function hearth(g, x, z, ry = 0, big = 1, power = 9) {
+    if (PLAN) PLAN.fires.push([x, z]);
     const fx = Math.sin(ry), fz = Math.cos(ry);
     if (made()) { block(g, x, 1.2 * big, z, 2.6 * big, 2.4 * big, 0.9, ry); piece(g, x + fx * 0.55, 2.45 * big, z + fz * 0.55, 3.0 * big, 0.2, 0.5, 0, ry); drawHearth(BT.flags, BT.furn, x, z, ry, big, 2.4 * big + 3.2); }
     else {
@@ -308,7 +320,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     flickers.push(fire);
     return { fire, l };
   }
-  function shelf(g, x, z, ry, rng, w = 2, h = 2.2, rows = 3, y = 0) {
+  function plain_shelf(g, x, z, ry, rng, w = 2, h = 2.2, rows = 3, y = 0) {
     box(g, x, y + h / 2, z, w, h, 0.45, '#6a4428', true, { ry });
     for (let row = 0; row < rows; row++) {
       box(g, x + Math.sin(ry) * 0.05, y + 0.4 + row * (h - 0.4) / rows, z + Math.cos(ry) * 0.05, w - 0.1, 0.05, 0.42, '#5a3a22', false, { ry, outline: false });
@@ -319,16 +331,70 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       }
     }
   }
-  function rug(g, x, z, w, d, color, y = 0) { if (REAL.on) { const r = wovenRug(w, d, color); r.position.set(x, y + 0.045, z); g.add(r); return; } box(g, x, y + 0.02, z, w, 0.03, d, color, false, { outline: false, shadow: false }); box(g, x, y + 0.025, z, w - 0.4, 0.03, d - 0.4, new THREE.Color(color).offsetHSL(0.04, 0, 0.1).getStyle(), false, { outline: false, shadow: false }); box(g, x, y + 0.03, z, w - 0.8, 0.03, d - 0.8, color, false, { outline: false, shadow: false }); }
-  function barrel(g, x, z, y = 0) { cyl(g, x, y + 0.55, z, 0.42, 0.46, 1.1, '#7a4e2c', true); cyl(g, x, y + 0.85, z, 0.47, 0.47, 0.06, '#3a3a3a', false); cyl(g, x, y + 0.25, z, 0.47, 0.47, 0.06, '#3a3a3a', false); }
+  function rug(g, x, z, w, d, color, y = 0) { if (PLAN) PLAN.rugs.push([x, z, w, d, y]); if (REAL.on) { const r = wovenRug(w, d, color); r.position.set(x, y + 0.045, z); g.add(r); return; } box(g, x, y + 0.02, z, w, 0.03, d, color, false, { outline: false, shadow: false }); box(g, x, y + 0.025, z, w - 0.4, 0.03, d - 0.4, new THREE.Color(color).offsetHSL(0.04, 0, 0.1).getStyle(), false, { outline: false, shadow: false }); box(g, x, y + 0.03, z, w - 0.8, 0.03, d - 0.8, color, false, { outline: false, shadow: false }); }
+  function plain_barrel(g, x, z, y = 0) { cyl(g, x, y + 0.55, z, 0.42, 0.46, 1.1, '#7a4e2c', true); cyl(g, x, y + 0.85, z, 0.47, 0.47, 0.06, '#3a3a3a', false); cyl(g, x, y + 0.25, z, 0.47, 0.47, 0.06, '#3a3a3a', false); }
   function bale(g, x, y, z, color) { if (made()) { block(g, x, y, z, 1.2, 0.9, 0.9, 0); drawBale(BT.furn, x, y, z); } else box(g, x, y, z, 1.2, 0.9, 0.9, color, true); }
-  function crate(g, x, z, s = 0.8, y = 0, ry = 0) { box(g, x, y + s / 2, z, s, s, s, '#9a6a40', true, { ry }); box(g, x, y + s / 2, z, s + 0.02, 0.1, s + 0.02, '#6a4428', false, { ry, outline: false }); }
-  function sack(g, x, z, y = 0) { put(SPHERE, x, y + 0.32, z, 0.34, 0.38, 0.3, '#c8b080'); put(SPHERE, x, y + 0.7, z, 0.12, 0.08, 0.12, '#a89060'); }
-  function pot(g, x, y, z, c = 0xb06a3a, s = 1) { put(SPHERE, x, y + 0.2 * s, z, 0.22 * s, 0.2 * s, 0.22 * s, c); }
-  function jar(g, x, y, z, c) { cyl(g, x, y + 0.14, z, 0.1, 0.12, 0.28, c, false, 8, { outline: false }); cyl(g, x, y + 0.31, z, 0.08, 0.08, 0.06, '#c8b080', false, 8, { outline: false }); }
-  function plant(g, x, z, y = 0, s = 1) { cyl(g, x, y + 0.3 * s, z, 0.35 * s, 0.28 * s, 0.6 * s, '#a8603a', true);
+  function plain_crate(g, x, z, s = 0.8, y = 0, ry = 0) { box(g, x, y + s / 2, z, s, s, s, '#9a6a40', true, { ry }); box(g, x, y + s / 2, z, s + 0.02, 0.1, s + 0.02, '#6a4428', false, { ry, outline: false }); }
+  function plain_sack(g, x, z, y = 0) { put(SPHERE, x, y + 0.32, z, 0.34, 0.38, 0.3, '#c8b080'); put(SPHERE, x, y + 0.7, z, 0.12, 0.08, 0.12, '#a89060'); }
+  function plain_pot(g, x, y, z, c = 0xb06a3a, s = 1) { put(SPHERE, x, y + 0.2 * s, z, 0.22 * s, 0.2 * s, 0.22 * s, c); }
+  function plain_jar(g, x, y, z, c) { cyl(g, x, y + 0.14, z, 0.1, 0.12, 0.28, c, false, 8, { outline: false }); cyl(g, x, y + 0.31, z, 0.08, 0.08, 0.06, '#c8b080', false, 8, { outline: false }); }
+  function plain_plant(g, x, z, y = 0, s = 1) { cyl(g, x, y + 0.3 * s, z, 0.35 * s, 0.28 * s, 0.6 * s, '#a8603a', true);
     if (REAL.on) { cyl(g, x, y + 0.6 * s, z, 0.31 * s, 0.31 * s, 0.04, '#3a2a1c', false); const L = emberCrown([[x, y + 0.95 * s, z, 0.42 * s, 0x5a8a3c], [x + 0.1 * s, y + 1.35 * s, z, 0.34 * s, 0x6a9a44], [x - 0.2 * s, y + 0.85 * s, z + 0.12 * s, 0.3 * s, 0x4e7e36]], 5, 0x000000); g.add(L); return; }
     put(CONE, x, y + 1.0 * s, z, 0.5 * s, 1.2 * s, 0.5 * s, '#4a8a3a'); put(SPHERE, x + 0.2 * s, y + 0.9 * s, z, 0.3 * s, 0.3 * s, 0.3 * s, '#5a9a40'); }
+  /* ---- the same furniture, scanned from real pieces (props.js; the full game) ----
+     The plain one is still set down each time, unseen, so what you bump into and how the dice fall stay as they were. */
+  const NOTHING = { add() {} };
+  const unseen = f => { const b = BT; BT = { ...b, flags: NOTHING, furn: NOTHING, struct: NOTHING, flat: NOTHING }; try { f(); } finally { BT = b; } };
+  const real = (need, plain, scanned) => (...a) => { if (!rich() || !has(need)) return plain(...a); const T = BT.things, D = BT.dice, grand = BT.kind === 'manor'; if (scanned(T, D, grand, ...a) === false) plain(...a); else unseen(() => plain(...a)); };
+  const rich = () => !!BT && has('chair') && has('books_0');
+  const swap = (plain, scanned) => { if (rich()) { unseen(plain); scanned(BT.things, BT.dice); } else plain(); };
+  const any = (D, L) => L[Math.floor(D() * L.length)], soft = (c, k = 0.45) => new THREE.Color(c).lerp(new THREE.Color(0xffffff), k).getHex();
+  const table = real('table', plain_table, (T, D, grand, g, x, z, w = 2.2, d = 1.2, ry = 0, y = 0) => {
+    const n = Math.max(1, Math.round(w / 2.6));   // a long table is two or three end to end
+    if (Math.abs(w - d) < 0.35 && w < 2.4) T.put('roundtable', x, y, z, ry, [Math.max(w, d) * 1.08, 0.92, Math.max(w, d) * 1.08]);
+    else for (let k = 0; k < n; k++) { const o = ((k + 0.5) / n - 0.5) * w; T.put('table', x + o * Math.cos(ry), y, z - o * Math.sin(ry), ry + (k % 2 ? Math.PI : 0), [w / n, 0.92, d], n > 1 ? null : any(D, [0xffffff, 0xeadccb, 0xd8c4ae])); }
+  });
+  const chair = real('chair', plain_chair, (T, D, grand, g, x, z, ry, y = 0) => { if (!grand) return D() < 0.3 && T.put('rocker', x, y, z, ry, 1.05); T.put('chair', x, y, z, ry, [0.6, 1.62, 0.62]); });
+  const armchair = real('armchair', plain_armchair, (T, D, grand, g, x, z, ry, color = 0x8a3a3a, y = 0) => T.put('armchair', x, y, z, ry, [1.0, 1.28, 0.95], soft(color, 0.25)));
+  const bed = real('bed', plain_bed, (T, D, grand, g, x, z, ry = 0, quilt = 0x8a3a2a, y = 0, w = 1.4, l = 2.4) => T.put('bed', x, y, z, ry, [w * 1.06, 1.62, l], soft(quilt, 0.5)));
+  const LEVELS = [0.12, 0.4, 0.68, 0.96, 1.28, 1.68], TOP = 2.063;   // where the scanned bookcase has its boards
+  const shelf = real('bookshelf', plain_shelf, (T, D, grand, g, x, z, ry, rng, w = 2, h = 2.2, rows = 3, y = 0) => {
+    const tall = Math.max(1, Math.round(h / 2.2)), wide = Math.max(1, Math.round(w / 1.45)), kh = h / tall / TOP, bw = w / wide, c = Math.cos(ry), s = Math.sin(ry), tone = grand ? 0x9a7252 : 0xc8a888;
+    for (let i = 0; i < wide; i++) for (let j = 0; j < tall; j++) {
+      const o = ((i + 0.5) / wide - 0.5) * w, y0 = y + j * h / tall; T.put('bookshelf', x + o * c, y0, z - o * s, ry, [bw, h / tall, 0.52], tone);
+      LEVELS.forEach((L, q) => {
+        const room = ((LEVELS[q + 1] || TOP) - L) * kh - 0.04; let u = -bw / 2 + 0.09; const end = bw / 2 - 0.09, stop = D() < 0.3 ? end - D() * 0.5 : end;
+        while (u < stop) {
+          const f = D();
+          if (f < 0.05 && end - u > 0.3) { const v = any(D, ['vase1', 'vase2', 'vase5', 'pot1', 'goblets_1', 'candlestick']); T.put(v, x + (o + u + 0.13) * c + s * 0.05, y0 + L * kh, z - (o + u + 0.13) * s + c * 0.05, D() * 6, [null, Math.min(0.24, room), null]); u += 0.27; continue; }
+          const b = Math.floor(D() * 20), t = [0.043, 0.03, 0.024][b % 3] * (1.1 + D() * 0.6), H = Math.min(room, 0.2 + D() * 0.075), lean = D() < 0.06 ? 0.16 : 0;
+          T.put('books_' + b, x + (o + u + t / 2) * c + s * 0.1, y0 + L * kh, z - (o + u + t / 2) * s + c * 0.1, ry, [t, H, 0.2], any(D, [0xffffff, 0xd8c0ff, 0xb8d8ff, 0xc8ffc0, 0xffb8a0, 0xfff0a0, 0xa8a8b8, 0xffffff]), 0, lean); u += t + 0.003 + lean * H;
+        }
+      });
+    }
+  });
+  const barrel = real('cask', plain_barrel, (T, D, grand, g, x, z, y = 0) => T.put('cask', x, y, z, D() * 6.28, [0.92, 1.12, 0.92]));
+  const crate = real('crate', plain_crate, (T, D, grand, g, x, z, s = 0.8, y = 0, ry = 0) => { T.put('crate', x, y, z, ry, [s, s, s], any(D, [0xffffff, 0xe8d8c4, 0xd0bca4])); });
+  const POTS = ['pot1', 'pot3', 'pot2'];
+  const pot = real('pot1', plain_pot, (T, D, grand, g, x, y, z, c, s = 1) => { const n = any(D, POTS); T.put(n, x, y, z, D() * 6.28, n === 'pot3' ? [0.5 * s, null, null] : [0.4 * s, null, null]); });
+  const jar = real('vase2', plain_jar, (T, D, grand, g, x, y, z, c) => T.put('vase2', x, y, z, D() * 6.28, [0.22, 0.33, 0.22], soft(c, 0.35)));
+  const plant = real('plant1', plain_plant, (T, D, grand, g, x, z, y = 0, s = 1) => { const n = any(D, ['plant1', 'plant2', 'plant1']); T.put(n, x, y, z, D() * 6.28, (n === 'plant1' ? 1.25 : 1.5) * s); });
+  const vase = real('vase5', plain_vase, (T, D, grand, g, x, y, z) => { const n = any(D, ['vase5', 'vase1', 'vase2']), H = n === 'vase5' ? 0.36 : 0.3; T.put(n, x, y, z, D() * 6.28, [null, H, null], n === 'vase5' ? null : any(D, [0x9ab8d0, 0xe8c8b0, 0xb8d0b0])); for (let k = 0; k < 5; k++) T.put('periwinkle_' + (k % 3), x + (D() - 0.5) * 0.05, y + H - 0.14, z + (D() - 0.5) * 0.05, D() * 6.28, 0.9 + D() * 0.25, null, (D() - 0.5) * 0.6, (D() - 0.5) * 0.6); });
+  const book = real('books_0', plain_book, (T, D, grand, g, x, y, z, ry, c = 0x8a2a2a, open = false) => { if (open) return false; T.put('books_0', x + 0.13 * Math.sin(ry), y + 0.028, z + 0.13 * Math.cos(ry), ry, [0.05, 0.28, 0.2], soft(c, 0.55), Math.PI / 2 * 0, Math.PI / 2); });
+  function candle(g, x, y, z, s = 1) {
+    if (!BT || !has('candlebrass_0')) return plain_candle(g, x, y, z, s);
+    const big = s >= 1.25 && BT.kind === 'manor', n = big ? 'candlebrass_1' : BT.dice() < 0.5 ? 'candlebrass_0' : 'candlestick', H = big ? 0.42 : n === 'candlestick' ? 0.24 : 0.34;
+    BT.things.put(n, x, y, z, BT.dice() * 6.28, [null, H, null]); const f = glowSprite(0xffc070, 0.35 * s, 0.9); f.position.set(x, y + H + 0.03, z); g.add(f);
+  }
+  const portrait = real('press', plain_portrait, (T, D, grand, g, axis, at, c, y, s, w, h) => { const x = axis === 'x'; PLAN.frames.push([x ? c : at + s * 0.05, y - h / 2, x ? at + s * 0.05 : c, x ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2, h / 0.605, false]); });
+  const tool = real('saw', plain_tool, (T, D, grand, g, x, y, z, kind, ry = 0) => {
+    if (kind === 0) T.put('saw', x, y - 0.09, z, ry, 1.4); else if (kind === 1) T.put('hatchet', x, y - 0.25, z, ry + Math.PI / 2, 1.6);
+    else if (kind === 2) { const n = any(D, ['hammer', 'axe1', 'axe3']); T.put(n, x, y - 0.3, z, n === 'hammer' ? ry : ry + Math.PI / 2, [null, 0.6, null]); } else T.put('trowel', x, y + 0.1, z, ry, 1.2, null, Math.PI / 2);
+  });
+  const sack = real('basket', plain_sack, (T, D, grand, g, x, z, y = 0) => {   // a basket of roots, or of onions
+    const n = any(D, ['potato', 'onion', 'potato']); T.put('basket', x, y, z, D() * 6.28, [0.62, 0.46, 0.62]);
+    for (let q = 0; q < 14; q++) { const a = q * 2.4, r = q < 9 ? 0.19 : 0.09; T.put(n, x + Math.cos(a) * r, y + (q < 9 ? 0.36 : 0.44), z + Math.sin(a) * r, a, 1.35, null, D() * 2, D() * 2); }
+  });
   function stairs(g, list, rise, y0 = 0) {   // [[x, z, w, d]] climbing by `rise` each step
     list.forEach(([x, z, w, d], i) => { const top = y0 + (i + 1) * rise; box(g, x, (y0 + top) / 2, z, w, top - y0 + 0.001, d, i % 2 ? '#9a6a40' : '#a8784a', true, { shadow: false }); box(g, x, top - 0.02, z, w + 0.06, 0.06, d + 0.04, '#6a4428', false, { outline: false, shadow: false }); });
   }
@@ -340,21 +406,21 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       col: (x, z, hw, hd, ang, y0, y1) => world.col.add(g.position.x + x, g.position.z + z, hw, hd, ang, y0, y1),
     }, o);
   }
-  function portrait(g, axis, at, c, y, s, w, h, tone) {
+  function plain_portrait(g, axis, at, c, y, s, w, h, tone) {
     if (axis === 'x') { box(g, c, y, at + s * 0.06, w, h, 0.12, '#c8a040', false); box(g, c, y, at + s * 0.12, w - 0.3, h - 0.3, 0.06, tone, false, { outline: false }); box(g, c, y + 0.1, at + s * 0.15, (w - 0.3) * 0.36, (h - 0.3) * 0.4, 0.04, '#c8a07a', false, { outline: false }); }
     else { box(g, at + s * 0.06, y, c, 0.12, h, w, '#c8a040', false); box(g, at + s * 0.12, y, c, 0.06, h - 0.3, w - 0.3, tone, false, { outline: false }); box(g, at + s * 0.15, y + 0.1, c, 0.04, (h - 0.3) * 0.4, (w - 0.3) * 0.36, '#c8a07a', false, { outline: false }); }
   }
   function pegs(g, axis, at, c0, n, y, s) { for (let k = 0; k < n; k++) { const c = c0 + k * 0.5; if (axis === 'x') box(g, c, y, at + s * 0.12, 0.06, 0.06, 0.24, TRIM, false, { outline: false }); else box(g, at + s * 0.12, y, c, 0.24, 0.06, 0.06, TRIM, false, { outline: false }); } }
   function hat(g, x, y, z, color = '#5a3018') { put(CONE, x, y + 0.2, z, 0.3, 0.42, 0.3, color, { rz: 0.15 }); cyl(g, x, y, z, 0.42, 0.42, 0.04, color, false, 12); }
-  function tool(g, x, y, z, kind, ry = 0, along = 'x') {   // something hung on a wall: a saw, a chisel, a mallet, a square
+  function plain_tool(g, x, y, z, kind, ry = 0, along = 'x') {   // something hung on a wall: a saw, a chisel, a mallet, a square
     const r = { ry };
     if (kind === 0) { box(g, x, y, z, 0.7, 0.3, 0.03, '#b8b8c0', false, r); box(g, x - 0.42 * Math.cos(ry), y + 0.02, z + 0.42 * Math.sin(ry), 0.18, 0.2, 0.06, '#7a4e2c', false, r); }
     else if (kind === 1) { box(g, x, y, z, 0.05, 0.4, 0.04, '#b8b8c0', false, r); box(g, x, y + 0.3, z, 0.07, 0.24, 0.06, '#8a5a36', false, r); }
     else if (kind === 2) { box(g, x, y, z, 0.05, 0.55, 0.05, '#8a5a36', false, r); box(g, x, y + 0.32, z, 0.3, 0.14, 0.14, '#7a4e2c', false, r); }
     else { box(g, x, y, z, 0.5, 0.05, 0.03, '#c8c8d0', false, r); box(g, x - 0.22 * Math.cos(ry), y - 0.18, z + 0.22 * Math.sin(ry), 0.05, 0.4, 0.03, '#c8c8d0', false, r); }
   }
-  function vase(g, x, y, z, flowers = ['#ff8ac8', '#f2d24a', '#ffffff']) { cyl(g, x, y + 0.2, z, 0.1, 0.16, 0.4, '#3a6a8a', false, 10); for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; put(SPHERE, x + Math.cos(a) * 0.12, y + 0.55 + (k % 2) * 0.08, z + Math.sin(a) * 0.12, 0.08, 0.06, 0.08, flowers[k % flowers.length], { outline: false }); } }
-  function book(g, x, y, z, ry, c = 0x8a2a2a, open = false) { if (open) { box(g, x, y + 0.03, z, 0.6, 0.04, 0.42, '#f0e8d0', false, { ry }); box(g, x, y + 0.015, z, 0.64, 0.03, 0.46, c, false, { ry, outline: false }); } else box(g, x, y + 0.05, z, 0.32, 0.1, 0.24, c, false, { ry }); }
+  function plain_vase(g, x, y, z, flowers = ['#ff8ac8', '#f2d24a', '#ffffff']) { cyl(g, x, y + 0.2, z, 0.1, 0.16, 0.4, '#3a6a8a', false, 10); for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; put(SPHERE, x + Math.cos(a) * 0.12, y + 0.55 + (k % 2) * 0.08, z + Math.sin(a) * 0.12, 0.08, 0.06, 0.08, flowers[k % flowers.length], { outline: false }); } }
+  function plain_book(g, x, y, z, ry, c = 0x8a2a2a, open = false) { if (open) { box(g, x, y + 0.03, z, 0.6, 0.04, 0.42, '#f0e8d0', false, { ry }); box(g, x, y + 0.015, z, 0.64, 0.03, 0.46, c, false, { ry, outline: false }); } else box(g, x, y + 0.05, z, 0.32, 0.1, 0.24, c, false, { ry }); }
   // a token: a small disc of stygian-set wood with the creature's colour in it, and a glint
   function token(g, x, y, z, c, s = 1, upright = false, ry = 0) {
     cyl(g, x, y, z, 0.16 * s, 0.16 * s, 0.05 * s, '#4a3a5a', false, 14, upright ? { rx: Math.PI / 2, ry, outline: false } : { outline: false });
@@ -396,6 +462,15 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       bed(g, w / 2 - 1.1, -d / 2 + 1.6, 0, [0x8a3a2a, 0x2f6f8a, 0x5a8a3a, 0xd9a441][Math.floor(R() * 4)]);
       shelf(g, -w / 2 + 0.35, -d / 4, Math.PI / 2, R);
       rug(g, 0.5, 0.8, 3.4, 2.4, [0x8a3a4a, 0x3a5a8a, 0x8a6a2a][Math.floor(R() * 3)]);
+      if (rich()) {   // what a household gathers: a dresser, a chest at the foot of the bed, pots on the mantel, a broom by the fire
+        const T = BT.things, D = BT.dice, cx = -w / 2 + 0.42; block(g, cx, 0.6, d / 4 + 0.35, 0.72, 1.2, 1.25);
+        T.put('commode', cx, 0, d / 4 + 0.35, Math.PI / 2, [1.2, 1.15, 0.66]); T.put('teaset_8', cx, 1.15, d / 4 + 0.55, 1, 1.4); T.put('teaset_0', cx + 0.1, 1.15, d / 4 + 0.2, 2, 1.4); T.put('candlestick', cx - 0.1, 1.15, d / 4 - 0.05, 0, 1);
+        T.put('chest', w / 2 - 1.1, 0, -d / 2 + 3.15, 0, 0.95); block(g, w / 2 - 1.1, 0.29, -d / 2 + 3.15, 0.9, 0.58, 0.5);
+        [['vase5', -1.1, 0.8], ['candlebrass_0', -0.7, 0.9], ['pot1', 0.1, 0.9], ['vase4', 0.75, 0.9], ['goblets_2', 1.1, 0.9]].forEach(([n, x, k]) => { if (D() < 0.75) T.put(n, x, 2.55, -d / 2 + 1.05, D() * 6, k); });
+        T.put('broom', 1.75, 0, -d / 2 + 0.22, 0, 1, null, -0.09); T.put('basket', -1.75, 0, -d / 2 + 0.55, D() * 6, 1.4); for (let q = 0; q < 5; q++) T.put('twigs_' + q % 3, -1.75 + (D() - 0.5) * 0.15, 0.18, -d / 2 + 0.55 + (D() - 0.5) * 0.15, D() * 6, 0.55, null, 1.3);
+        for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) T.put('shrub3_' + q, -w / 2 + 1.4 + k * 0.7 + (D() - 0.5) * 0.1, h - 0.62, -d / 2 + 1.7 + (D() - 0.5) * 0.1, D() * 6, 1.3, k % 2 ? 0xe0c090 : null, Math.PI + (D() - 0.5) * 0.5, (D() - 0.5) * 0.5);
+        T.put('bun', -w / 4 + 0.35, 0.92, 0.35, 1, 1); T.put('board', -w / 4 + 0.35, 0.9, 0.5, 0.2, 1); T.put('goblets_0', -w / 4 - 0.4, 0.92, 0.3, 0, 0.6); T.put('teaset_2', -w / 4 - 0.5, 0.92, 0.6, 0, 1.3);
+      }
       barrel(g, w / 2 - 0.7, d / 2 - 1.2); if (R() < 0.6) crate(g, w / 2 - 1.7, d / 2 - 0.9);
       lamp(g, 0, h - 0.6, 0.5, 0xffc070, 28, 22);
       const items = [{ pos: [-w / 2 + 0.8, 1.2, -d / 4], label: 'Read a book from the shelf', book: true }];
@@ -485,7 +560,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       for (let k = 0; k < 5; k++) portrait(g, 'x', 2.22, -6 + k * 3, H1 + 2.4, 1, 1.6, 2.1, [0x6a4a3a, 0x4a3a5a, 0x5a4a2a, 0x3a4a3a, 0x2a2420][k]);
       // coat pegs and a bench by the door, Buhkon's spare hats, a console with flowers
       pegs(g, 'z', -7.8, 15.5, 5, 2.2, 1); hat(g, -7.55, 2.05, 16.0); hat(g, -7.55, 2.05, 17.0, '#3a5a3a');
-      box(g, -6.9, 0.45, 17.2, 0.6, 0.12, 2.4, '#7a4e2c', true); for (const z of [16.2, 18.2]) box(g, -6.9, 0.22, z, 0.5, 0.44, 0.1, '#5a3a22', false, { outline: false });
+      swap(() => { box(g, -6.9, 0.45, 17.2, 0.6, 0.12, 2.4, '#7a4e2c', true); for (const z of [16.2, 18.2]) box(g, -6.9, 0.22, z, 0.5, 0.44, 0.1, '#5a3a22', false, { outline: false }); }, (T, D) => { for (const z of [16.55, 17.85]) T.put('bench', -7.05, 0, z, Math.PI / 2, [1.25, 0.92, 0.55]); });
       table(g, -4.4, 2.75, 2.6, 0.6, 0, 0, '#6a4428'); vase(g, -4.4, 0.92, 2.75); candle(g, -5.4, 0.92, 2.75); candle(g, -3.4, 0.92, 2.75);
       plant(g, -6.8, 3.3); plant(g, 3.6, 3.3, 0, 1.1);
       cyl(g, -6.6, 0.4, 19.2, 0.25, 0.22, 0.8, '#5a6a7a', true, 10); for (let k = 0; k < 3; k++) box(g, -6.6 + (k - 1) * 0.08, 1.0, 19.2, 0.04, 1.2, 0.04, '#3a2a1a', false, { outline: false, rz: (k - 1) * 0.1 });
@@ -496,22 +571,23 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       table(g, -18, 11, 9, 1.8, 0, 0, '#7a4e2c');
       for (let k = 0; k < 6; k++) { chair(g, -21.7 + k * 1.5, 9.6, 0); chair(g, -21.7 + k * 1.5, 12.4, Math.PI); }
       chair(g, -23.2, 11, Math.PI / 2, 0, '#6a3a22'); chair(g, -12.8, 11, -Math.PI / 2, 0, '#6a3a22');
-      for (let k = 0; k < 6; k++) { const x = -21.7 + k * 1.5; for (const z of [10.3, 11.7]) { cyl(g, x, 0.93, z, 0.2, 0.2, 0.02, '#f0ece0', false, 12, { outline: false }); } }
-      put(SPHERE, -19, 1.06, 11, 0.42, 0.21, 0.3, '#c8903a'); put(SPHERE, -18.4, 1.0, 10.8, 0.2, 0.12, 0.2, '#d8a050');
-      cyl(g, -17, 1.15, 11, 0.35, 0.3, 0.45, '#3a3a40', false, 12);
+      swap(() => { for (let k = 0; k < 6; k++) { const x = -21.7 + k * 1.5; for (const z of [10.3, 11.7]) { cyl(g, x, 0.93, z, 0.2, 0.2, 0.02, '#f0ece0', false, 12, { outline: false }); } } }, (T, D) => { for (let k = 0; k < 6; k++) for (const z of [10.3, 11.7]) { const x = -21.7 + k * 1.5; T.put('teaset_2', x, 0.92, z, D() * 6, 1.9); T.put('goblets_' + (k % 3), x + 0.32, 0.92, z + (z < 11 ? 0.2 : -0.2), D() * 6, 0.62); T.put('spoon', x - 0.27, 0.92, z, z < 11 ? Math.PI : 0, 0.75); } });
+      swap(() => { put(SPHERE, -19, 1.06, 11, 0.42, 0.21, 0.3, '#c8903a'); put(SPHERE, -18.4, 1.0, 10.8, 0.2, 0.12, 0.2, '#d8a050'); }, (T, D) => { T.put('board', -19, 0.92, 11, 0.2, 1.9); T.put('cake', -19.1, 1.0, 11, 1, 1.9); for (let k = 0; k < 4; k++) T.put('bun', -18.62 + (k % 2) * 0.16, 1.0 + (k > 2 ? 0.05 : 0), 10.86 + k * 0.09, D() * 6, 1.1); });
+      swap(() => { cyl(g, -17, 1.15, 11, 0.35, 0.3, 0.45, '#3a3a40', false, 12); }, (T, D) => { T.put('pot3', -17, 0.92, 11, 0.4, 1.25); });
       const steam = glowSprite(0xffffff, 0.8, 0.3); steam.position.set(-17, 1.6, 11); g.add(steam); flickers.push(steam);
-      for (const x of [-21, -15]) { put(SPHERE, x, 1.0, 11, 0.28, 0.12, 0.28, '#e8d8b8'); for (let q = 0; q < 4; q++) put(SPHERE, x + (q - 1.5) * 0.12, 1.08, 11 + (q % 2) * 0.1, 0.08, 0.08, 0.08, ['#e85a3a', '#f2d24a', '#7ab04a', '#e8762a'][q], { outline: false }); }
+      swap(() => { for (const x of [-21, -15]) { put(SPHERE, x, 1.0, 11, 0.28, 0.12, 0.28, '#e8d8b8'); for (let q = 0; q < 4; q++) put(SPHERE, x + (q - 1.5) * 0.12, 1.08, 11 + (q % 2) * 0.1, 0.08, 0.08, 0.08, ['#e85a3a', '#f2d24a', '#7ab04a', '#e8762a'][q], { outline: false }); } }, (T, D) => { for (const x of [-21, -15]) { T.put('bowl2', x, 0.92, 11, D() * 6, 3.6); for (let q = 0; q < 9; q++) { const a = q * 2.4, r = q < 6 ? 0.12 : 0.05; T.put(['apple', 'pear', 'pomegranate', 'lime'][q % 4], x + Math.cos(a) * r, q < 6 ? 1.04 : 1.12, 11 + Math.sin(a) * r, a, 1.05, null, D(), D()); } } });
       vase(g, -18, 0.92, 11, ['#ff8ac8', '#ffb0d0', '#ffffff']);
       candle(g, -20, 0.92, 11, 1.3); candle(g, -16, 0.92, 11, 1.3);
       hearth(g, -27.5, 11, Math.PI / 2, 1.3, 10);
       for (let k = 0; k < 3; k++) {
         const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.1, 18), toon([0xc8a040, 0x8a2a2a, 0x2a4a7a][k], { emissive: 0x2a1a00, emissiveIntensity: 0.2 }));
         seal.scale.set(0.78, 1, 0.78); seal.rotation.z = Math.PI / 2; seal.position.set(-27.1, 3.75 + (k === 1 ? 0.35 : 0), 10.1 + k * 0.9); addOutline(seal, 0.02); g.add(seal);
+        if (REAL.on) for (const [r, t] of [[0.55, 0.06], [0.2, 0.045]]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 30), toon(0x9a7430)); rim.rotation.x = Math.PI / 2; rim.position.y = -0.05; seal.add(rim); }
       }
       // a dresser of plates on the north wall, a sideboard by the door
-      box(g, -18, 1.0, 2.55, 4.2, 2.0, 0.7, '#6a4428', true); box(g, -18, 2.6, 2.4, 4.2, 1.6, 0.35, '#6a4428', false);
-      for (let k = 0; k < 7; k++) for (const y of [2.15, 2.75]) cyl(g, -19.8 + k * 0.6, y + 0.18, 2.65, 0.22, 0.22, 0.03, ['#f0ece0', '#3a6a8a', '#f0ece0'][k % 3], false, 14, { rx: Math.PI / 2 - 0.15, outline: false });
-      box(g, -10.2, 0.5, 18.9, 3, 1.0, 0.9, '#6a4428', true); vase(g, -11.0, 1.0, 18.9, ['#f2d24a', '#ffffff']); candle(g, -9.6, 1.0, 18.9);
+      swap(() => { box(g, -18, 1.0, 2.55, 4.2, 2.0, 0.7, '#6a4428', true); box(g, -18, 2.6, 2.4, 4.2, 1.6, 0.35, '#6a4428', false); }, (T, D) => { for (const x of [-19.05, -16.95]) T.put('cabinet', x, 0, 2.62, 0, [2.05, 2.85, 0.95]); });
+      swap(() => { for (let k = 0; k < 7; k++) for (const y of [2.15, 2.75]) cyl(g, -19.8 + k * 0.6, y + 0.18, 2.65, 0.22, 0.22, 0.03, ['#f0ece0', '#3a6a8a', '#f0ece0'][k % 3], false, 14, { rx: Math.PI / 2 - 0.15, outline: false }); }, (T, D) => { for (const [n, x, k] of [['vase5', -19.6, 1.1], ['teaset_8', -19.0, 1.6], ['vase6', -18.4, 0.8], ['pot1', -17.4, 1.1], ['vase4', -16.8, 1], ['vase7', -16.3, 0.8]]) T.put(n, x, 2.84, 2.7, D() * 6, k); });
+      swap(() => { box(g, -10.2, 0.5, 18.9, 3, 1.0, 0.9, '#6a4428', true); }, (T, D) => { for (const x of [-10.95, -9.45]) T.put('commode', x, 0, 18.95, Math.PI, [1.45, 1.0, 0.72]); T.put('teaset_8', -10.2, 1.0, 18.9, 1, 1.4); T.put('teaset_0', -10.45, 1.0, 18.75, 2, 1.4); T.put('teaset_6', -9.95, 1.0, 18.72, 4, 1.4); }); vase(g, -11.0, 1.0, 18.9, ['#f2d24a', '#ffffff']); candle(g, -9.6, 1.0, 18.9);
       plant(g, -26.6, 18.6); plant(g, -26.6, 3.4, 0, 0.9);
       chandelier(g, -18, 3.6, 11, 1.4, 40, 22);
       items.push({ pos: [-17.5, 1.1, 11], label: 'Breakfast — bread, and a pot of something warm', lines: [['tale', 'Still warm. Somebody got up early and didn’t eat with you — the hammering from the workshop says who.']] });
@@ -533,7 +609,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       put(halfTorus(0.56, 0.03), 12.2, 1.45, 15.8, 1, 1, 1, '#c8a040', { ry: 0.6 });
       hearth(g, 17.4, 19.6, Math.PI, 1, 7);
       armchair(g, 15.4, 16.8, 2.6, 0x8a3a3a); armchair(g, 20.6, 16.8, -2.6, 0x3a5a3a);
-      box(g, 18, 0.35, 16.6, 1.2, 0.08, 0.7, '#6a4428', false); book(g, 18, 0.42, 16.6, 0.4, 0x5a2a6a);
+      swap(() => { box(g, 18, 0.35, 16.6, 1.2, 0.08, 0.7, '#6a4428', false); }, (T, D) => { T.put('roundtable', 18, 0, 16.6, 0, [1.25, 0.62, 1.25]); T.put('chess', 17.85, 0.62, 16.55, 0.4, 1.15); T.put('goblets_1', 18.4, 0.62, 16.9, 0, 0.6); }); if (!rich()) book(g, 18, 0.42, 16.6, 0.4, 0x5a2a6a); else { BT.things.put('lens', 17.3, 0.93, 10.35, 1.2, 1, null, Math.PI / 2); BT.things.put('compass', 16.0, 0.92, 10.3, 0.5, 1.4); BT.things.put('spinning', 25.6, 0, 17.6, 2.4, 1.25); }
       // the story cores: three Zikhron stones on velvet, under their own small light
       box(g, 21.4, 1.0, 19.3, 2.6, 2.0, 0.8, '#5a3a22', true); box(g, 21.4, 2.05, 19.3, 2.6, 0.1, 0.8, '#4a2a3a', false, { outline: false });
       for (let k = 0; k < 3; k++) {
@@ -555,16 +631,16 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       box(g, -19, 1.2, -18.48, 2.4, 1.0, 0.1, '#2a2a2e', false, { outline: false });
       const kf = glowSprite(0xff8a3a, 1.4, 0.9); kf.position.set(-19, 1.0, -18.3); g.add(kf); flickers.push(kf); if (made()) { kf.material.opacity = 0.3; const f = flames(1.7, 0.8); f.position.set(-19, 0.76, -18.36); g.add(f); }
       const kl = new THREE.PointLight(0xff8a3a, 7, 12, 1.6); kl.position.set(-19, 1.6, -17.6); g.add(kl);
-      cyl(g, -20.6, 2.1, -18.9, 0.35, 0.3, 0.45, '#2a2a2e', false, 12); cyl(g, -17.4, 2.05, -18.9, 0.4, 0.4, 0.3, '#8a5a3a', false, 12);
+      swap(() => { cyl(g, -20.6, 2.1, -18.9, 0.35, 0.3, 0.45, '#2a2a2e', false, 12); cyl(g, -17.4, 2.05, -18.9, 0.4, 0.4, 0.3, '#8a5a3a', false, 12); }, (T, D) => { T.put('pot3', -20.6, 2.0, -18.9, 1, 1.1); T.put('pot1', -17.4, 2.0, -18.9, 2, 1.6); T.put('pot2', -18.4, 2.0, -18.9, 0.6, 1.4); });
       const ks = glowSprite(0xffffff, 0.9, 0.25); ks.position.set(-20.6, 2.6, -18.9); g.add(ks); flickers.push(ks);
       // pans on a rail, herbs from the beams
       box(g, -19, 3.1, -18.55, 5.6, 0.06, 0.06, '#3a3a3a', false, { outline: false });
-      for (let k = 0; k < 7; k++) { const x = -21.6 + k * 0.85; box(g, x, 2.8, -18.5, 0.03, 0.5, 0.03, '#3a3a3a', false, { outline: false }); cyl(g, x, 2.5, -18.45, 0.24 - (k % 3) * 0.04, 0.24 - (k % 3) * 0.04, 0.06, k % 2 ? '#a8603a' : '#4a4a50', false, 12, { rx: Math.PI / 2 }); }
-      for (let k = 0; k < 10; k++) { const x = -26 + k * 1.6; for (let q = 0; q < 2; q++) put(CONE, x + q * 0.3, HN - 0.75, -10 + q * 0.4, 0.14, 0.5, 0.14, ['#6a8a3a', '#8a9a4a', '#5a7a3a', '#a8783a'][(k + q) % 4], { rx: Math.PI }); }
+      swap(() => { for (let k = 0; k < 7; k++) { const x = -21.6 + k * 0.85; box(g, x, 2.8, -18.5, 0.03, 0.5, 0.03, '#3a3a3a', false, { outline: false }); cyl(g, x, 2.5, -18.45, 0.24 - (k % 3) * 0.04, 0.24 - (k % 3) * 0.04, 0.06, k % 2 ? '#a8603a' : '#4a4a50', false, 12, { rx: Math.PI / 2 }); } }, (T, D) => { for (let k = 0; k < 7; k++) T.put('pan', -21.6 + k * 0.85, 2.72, -18.47, 0, 1.15 - (k % 3) * 0.14, k % 2 ? null : 0xb0a8a8, Math.PI / 2 + 0.06); });
+      swap(() => { for (let k = 0; k < 10; k++) { const x = -26 + k * 1.6; for (let q = 0; q < 2; q++) put(CONE, x + q * 0.3, HN - 0.75, -10 + q * 0.4, 0.14, 0.5, 0.14, ['#6a8a3a', '#8a9a4a', '#5a7a3a', '#a8783a'][(k + q) % 4], { rx: Math.PI }); } }, (T, D) => { for (let k = 0; k < 10; k++) for (let q = 0; q < 5; q++) T.put(k % 3 === 2 ? 'nettle_' + (q % 2 ? 0 : 4) : 'shrub3_' + (q % 4), -26 + k * 1.6 + 0.15 + (D() - 0.5) * 0.12, HN - 0.35, -10 + 0.2 + (D() - 0.5) * 0.12, D() * 6, k % 3 === 2 ? 3 : 1.7, k % 2 ? 0xd8c090 : null, Math.PI + (D() - 0.5) * 0.5, (D() - 0.5) * 0.5); });
       table(g, -19, -10, 4.6, 1.8, 0, 0, '#c8a070');
-      for (const [x, z] of [[-20.5, -10.2], [-17.6, -9.7]]) { cyl(g, x, 1.0, z, 0.36, 0.24, 0.24, '#e8d8b8', false, 12); }
-      put(SPHERE, -19.2, 1.02, -10, 0.36, 0.16, 0.28, '#e8d0a0'); box(g, -18.4, 0.95, -10.4, 0.5, 0.04, 0.25, '#9a6a40', false);
-      for (let k = 0; k < 3; k++) { put(SPHERE, -21 + k * 0.25, 1.0, -10.6, 0.1, 0.1, 0.1, ['#e85a3a', '#f2d24a', '#7ab04a'][k], { outline: false }); }
+      swap(() => { for (const [x, z] of [[-20.5, -10.2], [-17.6, -9.7]]) { cyl(g, x, 1.0, z, 0.36, 0.24, 0.24, '#e8d8b8', false, 12); } }, (T, D) => { T.put('bowl2', -20.5, 0.92, -10.2, 1, 4.2); for (let q = 0; q < 7; q++) T.put('bun', -20.5 + Math.cos(q) * 0.12, 1.06 + (q > 4 ? 0.07 : 0), -10.2 + Math.sin(q) * 0.12, q * 2, 1.0); T.put('pot2', -17.6, 0.92, -9.7, 2, 1.3); });
+      swap(() => { put(SPHERE, -19.2, 1.02, -10, 0.36, 0.16, 0.28, '#e8d0a0'); box(g, -18.4, 0.95, -10.4, 0.5, 0.04, 0.25, '#9a6a40', false); }, (T, D) => { T.put('board', -19.1, 0.92, -10, 0.15, 1.7); T.put('cake', -19.25, 0.985, -10, 0, 1.4); T.put('board', -18.4, 0.92, -10.4, 1.5, 1.0); T.put('onion', -18.4, 0.96, -10.4, 0, 1.2); T.put('onion', -18.27, 0.96, -10.3, 2, 1.1); T.put('spoon', -18.0, 0.92, -10.1, 2, 1.1); });
+      swap(() => { for (let k = 0; k < 3; k++) { put(SPHERE, -21 + k * 0.25, 1.0, -10.6, 0.1, 0.1, 0.1, ['#e85a3a', '#f2d24a', '#7ab04a'][k], { outline: false }); } }, (T, D) => { ['apple', 'lemon', 'pear', 'potato', 'potato'].forEach((n, k) => T.put(n, -21.1 + k * 0.17, 0.92, -10.62 + (k % 2) * 0.12, k, 1.25)); T.put('basket', -12.9, 0, -16.2, 0, 1.5); for (let q = 0; q < 12; q++) T.put('potato', -12.9 + Math.cos(q * 2.4) * 0.14, 0.24 + (q > 7 ? 0.07 : 0), -16.2 + Math.sin(q * 2.4) * 0.14, q, 1.3, null, D() * 3, D() * 3); T.put('broom', -8.4, 0, -19.55, 0, 1, null, -0.12); T.put('can', -26.6, 0, -16.8, 1, 1.2); });
       for (const [x, z, ry] of [[-21.6, -11.4, Math.PI], [-16.4, -11.4, Math.PI], [-21.6, -8.6, 0], [-16.4, -8.6, 0]]) chair(g, x, z, ry, 0, '#9a6a40');
       // the pantry wall: shelves of jars, crocks below, sacks and a flour bin
       for (let row = 0; row < 4; row++) { box(g, -27.6, 0.6 + row * 0.7, -6, 0.7, 0.06, 6, '#6a4428', row === 0, { shadow: false }); for (let k = 0; k < 10; k++) if (R() < 0.8) jar(g, -27.55, 0.63 + row * 0.7, -8.6 + k * 0.55, ['#c8603a', '#e8c84a', '#6a8a3a', '#8a3a5a', '#d8d0c0'][Math.floor(R() * 5)]); }
@@ -604,7 +680,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       const shaft = glowSprite(0xfff0d0, 7, 0.14); shaft.position.set(0, 4, -12); g.add(shaft);
       // banners between the cabinets, and a long bench
       for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { const z = -14.3 + k * 8.6 + 2.15; box(g, s * 9.55, 5.4, z, 0.05, 2.2, 1.0, s > 0 ? '#5a2a6a' : '#2a4a6a', false, { outline: false }); token(g, s * 9.5, 5.6, z, '#f2d24a', 1.6, true, -s * Math.PI / 2); }
-      box(g, 0, 0.45, -2.2, 3.6, 0.12, 0.7, '#7a4e2c', true); for (const x of [-1.5, 1.5]) box(g, x, 0.22, -2.2, 0.1, 0.44, 0.6, '#5a3a22', false, { outline: false });
+      swap(() => { box(g, 0, 0.45, -2.2, 3.6, 0.12, 0.7, '#7a4e2c', true); for (const x of [-1.5, 1.5]) box(g, x, 0.22, -2.2, 0.1, 0.44, 0.6, '#5a3a22', false, { outline: false }); }, (T, D) => { for (const x of [-0.95, 0.95]) T.put('bench', x, 0, -2.2, 0, [1.8, 0.9, 0.62]); });
       lamp(g, 0, 5.5, -9, 0xd8c8ff, 34, 22);
       items.push({ pos: [-4.2, 1.4, -11], label: 'Look at the tokens in the cases', lines: [['tale', 'Tokens by the hundred, each on its pin, each with a card in the same square hand: a creature’s name, a place, a year. Some of the years are very old.'], ['tanoc', 'One creature each. Not the kind — the one. He said that like it mattered more than anything.']] });
       items.push({ pos: [0, 1.9, -16.4], label: 'Look at the great token under the glass', lines: [['tale', 'Bigger than your hand, and violet all through, as if the stygian in it never cooled. The card beside it is blank.'], ['tanoc', 'He won’t say what it is. He says some songs you only sing once.']] });
@@ -616,10 +692,10 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       crate(g, 21, -12.6, 0.7, 0.9); crate(g, 20.4, -13, 0.6, 0.9, 0.4);
       for (let k = 0; k < 5; k++) sack(g, 15 + k * 0.7, -1);
       // old furniture under dust sheets, spare lanterns, a coil of rope, a chest
-      put(DOME, 25, 0, -2, 1.0, 1.4, 0.8, '#e8e0d0'); put(DOME, 23.6, 0, -1.5, 0.7, 0.9, 0.7, '#e0d8c8');
-      for (let k = 0; k < 4; k++) { box(g, 11 + k * 0.6, 3.9, -19.7, 0.3, 0.42, 0.3, '#3a2a1a', false); glowPane(11 + k * 0.6, 3.9, -19.55, 0.2, 0.3, 0.02, '#c8a060'); }
-      cyl(g, 16, 0.15, -6.5, 0.6, 0.6, 0.3, '#c8b080', false, 14);
-      box(g, 22.5, 0.45, -8.5, 1.6, 0.9, 0.9, '#6a3a22', true); box(g, 22.5, 0.95, -8.5, 1.65, 0.1, 0.95, '#c8a040', false, { outline: false });
+      swap(() => { put(DOME, 25, 0, -2, 1.0, 1.4, 0.8, '#e8e0d0'); put(DOME, 23.6, 0, -1.5, 0.7, 0.9, 0.7, '#e0d8c8'); }, (T, D) => { T.put('spinning', 25, 0, -2, 0.8, 1.2); T.put('rocker', 23.6, 0, -1.5, 2.4, 1.05); T.put('drawers', 26.2, 0, -5.2, -Math.PI / 2, [1.7, 1.05, 0.9]); T.put('chest', 26.2, 1.05, -5.2, -Math.PI / 2, 0.85); T.put('ladder', 13.5, 0, -1.6, 0.4, 1.15); T.put('can', 26.5, 0, -7.4, 1, 1.2); });
+      swap(() => { for (let k = 0; k < 4; k++) { box(g, 11 + k * 0.6, 3.9, -19.7, 0.3, 0.42, 0.3, '#3a2a1a', false); glowPane(11 + k * 0.6, 3.9, -19.55, 0.2, 0.3, 0.02, '#c8a060'); } }, (T, D) => { for (let k = 0; k < 4; k++) T.put('lantern', 11 + k * 0.6, 3.67, -19.65, k, [null, 0.46, null]); });
+      swap(() => { cyl(g, 16, 0.15, -6.5, 0.6, 0.6, 0.3, '#c8b080', false, 14); }, (T, D) => { for (let k = 0; k < 7; k++) BT.furn.add(geoOf('rope', () => new THREE.TorusGeometry(1, 0.1, 7, 26)), 16 + (D() - 0.5) * 0.04, 0.05 + k * 0.055, -6.5 + (D() - 0.5) * 0.04, Math.PI / 2, D(), 0, 0.5 - (k % 3) * 0.05, 0.5 - (k % 3) * 0.05, 0.45, k % 2 ? '#c0a676' : '#a88e60'); });
+      swap(() => { box(g, 22.5, 0.45, -8.5, 1.6, 0.9, 0.9, '#6a3a22', true); box(g, 22.5, 0.95, -8.5, 1.65, 0.1, 0.95, '#c8a040', false, { outline: false }); }, (T, D) => { T.put('chest', 22.5, 0, -8.5, 0, [1.6, 1.0, 0.95]); });
       lamp(g, 19, 4.4, -9, 0xffc070, 24, 16);
       items.push({ pos: [22.5, 1.0, -8.5], label: 'Look in the old chest', lines: [['tale', 'Folded inside: a child’s coat, very small, very fine, the kind of cloth nobody in Beuhk could afford. A name-tag has been carefully unpicked.']] });
 
@@ -639,7 +715,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
         for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(g, x + a * 2.0, 0.42, z + b * 0.65, 0.18, 0.84, 0.18, '#6a4428', false, { outline: false });
         box(g, x, 0.25, z, 4.0, 0.08, 1.3, '#7a4e2c', false, { outline: false });
         box(g, x - 1.9, 1.15, z + 0.75, 0.5, 0.3, 0.3, '#4a4a50', false); cyl(g, x - 1.9, 1.2, z + 1.05, 0.03, 0.03, 0.6, '#8a8a90', false, 6, { rz: Math.PI / 2 });
-        box(g, x - 0.6, 1.08, z, 0.8, 0.1, 0.25, '#b8b0a8', false); box(g, x + 0.6, 1.1, z + 0.3, 0.12, 0.16, 0.6, '#6a4428', false);
+        swap(() => { box(g, x - 0.6, 1.08, z, 0.8, 0.1, 0.25, '#b8b0a8', false); box(g, x + 0.6, 1.1, z + 0.3, 0.12, 0.16, 0.6, '#6a4428', false); }, (T, D) => { T.put('plane', x - 0.6, 1.03, z, 0.3, 1.35); T.put('hammer', x + 0.55, 1.07, z + 0.35, 0.7, 1.3, null, 0, Math.PI / 2); T.put('saw', x + 0.1, 1.05, z + 0.5, 0.2, 1.4, null, -Math.PI / 2); T.put('hatchet', x - 1.2, 1.05, z - 0.4, 2, 1.4, null, Math.PI / 2); });
         box(g, x + 1.3, 1.06, z - 0.4, 1.8, 0.06, 0.3, '#d8b080', false, { outline: false });
         for (let k = 0; k < 9; k++) put(halfTorus(0.12, 0.03), x + (R() - 0.5) * 3.6, 1.06, z + (R() - 0.5) * 1.2, 1, 1, 1, '#e8c890', { rx: -Math.PI / 2 + (R() - 0.5), ry: R() * 6, outline: false });
         for (let k = 0; k < 14; k++) put(halfTorus(0.12, 0.03), x + (R() - 0.5) * 4, 0.03, z + (R() - 0.5) * 2.6, 1, 1, 1, '#e8c890', { rx: -Math.PI / 2, ry: R() * 6, outline: false });
@@ -672,7 +748,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       box(g, 38.5, 1.0, -16.2, 1.0, 0.5, 0.6, '#6a3a22', false, { rz: 0.2 });   // the bellows
       box(g, 40.6, 0.6, -14, 1.2, 1.2, 0.8, '#3a3446', true, { mat: { emissive: 0x3a1a6a, emissiveIntensity: 0.4 } });
       box(g, 40.6, 1.28, -14, 1.5, 0.16, 0.7, '#4a4458', false, { mat: { emissive: 0x3a1a6a, emissiveIntensity: 0.5 } });
-      cyl(g, 39.2, 0.45, -11.4, 0.45, 0.42, 0.9, '#5a4a3a', true); box(g, 39.2, 0.88, -11.4, 0.7, 0.02, 0.7, '#3a5a6a', false, { outline: false });
+      swap(() => { cyl(g, 39.2, 0.45, -11.4, 0.45, 0.42, 0.9, '#5a4a3a', true); }, (T, D) => { T.put('bucket', 39.2, 0, -11.4, 0, [0.85, 0.9, 0.85]); }); box(g, 39.2, 0.88, -11.4, 0.7, 0.02, 0.7, '#3a5a6a', false, { outline: false });
       for (let k = 0; k < 4; k++) box(g, 36.4, 1.6 + k * 0.4, -10.5, 0.08, 0.06, 1.0, '#3a3a40', false, { outline: false });
       // ---- the token bench, in the north-east corner: an Okid'Relic stand, a stygian crucible, a little shelf of tokens ----
       const TB = MANOR_SPOTS.tokenBench, bx = TB.top.x, bz = TB.top.z;
@@ -718,10 +794,10 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
           const y = H1;
           rug(g, -18, 11, 7, 5, 0x5a3a2a, y);
           bed(g, -18, 3.75, 0, 0x6a2a2a, y, 2.4, 2.8);
-          box(g, -18, y + 1.8, 2.3, 3.0, 1.6, 0.12, '#5a3a22', false); box(g, -18, y + 2.4, 2.38, 1.4, 0.5, 0.06, '#c8a040', false, { outline: false });
-          for (const x of [-20.1, -15.9]) { box(g, x, y + 0.3, 2.8, 0.7, 0.6, 0.6, '#6a4428', true); candle(g, x, y + 0.6, 2.8); }
-          box(g, -18, y + 0.35, 5.8, 1.8, 0.7, 0.7, '#6a3a22', true); box(g, -18, y + 0.72, 5.8, 1.85, 0.06, 0.75, '#c8a040', false, { outline: false });
-          box(g, -27.3, y + 1.4, 18.4, 1.0, 2.8, 2.4, '#5a3a22', true); box(g, -26.78, y + 1.4, 18.4, 0.04, 2.5, 0.04, '#3a2414', false, { outline: false }); for (const q of [-0.5, 0.5]) box(g, -26.75, y + 1.5, 18.4 + q * 0.3, 0.06, 0.12, 0.06, '#c8a040', false, { outline: false });
+          swap(() => { box(g, -18, y + 1.8, 2.3, 3.0, 1.6, 0.12, '#5a3a22', false); box(g, -18, y + 2.4, 2.38, 1.4, 0.5, 0.06, '#c8a040', false, { outline: false }); }, (T, D) => { PLAN.frames.push([-18, y + 1.85, 2.24, 0, 2.6, true, 0]); });
+          swap(() => { for (const x of [-20.1, -15.9]) { box(g, x, y + 0.3, 2.8, 0.7, 0.6, 0.6, '#6a4428', true); candle(g, x, y + 0.6, 2.8); } }, (T, D) => { for (const x of [-20.1, -15.9]) { T.put('commode', x, y, 2.8, 0, [0.85, 0.72, 0.6]); T.put('candlebrass_0', x, y + 0.72, 2.8, 0, 1); } });
+          swap(() => { box(g, -18, y + 0.35, 5.8, 1.8, 0.7, 0.7, '#6a3a22', true); box(g, -18, y + 0.72, 5.8, 1.85, 0.06, 0.75, '#c8a040', false, { outline: false }); }, (T, D) => { T.put('chest', -18, y, 5.8, 0, [1.7, 0.85, 0.8]); });
+          swap(() => { box(g, -27.3, y + 1.4, 18.4, 1.0, 2.8, 2.4, '#5a3a22', true); box(g, -26.78, y + 1.4, 18.4, 0.04, 2.5, 0.04, '#3a2414', false, { outline: false }); for (const q of [-0.5, 0.5]) box(g, -26.75, y + 1.5, 18.4 + q * 0.3, 0.06, 0.12, 0.06, '#c8a040', false, { outline: false }); }, (T, D) => { T.put('cabinet', -27.25, y, 18.4, Math.PI / 2, [2.3, 2.8, 1.1]); });
           // his desk: plans, a square, a candle burnt right down
           table(g, -12, 18.2, 2.4, 1.1, 0, y, '#6a4428'); chair(g, -12, 17.0, 0, y);
           box(g, -12.3, y + 0.93, 18.2, 1.2, 0.01, 0.8, '#e8dcc0', false, { outline: false, ry: 0.1 }); box(g, -11.4, y + 0.94, 18.0, 0.5, 0.02, 0.04, '#c8c8d0', false, { outline: false }); candle(g, -11.1, y + 0.92, 18.5, 0.6);
@@ -731,8 +807,8 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
           box(g, -27.4, y + 1.1, 13.2, 0.6, 0.06, 1.8, '#6a4428', false);
           plant(g, -26.8, 3.3, y, 0.9);
           // a tapestry of the lake on the east wall, a rocking chair by the window, books stacked by the bed
-          box(g, -8.3, y + 2.6, 13, 0.06, 2.6, 3.6, '#3a5a6a', false, { outline: false }); box(g, -8.32, y + 2.2, 13, 0.06, 1.0, 3.4, '#4a7a5a', false, { outline: false }); put(SPHERE, -8.33, y + 3.3, 12.2, 0.02, 0.35, 0.35, '#f2d24a', { outline: false });
-          box(g, -8.3, y + 3.95, 13, 0.14, 0.12, 4.0, '#6a4428', false);
+          swap(() => { box(g, -8.3, y + 2.6, 13, 0.06, 2.6, 3.6, '#3a5a6a', false, { outline: false }); box(g, -8.32, y + 2.2, 13, 0.06, 1.0, 3.4, '#4a7a5a', false, { outline: false }); put(SPHERE, -8.33, y + 3.3, 12.2, 0.02, 0.35, 0.35, '#f2d24a', { outline: false }); }, (T, D) => { PLAN.frames.push([-8.24, y + 1.7, 13, -Math.PI / 2, 3.4, true, 4]); });
+          swap(() => { box(g, -8.3, y + 3.95, 13, 0.14, 0.12, 4.0, '#6a4428', false); }, (T, D) => {  });
           chair(g, -24, 16.6, Math.PI * 0.8, y, '#6a3a22'); for (const q of [-0.25, 0.25]) put(halfTorus(0.5, 0.03), -24 + q, y + 0.5, 16.6, 1, 0.3, 1, '#5a3a22', { ry: Math.PI * 0.8 + Math.PI / 2, rz: Math.PI });
           for (let k = 0; k < 4; k++) box(g, -15.2, y + 0.06 + k * 0.1, 2.9 + (k % 2) * 0.05, 0.42, 0.1, 0.3, BOOK[k], false, { ry: k * 0.2, outline: false });
           rug(g, -18, 4.5, 3.2, 1.1, 0x7a5a3a, y);
@@ -742,8 +818,8 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
           /* ---- Tanoc's loft, over the library: the bed by the north wall, the big window to the lake ---- */
           rug(g, 18, 9, 6, 4.5, 0x2a4a6a, y);
           bed(g, MANOR_SPOTS.loftBed.x, MANOR_SPOTS.loftBed.z, 0, 0x2f6f8a, y);
-          box(g, 26.2, y + 0.3, 3.0, 0.7, 0.6, 0.6, '#7a4e2c', true); candle(g, 26.2, y + 0.6, 3.0, 0.8);
-          box(g, 19.6, y + 0.35, 2.9, 1.4, 0.7, 0.7, '#7a4e2c', true);                 // his chest
+          swap(() => { box(g, 26.2, y + 0.3, 3.0, 0.7, 0.6, 0.6, '#7a4e2c', true); candle(g, 26.2, y + 0.6, 3.0, 0.8); }, (T, D) => { T.put('commode', 26.2, y, 3.0, 0, [0.8, 0.6, 0.6]); T.put('candlestick', 26.42, y + 0.6, 3.1, 0, 1); });
+          swap(() => { box(g, 19.6, y + 0.35, 2.9, 1.4, 0.7, 0.7, '#7a4e2c', true);               }, (T, D) => { T.put('crate2', 19.6, y, 2.9, Math.PI / 2, [0.75, 0.72, 1.5]); T.put('lute', 21.3, y, 2.35, 0.2, 1.7, null, -0.18); });   // his chest
           // the window seat under the big window, with a cushion; a spyglass on the sill
           box(g, 27.2, y + 0.5, 11, 1.4, 1.0, 3.0, '#7a4e2c', true); box(g, 27.1, y + 1.06, 11, 1.2, 0.14, 2.8, '#c85a3a', false, { outline: false });
           cyl(g, 27.5, y + 2.1, 12.0, 0.05, 0.08, 0.7, '#c8a040', false, 8, { rz: Math.PI / 2 - 0.3 });
@@ -759,7 +835,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
           plant(g, 9.2, 19, y, 0.7);
           // rafters, as if the roof came right down over him; drawings pinned up; a jar of fireflies; carved birds on threads
           for (let k = 0; k < 6; k++) { const z = 3.5 + k * 3.2; for (const q of [-1, 1]) box(g, 18 + q * 5, y + 4.25, z, 10.4, 0.18, 0.18, '#6a4428', false, { rz: q * 0.1, shadow: false }); }
-          for (let k = 0; k < 6; k++) { const x = 12.5 + k * 1.3 + (k > 2 ? 3.2 : 0); box(g, x, y + 2.3 + (k % 2) * 0.35, 2.24, 0.9, 0.7, 0.02, ['#f0e8d0', '#e8dcc0', '#f4ecd8'][k % 3], false, { rz: (k % 3 - 1) * 0.08, outline: false }); box(g, x + (k % 2 ? 0.1 : -0.15), y + 2.3 + (k % 2) * 0.35, 2.26, 0.4, 0.3, 0.01, ['#6a8a4a', '#c86a5a', '#5a7aa8', '#c8a040'][k % 4], false, { outline: false }); }
+          swap(() => { for (let k = 0; k < 6; k++) { const x = 12.5 + k * 1.3 + (k > 2 ? 3.2 : 0); box(g, x, y + 2.3 + (k % 2) * 0.35, 2.24, 0.9, 0.7, 0.02, ['#f0e8d0', '#e8dcc0', '#f4ecd8'][k % 3], false, { rz: (k % 3 - 1) * 0.08, outline: false }); box(g, x + (k % 2 ? 0.1 : -0.15), y + 2.3 + (k % 2) * 0.35, 2.26, 0.4, 0.3, 0.01, ['#6a8a4a', '#c86a5a', '#5a7aa8', '#c8a040'][k % 4], false, { outline: false }); } }, (T, D) => { for (let k = 0; k < 6; k++) PLAN.drawings.push([12.5 + k * 1.3 + (k > 2 ? 3.2 : 0), y + 2.3 + (k % 2) * 0.35, 2.245, (k % 3 - 1) * 0.08, k]); });
           cyl(g, 26.2, y + 0.75, 3.0, 0.11, 0.12, 0.3, '#dff4ff', false, 10, { outline: false }); const ff = glowSprite(0xc8ff6a, 0.7, 0.8); ff.position.set(26.2, y + 0.78, 3.0); g.add(ff); flickers.push(ff);
           for (let k = 0; k < 4; k++) { const a = k * 1.57, bx2 = 18 + Math.cos(a) * 0.7, bz2 = 9 + Math.sin(a) * 0.7, by = y + 2.7 - (k % 2) * 0.4; box(g, bx2, (by + y + 4.2) / 2, bz2, 0.01, y + 4.2 - by, 0.01, '#d8c8a0', false, { outline: false }); box(g, bx2, by, bz2, 0.3, 0.06, 0.08, '#c89a6a', false, { ry: a }); box(g, bx2, by + 0.02, bz2, 0.06, 0.03, 0.4, '#a8783a', false, { ry: a, outline: false }); }
           box(g, 18, y + 4.2, 9, 1.6, 0.05, 0.05, '#6a4428', false, { outline: false });
@@ -775,7 +851,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       for (const [x, z] of [[-4, -3], [3, -3]]) {
         box(g, x, 0.9, z, 3.6, 0.2, 1.4, '#9a6a40', true);
         for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(g, x + a * 1.6, 0.4, z + b * 0.55, 0.15, 0.8, 0.15, '#6a4428', false, { outline: false });
-        box(g, x - 0.8, 1.05, z, 0.8, 0.1, 0.25, '#b8b0a8', false); box(g, x + 0.6, 1.08, z + 0.3, 0.12, 0.16, 0.6, '#6a4428', false);
+        swap(() => { box(g, x - 0.8, 1.05, z, 0.8, 0.1, 0.25, '#b8b0a8', false); box(g, x + 0.6, 1.08, z + 0.3, 0.12, 0.16, 0.6, '#6a4428', false); }, (T, D) => { T.put('plane', x - 0.8, 1.0, z, 0.3, 1.35); T.put('hammer', x + 0.6, 1.04, z + 0.3, 0.6, 1.3, null, 0, Math.PI / 2); T.put('saw', x + 0.1, 1.02, z - 0.35, 0.1, 1.4, null, -Math.PI / 2); });
       }
       for (let k = 0; k < 9; k++) tool(g, -6 + k * 1.4, 2.6, -d / 2 + 0.12, k % 4);
       box(g, 6.5, 0.6, 4, 1.2, 1.2, 0.8, '#3a3446', true, { mat: { emissive: 0x3a1a6a, emissiveIntensity: 0.4 } });
@@ -870,7 +946,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       box(g, -0.3, MY + 0.92, 1.35, 4.0, 0.1, 0.12, TRIM, false); world.col.add(g.position.x - 0.3, 1.35, 2.0, 0.06, 0, MY + 0.87, MY + 0.97);
       box(g, -2.5, MY + 0.45, -0.45, 0.1, 0.9, 3.6, TRIM, false); world.col.add(g.position.x - 2.5, -0.45, 0.05, 1.8, 0, MY, MY + 0.9);
       armchair(g, -1.4, -1.3, Math.PI * 0.75, 0x5a3a6a, MY);
-      box(g, 0.4, MY + 0.3, -2.0, 0.6, 0.6, 0.6, '#6a4428', false); candle(g, 0.4, MY + 0.6, -2.0); book(g, 0.25, MY + 0.6, -1.85, 0.4, 0x2a4a7a, true);
+      swap(() => { box(g, 0.4, MY + 0.3, -2.0, 0.6, 0.6, 0.6, '#6a4428', false); candle(g, 0.4, MY + 0.6, -2.0); }, (T, D) => { T.put('commode', 0.4, MY, -2.0, 0, [0.7, 0.6, 0.55]); T.put('oillamp', 0.55, MY + 0.6, -2.1, 0, 0.6); }); book(g, 0.25, MY + 0.6, -1.85, 0.4, 0x2a4a7a, true);
       lamp(g, -0.4, MY + 2.4, -0.4, 0xffc070, 20, 12);
       // the top landing
       box(g, w / 4, LY - 0.15, 2.55, w / 2, 0.3, 3.9, '#8a5a36', true);
@@ -880,7 +956,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       cyl(g, w / 2 - 0.9, LY + 1.35, 1.4, 0.06, 0.1, 1.1, '#c8a040', false, 8, { rz: 0.55 });   // aimed up through the high window, at the sky for (const q of [-1, 1]) box(g, w / 2 - 0.9 + q * 0.2, LY + 0.5, 1.4, 0.04, 1.0, 0.04, '#5a3a22', false, { rz: q * 0.3, outline: false });
       // the ground room: a map table, a sea-chest, a coil of rope
       table(g, 0.6, -0.8, 2.2, 1.3); box(g, 0.6, 0.93, -0.8, 1.9, 0.01, 1.0, '#e8dcc0', false, { outline: false });
-      crate(g, 2.6, 2.6, 0.7); cyl(g, -1.4, 0.15, 2.8, 0.45, 0.45, 0.3, '#c8b080', false, 14);
+      crate(g, 2.6, 2.6, 0.7); swap(() => { cyl(g, -1.4, 0.15, 2.8, 0.45, 0.45, 0.3, '#c8b080', false, 14); }, (T, D) => { for (let k = 0; k < 7; k++) BT.furn.add(geoOf('rope', () => new THREE.TorusGeometry(1, 0.1, 7, 26)), -1.4 + (D() - 0.5) * 0.04, 0.05 + k * 0.055, 2.8 + (D() - 0.5) * 0.04, Math.PI / 2, D(), 0, 0.4 - (k % 3) * 0.05, 0.4 - (k % 3) * 0.05, 0.45, k % 2 ? '#c0a676' : '#a88e60'); });
       lamp(g, 0, 3, 0, 0xffc070, 30, 20); lamp(g, w / 4, LY + 2.6, 2.75, 0xffc070, 30, 18);
       return {
         w, d, h, folk: [],
@@ -924,7 +1000,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       wall(g, 'z', -1.6, -d / 2, 1, 0, 3.4, '#8a7a6a', [], 0.2);
       ceilRect(g, -w / 2, -1.6, -d / 2, 1, 3.4, '#5a4a3a', false);
       bed(g, -5.8, -5, 0, 0x3a5a7a, 0, 1.2, 2.2); bed(g, -3.2, -5, 0, 0x7a3a2a, 0, 1.2, 2.2);
-      box(g, -4.5, 0.3, -1, 1.0, 0.6, 0.6, '#6a4428', true); candle(g, -4.5, 0.6, -1);
+      swap(() => box(g, -4.5, 0.3, -1, 1.0, 0.6, 0.6, '#6a4428', true), (T, D) => T.put('table3', -4.5, 0, -1, 0, [1.05, 0.6, 0.6])); candle(g, -4.5, 0.6, -1);
       lamp(g, -4.5, 2.6, -3, 0xffc070, 14, 8);
       // the net loft, up a ladder
       box(g, 4.6, 3.6, 3.6, 4.6, 0.25, 8, '#7a5a3a', true, { shadow: false });
@@ -952,8 +1028,8 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       // a partition, and the tool nook beyond
       wall(g, 'z', 2, -d / 2, 1, 0, h, '#7a5a3a', [[-1.5, 1.2, 2.3]], 0.2);
       for (let k = 0; k < 6; k++) tool(g, 3 + k * 0.55, 1.8 + (k % 2) * 0.6, -d / 2 + 0.15, k % 4);
-      box(g, 4, 0.8, -1, 1.6, 0.1, 0.8, '#8a5a36', true); box(g, 4, 0.95, -1, 0.5, 0.2, 0.3, '#9aa0a8', false);
-      cyl(g, 2.8, 0.4, 2.5, 0.45, 0.45, 0.8, '#8a5a36', true); box(g, 2.9, 1.1, 2.5, 0.06, 0.7, 0.06, '#6a4428', false, { rz: 0.5 }); box(g, 2.75, 0.88, 2.5, 0.3, 0.2, 0.05, '#9aa0a8', false, { rz: 0.5 });
+      swap(() => { box(g, 4, 0.8, -1, 1.6, 0.1, 0.8, '#8a5a36', true); box(g, 4, 0.95, -1, 0.5, 0.2, 0.3, '#9aa0a8', false); }, (T, D) => { T.put('table', 4, 0, -1, 0, [1.6, 0.85, 0.8]); T.put('board', 4, 0.85, -1, 0.2, 1.2, 0x909498); T.put('can', 4.5, 0.85, -0.9, 1, 0.8); });
+      swap(() => { cyl(g, 2.8, 0.4, 2.5, 0.45, 0.45, 0.8, '#8a5a36', true); box(g, 2.9, 1.1, 2.5, 0.06, 0.7, 0.06, '#6a4428', false, { rz: 0.5 }); box(g, 2.75, 0.88, 2.5, 0.3, 0.2, 0.05, '#9aa0a8', false, { rz: 0.5 }); }, (T, D) => { T.put('stump2', 2.8, 0, 2.5, 0, [1.15, 0.8, 1.1]); T.put('axe1', 2.86, 0.72, 2.5, 0.3, [null, 0.95, null], null, 0, 2.55); T.put('twigs_0', 1.9, 0.02, 3.2, 1, 0.9); T.put('spade', 4.75, 0, 3.6, 0, 1.15, null, 0, 0.1); T.put('pick', 4.7, 0, 2.6, 1.4, 1.1, null, 0.1); });
       lamp(g, 0, h - 0.6, 0, 0xffc070, 18, 14);
       return { w, d, h, folk: [], items: [
         { pos: [2.8, 1, 2.5], label: 'Look at the chopping block', lines: [['tale', 'Notched by a thousand swings. A hatchet just like yours is sunk in the top of it, waiting.']] },
@@ -962,17 +1038,92 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     },
   };
 
+  /* fill the room with what its people own (dresser.js). Lent to it: what is in the way, where the ceiling is, and
+     the few things made here rather than scanned (boards, a stove pipe, pictures, hangings, rugs). */
+  const canvases = (() => { let t = null; const G = new Map(); return i => { t = t || Object.assign(new THREE.TextureLoader().load(new URL('../assets/paintings.jpg', import.meta.url).href), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); return geoOfPainting(G, t, i); }; })();
+  function geoOfPainting(G, t, i) {   // i: which of the six; +6: upright, the middle of it
+    if (G.has(i)) return G.get(i);
+    const up = i > 5, k = i % 6, q = new THREE.PlaneGeometry(1, 1), U = q.attributes.uv, u0 = k % 3 / 3, v0 = k < 3 ? 0.5 : 0, cut = up ? 0.2 : 0.01;
+    for (let j = 0; j < 4; j++) U.setXY(j, u0 + (cut + U.getX(j) * (1 - 2 * cut)) / 3, v0 + (0.01 + U.getY(j) * 0.98) / 2);
+    const m = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: t, roughness: 0.75 })); m.userData.keepFacets = m.userData.noOutline = m.userData.noSolid = true; m.receiveShadow = true; G.set(i, m); return m;
+  }
+  /* what a boy draws and pins to his wall: a house, a Punk, the moon, a boat, a tree, himself with an axe */
+  let _drawn = null;
+  function drawing(i) {
+    if (!_drawn) {
+      const cv = document.createElement('canvas'); cv.width = 768; cv.height = 384; const c = cv.getContext('2d'), R = mulberry32(77); c.lineCap = c.lineJoin = 'round';
+      const wob = () => (R() - 0.5) * 5, line = (col, w, ...P) => { for (let t = 0; t < 2; t++) { c.strokeStyle = col; c.lineWidth = w * (0.7 + R() * 0.5); c.beginPath(); P.forEach(([x, y], k) => k ? c.lineTo(x + wob(), y + wob()) : c.moveTo(x + wob(), y + wob())); c.stroke(); } };
+      const ring = (col, w, x, y, r, a0 = 0, a1 = 6.4) => { const P = []; for (let a = a0; a <= a1; a += 0.35) P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); line(col, w, ...P); }, scrub = (col, x, y, w, h) => { const P = []; for (let q = 0; q <= h; q += 7) P.push([x + (q / 7 % 2 ? w : 0), y + q]); line(col, 5, ...P); };
+      for (let k = 0; k < 6; k++) {
+        c.save(); c.translate(k % 3 * 256, Math.floor(k / 3) * 192); c.beginPath(); c.rect(0, 0, 256, 192); c.clip(); c.fillStyle = ['#efe5cc', '#e8dcc0', '#f2e9d2'][k % 3]; c.fillRect(0, 0, 256, 192); line('#7a9a4a', 5, [8, 165], [90, 160], [170, 166], [248, 160]);
+        if (k === 0) { ring('#8a5a3a', 6, 120, 118, 62, 3.1, 6.3); line('#5a3a2a', 4, [66, 118], [70, 162]); line('#5a3a2a', 4, [174, 118], [170, 162]); scrub('#b0562e', 78, 72, 84, 40); line('#5a3a2a', 5, [110, 162], [110, 130], [132, 130], [132, 162]); ring('#e8b83a', 6, 218, 36, 16); }
+        if (k === 1) { ring('#5a4a8a', 6, 120, 112, 42); scrub('#8a78c8', 92, 88, 56, 48); ring('#2a2a2a', 5, 106, 102, 4); ring('#2a2a2a', 5, 134, 102, 4); line('#2a2a2a', 4, [104, 122], [120, 130], [138, 120]); line('#5a4a8a', 5, [100, 152], [96, 164]); line('#5a4a8a', 5, [140, 152], [146, 164]); }
+        if (k === 2) { ring('#6a7ab8', 6, 160, 66, 40); scrub('#a8b4d8', 136, 46, 48, 40); for (let q = 0; q < 9; q++) ring('#d8a83a', 3, 20 + R() * 220, 14 + R() * 60, 2); line('#4a4a52', 5, [10, 160], [60, 90], [96, 140], [140, 104], [200, 162]); }
+        if (k === 3) { line('#8a5a3a', 6, [70, 130], [90, 156], [170, 156], [192, 130], [70, 130]); line('#5a3a2a', 5, [130, 130], [130, 40]); line('#c8503a', 5, [130, 44], [182, 116], [130, 118]); line('#4a8ac8', 6, [10, 160], [60, 154], [120, 164], [190, 156], [248, 162]); }
+        if (k === 4) { line('#5a3a2a', 9, [126, 162], [124, 96]); scrub('#c8682e', 82, 32, 86, 66); ring('#a84a22', 6, 125, 64, 46); line('#5a3a2a', 4, [40, 160], [40, 120], [70, 120]); }
+        if (k === 5) { ring('#8a5a3a', 5, 116, 58, 20); line('#5a3a2a', 7, [100, 44], [116, 24], [134, 44]); scrub('#7a4ab0', 100, 82, 34, 42); line('#5a3a2a', 5, [106, 124], [100, 160]); line('#5a3a2a', 5, [128, 124], [134, 160]); line('#8a5a3a', 5, [134, 90], [176, 70]); line('#6a4428', 5, [172, 110], [182, 30]); scrub('#8a94a0', 182, 30, 26, 22); }
+        c.restore();
+      }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; _drawn = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 });
+    }
+    const q = new THREE.PlaneGeometry(0.92, 0.69), U = q.attributes.uv; for (let j = 0; j < 4; j++) U.setXY(j, (i % 3 + U.getX(j)) / 3, (i < 3 ? 0.5 : 0) + U.getY(j) / 2);
+    const m = new THREE.Mesh(q, _drawn); m.userData.keepFacets = m.userData.noOutline = m.userData.noSolid = true; m.receiveShadow = true; return m;
+  }
+  function furnish(g, info, host) {
+    const T = BT.things, D = BT.dice, ox = g.position.x, near = world.col, manor = host.kind === 'manor', plan = PLAN; PLAN = null;
+    const c0 = info.spawn || [0, info.d / 2 - Math.min(4, info.d * 0.3)]; plan.clear.push([c0[0], c0[1], 1.6, 0]);
+    for (const it of info.items || []) plan.clear.push([it.pos[0], it.pos[2], 1.15, it.pos[1] - 0.9]);
+    for (const f of info.folk || []) plan.clear.push([f.x, f.z, 1.0, 0]);
+    if (manor) for (const s of Object.values(MANOR_SPOTS)) { const q = s.stand || s; plan.clear.push([q.x, q.z, 1.3, q.y || 0]); if (s.buhkon) plan.clear.push([s.buhkon.x, s.buhkon.z, 1.2, 0]); }
+    if (manor) plan.style = (x, z, y) => x > 36 ? 'workshop' : x > 28 ? 'way' : y > 4.6 ? (x < -8 ? 'bedroom' : x > 8 ? 'loft' : 'gallery') : z > 2 ? (x < -8 ? 'dining' : x > 8 ? 'library' : 'hall') : x < -10 ? 'kitchen' : x > 10 ? 'store' : 'token';
+    plan.bare = (x, y, z) => plan.hung.some(q => Math.abs(x - q[0]) < q[3] + 0.6 && Math.abs(y - q[1]) < q[4] + 0.6 && Math.abs(z - q[2]) < q[5] + 0.6);
+    const ceiling = (x, z, y) => { let b = 0; for (const c of [...plan.ceils, ...plan.floors.filter(f => f.y > 1).map(f => ({ ...f, y: f.y - 0.4 }))]) if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y > y && (!b || c.y < b)) b = c.y; return b; };
+    const turned = (geo, x, y, z, sx, sy, sz, ry, color, b = BT.furn) => b.add(geo, x, y, z, 0, ry, 0, sx, sy, sz, color);
+    const kit = {
+      T, D, sizeOf, ceiling,
+      hit(x, z, y0, y1) { for (const o of near.near(ox + x, z)) { if (o.bot >= y1 || o.top <= y0) continue; const dx = ox + x - o.x, dz = z - o.z; if (Math.abs(dx * o.c - dz * o.s) < o.hw + 0.03 && Math.abs(dx * o.s + dz * o.c) < o.hd + 0.03) return true; } return false; },
+      block(x, y, z, w, h, d, ry) { near.add(ox + x, z, w / 2, d / 2, ry, y - h / 2, y + h / 2).auto = true; },
+      glow(x, y, z, s = 0.5, color = 0xffc070) { const f = glowSprite(color, s, 0.8); f.position.set(x, y, z); g.add(f); flickers.push(f); },
+      log(x, y, z, ry) { const c = any(D, ['#6a4a30', '#5a3e28', '#7a583a']), q = D() * 6, r = 0.1 + D() * 0.018, sn = Math.sin(ry), cs = Math.cos(ry); BT.furn.add(unitCyl(1, 9), x, y, z, Math.PI / 2, ry, q, r, 0.5, r, c); for (const e of [-1, 1]) BT.flat.add(unitCyl(1, 9), x + sn * 0.25 * e, y, z + cs * 0.25 * e, Math.PI / 2, ry, q, r * 0.86, 0.012, r * 0.86, '#c89a66'); },
+      board: (x, y, z, w, h, d, ry) => turned(UNIT_BOX, x, y, z, w, h, d, ry, '#6a4428'),
+      pole: (x, y0, z, y1) => { turned(unitCyl(1, 10), x, (y0 + y1) / 2, z, 0.09, y1 - y0, 0.09, 0, '#34302c'); turned(unitCyl(1, 10), x, y1 - 0.03, z, 0.2, 0.06, 0.2, 0, '#34302c'); },
+      shelf: (x, z, ry, w, h, y) => shelf(g, x, z, ry, mulberry32(9), w, h, 3, y),
+      rug(x, z, w, d, color, y) { if (plan.rugs.some(q => q[4] === y && Math.abs(q[0] - x) < (q[2] + Math.max(w, d)) / 2 && Math.abs(q[1] - z) < (q[3] + Math.max(w, d)) / 2)) return; rug(g, x, z, w, d, color, y); plan.rugs.push([x, z, w, d, y]); },
+      picture(x, y, z, ry, size, wide, i) {   // a gilt or a dark moulding round one of the six
+        const w = (wide ? 1 : 0.62) * size * 0.84, h = 0.72 * size * 0.84, c = Math.cos(ry), s = Math.sin(ry), tone = D() < 0.6 ? '#b08a3c' : '#4a2c18', at = (u, v, o) => [x + u * c + o * s, y + h / 2 + 0.06 + v, z - u * s + o * c];
+        const m = canvases(wide ? i : i + 6).clone(); m.scale.set(w, h, 1); m.position.set(...at(0, 0, 0.0)); m.rotation.y = ry; g.add(m);
+        for (const q of [-1, 1]) for (const [o, t, e] of [[0, 0.035, 0.012], [0.03, 0.05, 0.03]]) { turned(UNIT_BOX, ...at(q * (w / 2 + o + t / 2 - 0.012), 0, e / 2), t, h + 2 * o + 2 * t - 0.024, e + 0.035, ry, tone, BT.flat); turned(UNIT_BOX, ...at(0, q * (h / 2 + o + t / 2 - 0.012), e / 2 + 0.001), w + 2 * o + 2 * t - 0.024, t, e + 0.035, ry, tone, BT.flat); }
+      },
+      tapestry(x, y, z, ry, w, h, color) {
+        const r = wovenRug(w, h, color); r.rotation.set(Math.PI / 2, 0, 0); const q = new THREE.Group(); q.add(r); q.position.set(x, y + h / 2, z); q.rotation.y = ry; g.add(q);
+        turned(UNIT_BOX, x, y + h + 0.02, z, w + 0.3, 0.06, 0.06, ry, '#4a2c18');
+      },
+    };
+    plan.frames.forEach(([x, y, z, ry, size, wide, i], k) => kit.picture(x, y, z, ry, size, wide, i ?? k));
+    for (const [x, y, z, rz, i] of plan.drawings) { const m = drawing(i); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); }
+    dressRoom(plan, kit);
+    if (manor) { T.zone = plan.style; }
+    /* and the lights that hung on nothing get a lantern, on a chain */
+    for (const [x, y, z, s] of plan.lamps) {
+      const top = ceiling(x, z, y); if (!top || (plan.style ? plan.style(x, z, y) : plan.kind) === 'workshop' || plan.floors.length === 0 || near.near(ox + x, z).some(o => o.bot < y && o.top > y - 0.6 && Math.abs(ox + x - o.x) < o.hw && Math.abs(z - o.z) < o.hd)) continue;
+      const big = 2.2; T.put('lantern2', x, y - 0.32, z, D() * 6, big); for (let q = y + 0.3; q < top - 0.02; q += 0.09) BT.flat.add(UNIT_BOX, x, q, z, 0, (q * 11.1 | 0) % 2 ? 0 : Math.PI / 2, 0, 0.035, 0.08, 0.012, '#2c2824'); s.scale.multiplyScalar(0.8); s.position.y -= 0.02;
+    }
+  }
+
   function build(door) {
     const key = door.room || door.id;
     if (rooms.has(key)) { const r = rooms.get(key); rooms.set(door.id, r); return r; }
     const host = doors.find(d => d.id === key) || door;
     const g = new THREE.Group(); g.position.set(POCKET_X + (slot++) * ROOM_GAP, 0, 0); scene.add(g);
     const R = mulberry32(host.seed || (host.id.length * 7919 + 13));
-    BT = { flags: new Batch(), furn: new Batch(), struct: new Batch(), flat: new Batch(), glow: new Batch(), view: new Batch() };
+    BT = { flags: new Batch(), furn: new Batch(), struct: new Batch(), flat: new Batch(), glow: new Batch(), view: new Batch(), things: new Things(), dice: mulberry32(host.id.length * 131 + 7), kind: host.kind };
     BG = g;
+    PLAN = { kind: host.kind, walls: [], wins: [], outs: [], floors: [], ceils: [], lamps: [], hung: [], clear: [], rugs: [], frames: [], drawings: [], fires: [] };
     const info = (KINDS[host.kind] || KINDS.cottage)(g, R, host);
     if (info.extra) for (const it of info.extra) (info.items = info.items || []).push(it);
     if (info.upstairs) info.upstairs(info.items);
+    if (rich() && has('press')) furnish(g, info, host);
+    PLAN = null;
     // bake the batches: furniture casts shadows, the structure doesn't, the flat bits go without ink, the glass glows
     // (solid.js leaves these merged meshes alone: the structure — walls, floors, ceilings, stairs — has its colliders
     // placed by hand, every piece of furniture got its own exact one as it was put down (piece()), and the flat bits
@@ -987,7 +1138,8 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
     bake(BT.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false, false);
     const viewMat = makeViewMat(host.yaw || 0);
     bake(BT.view, viewMat, false, false);
-    BT = null; BG = null;
+    const loose = BT.things.done(g);
+    const BT_ZONE = BT.things.zone; BT = null; BG = null;
     const folk = (info.folk || []).map(f => {
       const a = buildEikar(Object.assign({ weapon: 'none', flasks: false }, f.look)); a.root.position.set(g.position.x + f.x, 0, f.z); a.root.rotation.y = Math.PI; scene.add(a.root);
       world.col.add(g.position.x + f.x, f.z, 0.3, 0.3, 0, 0, 1.8);   // (a body's width)
@@ -998,6 +1150,7 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
       exits: (info.exits || []).map(e => ({ pos: new THREE.Vector3(g.position.x + e.x, 0, e.z), door: e.door })),
       entries: info.entries || {}, flickers: flickers.splice(0), viewMat,
       items: (info.items || []).map((it, i) => ({ ...it, id: host.id + ':' + i, pos: new THREE.Vector3(g.position.x + it.pos[0], it.pos[1], it.pos[2]) })) };
+    room.zoned = BT_ZONE && loose.length ? { at: BT_ZONE, loose, now: '' } : null;
     g.visible = false; folk.forEach(f => { f.a.root.visible = false; });
     rooms.set(key, room); rooms.set(door.id, room);
     return room;
@@ -1109,6 +1262,9 @@ export function createInteriors({ scene, world, say, give, picked, toast }) {
         const want = Math.atan2(P.pos.x - f.pos.x, P.pos.z - f.pos.z);
         f.a.root.rotation.y += (((want - f.a.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3);
         f.a.animate(dt, { speed: 0, onGround: true, t: t + f.pos.x });
+      }
+      if (room.zoned) {   // a big house: only the rooms you could see from here (this one, and what is one or two doorways on)
+        const Z = room.zoned, at = Z.at(P.pos.x - room.g.position.x, P.pos.z, P.pos.y); if (at !== Z.now) { Z.now = at; const one = [at, ...NEXT[at] || []], two = new Set(one.flatMap(q => [q, ...NEXT[q] || []])); for (const m of Z.loose) m.visible = m.userData.small ? one.includes(m.userData.zone) : two.has(m.userData.zone); }
       }
       if (room.info.cores) room.info.cores.forEach((c, i) => { c.rotation.y = t + i; });
       for (let i = 0; i < room.flickers.length; i++) { const s = room.flickers[i]; s.userData.s0 = s.userData.s0 || s.scale.x; s.scale.setScalar(s.userData.s0 * (1 + Math.sin(t * (7 + i) + i * 2.3) * 0.06 + Math.sin(t * 13.7 + i) * 0.03)); }

@@ -92,15 +92,40 @@ class ShadePass extends Pass {
           for (int i = 0; i < 8; i++) { float a = rot + float(i) * 2.3999632, r = (0.4 + float(i) / 8.0) * coc * 7.0; acc += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * uTexel).rgb; }
           return vec4(acc / 9.0, src.a);
         }
+        #ifdef AO_MAP
+        /* the shading, worked out in a pass of its own, with its grain smoothed away (but not across an edge) */
+        uniform sampler2D tAO;
+        float smoothAO(float z) {
+          float sum = 0.0, w = 0.0, tol = 0.02 + z * 0.02;
+          for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) {
+            vec2 q = vUv + (vec2(float(x), float(y)) - 2.0) * uTexel; float k = 1.0 - smoothstep(tol, tol * 3.0, abs(-vpos(q).z - z)) + 1e-4;
+            sum += texture2D(tAO, q).r * k; w += k;
+          }
+          return sum / w;
+        }
+        #endif
         void main() {
+          #ifdef AO_ONLY
+          vec4 src = vec4(0.0); vec3 sh = vec3(0.0);
+          #else
           vec4 src = dof(texture2D(tDiffuse, vUv));
           vec3 sh = shafts();
+          #endif
           float d = texture2D(tDepth, vUv).x;
+          #ifdef AO_ONLY
+          if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
+          #endif
           if (d >= 0.99999) { gl_FragColor = vec4(src.rgb + sh * 0.5, src.a); return; }
           vec3 p = vpos(vUv);
           float dist = -p.z;
           float fade = 1.0 - smoothstep(60.0, 220.0, dist);
+          #ifdef AO_ONLY
+          if (fade <= 0.0) { gl_FragColor = vec4(1.0); return; }
+          #endif
           if (fade <= 0.0) { gl_FragColor = vec4(src.rgb + sh, src.a); return; }
+          #ifdef AO_MAP
+          float ao = smoothAO(dist);
+          #else
           // the surface's facing, from the depth round it (the nearer neighbour each way, so edges stay clean)
           vec3 px1 = vpos(vUv + vec2(uTexel.x, 0.0)) - p, px0 = p - vpos(vUv - vec2(uTexel.x, 0.0));
           vec3 py1 = vpos(vUv + vec2(0.0, uTexel.y)) - p, py0 = p - vpos(vUv - vec2(0.0, uTexel.y));
@@ -117,6 +142,10 @@ class ShadePass extends Pass {
           }
           float ao = clamp(1.0 - occ / float(TAPS) * 3.4 * uStrength, 0.0, 1.0);
           ao = mix(1.0, ao * ao * (3.0 - 2.0 * ao) * 0.9 + ao * 0.1, fade);
+          #endif
+          #ifdef AO_ONLY
+          gl_FragColor = vec4(ao, ao, ao, 1.0); return;
+          #endif
           ao = mix(ao, 1.0, smoothstep(1.2, 3.0, max(src.r, max(src.g, src.b))));   // glows aren't shaded
           gl_FragColor = vec4(src.rgb * mix(uShade, vec3(1.0), ao) + sh, src.a);
           #ifdef LENS_DEBUG
@@ -125,10 +154,15 @@ class ShadePass extends Pass {
         }`,
       depthTest: false, depthWrite: false,
     });
+    if (FULL) {   // the shading by itself first, then smoothed as it is laid on
+      this.aoMat = this.material.clone(); this.aoMat.uniforms = this.material.uniforms; this.aoMat.defines = { AO_ONLY: 1 };
+      this.aoRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      this.material.defines = { AO_MAP: 1 }; this.material.uniforms.tAO = { value: null };
+    }
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     this.qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
-  setSize(w, h) { this.material.uniforms.uTexel.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); }
+  setSize(w, h) { w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h)); this.material.uniforms.uTexel.value.set(1 / w, 1 / h); if (this.aoRT) this.aoRT.setSize(w, h); }
   render(renderer, writeBuffer, readBuffer) {
     const u = this.material.uniforms;
     u.tDiffuse.value = readBuffer.texture; u.tDepth.value = this.tap.depth;
@@ -143,6 +177,10 @@ class ShadePass extends Pass {
         u.uSunK.value = 0.22 * Math.min(1, -v.z * 2.5) * (L ? Math.min(1, L.intensity / 2.2) : 1) * Math.min(1, Math.max(0, this.sun.dir.y * 6 + 0.4));
         if (L) u.uSunCol.value.copy(L.color).multiplyScalar(0.9);
       }
+    }
+    if (this.aoRT) {
+      u.tAO.value = null; this.quad.material = this.aoMat; renderer.setRenderTarget(this.aoRT); renderer.render(this.quad, this.qcam);
+      this.quad.material = this.material; u.tAO.value = this.aoRT.texture;
     }
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     renderer.render(this.quad, this.qcam);
@@ -194,6 +232,13 @@ class GradePass extends Pass {
   }
 }
 export function gradePass() { return new GradePass(); }
+/* indoors, by lamp and fire: colours kept, the shadows brown rather than blue */
+const _out = {};
+export function gradeIndoors(grade, on) {
+  if (!REAL.on || !!grade.indoors === on) return; const u = grade.material.uniforms; grade.indoors = on;
+  if (on) { for (const k of ['uSat', 'uLoud', 'uVig']) _out[k] = u[k].value; _out.cool = u.uCool.value.clone(); u.uSat.value = 1.02; u.uLoud.value = 0.28; u.uVig.value = 0.24; u.uCool.value.setRGB(1.05, 1.0, 0.93); }
+  else { for (const k of ['uSat', 'uLoud', 'uVig']) u[k].value = _out[k]; u.uCool.value.copy(_out.cool); }
+}
 
 /* the whole chain on a composer whose RenderPass is already in: returns { tap, shade, grade } */
 export function addLens(composer, camera, { bloom = null, paint = null, output = null } = {}) {

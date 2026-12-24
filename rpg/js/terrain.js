@@ -5,6 +5,7 @@
    and wind-swayed grass.
    ============================================================ */
 import * as THREE from 'three';
+import { wildGrowth } from './wild.js';
 import { REAL, clumpGeometry, grassMaterial } from './foliage.js';
 import { fbm, clamp } from './util.js';
 import { TIER } from './tier.js';
@@ -259,7 +260,9 @@ export function buildMeadow(scene, ok, heightAt, tones, shade = null) {   // sha
   const pool = [], live = new Map();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color();
   const group = noSolid(new THREE.Group()); scene.add(group);
+  const wild = wildGrowth({ group, ok, heightAt, hash, C, shade: (x, z) => (shade ? shade(x, z) : MEADOW.shade ? MEADOW.shade(x, z) : 1) });   // (the full game: scanned plants among it)
   function fill(mesh, cx, cz) {
+    if (wild) mesh.userData.wild = wild.square(cx, cz);
     let n = 0; const fl = mesh.userData.fl = [];
     for (let i = 0; i < PER; i++) {
       const x = (cx + hash(cx, cz, i * 3 + 1)) * C, z = (cz + hash(cx, cz, i * 3 + 2)) * C;
@@ -268,7 +271,7 @@ export function buildMeadow(scene, ok, heightAt, tones, shade = null) {   // sha
       if (clump < 0.36 && r < 0.55) continue;                                         // thinner in the bare patches
       const patch = fbm(x * 0.21 + 40, z * 0.21 - 17, 2);
       e.set((hash(cx, cz, i + 20000) - 0.5) * 0.5, r * 6.283, (hash(cx, cz, i + 40000) - 0.5) * 0.5); q.setFromEuler(e);
-      const w = 0.5 + hash(cz, cx, i + 7777) * 0.55, h = (0.22 + clump * 0.36 + patch * 0.26) * (0.7 + r * 0.6);
+      const w = 0.5 + hash(cz, cx, i + 7777) * 0.55, h = (0.22 + clump * 0.36 + patch * 0.26) * (0.7 + r * 0.6) * (wild ? wild.low(x, z, shade ? shade(x, z) : MEADOW.shade ? MEADOW.shade(x, z) : 1) : 1);
       m4.compose(v.set(x, heightAt(x, z) - 0.03, z), q, REAL.on ? sc.set(0.55 + w * 0.5, h * 1.25 + 0.1, 0.55 + w * 0.5) : sc.set(w, h, w));
       mesh.setMatrixAt(n, m4);
       cc.copy(cols[Math.floor(hash(cx, cz, i + 60000) * cols.length) % cols.length]).multiplyScalar((0.86 + patch * 0.3) * (!REAL.on ? 1 : shade ? shade(x, z) : MEADOW.shade ? MEADOW.shade(x, z) : 1));
@@ -357,7 +360,7 @@ export function buildMeadow(scene, ok, heightAt, tones, shade = null) {   // sha
       const k = (ccx + dx) + ',' + (ccz + dz); if (live.has(k)) continue;
       const mesh = take(); fill(mesh, ccx + dx, ccz + dz); live.set(k, { cx: ccx + dx, cz: ccz + dz, mesh }); made++;
     }
-    if (changed || made) relayFlowers();
+    if (changed || made) { relayFlowers(); if (wild) wild.relay(live, ccx, ccz); }
     heads.visible = stems.visible = MEADOW.on;
   };
 }

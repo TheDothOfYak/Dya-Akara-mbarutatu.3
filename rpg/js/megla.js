@@ -280,7 +280,7 @@ export function createMegla(ctx) {
     const z = 0 - rng() * 1240, x = pathX(z) + (rng() - 0.5) * 160, lat = Math.abs(x - pathX(z));
     if (lat < 4 || clearOfWorks(x, z, 0) || Math.abs(x - riverX(z)) < 4) continue;
     const g = heightAt(x, z), s = 0.6 + Math.pow(rng(), 2) * 3;
-    put(rocks, x, g + s * 0.3, z, s * 1.2, s * 0.8, s, rng() * 3, rng() * 3, rng() * 3, pick(['#8a8478', '#7a766e', '#6a665e']));
+    put(rocks, x, Math.min(g, heightAt(x + s, z), heightAt(x - s, z), heightAt(x, z + s), heightAt(x, z - s)) + s * 0.3, z, s * 1.2, s * 0.8, s, rng() * 3, rng() * 3, rng() * 3, pick(['#8a8478', '#7a766e', '#6a665e']));
     if (s > 0.7 && lat < 70) cyl(x, z, s * 0.9, g - 1, g + s * 0.9);
   }
 

@@ -94,3 +94,15 @@ Only the app (and `?full`) loads these. Every source is free to use, CC0 unless 
 | `beasts/` | One skin over every creature, and its fur, hide, scales, rind, feathers and stone | Made from the game's own creatures by `tools/beasts/` |
 | `fonts/` | Cinzel and IM Fell English (both versions of the game) | SIL Open Font License, included beside them |
 | `title.webp` | The picture behind the title, in both versions | Taken in the full game |
+
+## More real things (`models/`, the full game)
+
+Scanned from real ones and cut down by `tools/props/pack2.py`. All from [Poly Haven](https://polyhaven.com), licence CC0 (public domain). Thank you to everyone who makes them.
+
+- `house.glb`, furniture: ArmChair_01, GothicBed_01, GothicCabinet_01, GothicCommode_01, Rockingchair_01, WoodenChair_01, WoodenTable_01, calathea_orbifolia_01, chess_set, fancy_picture_frame_02, painted_wooden_bench, planter_pot_clay, potted_plant_01, potted_plant_02, potted_plant_04, round_wooden_table_01, spinning_wheel_01, treasure_chest, vintage_wooden_drawer_01, wicker_basket_02, wine_barrel_01, wooden_bookshelf_worn, wooden_crate_02.
+- `more.glb`, more furniture: ClassicConsole_01, ClassicNightstand_01, Lantern_01, WoodenTable_02, WoodenTable_03, bar_chair_round_01, brass_diya_lantern, folding_wooden_stool, gallinera_chair, gallinera_table, gothic_coffee_table, painted_wooden_cabinet, painted_wooden_cabinet_02, painted_wooden_chair_01, painted_wooden_nightstand, painted_wooden_shelves, painted_wooden_sofa, painted_wooden_stool, painted_wooden_table, planter_box_01, planter_box_02, planter_box_03, scandinavian_masonry_heater, side_table_tall_01, small_wooden_table_01, sofa_02, sungka_board, throw_pillows_01, vintage_cabinet_01, wooden_stool_02.
+- `things.glb`, what is on it: Ukulele_01, antique_ceramic_vase_01, antique_estoc, book_encyclopedia_set_01, brass_candleholders, brass_goblets, brass_pan_01, brass_pot_01, brass_pot_02, brass_vase_01, brass_vase_02, carrot_cake, carved_wooden_plate, ceramic_pot, ceramic_vase_01, ceramic_vase_02, ceramic_vase_04, croissant, cross_pein_hammer, hand_plane_no4, hatchet, lambis_shell, lemon, magnifying_glass_01, ornate_medieval_dagger, ornate_medieval_mace, ornate_war_hammer, picke_dirty_01, rusted_hacksaw, rusted_spade_01, seadogs_compass, sweet_potato, tea_set_01, trowel_01, vintage_oil_lamp, watering_can_metal_01, wooden_axe, wooden_axe_03, wooden_bowl_02, wooden_broom, wooden_candlestick, wooden_cutting_board, wooden_ladder_02, wooden_spoon, yellow_onion.
+- `wild.glb`, plants, stones and logs: anthurium_botany_01, dead_tree_trunk_02, dry_branches_medium_01, fern_02, flower_empodium, flower_gazania, flower_ursinia, nettle_plant, periwinkle_plant, rock_moss_set_02, shrub_02, shrub_03, tree_stump_02, weed_plant_02.
+- `lean.glb`: the plants of `wild.glb` again with a tenth of the faces, for further off.
+
+`paintings.jpg` is Isaac's own: six views of this game's lands, gone over with a brush by `tools/props/paintings.py`. They hang on the walls indoors.
