@@ -25,6 +25,8 @@ function make(mat) {
   if (!mat.isMeshToonMaterial || mat.map || mat.alphaMap || mat.emissiveMap || mat.transparent || mat.userData.live || (mat.emissive.getHex() && mat.emissiveIntensity) || Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile') || Object.prototype.hasOwnProperty.call(mat, 'onBeforeRender')) return null;
   return [JSON.stringify(mat.defines || {}), mat.side, mat.gradientMap ? mat.gradientMap.uuid : 0, mat.flatShading, mat.fog, mat.polygonOffset, mat.depthWrite].join('|');
 }
+const tris = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
+const heavy = o => { const f = o.userData.smFrom; return !!(f && f.attributes && f.attributes.normal && o.geometry.type !== 'none' && tris(o.userData._hi && o.userData._hi.isBufferGeometry ? o.userData._hi : o.geometry) > Math.max(4000, tris(f) * 8)); };
 function fuse(group) {
   const B = new Map(); group.updateWorldMatrix(true, true); _inv.copy(group.matrixWorld).invert();
   group.traverse(o => {
@@ -33,12 +35,15 @@ function fuse(group) {
     if (Object.keys(o.geometry.attributes).some(k => !KNOWN.has(k)) || o.renderOrder || o.material.transparent) return;
     const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
     _m.multiplyMatrices(_inv, o.matrixWorld); const small = _s.copy(g.boundingSphere).applyMatrix4(_m).radius < SMALL, kind = make(o.material);
-    const key = (kind || o.material.uuid) + (o.castShadow ? 'S' : '') + (o.receiveShadow ? 'R' : '') + (small ? 's' : ''); let b = B.get(key); if (!b) B.set(key, b = { kind, mat: o.material, cast: o.castShadow, recv: o.receiveShadow, small, parts: [] });
+    const key = (kind || o.material.uuid) + (o.castShadow ? 'S' : '') + (o.receiveShadow ? 'R' : '') + (small ? 's' : heavy(o) ? 'H' : ''); let b = B.get(key); if (!b) B.set(key, b = { kind, mat: o.material, cast: o.castShadow, recv: o.receiveShadow, small, parts: [] });
     b.parts.push({ o, m: _m.clone() });
   });
-  const made = [], full = o => o.userData._hi && o.userData._hi.isBufferGeometry ? o.userData._hi : o.geometry;   // (detail.js may have lent a far part its plainer shape)
-  for (const b of B.values()) {
-    if (b.parts.length < 2) continue;
+  // a roof of real shingles: seen near to; a plain one lies under it, throws the shadow for both, and is all there is from afar
+  const jobs = []; for (const [k, b] of B) if (k.endsWith('H')) jobs.push({ ...b, lite: true }, { ...b, cast: false, near: true }); else jobs.push(b);
+  const made = [], shape = o => o.userData._hi && o.userData._hi.isBufferGeometry ? o.userData._hi : o.geometry;   // (detail.js may have lent a far part its plainer shape)
+  for (const b of jobs) {
+    const full = o => b.lite ? o.userData.smFrom : shape(o);
+    if (b.parts.length < 2 && !b.lite && !b.near) continue;
     let V = 0, I = 0, tone = false, uv = !!b.mat.map; for (const { o } of b.parts) { const g = full(o); V += g.attributes.position.count; I += g.index ? g.index.count : g.attributes.position.count; if (g.attributes.aTone) tone = true; }
     const paint = !!b.kind || b.mat.vertexColors, P = new Float32Array(V * 3), N = new Float32Array(V * 3), C = paint ? new Float32Array(V * 3) : null, T = tone ? new Float32Array(V) : null, U = uv ? new Float32Array(V * 2) : null, X = V > 65535 ? new Uint32Array(I) : new Uint16Array(I); let v0 = 0, i0 = 0;
     for (const { o, m } of b.parts) {
@@ -55,7 +60,7 @@ function fuse(group) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3)); if (T) g.setAttribute('aTone', new THREE.BufferAttribute(T, 1)); if (U) g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
     g.setIndex(new THREE.BufferAttribute(X, 1));
     let mat = b.mat; if (b.kind) { mat = SHARED.get(b.kind); if (!mat) { mat = b.mat.clone(); mat.defines = Object.assign({}, b.mat.defines); mat.color.set(0xffffff); mat.vertexColors = true; SHARED.set(b.kind, mat); } }
-    const M = new THREE.Mesh(g, mat); M.name = 'fused'; M.castShadow = b.cast; M.receiveShadow = b.recv; Object.assign(M.userData, { noSolid: true, noOutline: true, keepFacets: true, small: b.small }); made.push(M);
+    const M = new THREE.Mesh(g, mat); M.name = 'fused'; M.castShadow = b.cast; M.receiveShadow = b.recv; Object.assign(M.userData, { noSolid: true, noOutline: true, keepFacets: true, small: b.small || b.near }); made.push(M);
   }
   for (const M of made) group.add(M);
   if (!made.length) return;
