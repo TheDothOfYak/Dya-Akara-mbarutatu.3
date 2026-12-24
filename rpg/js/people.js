@@ -116,9 +116,10 @@ export function realize(group) {
   group.traverse(m => {
     if (m.name === 'outline') { m.visible = false; m.layers.disableAll(); return; }
     if (!m.isMesh || !m.material || !m.material.isMeshToonMaterial) return;
-    const t = m.material; if (GEAR.has(t)) { m.material = GEAR.get(t); return; }
+    const t = m.material; if (t.defines && t.defines.FL_METAL) return;   // forged: it has its own shine
+    if (GEAR.has(t)) { m.material = GEAR.get(t); return; }
     t.color.getHSL(_hsl); const lit = t.emissive && t.emissive.getHex() && t.emissiveIntensity > 0, brown = _hsl.h < 0.13 && _hsl.s > 0.18 && _hsl.l < 0.4, grey = _hsl.s < 0.22 && _hsl.l > 0.3, gold = _hsl.h > 0.07 && _hsl.h < 0.17 && _hsl.s > 0.35 && _hsl.l >= 0.3;
-    const S = new THREE.MeshStandardMaterial({ side: t.side, transparent: t.transparent, opacity: t.opacity });
+    const S = new THREE.MeshStandardMaterial({ side: t.side, transparent: t.transparent, opacity: t.opacity, vertexColors: t.vertexColors });
     if (lit) { S.roughness = 0.22; S.metalness = 0.15; S.emissive.copy(t.emissive); S.emissiveIntensity = t.emissiveIntensity * 0.5; }
     else if (gold) { S.roughness = 0.35; S.metalness = 0.55; S.emissive.copy(t.color); S.emissiveIntensity = 0.1; }
     else if (grey) { S.roughness = 0.34; S.metalness = 0.55; S.emissive.copy(t.color); S.emissiveIntensity = 0.06; }

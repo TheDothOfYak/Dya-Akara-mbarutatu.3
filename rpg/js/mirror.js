@@ -40,7 +40,7 @@ export class MirrorPass extends Pass {
           vec3 nw = normalize(vec3(-sl.x, 1.0, -sl.y)), nv = normalize(mat3(uView) * nw), v = normalize(p), r = reflect(v, nv);
           vec3 wr = mat3(uWorld) * r; if (wr.y < 0.01) { wr.y = 0.01; r = normalize(mat3(uView) * wr); }
           float F = 0.03 + 0.97 * pow(1.0 - max(dot(-v, nv), 0.0), 4.0);
-          float t = 0.25 * (0.7 + 0.6 * ign(gl_FragCoord.xy)), pt = 0.0; vec2 uv = vUv; float hit = 0.0; vec3 col = vec3(0.0);
+          float t = (0.2 + dist * 0.01) * (0.7 + 0.6 * ign(gl_FragCoord.xy)), pt = 0.0; vec2 uv = vUv; float hit = 0.0; vec3 col = vec3(0.0);
           for (int i = 0; i < 34; i++) {
             vec3 s = p + r * t; if (s.z > -0.1) break;
             vec4 c = uProj * vec4(s, 1.0); uv = c.xy / c.w * 0.5 + 0.5;
@@ -51,11 +51,12 @@ export class MirrorPass extends Pass {
               for (int k = 0; k < 5; k++) { float m = (lo + hi) * 0.5; vec3 b = p + r * m; vec4 bc = uProj * vec4(b, 1.0); vec2 bu = bc.xy / bc.w * 0.5 + 0.5; if (b.z < vpos(bu, texture2D(tDepth, bu).x).z) { hi = m; uv = bu; } else lo = m; }
               hit = 1.0; break;
             }
-            pt = t; t *= 1.24;
+            pt = t; t *= 1.26;
           }
           if (hit < 0.5) {   // nothing in the way: the sky it is looking at, if that is in the picture
             vec4 c = uProj * vec4(r, 0.0); if (c.w <= 0.0) return; uv = c.xy / c.w * 0.5 + 0.5;
-            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || texture2D(tDepth, uv).x < 0.99999) return;
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return;
+            float sd = texture2D(tDepth, uv).x; if (sd < 0.99999 && -vpos(uv, sd).z < dist * 2.5 + 20.0) return;   // (or something far off, an island or a range)
           }
           vec4 got = texture2D(tDiffuse, uv); if (got.a < 0.5) return;          // (water in the water: leave it)
           vec2 ed = smoothstep(vec2(0.0), vec2(0.1), uv) * smoothstep(vec2(0.0), vec2(0.1), 1.0 - uv);

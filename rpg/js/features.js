@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { toon, ramp, glowSprite, addOutline, paint } from './gfx.js';
 import { mulberry32 } from './util.js';
 import { REAL } from './foliage.js';
-import { chestShapes } from './trove.js';
+import { chestShapes, metal } from './trove.js';
 
 const TAU = Math.PI * 2;
 
@@ -44,7 +44,7 @@ let chestStuff = null;
 function chestMesh() {
   const g = new THREE.Group();
   if (REAL.on) {   // planks bound in gold (trove.js); the plain box is still what you bump into
-    const S = chestShapes(), M = chestStuff || (chestStuff = { wood: paint(toon(0x7a4c2a, { vertexColors: true }), 'wood', 2.5), gold: toon(0xd9a441, { vertexColors: true, emissive: 0x4a3008, emissiveIntensity: 0.5 }) });
+    const S = chestShapes(), M = chestStuff || (chestStuff = { wood: paint(toon(0x7a4c2a, { vertexColors: true }), 'wood', 2.5), gold: metal(toon(0xd9a441, { vertexColors: true, emissive: 0x4a3008, emissiveIntensity: 0.25 })) });
     const put = (geo, mat, to) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; to.add(m); return m; };
     put(S.wood, M.wood, g).userData.smFrom = S.solid; put(S.gold, M.gold, g).userData.smFrom = S.solid;
     const lid = new THREE.Group(); lid.position.set(0, 0.7, -0.42); g.add(lid); put(S.lidWood, M.wood, lid); put(S.lidGold, M.gold, lid);

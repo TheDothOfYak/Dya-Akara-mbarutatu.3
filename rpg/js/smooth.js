@@ -487,6 +487,33 @@ const FRAG_LIGHT = `
     #endif
     outgoingLight += diffuseColor.rgb * pow(1.0 - flNdv, 3.0) * ${REAL.on ? '0.04' : '0.14'};
   }
+  #ifdef FL_METAL
+  {
+    // metal: what it shows is mostly the world round it: sky overhead, the bright line of the horizon, dark ground beneath
+    vec3 mD = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz, mN = inverseTransformDirection(normal, viewMatrix), mR = reflect(-mD, mN);
+    vec3 mL = ambientLightColor;
+    #if NUM_HEMI_LIGHTS > 0
+      mL += hemisphereLights[0].skyColor * 0.6;
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+      vec3 mS = inverseTransformDirection(directionalLights[0].direction, viewMatrix); mL += directionalLights[0].color * 0.22;
+    #endif
+    vec3 mE = mix(vec3(0.16, 0.14, 0.12), vec3(0.42, 0.52, 0.7), smoothstep(-0.05, 0.1, mR.y)) + vec3(1.0, 0.95, 0.85) * exp(-pow(abs(mR.y - 0.04) * 6.0, 1.3)) * 0.75;
+    float mF = pow(1.0 - max(dot(mD, mN), 0.0), 4.0);
+    vec3 mO = outgoingLight - totalEmissiveRadiance;
+    #if FL_METAL == 2
+      // stygian: the light in it runs in veins
+      vec3 mP = vFlP * 26.0; float mV = abs(sin(mP.x * 1.1 + 2.2 * sin(mP.y * 0.7 + sin(mP.x * 0.5)))) * 0.6 + abs(sin(mP.y * 1.3 + 1.7 * sin(mP.x * 0.9 + 1.0))) * 0.6;
+      vec3 mG = totalEmissiveRadiance * (0.12 + 7.0 * smoothstep(0.3, 0.02, mV) + 0.9 * smoothstep(0.75, 0.2, mV));
+    #else
+      vec3 mG = totalEmissiveRadiance;
+    #endif
+    outgoingLight = mO * 0.42 + (diffuseColor.rgb * 1.15 + mF * 0.4) * mE * mL * 0.42 + mG;
+    #if NUM_DIR_LIGHTS > 0
+      outgoingLight += directionalLights[0].color * (diffuseColor.rgb + 0.12) * (pow(max(dot(mR, mS), 0.0), 60.0) * 1.1 + pow(max(dot(mR, mS), 0.0), 9.0) * 0.12);
+    #endif
+  }
+  #endif
   #ifdef FL_GEM
   {
     // glassy: light gathers along the edges and deep inside, and the faces flash as you pass

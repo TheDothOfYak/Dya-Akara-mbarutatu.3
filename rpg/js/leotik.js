@@ -16,12 +16,12 @@
    ============================================================ */
 import * as THREE from 'three';
 import { mulberry32, fbm, smooth, lerp, clamp } from './util.js';
-import { toon, ramp, glowSprite, outlineAll, addOutline, paint } from './gfx.js';
+import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP } from './terrain.js';
 import { REAL } from './foliage.js';
 import { toadstool } from './shapes.js';
-import { capMaps, stalk } from './trove.js';
+import { capMaps, stalk, growPalms } from './trove.js';
 export { STEP };
 
 const KEEP = { x: 0, z: -140 };
@@ -394,7 +394,19 @@ export function buildLeotik(scene) {
         vec4 diffuseColor = vec4(wc, mix(0.62, 0.94, smoothstep(0.0, 0.2, dep)) + foam * 0.2);`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * spark * 0.8 + uDeep * 0.15;');
   };
-  const sea = noSolid(new THREE.Mesh(new THREE.CircleGeometry(9000, 64), seaMat));
+  let seaReal = null;
+  if (REAL.on) {   // real waves and a mirror for the sky, over the same shallows, deeps and shore foam
+    seaReal = waterMaterial({ color: 0x2f7f86, deep: 0x0c3a4a, emissive: 0x06262e, emissiveIntensity: 0.25, opacity: 0.94 }); const waves = seaReal.onBeforeCompile;
+    seaReal.onBeforeCompile = sh => {
+      waves(sh); Object.assign(sh.uniforms, seaU);
+      sh.fragmentShader = 'uniform float uTime; uniform sampler2D uDepth; uniform vec4 uBox; uniform vec3 uShal, uDeep, uFoam, uGlow;\n' + sh.fragmentShader.replace('diffuseColor.rgb = wbody;', `
+        vec2 duv = (vWaterP.xz - uBox.xy) / uBox.zw; float dep = (duv.x < 0.0 || duv.x > 1.0 || duv.y < 0.0 || duv.y > 1.0) ? 1.0 : texture2D(uDepth, duv).r;
+        float surge = sin(vWaterP.x * 0.07 + uTime * 0.8) * sin(vWaterP.z * 0.06 - uTime * 0.6) * 0.5 + 0.5, foam = (1.0 - smoothstep(0.004, 0.022 + surge * 0.02, dep)) * step(0.0005, dep) * smoothstep(-0.25, 0.35, wh + 0.1);
+        diffuseColor.rgb = mix(mix(uShal, uDeep, smoothstep(0.0, 0.3, dep)) * (0.7 + 0.35 * clamp(0.5 + wh, 0.0, 1.0)), uFoam, foam * 0.85); diffuseColor.a = mix(0.62, 0.94, smoothstep(0.0, 0.2, dep)) + foam * 0.2;`);
+    };
+    seaReal.customProgramCacheKey = () => 'leotik-sea';
+  }
+  const sea = noSolid(new THREE.Mesh(new THREE.CircleGeometry(9000, 64), seaReal || seaMat));
   sea.rotation.x = -Math.PI / 2; sea.position.y = SEA; sea.renderOrder = 1; scene.add(sea);
 
   /* ---------- rivers: ribbons on their stepped surfaces ---------- */
@@ -411,6 +423,7 @@ export function buildLeotik(scene) {
         vec4 diffuseColor = vec4(rc, opacity);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(0.05, 0.25, 0.25) * pow(st, 8.0) * 0.6;');
   };
+  let riverReal = null;
   for (const R of RIVERS) {
     const pos = [], flow = [], side = [], idx = [];
     let n = 0;
@@ -431,7 +444,7 @@ export function buildLeotik(scene) {
     g.setIndex(idx); g.computeVertexNormals();
     // normals point down when the winding flips; force them up
     const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
-    const m = noSolid(new THREE.Mesh(g, riverMat)); m.renderOrder = 2; scene.add(m);
+    const m = noSolid(new THREE.Mesh(g, REAL.on ? (riverReal ||= waterMaterial({ color: 0x3f8a80, deep: 0x123f40, emissive: 0x08302e, emissiveIntensity: 0.25, opacity: 0.8, scale: 1.6 })) : riverMat)); m.renderOrder = 2; scene.add(m);
   }
 
   /* ---------- kits ---------- */
@@ -520,18 +533,20 @@ export function buildLeotik(scene) {
     stems.put(x, g + s * 0.6, z, s * 0.12, s * 1.2, s * 0.12, 0, 0, 0, '#d8d0c0');
     shrooms.put(x, g + s * 1.15, z, s * 0.6, s * 0.4, s * 0.6, 0, 0, 0, color);
   }
+  const palms = [];
   function palm(x, z, s) {
+    const thin = REAL.on ? 0.14 : 0.28, P = [new THREE.Vector3(x, heightAt(x, z) - 0.25, z)], col = []; if (REAL.on) palms.push({ pts: P, s, col });   // (real palms are drawn by trove.js, round these: what you bump into)
     const g = heightAt(x, z), lean = (rng() - 0.5) * 0.5, ry = rng() * 6.28, h = 7 * s;
     let px = x, py = g, pz = z;
     for (let k = 0; k < 3; k++) {            // a curved trunk in three pieces
       const tilt = lean * (k + 1) * 0.6, seg = h / 3;
       const dx = Math.sin(tilt) * Math.cos(ry) * seg, dz = Math.sin(tilt) * Math.sin(ry) * seg, dy = Math.cos(tilt) * seg;
-      trunks.put(px + dx / 2, py + dy / 2, pz + dz / 2, 0.28 * s, seg + 0.2, 0.28 * s, Math.sin(ry) * tilt, 0, -Math.cos(ry) * tilt, '#7a6448');
-      px += dx; py += dy; pz += dz;
+      trunks.put(px + dx / 2, py + dy / 2, pz + dz / 2, thin * s, seg + 0.2, thin * s, Math.sin(ry) * tilt, 0, -Math.cos(ry) * tilt, '#7a6448');
+      px += dx; py += dy; pz += dz; P.push(new THREE.Vector3(px, py, pz));
     }
     for (let k = 0; k < 7; k++) {
-      const a = k / 7 * Math.PI * 2 + rng() * 0.4;
-      fronds2.put(px + Math.cos(a) * 1.4 * s, py - 0.3 * s, pz + Math.sin(a) * 1.4 * s, 0.45 * s, 3.4 * s, 0.06 * s, Math.cos(a) * 1.9, 0, -Math.sin(a) * 1.9, pick(['#4a8a3a', '#3f7a34', '#5a9a40']));
+      const a = k / 7 * Math.PI * 2 + rng() * 0.4, green = pick(['#4a8a3a', '#3f7a34', '#5a9a40']); col.push(green);
+      if (!REAL.on) fronds2.put(px + Math.cos(a) * 1.4 * s, py - 0.3 * s, pz + Math.sin(a) * 1.4 * s, 0.45 * s, 3.4 * s, 0.06 * s, Math.cos(a) * 1.9, 0, -Math.sin(a) * 1.9, green);
     }
   }
   // the old heart's jungle (unchanged)
@@ -870,13 +885,16 @@ export function buildLeotik(scene) {
     scene.add(new THREE.Mesh(cg, farMat(0x34403e)));
   }
 
+  if (palms.length) growPalms(scene, palms, paint(toon(0x8a7458, { vertexColors: true }), 'bark', 0.4), toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }));
   blocks.done(); trunks.done(); crowns.done(); crownsLo.done(); fronds.done(); fronds2.done(); shrooms.done(); stems.done(); rocks.done(); lava.done();
-  const grass = buildGrass(scene, rng, (x, z) => {
+  const grows = (x, z) => {
     if (coastD(x, z) < 4 || roadDist(x, z) < 3 || heightAt(x, z) < SEA + 1) return false;
     for (const b of BOGS) if (Math.hypot(x - b.x, z - b.z) < b.r + 1) return false;
     if (onSolid(x, z)) return false;
     return Math.hypot(x - KEEP.x, z - KEEP.z) > 29;
-  }, heightAt, ['#3f7a3a', '#4f8a3a', '#2f6a34', '#5a8a40', '#3a6a40'], 30000);
+  };
+  grows.dry = (x, z) => !nearRiver(x, z, 1.2);   // no meadow in the river
+  const grass = buildGrass(scene, rng, grows, heightAt, ['#3f7a3a', '#4f8a3a', '#2f6a34', '#5a8a40', '#3a6a40'], 30000);
 
   /* ---------- healing Zahreh (rarer here) ---------- */
   const flowers = [];

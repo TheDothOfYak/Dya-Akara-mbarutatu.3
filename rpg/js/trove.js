@@ -88,3 +88,75 @@ export function stalk() {
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); if (y > 0.13 && y < 0.18) p.setY(i, y - 0.03 * Math.abs(Math.sin(a * 3.5))); }
   g.computeVertexNormals(); return g;
 }
+
+/* ---------------- forged things ---------------- */
+/* metal: it mirrors the sky above, the bright line of the horizon and the dark ground (smooth.js FL_METAL), and what glows
+   in it glows along veins */
+export function metal(mat, vein = false) { mat.defines = Object.assign({}, mat.defines, vein ? { FL_METAL: 2 } : { FL_METAL: 1 }); return mat; }
+/* skins a closed run of rings (each the same number of points) and paints each point. rings: [[ [x,y,z,shade], … ], …] */
+function skin(rings, capEnds) {
+  const P = [], C = [], tri = (a, b, c) => { for (const q of [a, b, c]) { P.push(q[0], q[1], q[2]); C.push(q[3], q[3], q[3]); } }, n = rings[0].length;
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, a = rings[i][j], b = rings[i][k], c = rings[i + 1][j], d = rings[i + 1][k]; tri(a, b, c); tri(b, d, c); }
+  if (capEnds) for (const [r, f] of [[rings[0], 1], [rings[rings.length - 1], 0]]) for (let j = 1; j < n - 1; j++) f ? tri(r[0], r[j + 1], r[j]) : tri(r[0], r[j], r[j + 1]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+}
+/* an axe's bit, socket at x 0, edge out at x w, h up and down at the edge: thick where it meets the haft, hammered thin,
+   and ground to a bright edge. beard: how much further it hangs below than above */
+export function forgedBit(w, h, thick = 0.02, beard = 1.15) {
+  const U = [0, 0.14, 0.3, 0.46, 0.62, 0.76, 0.84, 0.845, 0.93, 1], N = 11, rings = [], rng = mulberry32(77);
+  const half = u => h * (0.3 + 0.7 * Math.pow(u, 2.1) - 0.05 * Math.sin(u * Math.PI)), T = u => u > 0.84 ? thick * 0.42 * (1 - (u - 0.84) / 0.16) + 0.0006 : thick * (1 - 0.58 * Math.pow(u / 0.84, 0.7));
+  for (let j = 0; j <= N; j++) {   // from the bottom horn to the top one: each ring runs out along one face and home along the other
+    const v = j / N * 2 - 1, R = [], line = s => u => { const x = w * u * (1 - 0.16 * v * v * u * u) , y = v * half(u) * (v < 0 ? beard : 1), end = 1 - Math.pow(Math.abs(v), 8) * 0.75, ground = u > 0.842, d = ground ? 0 : (rng() - 0.5) * 0.0016; return [x, y, s * (T(u) * end + d), ground ? 3.1 : 0.72 + rng() * 0.28 + (u < 0.1 ? -0.2 : 0)]; };
+    U.forEach(u => R.push(line(1)(u))); [...U].reverse().forEach(u => R.push(line(-1)(u))); rings.push(R);
+  }
+  return skin(rings, true);
+}
+/* a sword's blade, L long up y, its edges facing ±z, half as wide as wd at the hilt: a groove down the middle, both edges ground bright */
+export function forgedSword(L, wd = 0.026, thick = 0.007) {
+  const rings = [], N = 14;
+  for (let i = 0; i <= N; i++) {
+    const f = i / N, e = f < 0.72 ? 1 - 0.1 * f : Math.pow(Math.max(0, 1 - Math.pow((f - 0.72) / 0.28, 1.8)), 0.8) * 0.93, w = wd * Math.max(0.02, e), t = thick * (1 - 0.35 * f) * Math.max(0.1, e), gr = f < 0.62 ? 0.45 : 0.45 + Math.min(1, (f - 0.62) * 8) * 0.55, y = L * f;
+    rings.push([[t * gr, y, 0, 0.62], [t, y, w * 0.34, 0.85], [t * 0.75, y, w * 0.62, 0.9], [t * 0.7, y, w * 0.66, 1.25], [0.0004, y, w, 1.35], [-t * 0.7, y, w * 0.66, 1.25], [-t * 0.75, y, w * 0.62, 0.9], [-t, y, w * 0.34, 0.85],
+      [-t * gr, y, 0, 0.62], [-t, y, -w * 0.34, 0.85], [-t * 0.75, y, -w * 0.62, 0.9], [-t * 0.7, y, -w * 0.66, 1.25], [0.0004, y, -w, 1.35], [t * 0.7, y, -w * 0.66, 1.25], [t * 0.75, y, -w * 0.62, 0.9], [t, y, -w * 0.34, 0.85]].reverse());
+  }
+  return skin(rings, true);
+}
+/* a haft: a little swelling and a curve to it, oval in the hand, knobbed at the butt */
+export function haftShape(L, r0, r1) {
+  const rings = []; for (let i = 0; i <= 12; i++) { const f = i / 12, y = (f - 0.5) * L, r = (r0 + (r1 - r0) * f) * (1 + 0.1 * Math.sin(f * 9)) * (f < 0.05 ? 1.3 : f < 0.1 ? 1.2 : 1), z = 0; rings.push(Array.from({ length: 10 }, (_, k) => { const a = -k / 10 * 6.2832; return [Math.cos(a) * r * 1.12, y, Math.sin(a) * r * 0.86 + z, 0.9 + ((k * 7 + i) % 5) * 0.04]; })); }
+  return skin(rings, true);
+}
+
+/* ---------------- palms ---------------- */
+/* a palm's frond, 1 long out along x from the crown: a stalk that lifts and then hangs, leaflets folded down either side */
+export function palmFrond() {
+  const P = [], C = [], rng = mulberry32(61), at = f => [f * (1 - 0.13 * f * f), 0.42 * f - 0.78 * f * f, 0], v = (a, k) => { P.push(...a); C.push(k, k, k * 0.92); };
+  for (let i = 0; i < 9; i++) { const a = at(i / 9), b = at((i + 1) / 9), w = 0.013 * (1 - i / 10); for (const s of [-1, 1]) { v([a[0], a[1], 0], 0.95); v([b[0], b[1] - 0.004, s * w], 0.8); v([a[0], a[1] - 0.004, s * w], 0.8); } }
+  for (let i = 0; i < 27; i++) for (const s of [-1, 1]) {
+    const f = 0.1 + i / 27 * 0.9, a = at(f), b = at(Math.min(1, f + 0.028)), L = (0.1 + 0.24 * Math.sin(Math.PI * Math.min(1, f * 0.86 + 0.1))) * (0.85 + rng() * 0.3), fwd = 0.42 + f * 0.5, dr = 0.35 + rng() * 0.35, k = 0.68 + rng() * 0.42;
+    const m = [a[0] + L * fwd * 0.5, a[1] - L * dr * 0.22, s * L * 0.5], t = [a[0] + L * fwd, a[1] - L * dr, s * L * 0.86], m2 = [m[0] + 0.022, m[1] + 0.006, m[2]];
+    v(a, k * 0.8); v(b, k * 0.8); v(m, k); v(b, k * 0.8); v(m2, k); v(m, k); v(m, k); v(m2, k); v(t, k * 1.2);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+  const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { let x = n.getX(i), y = n.getY(i), z = n.getZ(i); if (y < 0) { x = -x; y = -y; z = -z; } n.setXYZ(i, x * 0.6, y * 0.6 + 0.4, z * 0.6); } return g;
+}
+/* every palm in a land, as two meshes: ringed trunks along their own curves, and their fronds. palms: [{ pts: [Vector3…], s, col: ['#…'] }] */
+export function growPalms(scene, palms, trunkMat, frondMat) {
+  const P = [], N = [], C = [], idx = [], rng = mulberry32(808), R = 9, H = 26, up = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), n = new THREE.Vector3();
+  const F = new THREE.InstancedMesh(palmFrond(), frondMat, palms.length * 13), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new THREE.Vector3(), c = new THREE.Color(); let k = 0;
+  for (const { pts, s, col } of palms) {
+    const curve = new THREE.CatmullRomCurve3(pts), base = P.length / 3;
+    for (let i = 0; i <= H; i++) {
+      const f = i / H; curve.getPoint(f, p); curve.getTangent(f, up); a.set(1, 0, 0).addScaledVector(up, -up.x).normalize(); b.crossVectors(up, a);
+      const r = s * (0.2 + 0.09 * (1 - f) + 0.16 * Math.pow(1 - f, 9) + (i % 2 ? 0.022 : 0) + (f > 0.93 ? 0.06 : 0)), t = (i % 2 ? 1.12 : 0.72) * (0.9 + rng() * 0.2);
+      for (let j = 0; j <= R; j++) { const q = j / R * 6.28318, x = Math.cos(q), z = Math.sin(q); n.copy(a).multiplyScalar(x).addScaledVector(b, z); P.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r); N.push(n.x, n.y, n.z); C.push(t, t, t); if (i && j) { const w = base + i * (R + 1) + j; idx.push(w, w - 1, w - R - 2, w, w - R - 2, w - R - 1); } }
+    }
+    for (let i = 0; i < 13; i++) {
+      const ring = i % 3, L = s * (3.3 + rng() * 0.9 - ring * 0.35); E.set(0, i * 2.4 + rng() * 0.4, [0.05, 0.42, -0.42][ring] + (rng() - 0.5) * 0.2); Q.setFromEuler(E);
+      M.compose(p, Q, S.set(L, L, L)); F.setMatrixAt(k, M); F.setColorAt(k++, c.set(col[i % col.length]).multiplyScalar(ring === 2 ? 0.75 : 1));
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(idx);
+  const T = new THREE.Mesh(g, trunkMat); F.count = k; F.computeBoundingSphere();
+  for (const m of [T, F]) { m.castShadow = m.receiveShadow = true; m.userData.noOutline = m.userData.noSolid = m.userData.keepFacets = true; scene.add(m); }
+}

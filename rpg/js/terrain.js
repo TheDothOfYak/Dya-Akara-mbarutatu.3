@@ -163,7 +163,7 @@ export function buildGrass(scene, rng, ok, heightAt, tones = ['#a8b452', '#c4a84
   mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();
   scene.add(mesh);
-  buildMeadow(scene, ok, heightAt, tones);
+  buildMeadow(scene, ok.dry ? (x, z) => ok.dry(x, z) && ok(x, z) : ok, heightAt, tones);   // (dry: where the thick meadow may not go either)
   return mesh;
 }
 
@@ -214,7 +214,7 @@ function realGrass(scene, rng, ok, heightAt, tones, N, cx, cz, span) {
     mesh.setMatrixAt(n, m); mesh.setColorAt(n, cc.set(tones[Math.floor(rng() * tones.length)])); n++;
   }
   mesh.count = n; mesh.receiveShadow = true; mesh.userData.keepFacets = true; noSolid(mesh); mesh.computeBoundingSphere(); scene.add(mesh);
-  buildMeadow(scene, ok, heightAt, tones);
+  buildMeadow(scene, ok.dry ? (x, z) => ok.dry(x, z) && ok(x, z) : ok, heightAt, tones);   // (dry: where the thick meadow may not go either)
   return mesh;
 }
 export function buildMeadow(scene, ok, heightAt, tones, shade = null) {   // shade(x, z): how much light the grass stands in, for a land with its own

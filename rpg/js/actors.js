@@ -19,6 +19,8 @@ import * as THREE from 'three';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, celAll } from './gfx.js';
 import { lerp, clamp, mulberry32 } from './util.js';
 import { noSolid } from './solid.js';
+import { REAL } from './foliage.js';
+import { forgedBit, forgedSword, haftShape, metal } from './trove.js';
 import { dress } from './assets.js';
 import { flesh, realize, fineCape } from './people.js';
 
@@ -336,10 +338,24 @@ function stripeAlong(ctrl, n, onSkin, width, mat, onto) {
 }
 
 /* ---------------- weapons (grip at the origin, along +y) ---------------- */
+const WOODEN = c => toon(c, { vertexColors: true });
 function makeAxe() {
   const g = new THREE.Group();
   const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.023, 0.86, 7), toon(0x4a2a18)); haft.position.y = 0.23; g.add(haft);
   const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.12, 7), toon(0x2a1a10)); wrap.position.y = -0.04; g.add(wrap);
+  if (REAL.on) {
+    haft.geometry = haftShape(0.86, 0.022, 0.018); haft.material = WOODEN(0x5a3620);
+    wrap.geometry = new THREE.TorusGeometry(0.0235, 0.0052, 5, 12).rotateX(Math.PI / 2); wrap.scale.set(1.08, 1, 0.95); wrap.position.y = -0.1;
+    for (let i = 1; i < 14; i++) { const w = wrap.clone(); w.position.y = -0.1 + i * 0.0098; w.rotation.z = 0.1; g.add(w); }   // the grip, bound in cord
+    const blade = new THREE.Mesh(forgedBit(0.25, 0.2, 0.021), metal(new THREE.MeshToonMaterial({ color: 0x4a3f5c, emissive: 0x6a2cff, emissiveIntensity: 0.25, gradientMap: ramp(), vertexColors: true }), true)); blade.position.set(0.008, 0.56, 0); g.add(blade);
+    const dark = metal(toon(0x5a5064)), eye = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.029, 0.14, 12), dark); eye.position.y = 0.56; g.add(eye);
+    for (const y of [0.492, 0.628]) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 14), metal(toon(0xc09040))); b.rotation.x = Math.PI / 2; b.position.y = y; g.add(b); }
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.13, 6), dark); spike.rotation.z = Math.PI / 2 + 0.12; spike.position.set(-0.085, 0.555, 0); spike.scale.z = 0.7; g.add(spike);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.05, 8), dark); top.position.y = 0.675; g.add(top);
+    const edge = glowSprite(0xb07aff, 0.4, 0.28); edge.position.set(0.22, 0.56, 0); g.add(edge);
+    g.userData.glow = edge; g.userData.blade = blade; g.userData.len = 0.66; g.userData.butt = -0.19;
+    return g;
+  }
   const shape = new THREE.Shape();
   shape.moveTo(0, 0.07); shape.quadraticCurveTo(0.14, 0.12, 0.25, 0.21); shape.quadraticCurveTo(0.2, 0, 0.25, -0.2);
   shape.quadraticCurveTo(0.14, -0.12, 0, -0.07); shape.lineTo(0, 0.07);
@@ -375,11 +391,12 @@ function makeSword(short, len) {
   bg.translate(0, 0, -0.004);
   // the flat of the blade faces z, the edges face ±x
   bg.rotateY(Math.PI / 2);
-  const blade = new THREE.Mesh(bg, new THREE.MeshToonMaterial({ color: short ? 0xb8d0e0 : 0xc8ccd4, emissive: short ? 0x3a8ab8 : 0x000000, emissiveIntensity: short ? 0.35 : 0, gradientMap: ramp() }));
+  const blade = new THREE.Mesh(REAL.on ? forgedSword(L) : bg, new THREE.MeshToonMaterial({ color: short ? 0xb8d0e0 : 0xc8ccd4, emissive: short ? 0x3a8ab8 : 0x000000, emissiveIntensity: short ? (REAL.on ? 0.12 : 0.35) : 0, gradientMap: ramp(), vertexColors: REAL.on }));
+  if (REAL.on) metal(blade.material);
   blade.position.y = 0.09; g.add(blade);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.14), toon(short ? 0xc8a050 : 0x8a6a3a)); guard.position.y = 0.075; g.add(guard);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.14), shiny(toon(short ? 0xc8a050 : 0x8a6a3a))); guard.position.y = 0.075; g.add(guard);
   const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.13, 6), toon(0x3a2416)); hilt.position.y = 0.0; g.add(hilt);
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), toon(short ? 0xc8a050 : 0x8a6a3a)); pommel.position.y = -0.075; g.add(pommel);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), shiny(toon(short ? 0xc8a050 : 0x8a6a3a))); pommel.position.y = -0.075; g.add(pommel);
   const gl = glowSprite(short ? 0x9adfff : 0xffffff, 0.3, 0.5); gl.position.y = 0.09 + L * 0.7; g.add(gl);
   g.userData.glow = gl; g.userData.blade = blade; g.userData.len = 0.09 + L; g.userData.butt = -0.08;
   return g;
@@ -417,9 +434,11 @@ function makeArrow() {
 }
 
 /* ---- the rest of the armoury (grip at the origin, along +y; +x toward the edge) ---- */
-const steel = (c = 0xc8ccd4) => new THREE.MeshToonMaterial({ color: c, emissive: 0x000000, emissiveIntensity: 0, gradientMap: ramp() });
-const rod = (r0, r1, L, y, col) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, L, 7), toon(col)); m.position.y = y; return m; };
+const shiny = m => REAL.on ? metal(m) : m;
+const steel = (c = 0xc8ccd4) => shiny(new THREE.MeshToonMaterial({ color: c, emissive: 0x000000, emissiveIntensity: 0, gradientMap: ramp() }));
+const rod = (r0, r1, L, y, col) => { const m = REAL.on ? new THREE.Mesh(haftShape(L, r1, r0), WOODEN(col)) : new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, L, 7), toon(col)); m.position.y = y; return m; };
 function axeBit(w, h, mat) {   // one crescent bit, edge toward +x
+  if (REAL.on) { const m = mat.clone(); m.vertexColors = true; metal(m); m.color.multiplyScalar(0.62); return new THREE.Mesh(forgedBit(w, h, 0.02), m); }
   const sh = new THREE.Shape();
   sh.moveTo(0, h * 0.3); sh.quadraticCurveTo(w * 0.55, h * 0.5, w, h); sh.quadraticCurveTo(w * 0.8, 0, w, -h); sh.quadraticCurveTo(w * 0.55, -h * 0.5, 0, -h * 0.3); sh.lineTo(0, h * 0.3);
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.026, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }); g.translate(0, 0, -0.013);
