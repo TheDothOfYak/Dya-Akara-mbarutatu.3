@@ -10,7 +10,8 @@
    still drift in the sky.
    ============================================================ */
 import * as THREE from 'three';
-import { REAL, NO_PUT, forest } from './foliage.js';
+import { isletGeometry } from './shapes.js';
+import { emberCrown, REAL, NO_PUT, forest } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint as paintMat, waterMaterial } from './gfx.js';   // (paintMat: this file has its own paint(), the land's colouring)
 import { noSolid, folkSolid } from './solid.js';
@@ -570,7 +571,8 @@ export function buildWorld(scene) {
   {
     const { x, z } = SITES.grove, g = heightAt(x, z);
     fireTree = new THREE.Group();
-    const barkMat = toon(0x6a2c1c, { emissive: 0x3a0e04, emissiveIntensity: 0.4 });
+    const barkMat = REAL.on ? paintMat(toon(0x5c3020, { emissive: 0x2a0a04, emissiveIntensity: 0.3 }), 'bark', 0.5) : toon(0x6a2c1c, { emissive: 0x3a0e04, emissiveIntensity: 0.4 });
+    const balls = [];
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.6, 26, 12), barkMat);
     trunk.position.y = 12; fireTree.add(trunk);
     for (let k = 0; k < 7; k++) {
@@ -581,7 +583,7 @@ export function buildWorld(scene) {
     }
     for (let k = 0; k < 6; k++) {
       const a = k / 6 * Math.PI * 2;
-      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, 12, 6), barkMat);
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, 12, REAL.on ? 9 : 6), barkMat);
       br.position.set(Math.cos(a) * 5, 26, Math.sin(a) * 5); br.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
       fireTree.add(br);
     }
@@ -591,8 +593,9 @@ export function buildWorld(scene) {
       const a = rng() * Math.PI * 2, r = rng() * 11;
       const blob = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(4 + rng() * 3.5, 1), rng() < 0.5 ? leaf : leaf2));   // (leaves: you brush through them)
       blob.position.set(Math.cos(a) * r, 29 + rng() * 9, Math.sin(a) * r);
-      fireTree.add(blob);
+      if (REAL.on) balls.push([blob.position.x, blob.position.y, blob.position.z, blob.geometry.parameters.radius, blob.material === leaf ? '#f0641c' : '#f0a030']); else fireTree.add(blob);
     }
+    if (REAL.on) { const crown = emberCrown(balls); fireTree.add(crown); }
     outlineAll(fireTree, 0.12);
     fireTree.traverse(o => { if (o.isMesh && o.name !== 'outline') o.castShadow = true; });
     fireTree.position.set(x, g - 0.5, z);
@@ -715,6 +718,14 @@ export function buildWorld(scene) {
     const bottom = new THREE.Mesh(new THREE.ConeGeometry(s * 0.92, s * 2.2, 8), toon(0xa0674a, {}));
     bottom.rotation.x = Math.PI; bottom.position.y = -s * 1.25;
     grp.add(top, bottom);
+    if (REAL.on) {   // a torn-off piece of country, with a few small trees on it, in place of the plain drum and cone
+      top.visible = bottom.visible = false;
+      const land = new THREE.Mesh(isletGeometry(s, 900 + i, '#9aa54c', '#a0674a'), paintMat(toon(0xffffff, { vertexColors: true }), 'land')); land.userData.keepFacets = land.userData.noOutline = true; grp.add(land);
+      const dr = mulberry32(300 + i);
+      for (let k = 0; k < 5; k++) { const ta = dr() * 6.283, td = s * (0.15 + dr() * 0.5), th = s * (0.16 + dr() * 0.16), tx = Math.cos(ta) * td, tz = Math.sin(ta) * td;
+        const tk = new THREE.Mesh(new THREE.CylinderGeometry(th * 0.05, th * 0.09, th * 1.4, 7), paintMat(toon(0x5a3a26), 'bark', 0.2)); tk.position.set(tx, s * 0.12 + th * 0.6, tz); grp.add(tk);
+        for (let b = 0; b < 3; b++) { const cr = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), toon(['#5a8a3a', '#7a9a3a', '#4a7a34'][(i + k) % 3]))); const cs = th * (0.55 + dr() * 0.25); cr.scale.set(cs, cs * 0.8, cs); cr.position.set(tx + (dr() - 0.5) * th * 0.7, s * 0.12 + th * (1.25 + b * 0.25), tz + (dr() - 0.5) * th * 0.7); grp.add(cr); } }
+    }
     if (rng() < 0.6) {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, s * 0.8, 6), paintMat(toon(0x6b4128), 'bark', 0.12)); t.position.y = s * 0.5; grp.add(t);
       const cr = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(s * 0.35, 1), toon(new THREE.Color(pick(LEAF)), {}))); cr.position.y = s; grp.add(cr);

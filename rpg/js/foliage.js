@@ -55,6 +55,8 @@ const LEAF_FRAG = (mean, tint) => `
     float lfMip = max(0.0, 0.5 * log2(max(dot(lfDx, lfDx), dot(lfDy, lfDy))));
     lfT.a *= 1.0 + lfMip * 0.28;                                   // a crown far off keeps its fullness
     float lfLum = dot(lfT.rgb, vec3(0.3, 0.59, 0.11)) / ${mean};
+    diffuseColor.b = min(diffuseColor.b, max(diffuseColor.r, diffuseColor.g) * 0.42); diffuseColor.r = max(diffuseColor.r, diffuseColor.g * 0.42);   // the greens of leaves, which are never teal
+    lfLum = min(lfLum, 1.9);
     float lfGreen = smoothstep(-0.02, 0.05, lfT.g - max(lfT.r, lfT.b) * 0.92);   // leaf, not twig
     vec3 lfC = 1.45 * mix(lfT.rgb * 1.7, diffuseColor.rgb * lfLum, ${tint} * mix(0.25, 1.0, lfGreen));
     diffuseColor = vec4(lfC, lfT.a);
@@ -273,4 +275,18 @@ export function grassMaterial(uniforms, project, key) {
       .replace('#include <project_vertex>', project);
     sh.fragmentShader = 'varying float vPlant;\n' + sh.fragmentShader;
   } });
+}
+
+/* the crown of a fire tree: the same real leaves, burning. balls: [x, y, z, radius, colour] — each leafy ball it was made
+   of becomes a drift of sprays, bright inside and darker at the edges, that sways with the rest */
+export function emberCrown(balls, per = 9) {
+  const m = leafMaterial({ key: 'puff', tint: '0.95', mean: '0.12' }), r = mulberry32(balls.length * 13 + 5); m.emissive.set(0x7a2204);
+  const k = new THREE.InstancedMesh(leafPuff(true), m, balls.length * per), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  let n = 0;
+  for (const [x, y, z, R, col] of balls) for (let i = 0; i < per; i++) {
+    const u = r() * 2 - 1, a = r() * 6.283, w = Math.sqrt(1 - u * u), d = R * (0.35 + 0.6 * r()), S = R * (0.36 + r() * 0.16);
+    M.compose(v.set(x + Math.cos(a) * w * d, y + u * d * 0.8, z + Math.sin(a) * w * d), q.setFromEuler(e.set(r() * 0.6, r() * 6.283, r() * 0.6)), s.set(S, S * 0.85, S));
+    k.setMatrixAt(n, M); k.setColorAt(n++, c.set(col).offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.6) * 0.16));
+  }
+  k.castShadow = k.receiveShadow = true; k.userData.keepFacets = k.userData.noOutline = k.userData.noSolid = true; k.computeBoundingSphere(); return k;
 }

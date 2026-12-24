@@ -16,6 +16,8 @@
    push through).
    ============================================================ */
 import * as THREE from 'three';
+import { FULL } from './tier.js';
+import { flowerHead } from './shapes.js';
 import { REAL, NO_PUT, forest } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
@@ -333,8 +335,10 @@ export function buildProperty(scene) {
   // (what's drawn is solid exactly as drawn — solid.js, folkSolid for what folk walk round too. Nothing here gets a box
   // placed round it by hand: those never matched, and stood out past things into thin air.)
   const trunks = new Kit(scene, new THREE.CylinderGeometry(0.55, 0.8, 1, 6, 1, true), paint(toon(0xffffff), 'bark', 0.12), 9800, false); folkSolid(trunks.mesh);
+  const boughs = new Kit(scene, new THREE.CylinderGeometry(0.55, 0.8, 1, 8, 1, true), paint(toon(0xffffff), 'bark', 0.3), 3600); folkSolid(boughs.mesh);   // the great swing trees and the glow-trees: seen close to, and climbed among
   const cones = new Kit(scene, new THREE.ConeGeometry(1, 1, 7, 1, true), toon(0xffffff), 11000, false); noSolid(cones.mesh);   // a pine's needles, like leaves: you brush through them
   const crowns = new Kit(scene, new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), 13200, false); noSolid(crowns.mesh);   // leaves: you brush through them (the trunks and boughs are solid)
+  if (FULL) crowns.mesh.castShadow = cones.mesh.castShadow = true;
   const tufts = new Kit(scene, new THREE.IcosahedronGeometry(1, 0), toon(0xffffff), 4000, false);   // small leafy and flowery bits: boxes, ivy, moss, the garden noSolid(tufts.mesh);
   const crops = new Kit(scene, new THREE.ConeGeometry(0.25, 1, 5), toon(0xffffff), 4200, false); noSolid(crops.mesh);   // you wade through it, like grass
   const rocks = new Kit(scene, new THREE.DodecahedronGeometry(1, 0), toon(0xffffff), 1400, false); folkSolid(rocks.mesh);
@@ -839,10 +843,11 @@ export function buildProperty(scene) {
     const bark = '#5e3a22', placed = [];
     const swingTree = (x, z) => {
       const g = heightAt(x, z), fir = rng() < 0.35, h = (fir ? 22 : 17) + rng() * 7, R = 0.95 + rng() * 0.45;
-      trunks.put(x, g + h * 0.38, z, R, h * 0.8, R, 0, rng() * 6, 0, bark);
+      boughs.put(x, g + h * 0.38, z, R, h * 0.8, R, 0, rng() * 6, 0, bark);
       trees.push({ x, z, g, h, r: R });
+      let fpc = null;
       if (fir) {
-        const pc = pick(PINE);
+        const pc = pick(PINE); fpc = pc;
         cones.put(x, g + h * 0.42, z, 6.2, h * 0.6, 6.2, 0, rng() * 6, 0, pc);
         cones.put(x, g + h * 0.68, z, 4.6, h * 0.48, 4.6, 0, rng() * 6, 0, pc);
         cones.put(x, g + h * 0.9, z, 2.8, h * 0.32, 2.8, 0, rng() * 6, 0, pc);
@@ -852,7 +857,8 @@ export function buildProperty(scene) {
       for (let k = 0; k < nL; k++) {
         const a = a0 + k / nL * Math.PI * 2 + (rng() - 0.5) * 0.6, out = (fir ? 4.5 : 6.5) + rng() * 4;
         const ay = g + h * (fir ? 0.45 + k * 0.12 : 0.55 + rng() * 0.15), bx = x + Math.cos(a) * out, bz = z + Math.sin(a) * out, by = ay + 1.5 + rng() * 2.5;
-        limb(trunks, x, ay, z, bx, by, bz, R * 0.32, bark);
+        limb(boughs, x, ay, z, bx, by, bz, R * 0.32, bark);
+        if (fir && REAL.on) for (let b = 0; b < 3; b++) crowns.put(x + (bx - x) * (0.55 + b * 0.24), ay + (by - ay) * (0.55 + b * 0.24) + 0.1, z + (bz - z) * (0.55 + b * 0.24), 2.1 - b * 0.35, 0.9, 2.1 - b * 0.35, 0, a + b, 0, fpc);   // needles along the bough
         if (!fir) { const rr = 3.4 + rng() * 1.8; crowns.put(bx, by + rr * 0.45, bz, rr, rr * 0.75, rr, rng(), rng() * 6, rng(), new THREE.Color(pick(BROAD)).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.08).getStyle()); }
         trees.push({ x: bx, z: bz, g, h: (by - 0.4 - g) / 0.95, r: 0 });   // the limb's end: swing from it
       }
@@ -1421,7 +1427,7 @@ export function buildProperty(scene) {
   /* ---------------- the grounds: flagstone walks, edged lanes and lanterns, dry-stone walls, the greenhouse,
      beehives, the pond, reeds and lilies on the shore, wildflowers, a swing, the outcrops, birds ---------------- */
   const pebbles = new Kit(scene, new THREE.IcosahedronGeometry(1, 0), toon(0xffffff), 7000, false); folkSolid(pebbles.mesh);
-  const blooms = new Kit(scene, new THREE.OctahedronGeometry(1, 0), toon(0xffffff), 12000, false); noSolid(blooms.mesh);   // you wade through it, like grass
+  const blooms = new Kit(scene, REAL.on ? flowerHead() : new THREE.OctahedronGeometry(1, 0), REAL.on ? toon(0xffffff, { side: THREE.DoubleSide }) : toon(0xffffff), 12000, false); noSolid(blooms.mesh);   // you wade through it, like grass
   const reeds = new Kit(scene, new THREE.ConeGeometry(0.12, 1, 4), toon(0xffffff), 9000, false); noSolid(reeds.mesh);   // you wade through it, like grass
   const padG = new THREE.CircleGeometry(1, 12, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2);
   const pads = new Kit(scene, padG, toon(0xffffff, { side: THREE.DoubleSide }), 1600, false);
@@ -1463,10 +1469,10 @@ export function buildProperty(scene) {
   const glowTree = (x, z, nx, nz) => {
     const g = heightAt(x, z), h = 10 + rng() * 3.5, bark = new THREE.Color('#4a3a2c').offsetHSL(0, 0, (rng() - 0.5) * 0.05).getStyle();
     const tx = x - nx * 1.2, tz = z - nz * 1.2, ty = g + h * 0.72;                                 // the trunk, leaning a little toward the path
-    limb(trunks, x, g - 0.4, z, tx, ty, tz, 0.48, bark);
+    limb(boughs, x, g - 0.4, z, tx, ty, tz, 0.48, bark);
     const bx = x - nx * 6.2, bz = z - nz * 6.2, by = g + h * 0.84;                                 // the bough out over the path
-    limb(trunks, tx, ty - 0.6, tz, bx, by, bz, 0.26, bark);
-    limb(trunks, tx, ty, tz, x + nx * 2.5 + (rng() - 0.5) * 2, g + h * 0.9, z + nz * 2.5 + (rng() - 0.5) * 2, 0.22, bark);
+    limb(boughs, tx, ty - 0.6, tz, bx, by, bz, 0.26, bark);
+    limb(boughs, tx, ty, tz, x + nx * 2.5 + (rng() - 0.5) * 2, g + h * 0.9, z + nz * 2.5 + (rng() - 0.5) * 2, 0.22, bark);
     const leaf = () => new THREE.Color(pick(['#2f6a4a', '#3a7a56', '#2a5e46', '#447e5a'])).offsetHSL((rng() - 0.5) * 0.02, 0, (rng() - 0.5) * 0.05);
     const clumps = [[tx, ty + 2.2, tz, 3.4], [bx, by + 1.2, bz, 2.6], [(tx + bx) / 2, (ty + by) / 2 + 2, (tz + bz) / 2, 3.0], [x + nx * 2.5, g + h * 0.95, z + nz * 2.5, 2.8]];
     for (const [cx, cy, cz, r] of clumps) { const rr = r * (0.85 + rng() * 0.3); crowns.put(cx + (rng() - 0.5), cy + (rng() - 0.5) * 0.6, cz + (rng() - 0.5), rr, rr * 0.7, rr, rng(), rng() * 6, rng(), leaf()); }
@@ -1663,7 +1669,7 @@ export function buildProperty(scene) {
   birdMesh.count = birds.length * 2;
   for (const k of [pBox, pCyl, pPyr, pCone, pPrism, pPane, pLamp, pGlass, pDome, pebbles, blooms, reeds, pads, glowPods, glowStrands]) k.done();
 
-  blocks.done(); trunks.done(); cones.done(); crowns.done(); tufts.done(); crops.done(); rocks.done();
+  blocks.done(); trunks.done(); boughs.done(); cones.done(); crowns.done(); tufts.done(); crops.done(); rocks.done();
   const grass = buildGrass(scene, rng, (x, z) => onLand(x, z) && heightAt(x, z) > WATER_LEVEL + 0.6 && pathDist(x, z) > 2.5 && laneDist(x, z) > 2 && Math.hypot(x - YARD.x, z - YARD.z) > 20 && !inField(x, z) && !nearBuildings(x, z, -60) && Math.hypot(x - POND.x, z - POND.z) > POND.r + 0.5 && !onSolid(x, z) && !onPaved(x, z),
     heightAt, ['#8fbf52', '#a8c45a', '#7ab04a', '#c0c860', '#98b850'], 30000, 60, 0, 560);
 

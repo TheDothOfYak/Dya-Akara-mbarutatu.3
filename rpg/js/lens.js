@@ -17,6 +17,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { REAL } from './foliage.js';
+import { FULL } from './tier.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -40,7 +41,7 @@ export class DepthTap extends Pass {
 }
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const N_TAPS = COARSE ? 6 : 10;
+const N_TAPS = COARSE ? 6 : FULL ? 22 : 10;
 
 class ShadePass extends Pass {
   constructor(camera, tap) {
@@ -51,7 +52,7 @@ class ShadePass extends Pass {
       uniforms: {
         tDiffuse: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
         uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() },
-        uStrength: { value: 1 }, uRadius: { value: 0.75 }, uShade: { value: new THREE.Color(0.36, 0.38, 0.52) },
+        uStrength: { value: 1 }, uRadius: { value: 0.75 }, uShade: { value: REAL.on ? new THREE.Color(0.36, 0.355, 0.39) : new THREE.Color(0.36, 0.38, 0.52) },
         uDof: { value: 0 }, uFocus: { value: 6 },
         uSunUv: { value: new THREE.Vector2(0.5, 0.5) }, uSunK: { value: 0 }, uSunCol: { value: new THREE.Color(1, 0.85, 0.6) },
       },
@@ -155,7 +156,7 @@ class GradePass extends Pass {
       uniforms: {
         tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
         uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: REAL.on ? 0.86 : 1.05 }, uLoud: { value: REAL.on ? 0.5 : 0.3 }, uContrast: { value: REAL.on ? 1.0 : 1.09 }, uVig: { value: 0.3 },
-        uCool: { value: new THREE.Color(0.93, 0.975, 1.09) }, uWarm: { value: new THREE.Color(1.05, 1.012, 0.945) },
+        uCool: { value: REAL.on ? new THREE.Color(0.97, 0.99, 1.04) : new THREE.Color(0.93, 0.975, 1.09) }, uWarm: { value: new THREE.Color(1.05, 1.012, 0.945) },
       },
       vertexShader: VERT,
       fragmentShader: `

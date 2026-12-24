@@ -16,14 +16,16 @@ const COARSE = has && typeof matchMedia !== 'undefined' && matchMedia('(pointer:
 
 export const TIER = FULL ? {
   name: 'full',
+  props: true,                             // scanned things: crates, baskets, barrels, fruit (props.js)
   people: true,                            // real bodies for the Eikar (people.js)
   pixels: 2, samples: 4, ao: true,
   shadow: 4096, shadowSpan: 90,            // the shadow picture's size, and how far each way from you it reaches (metres)
-  near: 60, mid: 220,                      // trees: near, then mid, then far pictures
+  near: 45, mid: 170,                      // trees: near, then mid, then far pictures
   grass: { rad: 4, per: 1900 },            // the meadow: rings of 9 m squares round you, and clumps in each
   maps: 16,                                // texture sharpness at a slant (anisotropy)
 } : {
   name: 'light',
+  props: false,
   people: false,
   pixels: COARSE ? 1.25 : 1.5, samples: 2, ao: false,
   shadow: COARSE ? 1024 : 2048, shadowSpan: 55,

@@ -12,6 +12,8 @@
    ============================================================ */
 import * as THREE from 'three';
 import { REAL, NO_PUT, forest } from './foliage.js';
+import { isletGeometry } from './shapes.js';
+import { prop, propsOn, wares, awning } from './props.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
@@ -347,10 +349,11 @@ export function buildXilia(scene) {
     for (let y = 0; y < 140; y += 14) for (let x = (y / 14) % 2 ? 7 : 0; x < 140; x += 14) { g.beginPath(); g.arc(x, y, 8, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 2); return t;
   })();
-  const roofMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: capTex, gradientMap: ramp() });
+  const roofMat = REAL.on ? paint(toon(0x7e5233), 'shingle') : new THREE.MeshToonMaterial({ color: 0xffffff, map: capTex, gradientMap: ramp() });
   const wallMats = ['#f0dcb4', '#e8c89a', '#f4e6c8', '#dcc0a0'].map(c => paint(toon(c), 'plaster'));
   const windowMat = new THREE.MeshBasicMaterial({ color: 0xffd890 });
   const doorMat = paint(toon(0x6a3a1e), 'wood'), frameM = paint(toon(0x5a3a20), 'wood');
+  const ironM = toon(0x2c2a2a);
   const houses = [];
   const doors = [];
   function cottage(x, z, r, rot, opts = {}) {
@@ -361,6 +364,13 @@ export function buildXilia(scene) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.3, 0.22, 6, 20), roofMat); rim.rotation.x = Math.PI / 2; rim.position.y = H - 0.2; grp.add(rim);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 1.1, 6), toon(0x4a2c18)); stem.position.y = H + r * 0.95; stem.rotation.z = 0.3; grp.add(stem);
     const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.2), doorMat); door.position.set(0, 1.0, r + 0.02); grp.add(door);
+    if (REAL.on) {   // set in a timber frame that stands clear of the round wall, with a stone step
+      door.position.z = r * 1.05 + 0.02;
+      for (const s of [-1, 1]) { const jm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.25, 0.7), frameM); jm.position.set(s * 0.64, 1.1, r * 1.05 - 0.14); grp.add(jm); }
+      const lin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.24, 0.78), frameM); lin.position.set(0, 2.24, r * 1.05 - 0.12); grp.add(lin);
+      for (const y of [0.45, 1.6]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.07, 0.03), ironM); st.position.set(-0.1, y, r * 1.05 + 0.13); grp.add(st); }
+      const knob = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 14), ironM); knob.position.set(0.38, 1.02, r * 1.05 + 0.14); grp.add(knob);
+    }
     for (const a of [1.2, -1.2, 2.6]) { const rw = r * 1.025 + 0.06; const w = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), windowMat); w.position.set(Math.sin(a) * rw, 2.0, Math.cos(a) * rw); w.rotation.y = a; w.userData.noOutline = true; grp.add(w);
       const fr = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 6, 18), frameM); fr.position.copy(w.position); fr.rotation.y = a; grp.add(fr);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.8, 0.05), frameM); bar.position.copy(w.position); bar.rotation.y = a; grp.add(bar); }   // a round window, framed, standing proud of the curved wall
@@ -383,6 +393,7 @@ export function buildXilia(scene) {
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 2.6, 8), paint(toon(0xcab088), 'stone')); pillar.position.set(SQUARE.x, SQ_H + 1.3, SQUARE.z - 6); addOutline(pillar, 0.04); scene.add(folkSolid(pillar));
     // a little bronze acorn on top — Beuhk remembers the Eikar with no hat
     const acorn = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), toon(0xc8902a)); acorn.position.set(SQUARE.x, SQ_H + 3.1, SQUARE.z - 6); acorn.scale.y = 1.2; addOutline(acorn, 0.04); scene.add(acorn);
+    if (REAL.on) { acorn.material = paint(toon(0x9a7440), 'rock'); const hat = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), paint(toon(0x6a4c2c), 'shingle')); hat.position.copy(acorn.position); hat.position.y += 0.08; hat.scale.y = 0.95; scene.add(hat); }
   }
   const awnings = [0xc0392b, 0x2f6f8a, 0xd9a441, 0x5a8a3a, 0x8a3a6a];
   [[-12, 52], [-10, 60], [12, 52], [10, 62], [-4, 66], [6, 40]].forEach(([dx, dz], i) => {
@@ -390,8 +401,9 @@ export function buildXilia(scene) {
     const grp = new THREE.Group(); grp.position.set(SQUARE.x + dx, g, dz); grp.rotation.y = Math.atan2(-dx, -(dz - SQUARE.z));
     const table = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 1.4), paint(toon(0x8a5a36), 'wood')); table.position.y = 0.5; grp.add(table);
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 5), toon(0x5a3a20)); p.position.set(s * 1.4, 1.3, -0.6); grp.add(p); }
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 2.0), toon(awnings[i % awnings.length])); aw.position.set(0, 2.6, -0.1); aw.rotation.x = 0.2; grp.add(aw);
-    for (let k = 0; k < 4; k++) { const good = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), toon(pick([0xe08a3a, 0xd04a3a, 0xe8c84a, 0x6aa04a]))); good.position.set(-1 + k * 0.65, 1.15, 0.1); grp.add(good); }
+    const aw = REAL.on ? awning(awnings[i % awnings.length]) : new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 2.0), toon(awnings[i % awnings.length])); aw.position.set(0, 2.6, -0.1); aw.rotation.x = 0.2; grp.add(aw);
+    for (let k = 0; k < 4; k++) { const good = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), toon(pick([0xe08a3a, 0xd04a3a, 0xe8c84a, 0x6aa04a]))); good.position.set(-1 + k * 0.65, 1.15, 0.1); if (!propsOn()) grp.add(good); }
+    if (propsOn()) { const w = wares(i); w.position.y = 1; grp.add(w); grp.add(prop(i % 2 ? 'barrel' : 'crate', { s: i % 2 ? 0.95 : 1.15, x: 2.15, z: -0.2, ry: i })); if (i % 3 === 0) grp.add(prop('stool', { x: 0.4, z: -1.35, ry: i }), prop('bucket', { x: -2, z: 0.2, ry: 1 })); }
     outlineAll(grp, 0.03); grp.traverse(m => { if (m.isMesh && m.name !== 'outline') m.castShadow = true; });
     scene.add(folkSolid(grp));
   });
@@ -546,6 +558,14 @@ export function buildXilia(scene) {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(s, s * 0.9, s * 0.35, 8), toon(0x9ac04a));
     const bottom = new THREE.Mesh(new THREE.ConeGeometry(s * 0.92, s * 2.2, 8), toon(0xb07a52)); bottom.rotation.x = Math.PI; bottom.position.y = -s * 1.25;
     grp.add(top, bottom); outlineAll(grp, 0.12);
+    if (REAL.on) {   // a torn-off piece of country, with a few small trees on it, in place of the plain drum and cone
+      top.visible = bottom.visible = false;
+      const land = new THREE.Mesh(isletGeometry(s, 900 + i, '#8cae4c', '#9a7a5e'), paint(toon(0xffffff, { vertexColors: true }), 'land')); land.userData.keepFacets = land.userData.noOutline = true; grp.add(land);
+      const dr = mulberry32(300 + i);
+      for (let k = 0; k < 5; k++) { const ta = dr() * 6.283, td = s * (0.15 + dr() * 0.5), th = s * (0.16 + dr() * 0.16), tx = Math.cos(ta) * td, tz = Math.sin(ta) * td;
+        const tk = new THREE.Mesh(new THREE.CylinderGeometry(th * 0.05, th * 0.09, th * 1.4, 7), paint(toon(0x5a3a26), 'bark', 0.2)); tk.position.set(tx, s * 0.12 + th * 0.6, tz); grp.add(tk);
+        for (let b = 0; b < 3; b++) { const cr = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), toon(['#5a8a3a', '#7a9a3a', '#4a7a34'][(i + k) % 3]))); const cs = th * (0.55 + dr() * 0.25); cr.scale.set(cs, cs * 0.8, cs); cr.position.set(tx + (dr() - 0.5) * th * 0.7, s * 0.12 + th * (1.25 + b * 0.25), tz + (dr() - 0.5) * th * 0.7); grp.add(cr); } }
+    }
     { const ix = Math.cos(a) * r, iz = Math.sin(a) * r; grp.position.set(ix, Math.max(heightAt(ix, iz), WATER_LEVEL) + 75 + rng() * 60, iz); }   // high over the meadows, out of reach
     grp.userData = { by: grp.position.y, ph: rng() * 6, sp: 0.2 + rng() * 0.3 };
     scene.add(grp); islets.push(grp);

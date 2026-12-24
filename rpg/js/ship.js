@@ -6,7 +6,8 @@
    stump flies it. Solar sails catch the light of Pia'don.
    ============================================================ */
 import * as THREE from 'three';
-import { toon, ramp, glowSprite, outlineAll } from './gfx.js';
+import { toon, ramp, glowSprite, outlineAll, paint } from './gfx.js';
+import { REAL, emberCrown } from './foliage.js';
 import { mulberry32 } from './util.js';
 import { noSolid } from './solid.js';
 import { buildStryx } from './esik_land.js';
@@ -72,12 +73,13 @@ export function buildEldiShip(opts = {}) {
   hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.78);
   body.add(hull);
 
-  const plank = toon(0xa8774a);
+  const wood = (c, k = 'wood', s) => REAL.on ? paint(toon(c), k, s) : toon(c);
+  const plank = wood(0xa8774a);
   const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.35, 19), plank);
   deck.position.y = 1.75; body.add(deck);
   // gunwale rails
   for (const s of [-1, 1]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 17), toon(0x5a2a18));
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 17), wood(0x5a2a18));
     rail.position.set(s * 2.75, 2.2, 0); body.add(rail);
   }
   // raised quarterdeck at the stern
@@ -85,7 +87,7 @@ export function buildEldiShip(opts = {}) {
   qd.position.set(0, 2.3, 7); body.add(qd);
 
   // root tendrils curling off the bow like a figurehead
-  const rootMat = toon(0x4e2216);
+  const rootMat = wood(0x4e2216, 'bark', 0.12);
   for (let k = 0; k < 3; k++) {
     const pts = [new THREE.Vector3(0, 1 + k * 0.3, -12), new THREE.Vector3((k - 1) * 1.2, 2.5 + k, -15), new THREE.Vector3((k - 1) * 2.2, 5 + k * 0.6, -16.5), new THREE.Vector3((k - 1) * 1.4, 6.5 + k * 0.4, -15)];
     const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.32 - k * 0.06, 6), rootMat);
@@ -93,7 +95,7 @@ export function buildEldiShip(opts = {}) {
   }
 
   // masts and solar sails
-  const mastMat = toon(0x4a2414);
+  const mastMat = wood(0x4a2414, 'bark', 0.12);
   const sailMat = new THREE.MeshBasicMaterial({ color: 0xffc56a, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
   const sails = [];
   [[-3.5, 15, 7.5], [3.2, 12, 6]].forEach(([z, h, w]) => {
@@ -123,12 +125,13 @@ export function buildEldiShip(opts = {}) {
 
   // a crown of fire-leaves atop the main mast — the tree is still alive
   const leafMat = new THREE.MeshToonMaterial({ color: 0xff7a2a, emissive: 0xff4a10, emissiveIntensity: 0.7, gradientMap: ramp() });
-  const rng = mulberry32(11);
+  const rng = mulberry32(11), balls = [];
   for (let i = 0; i < 9; i++) {
     const l = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(0.7 + rng() * 0.6, 0), leafMat));
     l.position.set((rng() - 0.5) * 2.4, 17.4 + rng() * 1.6, -3.5 + (rng() - 0.5) * 2.4);
-    body.add(l);
+    if (REAL.on) balls.push([l.position.x, l.position.y, l.position.z, l.geometry.parameters.radius * 1.35, i % 3 ? '#f0641c' : '#f0a030']); else body.add(l);
   }
+  if (REAL.on) body.add(emberCrown(balls, 6));
 
   // the seed engine in the stern
   const seed = new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
@@ -139,7 +142,7 @@ export function buildEldiShip(opts = {}) {
 
   // the pilot stump, and the Stryx grown in it: a little stepped plateau of rock with its roots
   // run down into the stump and its vines up and working — it flies the ship
-  const stump = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 1.2, 10), toon(0x5b3220));
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 1.2, 10), wood(0x5b3220, 'bark', 0.2));
   stump.position.set(0, 3.4, 9.0); body.add(stump);
   const pilot = buildStryx({ seed: 77 });
   const stryx = pilot.root; stryx.scale.setScalar(1.05); stryx.position.set(0, 3.95, 9.0); stryx.rotation.y = Math.PI;   // added after the outlines below (it brings its own)

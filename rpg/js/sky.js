@@ -93,6 +93,7 @@ function skyDome(pal) {
 
 /* a painted planet texture: oceans, land, cloud bands */
 function planetTexture(seed, pal) {
+  if (REAL.on) return { seed, pal };   // (worked out as it is drawn: realPlanet)
   const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), img = g.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -113,9 +114,45 @@ function planetTexture(seed, pal) {
 }
 
 const PLANET_LIFT = { value: 0 };   // shared: planets glow a touch brighter against the night
+/* the same worlds as seen from orbit: ragged coasts, mountains, weather in swirls, night coming on softly round the limb,
+   and the day sky's own haze laid over them, since they stand behind it */
+function realPlanet({ seed, pal }, atmo) {
+  const C = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace);
+  const airless = pal.sea > 0.6;
+  return new THREE.ShaderMaterial({
+    uniforms: { uSun: { value: SKY_SUN }, uAtmo: { value: new THREE.Color(atmo) }, uLift: PLANET_LIFT, uSeed: { value: seed }, uSea: { value: pal.sea }, uWater: { value: C(pal.water) }, uLand: { value: C(pal.land) }, uHigh: { value: C(pal.high) } },
+    vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
+      void main(){ vP = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform vec3 uSun, uAtmo, uWater, uLand, uHigh; uniform float uLift, uSeed, uSea; varying vec3 vP, vN, vV;
+      float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float fb(vec3 p, int o){ float a = 0.5, s = 0.0; for (int i = 0; i < 7; i++) { if (i >= o) break; s += a * n3(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
+      void main(){
+        vec3 N = normalize(vN), V = normalize(vV), P = vP + uSeed * 3.1; float ndl = dot(N, uSun);
+        vec3 w = vec3(fb(P * 2.0, 4), fb(P * 2.0 + 9.0, 4), fb(P * 2.0 + 19.0, 4)) - 0.47;
+        vec3 col; float spec = 0.0;
+        ${airless ? `
+          float m = fb(P * 2.2 + w * 1.5, 6), pits = 0.0;                      // seas of old lava, and craters at three sizes
+          for (int k = 0; k < 3; k++) { float s = k == 0 ? 5.0 : k == 1 ? 11.0 : 23.0; vec3 q = P * s, i = floor(q); float best = 1.0; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 c = i + vec3(x, y, z); vec3 o = vec3(h3(c), h3(c + 7.0), h3(c + 13.0)); best = min(best, length(q - c - o) / (0.25 + 0.5 * h3(c + 3.0))); } pits += (smoothstep(0.75, 1.0, best) - 1.0) * 0.28 + smoothstep(0.8, 0.95, best) * (1.0 - smoothstep(0.95, 1.25, best)) * 0.22; }
+          col = mix(uWater * 0.7, uHigh, smoothstep(0.36, 0.56, m)) * (1.0 + pits) * 0.8;` : `
+          float land = fb(P * 1.7 + w * 1.1, 7), hgt = smoothstep(uSea * 0.96, uSea * 0.96 + 0.2, land), dry = fb(P * 3.1 + 5.0, 5), coast = smoothstep(uSea * 0.955, uSea * 0.965, land);
+          vec3 sea = uWater * mix(0.32, 0.95, smoothstep(uSea * 0.82, uSea * 0.96, land));
+          vec3 gr = mix(uLand * 0.55, uHigh * 0.8, smoothstep(0.38, 0.62, dry)) * (0.7 + 0.6 * fb(P * 14.0, 4)); gr = mix(gr, uHigh * 0.55, hgt * 0.6);
+          col = mix(sea, gr, coast); float cap = smoothstep(0.8, 0.88, abs(vP.y) + (dry - 0.5) * 0.18); col = mix(col, vec3(0.82, 0.87, 0.92), cap);
+          float cl = fb(P * vec3(2.6, 4.4, 2.6) + w * 3.4, 7); cl = smoothstep(0.47, 0.7, cl); col = mix(col * (1.0 - 0.35 * cl), vec3(0.95), cl * 0.92);
+          spec = (1.0 - coast) * (1.0 - cl) * pow(max(dot(reflect(-uSun, N), V), 0.0), 40.0) * 0.5;`}
+        float day = smoothstep(${airless ? '-0.03, 0.22' : '-0.16, 0.42'}, ndl);
+        col *= mix(vec3(1.0), vec3(1.15, 0.72, 0.48), ${airless ? '0.0' : '(1.0 - smoothstep(0.0, 0.32, ndl)) * smoothstep(-0.16, 0.05, ndl)'});   // sunset along the edge of night
+        float ndv = max(dot(N, V), 0.0), rim = pow(1.0 - ndv, 3.0);
+        col = col * (day * 1.05 + 0.035 + uLift * 0.12) + spec * day + uAtmo * rim * ${airless ? '0.03' : '(0.1 + 0.9 * day)'};
+        vec3 haze = mix(vec3(0.13, 0.19, 0.36), uAtmo * 0.45, 0.25);
+        gl_FragColor = vec4(mix(col, haze, clamp(0.36 - uLift * 1.03, 0.0, 0.36)), 1.0);
+      }` });
+}
 function planet(radius, tex, atmo, pos) {
   const grp = new THREE.Group();
-  const mat = new THREE.ShaderMaterial({
+  const mat = REAL.on ? realPlanet(tex, atmo) : new THREE.ShaderMaterial({
     uniforms: { uMap: { value: tex }, uSun: { value: SKY_SUN }, uAtmo: { value: new THREE.Color(atmo) }, uLift: PLANET_LIFT },
     vertexShader: `
       varying vec2 vUv; varying vec3 vN; varying vec3 vV;

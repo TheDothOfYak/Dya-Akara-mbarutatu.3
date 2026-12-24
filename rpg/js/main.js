@@ -15,6 +15,8 @@ import { paintPass } from './paint.js';
 import { addLens } from './lens.js';
 import { loadModels, placeProps } from './assets.js';
 import { loadPeople } from './people.js';
+import { loadProps } from './props.js';
+import { REAL } from './foliage.js';
 import { loadLutut } from './lutut3d.js';
 import { createLututViewer, LUTUT_NOTE } from './lutut_viewer.js';
 import { clamp, lerp, damp, dampAngle, angleDiff, PITCH_MIN, PITCH_MAX, orbitPitch, tiltUp } from './util.js';
@@ -140,14 +142,14 @@ addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 
 $('loading').textContent = 'LOADING…';
-await Promise.all([loadModels(), loadPeople(), smoothReady, loadLutut()]);   // your own models, if rpg/assets/models.json names any (assets.js), and the Lútut's (lutut3d.js)
+await Promise.all([loadModels(), loadPeople(), loadProps(), smoothReady, loadLutut()]);   // your own models, if rpg/assets/models.json names any (assets.js), and the Lútut's (lutut3d.js)
 
 /* ---------------- renderer ---------------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = OPT.shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = REGION === 'leotik' ? 1.15 : 1.08;
+renderer.toneMappingExposure = REGION === 'leotik' ? (REAL.on ? 1.55 : 1.15) : 1.08;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();

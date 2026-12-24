@@ -23,6 +23,7 @@ import { ramp } from './gfx.js';
 import { TIER, FULL } from './tier.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
+import { shingled, bole } from './shapes.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 let installed = false;
@@ -34,7 +35,8 @@ let installed = false;
 const flat = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
 const surf = (name, s) => ({ name, s, a: { value: flat(128, 128, 128) }, n: { value: flat(128, 128, 255) }, m: { value: new THREE.Vector3(0.216, 0.216, 0.216) } });
 /* by paint kind (gfx.js PAINT_KINDS); s = metres one tile covers */
-const SURF = { 11: surf('wood', 1.7), 10: surf('rock', 2.2), 1: surf('stone', 2.6), 2: surf('plaster', 3.2), 3: surf('wood', 1.7), 4: surf('shingle', 1.6), 5: surf('cobble', 2.4), 6: surf('land', 3.4), 8: surf('brick', 2.2), 9: surf('bark', 1), rock: surf('rock', 3) };
+const SURF = { 11: surf('wood', 1.7), 10: surf('rock', 2.2), 1: surf('stone', 2.6), 2: surf('plaster', 3.2), 3: surf('wood', 1.7), 4: surf('shingle', 1.6), 5: surf('cobble', 2.4), 6: surf('land', 3.4), 8: surf('brick', 2.2), 9: surf('bark', 1), rock: surf('rock', 3), dirt: surf('dirt', 3.1) };
+if (FULL) { SURF[6].s = 2.6; SURF[9].s = 1.15; SURF[3].s = SURF[11].s = 2.2; SURF[2].s = 3.6; SURF[10].s = 2.6; }
 /* real shapes: boulders scanned from the ground (Poly Haven, CC0), cut down to a few hundred faces each. Every
    plain rock in the game (a dodecahedron) takes one of them, and the rock surface with it. */
 const ROCKS = [];
@@ -61,13 +63,13 @@ function realRock(geo) {
 function loadSurfaces() {
   loadShapes();
   if (typeof document === 'undefined') return;
-  const base = new URL('../assets/tex/', import.meta.url).href, L = new THREE.TextureLoader();
+  const base = new URL(FULL ? '../assets/texf/' : '../assets/tex/', import.meta.url).href, ext = FULL ? 'webp' : 'jpg', L = new THREE.TextureLoader();
   const set = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TIER.maps; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; };
   fetch(base + 'means.json').then(r => r.json()).then(means => {
     for (const S of Object.values(SURF)) {
       const mean = means[S.name]; if (!mean) continue;
-      L.load(base + S.name + '_a.jpg', t => { S.a.value = set(t, true); const c = new THREE.Color().setRGB(mean[0], mean[1], mean[2], THREE.SRGBColorSpace); S.m.value.set(c.r, c.g, c.b); });
-      L.load(base + S.name + '_n.jpg', t => { S.n.value = set(t, false); });
+      L.load(base + S.name + '_a.' + ext, t => { S.a.value = set(t, true); const c = new THREE.Color().setRGB(mean[0], mean[1], mean[2], THREE.SRGBColorSpace); S.m.value.set(c.r, c.g, c.b); });
+      L.load(base + S.name + '_n.' + ext, t => { S.n.value = set(t, false); });
     }
   }).catch(() => { /* no pictures: the surfaces stay plain */ });
 }
@@ -140,7 +142,7 @@ const HANG = `
   }
   #endif`;
 const VERT = `#include <begin_vertex>
-  vFlP = position; vFlN = normal;`;
+  vFlP = position; vFlN = normal; vFlTone = aTone;`;
 const VERT_REST = `
   #ifdef USE_INSTANCING
     vFlP += instanceMatrix[3].xyz * 0.37;
@@ -170,7 +172,7 @@ const GHOST = `
     if (instanceColor.r < 0.0) transformed = vec3(0.0);
   #endif`;
 const VERT_ALL = VERT + HANG + VERT_REST + GHOST;
-const VERT_PARS = `varying vec3 vFlP; varying vec3 vFlN; uniform float uFlT;
+const VERT_PARS = `attribute float aTone; varying float vFlTone; varying vec3 vFlP; varying vec3 vFlN; uniform float uFlT;
 #ifdef FL_HANG
   attribute vec3 aHang;
 #endif
@@ -178,7 +180,9 @@ const VERT_PARS = `varying vec3 vFlP; varying vec3 vFlN; uniform float uFlT;
   varying vec3 vFlW; varying vec3 vFlWN;
 #endif
 `;
-const FRAG_PARS = `varying vec3 vFlP; varying vec3 vFlN; uniform sampler2D uBrush;
+const FRAG_PARS = `varying float vFlTone; float flAo = 1.0;
+${FULL ? '#define FL_FULL' : ''}
+varying vec3 vFlP; varying vec3 vFlN; uniform sampler2D uBrush;
 vec3 flBump = vec3(0.0);   // how the surface's own relief tips the light (world space), from its normal map
 #ifdef FL_PAINT
 uniform sampler2D uPaintA; uniform sampler2D uPaintN; uniform vec3 uPaintM; uniform float uPaintS;
@@ -188,6 +192,9 @@ uniform sampler2D uPaintA3; uniform sampler2D uPaintN3; uniform vec3 uPaintM3;
 vec3 flTriA(sampler2D t, vec3 p, vec3 w) { return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z; }
 vec3 flTriN(sampler2D t, vec3 p, vec3 w) {
   vec3 a = texture2D(t, p.zy).xyz * 2.0 - 1.0, b = texture2D(t, p.xz).xyz * 2.0 - 1.0, c = texture2D(t, p.xy).xyz * 2.0 - 1.0;
+  #ifdef FL_FULL
+    flAo = (a.z * w.x + b.z * w.y + c.z * w.z) * 0.5 + 0.5;
+  #endif
   return vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z;
 }
 #endif
@@ -306,7 +313,7 @@ const FRAG_ALBEDO = `#include <color_fragment>
     float flS = uPaintS;
     #if FL_PAINT == 9
       #ifdef FL_PSCALE
-        flS = max(0.9, FL_PSCALE * 5.0);
+        flS = ${FULL ? 'clamp(FL_PSCALE * 3.0, 0.9, 2.6)' : 'max(0.9, FL_PSCALE * 5.0)'};
       #endif
     #endif
     vec3 flP = vFlW / flS;
@@ -327,6 +334,13 @@ const FRAG_ALBEDO = `#include <color_fragment>
       // the land: the same ground again much larger, so it never repeats to the eye; bare rock on the steep faces
       vec3 flFar = flTriA(uPaintA, flP * 0.17 + 0.37, flW) / uPaintM;
       float flNearK = 1.0 - smoothstep(10.0, 70.0, length(vViewPosition));
+      #ifdef FL_FULL
+        // where the land's own colour is brown and not green it is bare earth, and at the edges the one gives way to the other in patches
+        float flBare = smoothstep(-0.03, 0.05, diffuseColor.r * 0.93 - diffuseColor.g + (flF(vFlW.xz * 0.6) - 0.5) * 0.12) ;
+        float flGA = flAo; vec3 flDP = vFlW / 3.1;
+        flDet = mix(flDet, flTriA(uPaintA3, flDP, flW) / uPaintM3, flBare); flRel = mix(flRel, flTriN(uPaintN3, flDP, flW), flBare); flAo = mix(flGA, flAo, flBare);
+        flFar = mix(flFar, flTriA(uPaintA3, flDP * 0.17 + 0.37, flW) / uPaintM3, flBare); flGA = flAo;
+      #endif
       flDet = mix(flFar, flDet * (0.6 + 0.4 * flFar), flNearK); flRel *= flNearK;
       float flCliff = smoothstep(0.3, 0.6, 1.0 - clamp(normalize(vFlWN).y, 0.0, 1.0));
       vec3 flRP = vFlW / (flS * 2.4);
@@ -336,6 +350,9 @@ const FRAG_ALBEDO = `#include <color_fragment>
       flRock *= 0.82 + 0.3 * flN(vec2(vFlW.y * 0.09 + flN(vFlW.xz * 0.004) * 6.0, (vFlW.x + vFlW.z) * 0.006));
       flDet = mix(flDet, flRock, flCliff);
       flRel = mix(flRel, flTriN(uPaintN2, flRP, flW) * 1.4, flCliff);
+      #ifdef FL_FULL
+        flAo = mix(mix(1.0, flGA, flNearK), flAo, flCliff);
+      #endif
       flDet *= 0.88 + 0.24 * flF(vFlW.xz * 0.035);                          // broad sunlit and dull patches
     }
     #endif
@@ -344,11 +361,27 @@ const FRAG_ALBEDO = `#include <color_fragment>
     #elif FL_PAINT == 11
       flDet = mix(flDet, mix(vec3(1.0), flDet, 0.45), wPlas);
     #endif
+    #if FL_PAINT == 6 && ${REAL.on ? '1' : '0'}
+      { float flG = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 6.0, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.06, 1.08, 0.52), flG * 0.55); }   // turf is olive, not billiard cloth
+    #endif
+    #if FL_PAINT == 9 || FL_PAINT == 3
+      diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * vec3(1.14, 1.0, 0.82), ${REAL.on ? '0.5' : '0.0'});   // bark and timber are browner and greyer than paint
+    #endif
     // mostly light and shade, a little of the picture's own tint: a ratio taken channel by channel runs wild where the
     // photograph has almost none of a colour (a grey leaf on a green lawn turns the ground white)
-    flDet = mix(vec3(dot(flDet, vec3(0.3, 0.59, 0.11))), flDet, 0.3);
+    #ifdef FL_FULL
+      #if FL_PAINT != 6 && FL_PAINT != 11
+        { vec3 flWide = flTriA(uPaintA, flP * 0.21 + 0.63, flW) / uPaintM; flDet *= mix(1.0, dot(flWide, vec3(0.3, 0.59, 0.11)), 0.45); }   // the same picture much larger over it, so it never repeats to the eye
+      #endif
+      flDet = mix(vec3(dot(flDet, vec3(0.3, 0.59, 0.11))), flDet, 0.6) * mix(1.0, flAo, 0.85);
+    #else
+      flDet = mix(vec3(dot(flDet, vec3(0.3, 0.59, 0.11))), flDet, 0.3);
+    #endif
+    #if FL_PAINT == 4
+      if (vFlTone > 0.0) { flDet = mix(vec3(1.0), flDet, 0.4) * vFlTone; flRel *= 0.5; }   // real shingles, each its own shade
+    #endif
     diffuseColor.rgb *= mix(vec3(1.0), clamp(flDet, 0.0, 1.8), 0.92);
-    flBump = flRel * 0.9;
+    flBump = flRel * ${FULL ? '1.25' : '0.9'};
   }
   #else
   {
@@ -531,6 +564,7 @@ const LOW = {
 };
 const lowCache = new Map();
 export function lowTwin(geo) {
+  if (geo.userData.lowMade) return geo.userData.lowMade();
   const L = geo.userData.low;
   if (!L) return null;
   let g = lowCache.get(L.key);
@@ -603,9 +637,20 @@ function smoothPuff(geo, cluster) {
   return out;
 }
 
-function smoothGeometry(geo) {
+function smoothGeometry(geo, mat) {
   if (done.has(geo)) return done.get(geo);
   let out = geo;
+  const kind = mat && !Array.isArray(mat) && mat.defines && mat.defines.FL_PAINT, q0 = geo.parameters;
+  if (REAL.on && q0 && !geo.userData.keepFacets && !geo.attributes.aHang) {
+    const roof = kind === 4 && ((geo.type === 'SphereGeometry' && q0.thetaLength > 1.4 && q0.thetaLength < 1.7 && q0.phiLength > 6) || (geo.type === 'ConeGeometry' && q0.radialSegments > 6 && q0.radius >= 0.9 && q0.height >= 0.9));
+    const tree = kind === 9 && geo.type === 'CylinderGeometry' && q0.radialSegments >= 7;
+    const off = (roof || tree) && untouchedOffset(geo);
+    if (off) {
+      const mk = fine => { const key = (roof ? 'roof:' : 'bole:') + fine + geo.type + JSON.stringify(q0) + off; let g = cache.get(key); if (!g) { g = (roof ? shingled(geo.type, q0, fine) : bole(q0, fine)).translate(...off); cache.set(key, g); } return g; };
+      out = mk(FULL); out.userData.lowMade = () => mk(false);
+      done.set(geo, out); return out;
+    }
+  }
   const rule = RULES[geo.type];
   const plan = rule && geo.parameters && rule(geo.parameters);
   if (plan && !geo.userData.keepFacets && !geo.attributes.color && !geo.attributes.uv1) {
@@ -631,7 +676,7 @@ function leafy(o, dark = 0.12) {
   const m = o.material;
   if (!m || Array.isArray(m) || !m.isMeshToonMaterial || m.map) return false;
   let n = 0, ok = 0;
-  const test = c => { c.getHSL(_hsl); n++; if (_hsl.s > 0.28 && _hsl.l > dark && _hsl.l < 0.8 && _hsl.h > 0.02 && _hsl.h < 0.47) ok++; };   // reds and golds of autumn through to deep green
+  const test = c => { c.getHSL(_hsl); n++; if (_hsl.s > 0.28 && _hsl.l > dark && _hsl.l < 0.8 && ((_hsl.h > 0.02 && _hsl.h < 0.47) || (REAL.on && dark < 0.05 && _hsl.h > 0.93) || (REAL.on && dark < 0.05 && _hsl.h <= 0.02))) ok++; };   // reds and golds of autumn through to deep green
   if (o.isInstancedMesh && o.instanceColor) { const N = Math.min(o.count, 24); for (let i = 0; i < N; i++) { o.getColorAt(Math.floor(i * o.count / N), _lc); _lc.multiply(m.color); test(_lc); } }
   else test(_lc.copy(m.color));
   return n > 0 && ok / n > 0.7;
@@ -735,7 +780,7 @@ function flush() {
   if (!pending.length) return;
   const list = pending.splice(0);
   for (const root of list) root.traverse(o => {
-    if (o.isMesh && o.castShadow && moving(o)) o.castShadow = false;   // folk, beasts and carried things cast no shadow of their own: the land and what's built on it do
+    if (o.isMesh && o.castShadow && !(FULL && o.isSkinnedMesh) && moving(o)) o.castShadow = false;   // folk, beasts and carried things cast no shadow of their own: the land and what's built on it do
     if ((o.isMesh || o.isInstancedMesh) && !o.isSkinnedMesh && o.geometry && !o.userData.keepFacets) {
       // an ink outline always takes the very shape its mesh ended up with
       if (o.name === 'outline' && o.parent && o.parent.isMesh) { if (o.parent.userData.smFrom === o.geometry) o.geometry = o.parent.geometry; return; }
@@ -750,7 +795,7 @@ function flush() {
       if (o.isInstancedMesh && o.geometry.type === 'ConeGeometry' && o.count <= 12000 && leafy(o) && o.geometry.parameters && o.geometry.parameters.height === 1) addLeafCards(o, true);   // pines: sprays of needles down the cone
       const g = o.geometry.type === 'IcosahedronGeometry'
         ? (o.geometry.parameters.detail <= 1 && !gemLike(o.material) ? smoothPuff(o.geometry, !o.isInstancedMesh ? 'hi' : o.instanceMatrix.count <= 3000 ? 'lo' : false) : o.geometry)
-        : smoothGeometry(o.geometry);
+        : smoothGeometry(o.geometry, o.material);
       if (g !== o.geometry) {
         if (from.attributes.aHang) g.setAttribute('aHang', from.attributes.aHang);   // (a hanging thing keeps how it hangs: hanging())
         o.geometry = g; o.userData.smFrom = from;
@@ -777,7 +822,7 @@ export function installSmoothStyle() {
       .replace('#include <opaque_fragment>', FRAG_LIGHT)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(normal + (viewMatrix * vec4(flBump, 0.0)).xyz);\n#ifdef FL_CARD\n  normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.7));   // a spray of leaves is lit like the crown it hangs from\n#endif');
     const kind = this.defines && this.defines.FL_PAINT, S = kind && SURF[kind];
-    if (S) { sh.uniforms.uPaintA = S.a; sh.uniforms.uPaintN = S.n; sh.uniforms.uPaintM = S.m; sh.uniforms.uPaintS = { value: S.s }; const R = kind === 6 ? SURF.rock : kind === 11 ? SURF[2] : S, R3 = kind === 11 ? SURF[1] : S; sh.uniforms.uPaintA2 = R.a; sh.uniforms.uPaintN2 = R.n; sh.uniforms.uPaintM2 = R.m; sh.uniforms.uPaintA3 = R3.a; sh.uniforms.uPaintN3 = R3.n; sh.uniforms.uPaintM3 = R3.m; }
+    if (S) { sh.uniforms.uPaintA = S.a; sh.uniforms.uPaintN = S.n; sh.uniforms.uPaintM = S.m; sh.uniforms.uPaintS = { value: S.s }; const R = kind === 6 ? SURF.rock : kind === 11 ? SURF[2] : S, R3 = kind === 11 ? SURF[1] : kind === 6 && FULL ? SURF.dirt : S; sh.uniforms.uPaintA2 = R.a; sh.uniforms.uPaintN2 = R.n; sh.uniforms.uPaintM2 = R.m; sh.uniforms.uPaintA3 = R3.a; sh.uniforms.uPaintN3 = R3.n; sh.uniforms.uPaintM3 = R3.m; }
   };
   const add = THREE.Object3D.prototype.add;
   THREE.Object3D.prototype.add = function (...objs) {
