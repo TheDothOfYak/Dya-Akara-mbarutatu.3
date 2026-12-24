@@ -134,3 +134,17 @@ export function shingledSlab(w, t, d, eave, fine) {
   g.setAttribute('aTone', new THREE.BufferAttribute(cat(new Float32Array(T), new Float32Array(u.attributes.position.count).fill(0.5)), 1));
   const n0 = P.length / 3; g.setIndex(I.concat(Array.from(u.index.array, i => i + n0))); g.computeBoundingSphere(); return g;
 }
+
+/* a growth of crystal, fitting the same space as a unit octahedron: six-sided spears leaning out of one root,
+   each cut to a slanting point and every face its own */
+export function crystals(seed = 3) {
+  const P = [], rng = mulberry32(seed), up = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), Q = new THREE.Quaternion();
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4 + rng(), lean = k ? 0.18 + rng() * 0.5 : 0.05, L = k ? 0.6 + rng() * 0.75 : 1.85, r = k ? 0.14 + rng() * 0.13 : 0.32, x0 = k ? Math.cos(a) * 0.34 : 0, z0 = k ? Math.sin(a) * 0.34 : 0;
+    Q.setFromUnitVectors(up, D.set(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize());
+    const ring = [[0, r * 0.8], [L * (0.68 + rng() * 0.1), r]].map(([y, q]) => Array.from({ length: 6 }, (_, i) => { const b = i / 6 * 6.283 + a; return new THREE.Vector3(Math.cos(b) * q * (0.85 + ((i * 7 + k) % 3) * 0.12), y + (y ? Math.cos(b * 1 + k) * r * 0.45 : 0), Math.sin(b) * q).applyQuaternion(Q).add(new THREE.Vector3(x0, -0.85, z0)); }));
+    const tip = new THREE.Vector3((rng() - 0.5) * r * 0.7, L, (rng() - 0.5) * r * 0.7).applyQuaternion(Q).add(new THREE.Vector3(x0, -0.85, z0));
+    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, [A, B] = ring; for (const v of [A[i], B[i], A[j], A[j], B[i], B[j], B[i], tip, B[j]]) P.push(v.x, v.y, v.z); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+}

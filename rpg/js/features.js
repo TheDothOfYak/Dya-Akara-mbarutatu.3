@@ -84,7 +84,7 @@ export function buildFeatures(scene, world, region, save) {
     for (let k = 0; k < 4; k++) {
       const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.4 + rng() * 0.35, 0), oreMat);
       c.position.set((rng() - 0.5) * 0.9, 0.4, (rng() - 0.5) * 0.9); c.scale.y = 1.8; c.rotation.set(rng(), rng(), rng() * 0.4);
-      addOutline(c, 0.03); g.add(c);
+      c.userData.crystal = 4 + k; addOutline(c, 0.03); g.add(c);
     }
     const gl = glowSprite(0x9a5aff, 2.2, 0.5); gl.position.y = 0.7; g.add(gl);
     addNode('ore', p, g, 'ore', 'Break the stygian ore loose');

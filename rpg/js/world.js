@@ -651,7 +651,7 @@ export function buildWorld(scene) {
       m.compose(new THREE.Vector3(x, heightAt(x, z) + s * 0.6, z), q, new THREE.Vector3(s * 0.6, s * 1.8, s * 0.6));
       shards.setMatrixAt(n++, m);
     }
-    shards.count = n; shards.castShadow = true; scene.add(shards);
+    shards.count = n; shards.castShadow = true; shards.userData.crystal = 3; scene.add(shards);
   }
 
   /* ---------- trees: autumn-gold highland trees ---------- */

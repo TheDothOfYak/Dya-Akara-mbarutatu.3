@@ -41,9 +41,10 @@
    SKITH GRASS   — a ~0.5 m tuft of green blades with white tips.
    MEGLA AAGAC   — a single giant ~20 m dark-wood tree, faint dark aura.
    ============================================================ */
+import { REAL, emberCrown } from './foliage.js';
 import { sculpt } from './beasts.js';
 import * as THREE from 'three';
-import { toon, ramp, glowSprite, outlineAll } from './gfx.js';
+import { toon, ramp, glowSprite, outlineAll, paint } from './gfx.js';
 import { noSolid } from './solid.js';
 
 const TAU = Math.PI * 2;
@@ -952,7 +953,7 @@ export function buildGrothyn(opts = {}) {
 export function buildAlbaliAagac(opts = {}) {
   const rnd = mulberry32(opts.seed ?? 21);
   const root = new THREE.Group();
-  const barkM = mat(0x7a5a3e), leafM = mat(0xffffff, { vertexColors: true }), fruitM = mat(0xc4473b), budM = mat(0x8ab84e), stemM = mat(0x4a3424);
+  const barkM = REAL.on ? paint(mat(0x7a5a3e), 'bark') : mat(0x7a5a3e), leafM = mat(0xffffff, { vertexColors: true }), fruitM = mat(0xc4473b), budM = mat(0x8ab84e), stemM = mat(0x4a3424);
   const leafTop = new THREE.Color(0x6ea446), leafBot = new THREE.Color(0x3e6a30);
   // faint glow: the fruit (where the byrds sleep) and the buds twinkle at night
   const bio = bioKit();
@@ -977,7 +978,8 @@ export function buildAlbaliAagac(opts = {}) {
   const blobs = [[0, 8.4, 0, 3.7]];
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.3; blobs.push([Math.sin(a) * 3.9, 7.4 + rnd() * 0.8, Math.cos(a) * 3.9, 2.6 + rnd() * 0.5]); }
   for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 1; blobs.push([Math.sin(a) * 1.8, 10.1, Math.cos(a) * 1.8, 2.0]); }
-  blobs.forEach(([x, y, z, r]) => {
+  if (REAL.on) canopy.add(emberCrown(blobs.map(([x, y, z, r]) => [x, y, z, r * 1.12, 0x86b45a]), 14, 0x000000));   // real leaves
+  else blobs.forEach(([x, y, z, r]) => {
     const g = blobGeo(r, rnd, 0.1).scale(1, 0.82, 1); countershade(g, leafTop, leafBot, -0.2);
     add(canopy, g, leafM, x, y, z);
   });
@@ -1261,7 +1263,7 @@ export function buildSkithGrass(opts = {}) {
 export function buildMeglaAagac(opts = {}) {
   const rnd = mulberry32(opts.seed ?? 77);
   const root = new THREE.Group();
-  const woodM = mat(0x3b2d22), woodD = mat(0x2a2019), leafM = mat(0xffffff, { vertexColors: true });
+  const woodM = REAL.on ? paint(mat(0x4a382a), 'bark') : mat(0x3b2d22), woodD = REAL.on ? paint(mat(0x3a2c22), 'bark') : mat(0x2a2019), leafM = mat(0xffffff, { vertexColors: true });
   const leafTop = new THREE.Color(0x2c3a2c), leafBot = new THREE.Color(0x141b16);
   // massive gnarled trunk
   const tp = [[3.0, 0], [2.0, 0.6], [1.55, 2.0], [1.35, 5], [1.25, 8], [1.05, 10.5], [0.6, 12], [0, 12.4]].map(([r, y]) => new THREE.Vector2(r, y));
@@ -1293,7 +1295,8 @@ export function buildMeglaAagac(opts = {}) {
   const blobs = [[0, 16.5, 0, 4.8]];
   tips.forEach(([x, y, z]) => blobs.push([x * 1.15, y + 0.4, z * 1.15, 3.2 + rnd() * 0.8]));
   for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.8; blobs.push([Math.sin(a) * 3, 18.4, Math.cos(a) * 3, 2.4]); }
-  blobs.forEach(([x, y, z, r]) => { const g = blobGeo(r, rnd, 0.14).scale(1, 0.75, 1); countershade(g, leafTop, leafBot, -0.15); add(canopy, g, leafM, x, y, z); });
+  if (REAL.on) canopy.add(emberCrown(blobs.map(([x, y, z, r]) => [x, y, z, r * 1.12, 0x4a6250]), 14, 0x000000));   // real leaves, as dark as they were
+  else blobs.forEach(([x, y, z, r]) => { const g = blobGeo(r, rnd, 0.14).scale(1, 0.75, 1); countershade(g, leafTop, leafBot, -0.15); add(canopy, g, leafM, x, y, z); });
   // a little light: pale fungus-lamps scattered over the trunk and roots
   const bio = bioKit(), fungM = bio.mat(0xa8b8ff, 0x3b2d22, 0.25, 0.0, 2.0);
   {

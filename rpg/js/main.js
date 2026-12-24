@@ -150,7 +150,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.shadowMap.enabled = OPT.shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = REGION === 'leotik' ? (REAL.on ? 1.55 : 1.15) : 1.08;
+renderer.toneMappingExposure = REGION === 'leotik' ? (REAL.on ? 1.8 : 1.15) : 1.08;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();

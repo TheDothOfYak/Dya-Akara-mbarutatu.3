@@ -23,7 +23,7 @@ import { ramp } from './gfx.js';
 import { TIER, FULL } from './tier.js';
 import { REAL, foliageReady, leafMaterial, leafPuff, firCone, frondCard, groundTex } from './foliage.js';
 import { mulberry32 } from './util.js';
-import { shingled, shingledSlab, bole } from './shapes.js';
+import { shingled, shingledSlab, bole, crystals } from './shapes.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 let installed = false;
@@ -453,6 +453,13 @@ const FRAG_LIGHT = `
     #endif
     outgoingLight += diffuseColor.rgb * pow(1.0 - flNdv, 3.0) * ${REAL.on ? '0.04' : '0.14'};
   }
+  #ifdef FL_GEM
+  {
+    // glassy: light gathers along the edges and deep inside, and the faces flash as you pass
+    vec3 gV = normalize(vViewPosition), gN = normal; float gF = pow(1.0 - max(dot(gN, gV), 0.0), 2.5), gI = pow(max(dot(refract(-gV, gN, 0.66), vec3(0.0, 0.7, -0.7)), 0.0), 4.0);
+    outgoingLight = outgoingLight * (0.35 + 0.35 * gF) + totalEmissiveRadiance * (gF * 1.5 + gI * 1.2) + vec3(0.8, 0.78, 1.0) * (pow(max(dot(reflect(-gV, gN), normalize(vec3(0.35, 0.8, 0.45))), 0.0), 40.0) * 0.9 + gF * 0.12);
+  }
+  #endif
   #include <opaque_fragment>`;
 /* toon materials without a ramp use three's built-in two-tone step: give them the painted falloff too */
 /* characters and creatures (FL_CEL) are drawn like the film's hand-animated cast instead: one crisp
@@ -786,6 +793,8 @@ function flush() {
       // an ink outline always takes the very shape its mesh ended up with
       if (o.name === 'outline' && o.parent && o.parent.isMesh) { if (o.parent.userData.smFrom === o.geometry) o.geometry = o.parent.geometry; return; }
       const from = o.geometry;
+      if (REAL.on && o.userData.crystal) { const m = o.material; if (o.userData.crystal > 1) { o.geometry = cache.get('cry' + o.userData.crystal) || (cache.set('cry' + o.userData.crystal, crystals(o.userData.crystal)), cache.get('cry' + o.userData.crystal)); o.userData.smFrom = from; } if (!(m.defines && m.defines.FL_GEM)) { m.defines = Object.assign({}, m.defines, { FL_GEM: 1 }); m.needsUpdate = true; } return; }
+      if (o.isInstancedMesh && o.material.isMeshBasicMaterial && o.instanceMatrix.count > 60) return;   // small lights by the hundred: nothing to round off
       if (from.type === 'DodecahedronGeometry' && !gemLike(o.material) && o.material.isMeshToonMaterial && !o.material.map) {
         const g = realRock(from);
         if (g !== from) { o.geometry = g; o.userData.smFrom = from; const m = o.material; if (!(m.defines && m.defines.FL_PAINT)) { m.defines = Object.assign({}, m.defines, { FL_PAINT: 10 }); m.needsUpdate = true; } }

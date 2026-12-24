@@ -176,7 +176,7 @@ export function buildGrass(scene, rng, ok, heightAt, tones = ['#a8b452', '#c4a84
    with distance so it never ends at an edge, rolls in the wind in long
    waves, and parts round whoever walks through it (MEADOW.who).
    ------------------------------------------------------------------ */
-export const MEADOW = { who: new THREE.Vector3(0, -9999, 0), on: true };
+export const MEADOW = { who: new THREE.Vector3(0, -9999, 0), on: true, rush: 0 };   // rush: squares laid at once, whatever it costs (0: a few each frame)
 /* a butterfly's wing: fore and hind, dark-edged and veined, the hinge at the left */
 function wingTexture() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d');
@@ -351,8 +351,8 @@ function buildMeadow(scene, ok, heightAt, tones) {
     const ccx = Math.floor(px / C), ccz = Math.floor(pz / C);
     let changed = false;
     for (const [k, c] of live) if (Math.abs(c.cx - ccx) > LOAD + 1 || Math.abs(c.cz - ccz) > LOAD + 1) { c.mesh.visible = false; pool.push(c.mesh); live.delete(k); changed = true; }
-    let made = 0;
-    for (let r = 0; r <= LOAD && made < 4; r++) for (let dz = -r; dz <= r && made < 4; dz++) for (let dx = -r; dx <= r && made < 4; dx++) {
+    let made = 0; const most = MEADOW.rush || (live.size < 9 ? 25 : 4);   // just arrived: the ground you stand on first, all at once
+    for (let r = 0; r <= LOAD && made < most; r++) for (let dz = -r; dz <= r && made < most; dz++) for (let dx = -r; dx <= r && made < most; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
       const k = (ccx + dx) + ',' + (ccz + dz); if (live.has(k)) continue;
       const mesh = take(); fill(mesh, ccx + dx, ccz + dz); live.set(k, { cx: ccx + dx, cz: ccz + dz, mesh }); made++;
