@@ -2,6 +2,8 @@
 
 The full game, with full graphics, free.
 
+**New in 1.1.0:** water that mirrors the shore, the clouds and the planets; the story's first lands (Velki, the road north, the Megla Aagac) with thick meadows, real clouds, real mountains and real trees; woven rugs, laid floors and living plants indoors; arches of cut stone; rounder glows at night; and less work for your computer in crowds.
+
 | Computer | File |
 |---|---|
 | Mac with an M1 chip or newer | `Torcains-Run-mac-arm64.dmg` |

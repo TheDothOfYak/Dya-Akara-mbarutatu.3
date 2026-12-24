@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { REAL } from './foliage.js';
 import { FULL } from './tier.js';
+import { MirrorPass } from './mirror.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -199,7 +200,13 @@ export function addLens(composer, camera, { bloom = null, paint = null, output =
   withDepth(composer);
   const tap = new DepthTap(), shade = shadePass(camera, tap), grade = gradePass();
   composer.addPass(tap);
-  if (bloom) composer.addPass(bloom);
+  if (FULL && REAL.on) composer.addPass(new MirrorPass(camera));
+  if (bloom) {
+    // three's blur is cut off while it is still strong, so a glow round a bright speck came out square; let it die away
+    // before the edge
+    for (const m of bloom.separableBlurMaterials) { const c = m.uniforms.gaussianCoefficients.value, s = c.length / 2.3; for (let i = 0; i < c.length; i++) c[i] = Math.exp(-0.5 * i * i / (s * s)); }
+    composer.addPass(bloom);
+  }
   composer.addPass(shade);
   if (paint && LENS.brush) composer.addPass(paint);   // the oil-paint filter: only for the painted look
   composer.addPass(grade);

@@ -27,6 +27,7 @@ import { installSmoothStyle, ready as smoothReady, LEAF_CARDS } from './smooth.j
 import { installDetailCull, setDetailCull } from './detail.js';
 import { latchAlongRay, trunkAt } from './vines.js';
 import { MEADOW } from './terrain.js';
+import { MIRROR } from './mirror.js';
 import { downloadButton } from './download.js';
 import { routineFor, isIndoor, INDOORS } from './routines.js';
 import { createAmbient } from './ambient.js';
@@ -2735,7 +2736,7 @@ bindOpt('opt-invert', 'invert', null, true);
 bindOpt('opt-vol', 'vol', () => setVolume(OPT.vol));
 bindOpt('opt-bloom', 'bloom', () => { bloom.enabled = OPT.bloom; }, true);
 bindOpt('opt-ao', 'ao', () => { lens.shade.enabled = OPT.ao; }, true);
-bindOpt('opt-auto', 'auto', () => { if (!OPT.auto && QA.step) { QA.step = 0; QA.scale = 1; lens.shade.enabled = OPT.ao; MEADOW.on = true; for (const c of LEAF_CARDS) c.visible = true; resize(); } }, true);
+bindOpt('opt-auto', 'auto', () => { if (!OPT.auto && QA.step) { QA.step = 0; QA.scale = 1; lens.shade.enabled = OPT.ao; MIRROR.on = true; MEADOW.on = true; for (const c of LEAF_CARDS) c.visible = true; resize(); } }, true);
 bindOpt('opt-real', 'real', () => { $('real-note').classList.remove('hidden'); }, true);   // read as the game loads (foliage.js)
 bindOpt('opt-shadows', 'shadows', () => { renderer.shadowMap.enabled = OPT.shadows; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }, true);
 bindOpt('opt-scale', 'scale', resize);
@@ -5244,7 +5245,7 @@ function autoQuality(gap) {
   QA.avg += (gap - QA.avg) * 0.03; QA.cool -= gap / 1000;
   if (QA.cool > 0 || QA.avg < 31 || QA.step >= (FULL ? 5 : 3)) return;   // under ~32 frames a second, for a while
   QA.step++; QA.cool = 8; QA.avg = 20;
-  const shade = () => { lens.shade.enabled = false; if (vkComposer) vkComposer.passes.forEach(p => { if (p.tap) p.enabled = false; }); };
+  const shade = () => { MIRROR.on = false; lens.shade.enabled = false; if (vkComposer) vkComposer.passes.forEach(p => { if (p.tap) p.enabled = false; }); };
   const land = () => { MEADOW.on = false; FOLIAGE.near = Math.min(20, TIER.near); FOLIAGE.mid = 65; for (const c of LEAF_CARDS) c.visible = false; };
   const sharp = k => { QA.scale = k; resize(); };
   if (FULL) [() => sharp(0.8), shade, () => sharp(0.65), () => { FOLIAGE.near = 24; FOLIAGE.mid = 90; sharp(0.5); }, land][QA.step - 1]();   // the full look is kept as long as it can be: sharpness goes first, the grass last

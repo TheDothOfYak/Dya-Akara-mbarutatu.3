@@ -146,6 +146,7 @@ function realPlanet({ seed, pal }, atmo) {
         col *= mix(vec3(1.0), vec3(1.15, 0.72, 0.48), ${airless ? '0.0' : '(1.0 - smoothstep(0.0, 0.32, ndl)) * smoothstep(-0.16, 0.05, ndl)'});   // sunset along the edge of night
         float ndv = max(dot(N, V), 0.0), rim = pow(1.0 - ndv, 3.0);
         col = col * (day * 1.05 + 0.035 + uLift * 0.12) + spec * day + uAtmo * rim * ${airless ? '0.03' : '(0.1 + 0.9 * day)'};
+        col = min(col, vec3(1.15)); col *= 1.0 - 0.3 * col;   // ice and cloud in full sun are white, not lamps
         vec3 haze = mix(vec3(0.13, 0.19, 0.36), uAtmo * 0.45, 0.25);
         gl_FragColor = vec4(mix(col, haze, clamp(0.36 - uLift * 1.03, 0.0, 0.36)), 1.0);
       }` });

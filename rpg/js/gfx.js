@@ -5,6 +5,8 @@
    ============================================================ */
 import * as THREE from 'three';
 import { REAL } from './foliage.js';
+import { FULL } from './tier.js';
+import { MIRROR } from './mirror.js';
 
 /* a 4-band light ramp — the "painted cel" look */
 let RAMP = null;
@@ -77,7 +79,9 @@ export function waterMaterial({ color = 0x4aa6c4, deep = 0x12566e, emissive = 0x
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'water';
+  if (FULL && REAL.on) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = m.blendDstAlpha = THREE.ZeroFactor; }   // no alpha left where there is water: mirror.js looks for it
   m.onBeforeRender = (renderer, scene) => {
+    MIRROR.seen = performance.now();
     WATER_T.value = (performance.now() / 1000) % 3600;
     if (scene && scene.fog) U.uWaterSky.value.copy(scene.fog.color).lerp(_wWhite, 0.45);
   };
@@ -228,6 +232,9 @@ export function mistSprite(color = 0xe8eef4, w = 30, h = 9, opacity = 0.35) {
   }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: MIST, color, transparent: true, opacity, depthWrite: false }));
   s.scale.set(w, h, 1); s.userData.noOutline = true;
+  // mist has no light of its own: it goes dark with the land round it (the haze's own brightness says how dark)
+  const own = s.material.color.clone(), f = new THREE.Color();
+  s.onBeforeRender = (r, sc) => { if (!sc.fog) return; f.copy(sc.fog.color); s.material.color.copy(own).multiplyScalar(Math.min(1, 0.1 + 2.2 * (0.3 * f.r + 0.59 * f.g + 0.11 * f.b))); };
   return s;
 }
 
