@@ -88,7 +88,7 @@
   function ensureFocus(root) {
     if (focusEl && root.contains(focusEl) && shown(focusEl) && !focusEl.disabled) return;
     const list = items(root);
-    setFocus(list.find(el => el.classList.contains('primary')) || list[0]);
+    setFocus(list.find(el => el.getAttribute('data-pad') === 'first') || list.find(el => el.classList.contains('primary')) || list[0]);   // data-pad="first": where the highlight starts
   }
   function move(root, dx, dy) {
     const list = items(root);

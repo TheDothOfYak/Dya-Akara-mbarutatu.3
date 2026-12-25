@@ -19,7 +19,13 @@
   const ORB = { mbaru: 'radial-gradient(circle at 35% 35%, #6aa0c8, #23557a 60%, #123049)', katkan: 'radial-gradient(circle, #c8c8d0, #9a9aa4 50%, #5a5a64)',
     oskerarean: 'radial-gradient(circle at 35% 35%, #ffffff, #cfd8e8 50%, #7a8498)', sukryulndael: 'radial-gradient(circle at 35% 35%, #8ac0f0, #4a8fd0 55%, #1f4a78)',
     piadon: 'radial-gradient(circle, #fff8e0, #ffe39a 45%, #d9a040)' };
-  const SKY = { mbaru: { cx: 0.8, cy: 0.62, maxR: 52 }, katkan: { cx: 0.85, cy: 0.85, maxR: 22 }, oskerarean: { cx: 0.85, cy: 0.85, maxR: 22 }, sukryulndael: { cx: 0.85, cy: 0.85, maxR: 22 }, piadon: { cx: 0.82, cy: 0.8, maxR: 30 } };
+  /* where the camera stands for each world (js/ui/mbaru_sky.js), wide screens then phones */
+  const SKY = w => {
+    const W = innerWidth, H = innerHeight, small = W < 900, base = { free: false, cx: 0.86, cy: 0.9, maxR: 20, feature: null, featureX: small ? 0.6 : 0.77, featureY: small ? 0.48 : 0.4, featureR: small ? W * 0.3 : H * 0.34, sun: [0.94, 0.06], sunR: 1, labels: false };
+    if (w === 'mbaru') return Object.assign(base, { free: true, cx: small ? 0.5 : 0.75, cy: small ? 0.46 : 0.42, maxR: small ? W * 0.13 : Math.min(H * 0.17, W * 0.075), labels: !small, sun: small ? [0.05, 0.06] : [0.965, 0.06] });
+    if (w === 'piadon') return Object.assign(base, { sun: [small ? 0.75 : 0.78, small ? 0.46 : 0.4], sunR: small ? 1.1 : 2.1, cx: 0.55, cy: 0.62, maxR: small ? 8 : 15 });
+    return Object.assign(base, { feature: w });
+  };
 
   function el(tag, attrs, kids) {
     const e = document.createElement(tag);
@@ -34,7 +40,7 @@
   }
 
   /* ---------- the sky behind the page ---------- */
-  const skyOpts = Object.assign({ far: true, storm: true, labels: true, sun: [0.94, 0.08] }, SKY.mbaru);
+  const skyOpts = Object.assign({ far: true, storm: true, speed: 0.6 }, SKY('mbaru'));
   DYA.mbaruSky.mount($('sky'), skyOpts);
 
   /* ---------- live 2D creature art (the Dya'Akara sprite engine) ---------- */
@@ -106,18 +112,19 @@
 
   function render() {
     const w = RK.world(current) || RK.WORLDS[0];
-    Object.assign(skyOpts, SKY[w.id] || SKY.mbaru);
+    { const v = SKY(w.id); skyOpts.sun.splice(0, 2, v.sun[0], v.sun[1]); delete v.sun; Object.assign(skyOpts, v); }
     worldNav();
     const page = $('page'); page.innerHTML = '';
-    page.appendChild(el('div', { cls: 'w-head' }, [el('div', { cls: 'kind', text: w.kind + (w.sub ? ' · ' + w.sub : '') }), el('h2', { text: w.name })]));
-    if (w.intro) page.appendChild(el('p', { cls: 'w-intro', text: w.intro }));
+    const hero = el('div', { cls: 'w-hero' }); page.appendChild(hero);
+    hero.appendChild(el('div', { cls: 'w-head' }, [el('div', { cls: 'kind', text: w.kind + (w.sub ? ' · ' + w.sub : '') }), el('h2', { text: w.name })]));
+    if (w.intro) hero.appendChild(el('p', { cls: 'w-intro', text: w.intro }));
 
     /* field notes */
     const tips = L.TIPS || [];
     if (w.notes && tips.length) {
       let ti = Math.floor(Math.random() * tips.length);
       const p = el('p', { text: tips[ti] });
-      page.appendChild(el('div', { cls: 'panel note' }, [
+      hero.appendChild(el('div', { cls: 'note' }, [
         el('div', { cls: 'head' }, [el('span', { text: 'A field note' }), el('button', { cls: 'btn small', type: 'button', title: 'Another note', 'aria-label': 'Another note', text: '↻',
           onclick: () => { ti = (ti + 1 + Math.floor(Math.random() * Math.max(1, tips.length - 1))) % tips.length; p.textContent = tips[ti]; } })]),
         p,
@@ -168,19 +175,19 @@
       sections.forEach(([title, ids]) => {
         const shown = ids.filter(id => { const sp = SP.get(id); return !q || sp.name.toLowerCase().includes(q) || (sp.desc || '').toLowerCase().includes(q); });
         if (!shown.length) return;
-        beastsBox.appendChild(el('h4', { cls: 'sec-title', style: 'font-size:16px', text: title }));
+        beastsBox.appendChild(el('h4', { cls: 'sec-title', style: 'font-size:18px', text: title }));
         beastsBox.appendChild(el('div', { cls: 'beasts' }, shown.map(id => {
           const sp = SP.get(id);
           return el('button', { cls: 'beast-card', type: 'button', 'aria-label': sp.name + (HAS_3D[id] ? ', in 3D' : ''), onclick: () => { location.hash = w.id + '/' + id; } }, [
             HAS_3D[id] ? el('span', { cls: 'badge3d', text: '3D' }) : null,
-            art(id, 110),
+            el('span', { cls: 'bstage el-' + sp.element }, [art(id, 150)]),
             el('span', { cls: 'bn', text: displayName(sp) }),
             el('span', { cls: 'bm', text: sp.element + (sp.element2 ? '/' + sp.element2 : '') + ' · ' + SP.SIZES[sp.size[0]] + (sp.size[1] > sp.size[0] ? '–' + SP.SIZES[sp.size[1]] : '') }),
           ]);
         })));
       });
       if (!q && (w.later || []).length) {
-        beastsBox.appendChild(el('h4', { cls: 'sec-title', style: 'font-size:16px', text: 'Awaiting future volumes' }));
+        beastsBox.appendChild(el('h4', { cls: 'sec-title', style: 'font-size:18px', text: 'Awaiting future volumes' }));
         beastsBox.appendChild(el('div', { cls: 'grid later' }, w.later.map(x => el('div', { cls: 'card' }, [el('div', { cls: 'name', text: x.name }), el('div', { cls: 'body', text: x.body })]))));
       }
     }
@@ -249,5 +256,10 @@
     if (cid && SP.get(cid)) openBeast(cid); else closeBeast();
   }
   window.addEventListener('hashchange', route);
+  window.addEventListener('resize', () => { const v = SKY(current); delete v.sun; Object.assign(skyOpts, v); });
+  /* the page darkens as it's read, so the words stay clear of the sky */
+  const tint = document.querySelector('.tint');
+  window.addEventListener('scroll', () => { tint.style.setProperty('--deep', Math.min(1, scrollY / (innerHeight * 0.6)).toFixed(2)); }, { passive: true });
+  if (window.FlakePad) FlakePad.init({ menus: ['#film', '#beast', '.rk'], back: () => { if (!$('film').classList.contains('hidden')) closeFilm(); else if (!$('beast').classList.contains('hidden')) $('beast-x').click(); else location.href = 'index.html'; } });
   route();
 })();

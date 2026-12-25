@@ -20,35 +20,46 @@
   const CYCLE_MS = 10000;
   const narrow = () => window.innerWidth <= 900;
 
+  /* where the camera stands for each: which Tatu fills the horizon, where, how big (its radius, in screen heights) and where the star is.
+     'cluster' is the whole Mbaru Tatu, seen when the page is scrolled down to the worlds. */
+  const REL = [1, 0.64, 0.44];
+  const VIEW = {
+    velki:   { f: 0, cx: 0.7, cy: 1.24, r: 0.68, sun: [0.93, 0.0],  n: { cx: 0.62, cy: 0.05, r: 0.2, sun: [0.1, 0.3] } },
+    xikia:   { f: 1, cx: 0.74, cy: 1.2, r: 0.62, sun: [0.5, -0.1], n: { cx: 0.42, cy: 0.05, r: 0.2, sun: [0.95, 0.26] } },
+    leotik:  { f: 2, cx: 0.62, cy: 1.3, r: 0.76, sun: [0.8, 0.0], n: { cx: 0.7, cy: 0.04, r: 0.21, sun: [0.14, 0.24] } },
+    far:     { f: 0, cx: 0.5, cy: 0.9, r: 0.055, sun: [0.62, 0.05], n: { cx: 0.5, cy: 0.1, r: 0.024, sun: [0.85, 0.05] } },
+    cluster: { f: 0, cx: 0.5, cy: 0.55, r: 0, sun: [0.86, 0.12],    n: { cx: 0.5, cy: 0.5, r: 0, sun: [0.85, 0.12] } },
+  };
+  function view(k) {
+    const v = VIEW[k] || VIEW.velki, q = narrow() ? Object.assign({}, v, v.n) : v, h = innerHeight, w = innerWidth;
+    return { cx: q.cx, cy: q.cy, maxR: q.r ? q.r * h / REL[q.f] : Math.min(w * 0.47 / 5.9, h * 0.36 / 3.3), focus: [0, 1, 2].map(i => i === q.f ? 1 : 0), sun: q.sun, labels: k === 'cluster' ? 'full' : false };
+  }
+
   /* what each slide shows, beyond the name and tagline the Admin Panel can edit */
   const LOOK = {
     game: {
       kicker: 'Collect · battle · trade',
       vibe: 'Every token is a living creature of the Mbaru Tatu, sung true by the Dya Guild. Build your pouch, send it into the arena, craft and trade on the Guild Market, and climb the season from your home circuit to the Interplanetary.',
       feats: ['Living tokens', 'Arena battles', 'Guild Market', 'Ranked seasons', 'The Hunt'],
-      a: '#d9b87a', sky: { cx: 0.8, cy: 0.74, maxR: 56, labels: 'full', sun: [0.94, 0.08] },
-      skyNarrow: { cx: 0.5, cy: 0.12, maxR: 30, labels: true, sun: [0.92, 0.04] },
+      a: '#d9b87a', sky: 'velki',
     },
     rpg: {
       kicker: 'A story in three dimensions',
       vibe: 'Tanoc Filugani is thirteen, an orphan who wants to be an Ahoac. On the afternoon of the Last Skyfall he walks out of the north gate of Velki and wakes on another world. Follow him from Xikia up the road north to the Carpenter’s land, and on into the story of Torcain.',
       feats: ['3D action RPG', 'Story chapters', 'Glide and ride', 'Relics', 'Saved to your account'],
-      a: '#f0b86a', sky: { cx: 0.8, cy: 0.76, maxR: 84, labels: true, sun: [0.99, 0.02] },
-      skyNarrow: { cx: 0.55, cy: 0.13, maxR: 44, labels: true, sun: [0.98, 0.02] },
+      a: '#f0b86a', sky: 'xikia',
     },
     '4bw': {
       kicker: 'Made by four brothers',
       vibe: 'A pixel open world to dig, build and battle through: Fuzzy World, Acorn World, Rock World and the Ghost World, then the Duat, where all four heroes fight together. Pets, fishing, farming, a house of your own, and room codes to play with your brothers.',
       feats: ['2D pixel platformer', 'Four worlds', 'Build anything', 'Play together'],
-      a: '#9be06a', sky: { cx: 0.92, cy: 0.9, maxR: 20, labels: false, sun: [0.62, 0.0] },
-      skyNarrow: { cx: 0.88, cy: 0.2, maxR: 12, labels: false, sun: [0.55, 0.0] },
+      a: '#9be06a', sky: 'far',
     },
     su: {
       kicker: 'Heroes, towns and the Duat',
       vibe: 'Lead the Duskareth across Velki, Xikia, Leotik and their moons. Build your castles, train your heroes, send squadrons out under their captains, cross the worlds through the Urverk, and chase the eye of the Sunear’Zikhron until the Nekh’Vorran answers you.',
       feats: ['Turn-based strategy', 'Three worlds and their moons', 'Heroes and captains', 'Memory cores', 'Map editor', 'Online play'],
-      a: '#b9a8ff', sky: { cx: 0.82, cy: 0.72, maxR: 64, labels: true, sun: [0.96, 0.06] },
-      skyNarrow: { cx: 0.5, cy: 0.12, maxR: 34, labels: true, sun: [0.92, 0.04] },
+      a: '#b9a8ff', sky: 'leotik',
     },
   };
   const MINI_ICON = { ld: '🗝', pr: '🐾', sp: '🪶', tw: '🌰' };
@@ -59,7 +70,7 @@
   let idx = 0, timer = null, paused = false, pendingHref = null;
 
   /* ---------- the sky ---------- */
-  const skyOpts = Object.assign({ far: true, storm: true, onLayout: placeSpots }, LOOK.game[narrow() ? 'skyNarrow' : 'sky']);
+  const skyOpts = Object.assign({ far: true, storm: true, free: true, speed: 0.4, onLayout: placeSpots }, view('velki'));
   DYA.mbaruSky.mount($('sky'), skyOpts);
 
   /* ---------- click a world in the sky to open its page of the Rokarvac
@@ -74,31 +85,30 @@
   }
   function placeSpots(L) {
     if (!$('sky-spots')) return;
-    if (!spots.mbaru) {
-      spot('mbaru', 'The Mbaru Tatu', 'rokarvac.html#mbaru', 'cluster');
+    if (!spots.piadon) {
       L.tatu.forEach(t => spot('tatu-' + t.id, t.name, 'rokarvac.html#mbaru', 'tatu'));
       L.far.forEach(f => spot(f.id, f.name, 'rokarvac.html#' + f.id, 'far'));
       spot('piadon', 'Pia’don', 'rokarvac.html#piadon', 'star');
     }
-    const at = (a, x, y, d) => { a.style.transform = 'translate(' + Math.round(x - d / 2) + 'px,' + Math.round(y - d / 2) + 'px)'; a.style.width = a.style.height = Math.round(d) + 'px'; };
-    /* the cluster's own label sits under it */
-    const c = spots.mbaru; c.style.transform = 'translate(' + Math.round(L.cluster.x) + 'px,' + Math.round(L.cluster.y + L.cluster.ry * 0.9) + 'px) translateX(-50%)';
-    L.tatu.forEach(t => at(spots['tatu-' + t.id], t.x, t.y, Math.max(26, t.r * 2.3)));
-    L.far.forEach(f => spots[f.id] && at(spots[f.id], f.x, f.y, 30));
-    at(spots.piadon, L.star.x, L.star.y, Math.max(44, L.star.r * 2));
+    const W = innerWidth, H = innerHeight, whole = down > 0.5;
+    const at = (a, x, y, d, on) => { a.style.display = on ? '' : 'none'; if (!on) return; a.style.transform = 'translate(' + Math.round(x - d / 2) + 'px,' + Math.round(y - d / 2) + 'px)'; a.style.width = a.style.height = Math.round(d) + 'px'; };
+    /* the worlds can be clicked once they're all in view */
+    L.tatu.forEach(t => at(spots['tatu-' + t.id], t.x, t.y, Math.max(26, t.r * 2.3), whole && t.r < H * 0.4));
+    L.far.forEach(f => spots[f.id] && at(spots[f.id], f.x, f.y, 34, whole || W > 900));
+    at(spots.piadon, L.star.x, L.star.y, Math.max(44, L.star.r * 2), whole);
   }
-  let skyTarget = null;
-  function easeSky() {
-    if (skyTarget) {
-      let moving = false;
-      ['cx', 'cy', 'maxR'].forEach(k => {
-        const d = skyTarget[k] - skyOpts[k];
-        if (Math.abs(d) > (k === 'maxR' ? 0.05 : 0.0005)) { skyOpts[k] += d * 0.04; moving = true; } else skyOpts[k] = skyTarget[k];
-      });
-      [0, 1].forEach(i => { skyOpts.sun[i] += (skyTarget.sun[i] - skyOpts.sun[i]) * 0.04; });
-      skyOpts.labels = skyTarget.labels;
-      if (!moving) skyTarget = null;
-    }
+  /* the camera flies: from the world of the game that's showing, back to the whole cluster as the page scrolls down to it */
+  let here = 'velki', down = 0, lastSky = 0;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function easeSky(now) {
+    const dt = Math.min(0.05, (now - lastSky) / 1000 || 0.016); lastSky = now;
+    const wb = $('worlds').getBoundingClientRect(); down = Math.max(0, Math.min(1, 1.15 - (wb.top + wb.height * 0.5 - innerHeight * 0.5) / (innerHeight * 0.75)));
+    const a = view(here), b = view('cluster'), e = down * down * (3 - 2 * down), k = still ? 1 : 1 - Math.exp(-dt * 1.9), mix = (x, y) => x + (y - x) * e;
+    const to = (o, i, v) => { o[i] += (v - o[i]) * k; };
+    to(skyOpts, 'cx', mix(a.cx, b.cx)); to(skyOpts, 'cy', mix(a.cy, b.cy)); [0, 1, 2].forEach(i => to(skyOpts.focus, i, mix(a.focus[i], b.focus[i]))); [0, 1].forEach(i => to(skyOpts.sun, i, mix(a.sun[i], b.sun[i])));
+    skyOpts.maxR = Math.exp(Math.log(skyOpts.maxR) + (mix(Math.log(a.maxR), Math.log(b.maxR)) - Math.log(skyOpts.maxR)) * k);
+    skyOpts.labels = down > 0.5 ? 'full' : false;
+    $('tint').style.opacity = String(1 - e * 0.75);
     requestAnimationFrame(easeSky);
   }
   skyOpts.sun = skyOpts.sun.slice();
@@ -269,7 +279,7 @@
     const list = slides();
     if (idx >= list.length) idx = 0;
     const g = list[idx], txt = F.gameText(g, hub);
-    const look = LOOK[g.id] || { kicker: 'Coming soon', vibe: g.blurb || '', feats: [], a: '#b9a8e8', sky: LOOK.game.sky, skyNarrow: LOOK.game.skyNarrow };
+    const look = LOOK[g.id] || { kicker: 'Coming soon', vibe: g.blurb || '', feats: [], a: '#b9a8e8', sky: 'velki' };
     const show = $('show');
     show.dataset.game = g.soon ? 'soon' : g.id;
     document.documentElement.style.setProperty('--a', look.a || '#d9b87a');
@@ -280,41 +290,43 @@
     slide.classList.remove('slide-in'); void slide.offsetWidth; if (dir) slide.classList.add('slide-in');
 
     const pv = el('div', { cls: 'preview' });
-    const img = el('img', { alt: txt.name + ' preview' });
-    img.addEventListener('error', () => img.remove());
-    previewSrc(g, src => { if (src) img.src = src; else img.remove(); });
-    pv.appendChild(img);
+    /* the picture, and any more there are of this game (<id>-2.jpg, <id>-3.jpg), taking turns */
+    previewSrc(g, src => {
+      if (!src) return; const own = src === 'img/previews/' + g.id + '.jpg', all = [];
+      (own ? [src, 'img/previews/' + g.id + '-2.jpg', 'img/previews/' + g.id + '-3.jpg'] : [src]).forEach((u, i) => {
+        const im = el('img', { alt: i ? '' : txt.name + ' preview' }); im.addEventListener('load', () => { all[i] = im; if (!i) im.classList.add('on'); }); im.addEventListener('error', () => im.remove()); im.src = u; pv.appendChild(im);
+      });
+      let n = 0; const turn = setInterval(() => { if (!pv.isConnected) { clearInterval(turn); return; } const got = all.filter(Boolean); if (got.length < 2) return; n = (n + 1) % got.length; got.forEach((im, i) => im.classList.toggle('on', i === n)); }, 3300);
+    });
+    pv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || still) return; const b = pv.getBoundingClientRect(); pv.style.setProperty('--ry', (((e.clientX - b.left) / b.width - 0.5) * 6).toFixed(2) + 'deg'); pv.style.setProperty('--rx', ((0.5 - (e.clientY - b.top) / b.height) * 5).toFixed(2) + 'deg'); });
+    pv.addEventListener('pointerleave', () => { pv.style.setProperty('--ry', '0deg'); pv.style.setProperty('--rx', '0deg'); });
     pv.appendChild(el('span', { cls: 'pv-chip', text: look.kicker || '' }));
 
     const b = banOn(g.id === 'game' ? null : g.id);
-    const playBtn = el('button', { cls: 'play' + (g.soon ? ' soon' : ''), type: 'button', text: g.soon ? 'Coming soon' : 'Play', onclick: () => play(g) });
+    const playBtn = el('button', { cls: 'play' + (g.soon ? ' soon' : ''), type: 'button', 'data-pad': 'first', text: g.soon ? 'Coming soon' : 'Play', onclick: () => play(g) });
     if (b || g.soon) playBtn.disabled = true;
-    const note = el('span', { cls: 'g-note' + (b ? ' bad' : ''), text: g.soon ? '' : b ? F.banText(b) : session ? '' : 'Sign in to play — one account for every game.' });
+    const note = el('span', { cls: 'g-note' + (b ? ' bad' : ''), text: g.soon ? '' : b ? F.banText(b) : session ? '' : 'One free account for every game' });
 
-    slide.appendChild(el('div', { cls: 'g-kicker', text: txt.tagline }));
-    slide.appendChild(el('h1', { cls: 'g-name', text: txt.name }));
-    slide.appendChild(pv);
-    slide.appendChild(el('p', { cls: 'g-vibe', text: look.vibe || '' }));
-    slide.appendChild(el('ul', { cls: 'g-feats' }, (look.feats || []).map(f => el('li', { text: f }))));
+    const words = el('div', { cls: 'g-words' });
+    slide.appendChild(words); slide.appendChild(pv);
+    words.appendChild(el('div', { cls: 'g-kicker', text: txt.tagline }));
+    words.appendChild(el('h1', { cls: 'g-name', text: txt.name }));
+    words.appendChild(el('p', { cls: 'g-vibe', text: look.vibe || '' }));
+    words.appendChild(el('ul', { cls: 'g-feats' }, (look.feats || []).map(f => el('li', { text: f }))));
     /* the 4 Brothers' big redesign, V2, plays from its own button next to the main game */
     const extraBtns = g.id === '4bw' && !g.soon ? [el('button', { cls: 'play', type: 'button', text: 'Play V2', title: 'The V2 preview: new hero magic, legendary chests and more', style: 'margin-left:10px', onclick: () => play(Object.assign({}, g, { href: 'four-brothers-world-v2/index.html' })) }),
       el('button', { cls: 'play', type: 'button', text: 'Play V3', title: 'V3: a vast random Rock World, a massive Leviathan, sharper pixels and more', style: 'margin-left:10px', onclick: () => play(Object.assign({}, g, { href: 'four-brothers-world-v3/index.html' })) }),
       el('button', { cls: 'play', type: 'button', text: 'Play V4', title: 'V4: small blocks, flowing water, hammers and shapes, mossy caves and new cave types', style: 'margin-left:10px', onclick: () => play(Object.assign({}, g, { href: 'four-brothers-world-v4/index.html' })) })] : [];
     if (b) extraBtns.forEach(x => { x.disabled = true; });
-    slide.appendChild(el('div', { cls: 'g-actions' }, [playBtn].concat(extraBtns, [note])));
+    words.appendChild(el('div', { cls: 'g-actions' }, [playBtn].concat(extraBtns, [note])));
     slide.setAttribute('aria-label', (idx + 1) + ' of ' + list.length + ': ' + txt.name);
 
-    const dots = $('dots'); dots.innerHTML = '';
-    list.forEach((x, i) => dots.appendChild(el('button', {
-      type: 'button', role: 'tab', 'aria-selected': String(i === idx), 'aria-label': F.gameText(x, hub).name,
-      cls: i === idx ? 'on' : '', onclick: () => go(i), 'data-name': F.gameText(x, hub).name, title: F.gameText(x, hub).name,
-    })));
-    /* a strip of small game pictures under the dots: click one to jump straight to it */
+    /* a strip of small game pictures under the game: click one to jump straight to it */
     const strip = $('strip');
     if (strip) {
       strip.innerHTML = '';
       list.forEach((x, i) => {
-        const nm = F.gameText(x, hub).name, b = el('button', { type: 'button', cls: 'thumb' + (i === idx ? ' on' : ''), title: nm, 'aria-label': 'Show ' + nm, onclick: () => go(i) });
+        const nm = F.gameText(x, hub).name, b = el('button', { type: 'button', cls: 'thumb' + (i === idx ? ' on' : ''), title: nm, role: 'tab', 'aria-selected': String(i === idx), 'aria-label': 'Show ' + nm, onclick: () => go(i) });
         const im = el('img', { alt: '' }); previewSrc(x, src => { if (src) im.src = src; else im.remove(); });
         b.appendChild(im); b.appendChild(el('span', { text: nm })); strip.appendChild(b);
       });
@@ -322,7 +334,7 @@
       if (on) { const l = on.offsetLeft - strip.offsetLeft, r = l + on.offsetWidth; if (l < strip.scrollLeft) strip.scrollLeft = l; else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth; }
     }
     show.style.setProperty('--cycle', CYCLE_MS + 'ms');
-    skyTarget = Object.assign({}, look[narrow() ? 'skyNarrow' : 'sky']);
+    here = look.sky || 'velki';
   }
   function go(i, dir) {
     const n = slides().length;
@@ -387,7 +399,7 @@
       img.addEventListener('load', () => { art.textContent = ''; art.appendChild(img); });
       previewSrc(g, src => { if (src) img.src = src; });
       const card = el('button', { cls: 'mini-game', type: 'button', onclick: () => play(g) }, [
-        art, el('div', {}, [el('div', { cls: 'mini-name', text: txt.name }), el('div', { cls: 'mini-tag', text: g.soon ? 'Coming soon' : txt.tagline })]),
+        art, el('div', { cls: 'mini-words' }, [el('div', { cls: 'mini-name', text: txt.name }), el('div', { cls: 'mini-tag', text: g.soon ? 'Coming soon' : txt.tagline })]),
       ]);
       if (g.soon) card.disabled = true;
       box.appendChild(card);
@@ -405,7 +417,8 @@
     const box = $('news'); box.innerHTML = '';
     const items = ((doc && doc.items) || []).filter(it => it.kind === 'announcement' && !it.deleted && (!it.expires || it.expires > Date.now()))
       .sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
-    if (!items.length) { box.appendChild(el('p', { cls: 'muted small', text: 'No announcements right now.' })); return; }
+    $('news-box').classList.toggle('hidden', !items.length);   // nothing to say: nothing shown
+    if (!items.length) return;
     items.forEach(it => {
       const tn = targetName(it.target);
       box.appendChild(el('div', { cls: 'news-item' }, [
@@ -440,5 +453,7 @@
     const next = q.get('next');
     openAuth('in', next && /^\/[^/]/.test(next) ? next : null);
   }
-  window.addEventListener('resize', () => { const g = slides()[idx] || {}; const l = LOOK[g.id] || LOOK.game; skyTarget = Object.assign({}, l[narrow() ? 'skyNarrow' : 'sky']); });
+
+  /* a controller works the page like a menu: D-pad or left stick to move, ✕ to choose, L1 and R1 to change games */
+  if (window.FlakePad) FlakePad.init({ menus: ['#auth', '#me', '.hub'], menuKeys: { l1: 'ArrowLeft', r1: 'ArrowRight' }, back: 'Escape', hint: 'L1 and R1 change games' });
 })();

@@ -47,33 +47,44 @@
         <div class="brand-name" id="studio">Flake Games</div>
         <div class="brand-sub">Worlds of the Pia’don system</div>
       </div>
+      <nav class="top-nav" aria-label="On this page">
+        <a href="#show">Games</a><a href="#minis">Mini games</a><a href="#worlds">The worlds</a><a href="rokarvac.html">The Rokarvac</a>
+      </nav>
       <div class="acct" id="acct"></div>
     </header>
 
     <main class="hub-main">
       <section class="show" id="show" aria-roledescription="carousel" aria-label="Games">
-        <div class="show-top">
-          <span class="show-count" id="count"></span>
-          <div class="show-nav">
-            <button class="arrow" id="prev" type="button" aria-label="Previous game">‹</button>
-            <button class="arrow" id="next" type="button" aria-label="Next game">›</button>
-          </div>
-        </div>
         <div class="slide" id="slide" aria-live="polite"></div>
-        <div class="dots" id="dots" role="tablist" aria-label="Choose a game"></div>
-        <div class="strip" id="strip" aria-label="All games"></div>
+        <div class="show-bar">
+          <button class="arrow" id="prev" type="button" aria-label="Previous game">‹</button>
+          <div class="strip" id="strip" role="tablist" aria-label="All games"></div>
+          <button class="arrow" id="next" type="button" aria-label="Next game">›</button>
+          <span class="show-count" id="count"></span>
+        </div>
       </section>
 
-      <aside class="side">
-        <section class="panel news">
-          <h2>Announcements</h2>
-          <div id="news"><p class="muted">Loading…</p></div>
-        </section>
-        <section class="panel mini" aria-labelledby="mini-h">
-          <h2 id="mini-h">Mini Games</h2>
-          <div id="mini"></div>
-        </section>
-      </aside>
+      <section class="news panel hidden" id="news-box" aria-labelledby="news-h">
+        <h2 id="news-h">Announcements</h2>
+        <div id="news"></div>
+      </section>
+
+      <section class="mini" id="minis" aria-labelledby="mini-h">
+        <h2 class="sec" id="mini-h">Mini games</h2>
+        <p class="sec-sub">Quick to start, no account needed</p>
+        <div id="mini"></div>
+      </section>
+
+      <!-- mostly open sky: the page's camera draws back here until the whole Mbaru Tatu is in view (js/flake/hub.js) -->
+      <section class="worlds" id="worlds" aria-labelledby="worlds-h">
+        <div class="worlds-top">
+          <h2 class="sec" id="worlds-h">One system, every story</h2>
+          <p class="sec-sub">Every game here happens somewhere in this sky. Pick a world to read what is known of it.</p>
+        </div>
+        <div class="worlds-links">
+          <a class="btn" href="rokarvac.html#mbaru">The Mbaru Tatu</a><a class="btn" href="rokarvac.html#katkan">Katkan</a><a class="btn" href="rokarvac.html#oskerarean">Oskerarean</a><a class="btn" href="rokarvac.html#sukryulndael">Su’Kryulndael</a><a class="btn" href="rokarvac.html#piadon">Pia’don</a>
+        </div>
+      </section>
     </main>
 
     <!-- every game as a plain link: readable before any script runs, and by search engines -->
@@ -155,6 +166,7 @@
   <script src="js/ui/mbaru_sky.js"></script>
   <!-- announcements and pop-ups from the Admin Panel -->
   <script src="js/core/broadcast.js"></script>
+  <script src="js/flake/pad.js"></script>
   <script src="js/flake/hub.js"></script>
 </body>
 </html>
