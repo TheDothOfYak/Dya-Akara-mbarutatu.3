@@ -43,7 +43,7 @@ import { latchAlongRay } from './vines.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, fbm, orbitPitch, tiltUp } from './util.js';
 import * as STORY from './story.js';
 import { Colliders, buildMeadow, MEADOW } from './terrain.js';
-import { storyPlanet, storyClouds } from './storysky.js';
+import { storyPlanet, storyNight, storyClouds, storyAir } from './storysky.js';
 import { REAL } from './foliage.js';
 import { createSolids, inColliders, noSolid } from './solid.js';
 
@@ -102,11 +102,11 @@ export function createMegla(ctx) {
         if (vD.y < 0.0) c = uLow * 0.8; gl_FragColor = vec4(c, 1.0); }`,
   }));
   scene.add(sky);
-  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
-  { const pts = []; for (let i = 0; i < 900; i++) { const a = Math.random() * TAU, h = 0.08 + Math.random() * 0.92, r = 3600; pts.push(Math.cos(a) * Math.sqrt(1 - h * h) * r, h * r, Math.sin(a) * Math.sqrt(1 - h * h) * r); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); sky.add(new THREE.Points(sg, starMat)); }
+  const starMat = REAL.on ? storyNight(sky) : new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+  if (!REAL.on) { const pts = []; for (let i = 0; i < 900; i++) { const a = Math.random() * TAU, h = 0.08 + Math.random() * 0.92, r = 3600; pts.push(Math.cos(a) * Math.sqrt(1 - h * h) * r, h * r, Math.sin(a) * Math.sqrt(1 - h * h) * r); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); sky.add(new THREE.Points(sg, starMat)); }
   const VSUN = V3(-0.75, 0.55, 0.35).normalize();
   const velki = REAL.on ? storyPlanet('velki', 420, VSUN) : new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.MeshBasicMaterial({ color: 0x8fc4e8, fog: false })); scene.add(velki);
-  const clouds = storyClouds(scene, { n: 26, low: 260, seed: 17, color: 0xe8ecee }), cloudC = new THREE.Color(0xe8ecee);
+  const clouds = storyClouds(scene, { n: 26, low: 260, seed: 17, color: 0xe8ecee, cover: 0.58 }), cloudC = new THREE.Color(0xe8ecee);
   const velkiGlow = glowSprite(0x9fd6ff, 1500, REAL.on ? 0.12 : 0.3); velkiGlow.material.fog = false; scene.add(velkiGlow);
   const hemi = new THREE.HemisphereLight(0xd8e4ec, 0x4a5a3a, 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d8, 1.6); sun.castShadow = true;
@@ -125,7 +125,7 @@ export function createMegla(ctx) {
   const lc = { top: new THREE.Color(), low: new THREE.Color(), fogC: new THREE.Color() };
   function setLook(name, snap) {
     look = LOOKS[name];
-    if (snap) { skyU.uTop.value.set(look.top); skyU.uLow.value.set(look.low); fog.color.set(look.fogC); sun.intensity = look.sun; hemi.intensity = look.hemi; starMat.opacity = look.stars; skyU.uWarm.value = look.warm; }
+    if (snap) { skyU.uTop.value.set(look.top); skyU.uLow.value.set(look.low); fog.color.set(look.fogC); sun.intensity = look.sun; hemi.intensity = look.hemi; starMat.opacity = look.stars; skyU.uWarm.value = look.warm; clouds.again(); }
   }
   function updateLook(dt) {
     const a = 1 - Math.exp(-1.2 * dt);
@@ -1600,7 +1600,8 @@ export function createMegla(ctx) {
     if (look === LOOKS.eclipse) eclipseK = Math.min(1, eclipseK + dt * 0.25); else eclipseK = Math.max(0, eclipseK - dt * 0.25);
     const vOff = V3(1700, 900, 2300).lerp(SUN_DIR.clone().multiplyScalar(3000), eclipseK);
     velki.position.copy(camera.position).add(vOff); velkiGlow.position.copy(velki.position);
-    MEADOW.who.copy(P.pos); clouds.update(dt, camera.position);
+    storyAir(composer, { dir: SUN_DIR, sun, fog, y: P.pos.y, mist: 0.45, haze: 0.0014, clouds, shade: 0.4, dark: 0.45 * (starMat.opacity || 0) });
+    MEADOW.who.copy(P.pos); clouds.lit(SUN_DIR, sun, skyU.uTop.value, skyU.uLow.value, 0.9 + look.stars * 0.6); clouds.update(dt, camera.position); if (starMat.update) starMat.update(t);
     sun.position.copy(P.pos).addScaledVector(SUN_DIR, 140); sun.target.position.copy(P.pos);
     if (shake > 0) shake = Math.max(0, shake - dt * 1.5);
     ctx.hp(P.hp / 100);

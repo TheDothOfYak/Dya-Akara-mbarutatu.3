@@ -853,6 +853,9 @@ const FLT = { value: 0 };   // the wind's clock
    slung between two boughs). */
 const SPARE = -1e5;
 export const swing = (top, len, phase = Math.random() * 6.283) => ({ top, phase, pace: 0.6 + 1.2 / Math.sqrt(1 + Math.max(0, len) * 0.3) });
+/* a pod or a drop, hanging by its narrow end (for hanging(kit) with kit.pod set) */
+export function podShape() { const g = new THREE.SphereGeometry(1, 10, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) { const k = 1 - 0.5 * y * y; p.setXYZ(i, p.getX(i) * k, y * 1.35, p.getZ(i) * k); } } g.computeVertexNormals(); return g; }
+export function podKit(kit) { kit.pod = true; kit.mesh.userData.keepFacets = true; return hanging(kit); }
 export function hanging(kit) {
   const m = kit.mesh, src = m.material, a = new Float32Array(kit.max * 3);
   for (let i = 0; i < kit.max; i++) a[i * 3] = SPARE;
@@ -866,8 +869,13 @@ export function hanging(kit) {
     mat.onBeforeCompile = sh => {
       sh.uniforms.uFlT = FLT;
       sh.vertexShader = 'uniform float uFlT;\nattribute vec3 aHang;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + HANG);
+      if (kit.pod) {   // a drop of light in a clear skin: brightest through its heart, dim at the edge, a glint high on one side
+        sh.vertexShader = 'varying vec3 vPodN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPodN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);');
+        sh.fragmentShader = 'varying vec3 vPodN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          { vec3 pn = normalize(vPodN); float pz = clamp(pn.z, 0.0, 1.0); diffuseColor.rgb = diffuseColor.rgb * (0.28 + 1.75 * pow(pz, 2.6) + 0.35 * pow(1.0 - pz, 3.0)) + vec3(0.05) * smoothstep(0.93, 0.98, dot(pn, vec3(-0.40, 0.62, 0.67))); }`);
+      }
     };
-    mat.customProgramCacheKey = () => 'fl-hang';
+    mat.customProgramCacheKey = () => kit.pod ? 'fl-hang-pod' : 'fl-hang';
   }
   m.material = mat;
   return {

@@ -11,6 +11,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { SUN_DIR, SKY_SUN } from './sky.js';
+import { REAL } from './foliage.js';
 
 const DAY_START = 5.5, DAY_END = 19.5;          // the "day" stretch of the clock (incl. twilights)
 const DAY_SECS = 750, NIGHT_SECS = 330;         // real seconds: 12.5 min day + 5.5 min night = 18 min
@@ -20,36 +21,36 @@ const SUNRISE = 5.8, SUNSET = 18.7;             // sun crosses the horizon
    near/far/exp are multipliers on the region's own fog/exposure; bloom is absolute strength. */
 const GOLDEN = {
   maxEl: 1.0, // radians of the noon sun
-  nightFog: 0x2c2a58,
-  cloudNight: [0.22, 0.22, 0.42], cloudGlow: [0.25, 0.2, 0.45],
+  nightFog: 0x1c2640,
+  cloudNight: [0.22, 0.24, 0.36], cloudGlow: [0.25, 0.2, 0.45],
   keys: [
-    [0.0, { zen: [0.05, 0.05, 0.17], mid: [0.11, 0.1, 0.28], hor: [0.25, 0.21, 0.44], low: [0.15, 0.13, 0.3], glow: [0.35, 0.3, 0.55],
-      stars: 2.0, neb: 1.5, band: 1, sunCol: 0xa9b8ff, sunI: 0.6, hemiSky: 0x6a7ad0, hemiGnd: 0x30294a, hemiI: 1.0,
+    [0.0, { zen: [0.055, 0.07, 0.15], mid: [0.10, 0.125, 0.235], hor: [0.235, 0.26, 0.375], low: [0.13, 0.15, 0.24], glow: [0.35, 0.3, 0.55],
+      stars: 2.0, neb: 1.5, band: 1, sunCol: 0xb4c4f4, sunI: 0.95, hemiSky: 0x6478b0, hemiGnd: 0x2a2c40, hemiI: 0.9,
       rimCol: 0x8fa2ff, rimI: 0.55, near: 0.55, far: 0.72, exp: 1.12, bloom: 0.8 }],
     [4.6, 'night'],
-    [5.6, { zen: [0.07, 0.07, 0.22], mid: [0.2, 0.16, 0.36], hor: [0.55, 0.36, 0.48], low: [0.3, 0.22, 0.36], glow: [0.8, 0.45, 0.45],
+    [5.6, { zen: [0.065, 0.085, 0.21], mid: [0.20, 0.20, 0.36], hor: [0.58, 0.42, 0.44], low: [0.3, 0.22, 0.36], glow: [0.8, 0.45, 0.45],
       stars: 1.2, neb: 1.1, band: 0.6, sunCol: 0xb0b0ff, sunI: 0.45, hemiSky: 0x8a86c8, hemiGnd: 0x4a3650, hemiI: 1.0,
       rimCol: 0xb090ff, rimI: 0.5, near: 0.65, far: 0.8, exp: 1.1, bloom: 0.7 }],
-    [6.4, { zen: [0.1, 0.1, 0.27], mid: [0.42, 0.34, 0.56], hor: [1.0, 0.64, 0.56], low: [0.85, 0.52, 0.56], glow: [1.0, 0.58, 0.48],
-      stars: 0.9, neb: 0.8, band: 0.15, sunCol: 0xffb49a, sunI: 1.7, hemiSky: 0xc0b4e8, hemiGnd: 0xa86c5c, hemiI: 1.12,
-      rimCol: 0xffa8d0, rimI: 0.5, near: 0.85, far: 0.92, exp: 1.06, bloom: 0.55 }],
+    [6.4, { zen: [0.09, 0.13, 0.28], mid: [0.42, 0.40, 0.56], hor: [1.0, 0.68, 0.50], low: [0.85, 0.56, 0.50], glow: [1.0, 0.58, 0.48],
+      stars: 0.9, neb: 0.8, band: 0.15, sunCol: 0xffc49a, sunI: 2.0, hemiSky: 0xb4bce4, hemiGnd: 0x8c7460, hemiI: 1.0,
+      rimCol: 0xffc8a8, rimI: 0.5, near: 0.85, far: 0.92, exp: 1.06, bloom: 0.55 }],
     [8.6, 'day'],
     [12.2, { zen: [0.1, 0.17, 0.38], mid: [0.34, 0.47, 0.72], hor: [1.0, 0.8, 0.6], low: [0.95, 0.72, 0.58], glow: [1.0, 0.76, 0.48],
       stars: 0.45, neb: 0.55, band: 0, sunCol: 0xfff0dc, sunI: 3.0, hemiSky: 0xc8daff, hemiGnd: 0xc8905e, hemiI: 1.35,
       rimCol: 0x9ab8ff, rimI: 0.55, near: 1.1, far: 1.1, exp: 1.0, bloom: 0.45 }],
     [15.6, 'day'],
-    [17.7, { zen: [0.07, 0.06, 0.2], mid: [0.36, 0.2, 0.44], hor: [1.0, 0.5, 0.28], low: [0.8, 0.34, 0.34], glow: [1.0, 0.46, 0.2],
-      stars: 0.9, neb: 0.9, band: 0.1, sunCol: 0xff9e62, sunI: 2.2, hemiSky: 0xd0a4c8, hemiGnd: 0xb0603e, hemiI: 1.15,
-      rimCol: 0xd088ff, rimI: 0.65, near: 0.9, far: 0.95, exp: 1.05, bloom: 0.6 }],
-    [18.8, { zen: [0.06, 0.05, 0.19], mid: [0.2, 0.12, 0.34], hor: [0.62, 0.3, 0.36], low: [0.32, 0.18, 0.3], glow: [0.85, 0.35, 0.3],
-      stars: 1.2, neb: 1.2, band: 0.5, sunCol: 0xa8a8ff, sunI: 0.45, hemiSky: 0x8a7cc4, hemiGnd: 0x4a3048, hemiI: 1.0,
-      rimCol: 0xb48aff, rimI: 0.55, near: 0.65, far: 0.8, exp: 1.1, bloom: 0.7 }],
+    [17.7, { zen: [0.085, 0.135, 0.26], mid: [0.45, 0.39, 0.48], hor: [1.0, 0.60, 0.34], low: [0.8, 0.42, 0.34], glow: [1.0, 0.46, 0.2],
+      stars: 0.9, neb: 0.9, band: 0.1, sunCol: 0xffab68, sunI: 2.6, hemiSky: 0xa8b0d8, hemiGnd: 0x8a664a, hemiI: 0.98,
+      rimCol: 0xa8a4ff, rimI: 0.65, near: 0.9, far: 0.95, exp: 1.05, bloom: 0.6 }],
+    [18.8, { zen: [0.06, 0.09, 0.19], mid: [0.23, 0.235, 0.36], hor: [0.68, 0.42, 0.36], low: [0.34, 0.24, 0.3], glow: [0.85, 0.35, 0.3],
+      stars: 1.2, neb: 1.2, band: 0.5, sunCol: 0xa8a8ff, sunI: 0.45, hemiSky: 0x8088bc, hemiGnd: 0x40384a, hemiI: 1.0,
+      rimCol: 0x9a9cff, rimI: 0.55, near: 0.65, far: 0.8, exp: 1.1, bloom: 0.7 }],
     [19.8, 'night'],
     [24.0, 'night'],
   ],
 };
 // the "day" key is the original golden-hour look
-GOLDEN.day = { zen: [0.045, 0.075, 0.2], mid: [0.22, 0.3, 0.52], hor: [1.0, 0.68, 0.42], low: [0.98, 0.55, 0.45], glow: [1.0, 0.62, 0.3],
+GOLDEN.day = { zen: [0.055, 0.11, 0.26], mid: [0.28, 0.38, 0.60], hor: [0.98, 0.73, 0.52], low: [0.95, 0.60, 0.48], glow: [1.0, 0.62, 0.3],
   stars: 1, neb: 1, band: 0, sunCol: 0xffd4a0, sunI: 2.7, hemiSky: 0xb8d0ff, hemiGnd: 0xc0804e, hemiI: 1.25,
   rimCol: 0x9ab8ff, rimI: 0.55, near: 1, far: 1, exp: 1, bloom: 0.5 };
 
@@ -175,8 +176,10 @@ export function createDayNight({ scene, sky, sun, hemi, rim, renderer, bloom, re
       for (let c = 0; c < 3; c++) {
         const ratio = (h[c] * 0.85 + m[c] * 0.15) / (dh[c] * 0.85 + dm[c] * 0.15);
         fogRGB[c] = Math.min(1, baseFog[c] * Math.pow(ratio, 2.2));   // sky colours are pre-gamma; fog is linear
+        if (REAL.on) { const sky = Math.pow(h[c] * 0.62 + m[c] * 0.38, 2.2) * (storm ? 1 : 0.86); fogRGB[c] += (sky - fogRGB[c]) * (storm ? 0.65 : 0.8); }   // far land melts into the very sky it stands against
         fogRGB[c] += (nightFog[c] - fogRGB[c]) * night;
       }
+      if (REAL.on && !storm) { const l = fogRGB[0] * 0.3 + fogRGB[1] * 0.59 + fogRGB[2] * 0.11, k = 0.22 + 0.24 * twilight; fogRGB[0] += (l * 1.06 - fogRGB[0]) * k; fogRGB[1] += (l * 0.98 - fogRGB[1]) * k; fogRGB[2] += (l * 1.10 - fogRGB[2]) * k; }   // greyer than the sky's own glow: the warmth belongs to the side the sun is on (lens.js adds it there)
       fog.color.setRGB(fogRGB[0], fogRGB[1], fogRGB[2]);
       fog.near = base.near * cur.near; fog.far = base.far * cur.far;
     }
@@ -184,6 +187,7 @@ export function createDayNight({ scene, sky, sun, hemi, rim, renderer, bloom, re
     if (bloom) { bloom.strength = cur.bloom; bloom.threshold = base.thr - night * 0.08; }
 
     if (sky && sky.setTime) {
+      skyState.light = cur.sunCol; skyState.lightI = cur.sunI * w;   // what the clouds are lit by
       skyState.stars = cur.stars; skyState.neb = cur.neb; skyState.band = cur.band;
       skyState.night = night; skyState.twilight = twilight;
       skyState.sunVis = smooth(-0.12, 0.02, el);
@@ -209,7 +213,7 @@ export function createDayNight({ scene, sky, sun, hemi, rim, renderer, bloom, re
     get hour() { return hour; },
     get night() { return night; },
     get hemiBase() { return hemiNow; },
-    setHour(h) { hour = ((h % 24) + 24) % 24; apply(); },
+    setHour(h) { const was = hour; hour = ((h % 24) + 24) % 24; apply(); if (Math.abs(was - hour) > 0.3 && sky && sky.vapour) sky.vapour.again(); },
     label() {
       const h = hour;
       if (h >= 5 && h < 7.5) return 'Dawn';

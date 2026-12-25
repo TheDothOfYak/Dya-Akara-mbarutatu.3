@@ -28,7 +28,7 @@ const TAU = Math.PI * 2;
 export { buildAngel, buildSniller } from './skyfolk.js';
 import { createSkyWar } from './skyfolk.js';
 import { Colliders, buildMeadow, MEADOW } from './terrain.js';
-import { storyPlanet, storyClouds } from './storysky.js';
+import { storyPlanet, storyNight, storyClouds, storyAir } from './storysky.js';
 import { REAL } from './foliage.js';
 import { createSolids, inColliders } from './solid.js';
 
@@ -41,6 +41,7 @@ export function buildYoungTanoc() {
 }
 
 /* ================================================================ */
+const VK_TOP = new THREE.Color(0.34, 0.20, 0.36), VK_LOW = new THREE.Color(0.80, 0.42, 0.26);
 export function createVelki(ctx) {
   const { camera, keys, touch, CAM, sfx } = ctx;
   const scene = new THREE.Scene();
@@ -73,7 +74,8 @@ export function createVelki(ctx) {
     m.position.set(x, y, z); scene.add(m);
   }
 
-  const clouds = storyClouds(scene, { n: 24, low: 240, seed: 29, color: 0xffb49a, opacity: 0.85 });   // banks of it, lit from below by the going sun
+  const night = REAL.on ? storyNight(scene) : null; if (night) night.opacity = 0.28;   // the first stars, overhead
+  const clouds = storyClouds(scene, { n: 24, low: 240, seed: 29, color: 0xffb49a, opacity: 0.85, cover: 0.46 });   // banks of it, lit from below by the going sun
   const hemi = new THREE.HemisphereLight(0xffc0a0, 0x40243a, 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xff9a5a, 2.4); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
@@ -885,7 +887,8 @@ export function createVelki(ctx) {
     sun.color.copy(SUN_DAY).lerp(SUN_LOW, sunK); sun.intensity = lerp(2.4, 1.55, sunK);
     if (!pools) pools = lightPools(scene, (x, z) => groundAt(x, z, 60), heightAt);   // and the lamps' light pools on the streets as it goes down
     pools.material.opacity = 0.18 + 0.4 * sunK;
-    MEADOW.who.copy(P.pos); clouds.update(dt, camera.position);
+    MEADOW.who.copy(P.pos); clouds.lit(SUN, sun, VK_TOP, VK_LOW, 1.15); clouds.update(dt, camera.position);
+    storyAir(composer, { dir: SUN, sun, fog: scene.fog, y: P.pos.y, mist: 0.3, haze: 0.0012, clouds, shade: 0.5 });
     sun.position.copy(P.pos).addScaledVector(SUN, 140); sun.target.position.copy(P.pos);
   }
   let G_warned = false;

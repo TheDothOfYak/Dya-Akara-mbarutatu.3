@@ -20,7 +20,7 @@ import { loadBeasts } from './beasts.js';
 import { REAL } from './foliage.js';
 import { loadLutut } from './lutut3d.js';
 import { createLututViewer, LUTUT_NOTE } from './lutut_viewer.js';
-import { clamp, lerp, damp, dampAngle, angleDiff, PITCH_MIN, PITCH_MAX, orbitPitch, tiltUp } from './util.js';
+import { clamp, lerp, damp, dampAngle, angleDiff, PITCH_MIN, PITCH_MAX, orbitPitch, tiltUp, mulberry32 } from './util.js';
 import { Particles, Ripples, glowSprite, mistSprite, toon, addOutline, outlineAll, lightPools, paint } from './gfx.js';
 import { FOLIAGE } from './foliage.js';
 import { installSmoothStyle, ready as smoothReady, LEAF_CARDS } from './smooth.js';
@@ -32,6 +32,7 @@ import { downloadButton } from './download.js';
 import { routineFor, isIndoor, INDOORS } from './routines.js';
 import { createAmbient } from './ambient.js';
 import { buildSky, SUN_DIR } from './sky.js';
+import { farPeaks } from './storysky.js';
 import { createDayNight } from './daynight.js';
 import { buildEldiShip } from './ship.js';
 import { buildWorld } from './world.js';
@@ -181,6 +182,16 @@ scene.add(sun, sun.target);
 const rim = new THREE.DirectionalLight(0x9ab8ff, 0.55); rim.position.set(60, 40, -80); scene.add(rim);
 const hemiBase = hemi.intensity;
 
+/* the air over the land (lens.js): thickest at dawn and dusk and through the night, burnt off by noon */
+const AIR = { k: 1, haze: 0.0012, mist: 0, y0: 0, glow: new THREE.Color(), mistC: new THREE.Color(), sunDir: SUN_DIR, vapour: null, shade: 0 };
+function breathe(indoors, dt) {
+  if (indoors) { lens.shade.air = null; return; } const h = dn.hour, bump = (c, w) => Math.exp(-Math.pow((h - c) / w, 2)), n = dn.night, st = REGION === 'leotik';
+  AIR.mist = Math.min(1, 1.0 * bump(6.6, 1.5) + 0.55 * bump(19.2, 1.4) + 0.55 * n + (st ? 0.55 : 0.05)); AIR.haze = (st ? 0.0016 : 0.0009) * (1 + bump(6.8, 2) + bump(18, 1.8));
+  const g = world.heightAt(P.pos.x, P.pos.z), y = Math.min(g, P.pos.y); AIR.y0 = AIR.y0 === 0 || Math.abs(AIR.y0 - y) > 25 ? y : AIR.y0 + (y - AIR.y0) * Math.min(1, dt * 0.25);
+  AIR.glow.copy(sun.color).multiplyScalar(0.30 * Math.min(1.6, sun.intensity)); AIR.mistC.copy(scene.fog.color).multiplyScalar(n > 0.5 ? 1.35 : 0.92).lerp(sun.color, 0.06 * Math.min(1, sun.intensity));
+  AIR.vapour = sky.vapour; AIR.shade = 0.8 * (1 - n) * Math.min(1, Math.max(0, SUN_DIR.y * 4 - 0.4)) * (st ? 0.4 : 1); AIR.k = 1 - 0.7 * (G.shade || 0); lens.shade.air = AIR;
+}
+
 /* the post chain draws into a multisampled target: without it the renderer's own antialiasing is lost,
    and every toon outline and roof edge crawls as the camera moves (fewer samples on a phone) */
 function smoothTarget() {
@@ -219,6 +230,12 @@ const interiors = createInteriors({
 interiors.setRenderer(renderer);   // (the windows take their picture of the land outside with it)
 interiors.addDoors(world.doors || []);
 const sky = buildSky(scene, buildEldiShip, REGION === 'leotik' ? 'storm' : 'golden');
+/* and behind the ridge you can see, the higher ranges you can't get to, one behind another into the blue (the full game) */
+if (FULL && REAL.on && (REGION === 'xilia' || REGION === 'aakalay')) {
+  const R = mulberry32(4711), list = [];
+  for (let i = 0; i < 17; i++) { const a = (i + 0.2 + 0.6 * R()) / 17 * Math.PI * 2, d = 1500 + R() * 1100; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: (430 + R() * 420) * d / 1700, r: 520 + R() * 420, sz: 0.7 + R() * 0.7, turn: R() * 6.28, snow: 1 }); }
+  farPeaks(scene, list, -20);
+}
 /* day and night: the sun crosses the sky; at night the Esik glow */
 const dn = createDayNight({ scene, sky, sun, hemi, rim, renderer, bloom, region: REGION, startHour: SAVE.hour ?? 9 });
 particles = new Particles(scene, 3500);
@@ -5386,7 +5403,8 @@ function frame(now) {
   const indoors = !!interiors.inside;
   if (sun.castShadow === indoors) sun.castShadow = !indoors && OPT.shadows;
   if (indoors) { sun.intensity *= 0.15; if (REAL.on) hemi.intensity *= FULL ? 1.8 : 1.35; }
-  if (FULL) gradeIndoors(lens.grade, indoors);
+  if (REAL.on) lens.grade.material.uniforms.uDark.value = indoors ? 0 : 0.58 * dn.night;
+  if (FULL) { gradeIndoors(lens.grade, indoors); if (REAL.on) breathe(indoors, dt); }
   composer.render();
 }
 
@@ -5422,7 +5440,8 @@ function startVelki() {
     makeComposer(sc) {
       const c = new EffectComposer(renderer, smoothTarget());
       c.addPass(new RenderPass(sc, camera));
-      addLens(c, camera, { bloom: new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.6, 1.05), paint: paintPass(ShaderPass), output: new OutputPass() }).shade.enabled = OPT.ao !== false;
+      c.lens = addLens(c, camera, { bloom: new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.6, 1.05), paint: paintPass(ShaderPass), output: new OutputPass() });
+      c.lens.shade.enabled = OPT.ao !== false;
       const pr = Math.min(devicePixelRatio, TIER.pixels) * OPT.scale; c.setPixelRatio(pr); c.setSize(innerWidth, innerHeight);
       vkComposer = c; return c;
     },
@@ -5478,7 +5497,8 @@ function vkCtx() {
     makeComposer(sc) {
       const c = new EffectComposer(renderer, smoothTarget());
       c.addPass(new RenderPass(sc, camera));
-      addLens(c, camera, { bloom: new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 1.1), paint: paintPass(ShaderPass), output: new OutputPass() }).shade.enabled = OPT.ao !== false;
+      c.lens = addLens(c, camera, { bloom: new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 1.1), paint: paintPass(ShaderPass), output: new OutputPass() });
+      c.lens.shade.enabled = OPT.ao !== false;
       const pr = Math.min(devicePixelRatio, TIER.pixels) * OPT.scale; c.setPixelRatio(pr); c.setSize(innerWidth, innerHeight);
       vkComposer = c; return c;
     },

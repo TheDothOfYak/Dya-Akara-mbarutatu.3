@@ -26,7 +26,7 @@ import { drawBale } from './joiner.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP, MEADOW } from './terrain.js';
 import { MANOR_SPOTS } from './interiors.js';
-import { hanging, swing } from './smooth.js';
+import { hanging, swing, podShape, podKit } from './smooth.js';
 export { STEP };
 
 export const WATER_LEVEL = 0;
@@ -408,7 +408,7 @@ export function buildProperty(scene) {
   const beads = new Kit(scene, new THREE.OctahedronGeometry(1, 0), glowMat, 17000, false); noSolid(beads.mesh);   // specks of light: nothing to trip on
   // the threads hanging from the leaf-clouds, and the drop of light on each one's end: they sway, and you walk through them
   const threadKit = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), glowMat, 2000, false), threads = hanging(threadKit);
-  const dropKit = new Kit(scene, new THREE.OctahedronGeometry(1, 0), glowMat, 2000, false), drops = hanging(dropKit);
+  const dropKit = new Kit(scene, REAL.on ? podShape() : new THREE.OctahedronGeometry(1, 0), glowMat, 2000, false), drops = REAL.on ? podKit(dropKit) : hanging(dropKit);
   const shelfG = new THREE.CylinderGeometry(1, 0.6, 0.18, 9, 1, false, 0, Math.PI); 
   const shelves = new Kit(scene, shelfG, glowMat, 1200, false);
   const mossCaps = new Kit(scene, new THREE.IcosahedronGeometry(1, REAL.on ? 3 : 1), REAL.on ? paint(toon(0xffffff, { emissive: 0x0a2a1c }), 'land', 2) : glowMat, 500, false); if (REAL.on) mossCaps.mesh.userData.keepFacets = true;
@@ -542,7 +542,7 @@ export function buildProperty(scene) {
     const cLeaves = new Kit(scene, new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), 1100, false); noSolid(cLeaves.mesh);
     const cVines = new Kit(scene, new THREE.CylinderGeometry(1, 0.6, 1, 5, 1, true), toon(0xffffff), 9000, false), vines = hanging(cVines);   // (not solid: Brindle catches them by the latch points below)
     const vineAs = h => ({ put: (...a) => vines.put(h, ...a) });   // a vine's lengths all swing as one, from its top
-    const cTips = new Kit(scene, new THREE.OctahedronGeometry(1, 0), colGlowMat, 3000, false), tips = hanging(cTips);   // the lights on the vines, swinging with them
+    const cTips = new Kit(scene, REAL.on ? podShape() : new THREE.OctahedronGeometry(1, 0), colGlowMat, 3000, false), tips = REAL.on ? podKit(cTips) : hanging(cTips);   // the lights on the vines, swinging with them
     const cSeams = new Kit(scene, new THREE.BoxGeometry(1, 1, 1), colGlowMat, 1800, false);
     const cBeads = new Kit(scene, new THREE.OctahedronGeometry(1, 0), colGlowMat, 15000, false); noSolid(cBeads.mesh);
     const cShelves = new Kit(scene, shelfG, colGlowMat, 420, false);
@@ -1490,7 +1490,7 @@ export function buildProperty(scene) {
   /* no lamp posts on the land: the paths are lit by glow-trees — old broadleaves along them, hung with strands of the
      wood's own light at every length, that wake at dusk. Each leans a bough out over the path, and a Punk's vines catch
      in those boughs: tree to tree is the quick way along. (nx, nz) points from the path to the tree. */
-  const glowPods = new Kit(scene, new THREE.IcosahedronGeometry(1, 0), colGlowMat, 3000, false), pods = hanging(glowPods);
+  const glowPods = new Kit(scene, REAL.on ? podShape() : new THREE.IcosahedronGeometry(1, 0), colGlowMat, 3000, false), pods = REAL.on ? podKit(glowPods) : hanging(glowPods);
   const glowStrands = new Kit(scene, new THREE.CylinderGeometry(1, 1, 1, 4), toon(0xffffff), 3000, false), strands = hanging(glowStrands);   // hanging strands and their pods: they sway, and you brush through them
   const glowTree = (x, z, nx, nz) => {
     const g = heightAt(x, z), h = 10 + rng() * 3.5, bark = new THREE.Color('#4a3a2c').offsetHSL(0, 0, (rng() - 0.5) * 0.05).getStyle();

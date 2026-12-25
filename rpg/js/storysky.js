@@ -7,25 +7,33 @@
    ============================================================ */
 import * as THREE from 'three';
 import { REAL, cloudPicture } from './foliage.js';
+import { FULL } from './tier.js';
 import { planet, planetTexture } from './sky.js';
+import { Vapour, VAPOUR, nightLayer } from './heavens.js';
 import { noSolid } from './solid.js';
 import { mulberry32 } from './util.js';
 
 const WORLDS = {
-  velki: { seed: 8.7, sea: 0.47, water: [60, 105, 140], land: [128, 140, 70], high: [150, 96, 62], atmo: 0xa8d8ff },   // Tanoc's home, seen from Xikia
+  velki: { seed: 8.7, veil: 0.05, sea: 0.47, water: [60, 105, 140], land: [128, 140, 70], high: [150, 96, 62], atmo: 0xa8d8ff },   // Tanoc's home, seen from Xikia
   xikia: { seed: 3.1, sea: 0.5, water: [50, 110, 165], land: [96, 150, 92], high: [170, 160, 120], atmo: 0x9fd6ff },
   moon: { seed: 21, sea: 0.62, water: [140, 140, 150], land: [190, 184, 170], high: [215, 210, 200], atmo: 0xd8d0c4 },
 };
 /* one of the worlds, lit from `sun` (a direction that may go on changing) */
 export function storyPlanet(name, radius, sun, seed) {
   const W = { ...WORLDS[name] }; if (seed != null) W.seed = seed;
-  const g = planet(radius, planetTexture(W.seed, W), W.atmo, new THREE.Vector3());
+  const g = planet(radius, planetTexture(W.seed, W), W.atmo, new THREE.Vector3(), sun);
   g.traverse(o => { if (o.material) o.material.fog = false; });
-  const m = g.userData.ball.material; m.uniforms = { ...m.uniforms, uSun: { value: sun } };
+  if (!REAL.on) { const m = g.userData.ball.material; m.uniforms = { ...m.uniforms, uSun: { value: sun } }; }
   return noSolid(g);
 }
 /* banks of cloud that ride along with you, so they are always over the land and never reached */
-export function storyClouds(scene, { n = 22, low = 230, seed = 5, color = 0xffffff, opacity = 0.9, drift = 1 } = {}) {
+export function storyClouds(scene, { n = 22, low = 230, seed = 5, color = 0xffffff, opacity = 0.9, drift = 1, cover = 0.5 } = {}) {
+  if (REAL.on && VAPOUR) {   // the full game: clouds with an inside, lit by the land's own sun and sky
+    const v = new Vapour({ cover, seed, wind: [0.010 * drift, 0.004 * drift] }), L = v.light, c = new THREE.Color(); scene.add(noSolid(v.mesh));
+    return { group: v.mesh, vapour: v, light() {}, again: () => v.again(), update: (dt, cam) => v.update(dt, cam),
+      /* dir: toward the sun; sun: its light; top, low: the sky's colours overhead and along the horizon */
+      lit(dir, sun, top, low, k = 1) { L.dir.copy(dir); L.sun.copy(sun.color).multiplyScalar(sun.intensity * k); L.top.copy(c.copy(top).lerp(low, 0.35)).multiplyScalar(0.9); L.low.copy(low).multiplyScalar(0.75); } };
+  }
   const group = noSolid(new THREE.Group()), R = mulberry32(seed), mats = [];
   scene.add(group);
   if (REAL.on) for (let i = 0; i < n; i++) {
@@ -38,10 +46,19 @@ export function storyClouds(scene, { n = 22, low = 230, seed = 5, color = 0xffff
     }
   }
   return {
-    group,
+    group, lit() {}, again() {},
     light(c, o = 1) { for (const m of mats) { m.color.copy(c); m.opacity = m.userData.o * o; } },
     update(dt, cam) { group.position.x = cam.x; group.position.z = cam.z; for (const s of group.children) { s.position.x += dt * drift; if (s.position.x > 1900) s.position.x = -1900; } },
   };
+}
+/* the night over a story's land: the river of suns and the stars, coming up as `opacity` does (it stands in for a
+   material, so the lands can go on fading their stars as they always have) */
+export function storyNight(sky) { const L = nightLayer(); noSolid(L.group); sky.parent ? sky.parent.add(L.group) : sky.add(L.group); let o = 0; L.set(0); return { get opacity() { return o; }, set opacity(v) { o = v; L.set(v); }, update: L.update }; }
+/* the air over a story's land, as lens.js wants it (the full game): call it every frame before drawing */
+export function storyAir(composer, { dir, sun, fog, y = 0, mist = 0.1, haze = 0.0009, clouds = null, shade = 0.5, dark = 0 }) {
+  const L = composer && composer.lens; if (!L || !REAL.on) return; const g = L.grade.material.uniforms.uDark; if (g) g.value = dark; if (!FULL) return;
+  const A = L.air || (L.air = { k: 1, glow: new THREE.Color(), mistC: new THREE.Color(), y0: y }); A.sunDir = dir; A.haze = haze; A.mist = mist; A.y0 = Math.abs(A.y0 - y) > 25 ? y : A.y0 + (y - A.y0) * 0.01;
+  A.glow.copy(sun.color).multiplyScalar(0.3 * Math.min(1.6, sun.intensity)); A.mistC.copy(fog.color); A.vapour = clouds && clouds.vapour; A.shade = shade * Math.min(1, Math.max(0, dir.y * 4 - 0.4)) * Math.min(1, sun.intensity); L.shade.air = A;
 }
 /* far mountains as mountains are: ridges running down from a broken summit, gullies between them, scree below,
    snow lying wherever it is high and not too steep, dark forest up to the tree line. All of them in one draw.

@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { REAL } from './foliage.js';
 import { FULL } from './tier.js';
 import { MirrorPass } from './mirror.js';
+import { LAYER, FOLD } from './heavens.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -49,8 +50,12 @@ class ShadePass extends Pass {
     super();
     this.camera = camera; this.tap = tap;
     this.sun = null;   // { dir: the live direction toward the sun, light: the sun's own light } — set it and its light streams (shafts)
+    /* the air over the land (the full game): null, or { sunDir, glow (colour of light caught in haze), haze (how thick, per metre), mist (0..1 of ground mist),
+       mistC (its colour), y0 (the level it lies at), vapour (heavens.js clouds, whose shadows cross the ground), shade (how dark those are) } */
+    this.air = null;
     this.material = new THREE.ShaderMaterial({
       uniforms: {
+        uWorld: { value: new THREE.Matrix4() }, uAir: { value: 0 }, uHaze: { value: 0 }, uMist: { value: 0 }, uY0: { value: 0 }, uShadeK: { value: 0 }, uTime: { value: 0 }, uGlowC: { value: new THREE.Color() }, uMistC: { value: new THREE.Color() }, uSunW: { value: new THREE.Vector3(0, 1, 0) }, tCloud: { value: null }, uCloudO: { value: new THREE.Vector2() },
         tDiffuse: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
         uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() },
         uStrength: { value: 1 }, uRadius: { value: 0.75 }, uShade: { value: REAL.on ? new THREE.Color(0.36, 0.355, 0.39) : new THREE.Color(0.36, 0.38, 0.52) },
@@ -70,6 +75,21 @@ class ShadePass extends Pass {
           return v.xyz / v.w;
         }
         float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+        #ifdef AIR
+        uniform mat4 uWorld; uniform float uAir, uHaze, uMist, uY0, uShadeK, uTime; uniform vec3 uGlowC, uMistC, uSunW; uniform sampler2D tCloud; uniform vec2 uCloudO;
+        ${LAYER} ${FOLD}
+        float ah(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float an(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ah(i), ah(i + vec2(1, 0)), f.x), mix(ah(i + vec2(0, 1)), ah(i + vec2(1, 1)), f.x), f.y); }
+        /* what lies between you and a thing: haze that shines toward the sun, mist that keeps to the low ground; and the shadows of the clouds going over */
+        vec3 through(vec3 c, vec3 p, float dist) {
+          vec3 w = (uWorld * vec4(p, 1.0)).xyz, o = uWorld[3].xyz, d = (w - o) / max(dist, 0.01); float len = min(length(w - o), 2600.0);
+          if (uShadeK > 0.0) { vec3 q = uSunW * shell(uSunW, 2.0) + vec3(w.x - o.x, 0.0, w.z - o.z) * 0.0045; q.xz += uCloudO; float a = texture2D(tCloud, fold(normalize(q))).a; c *= mix(vec3(1.0), vec3(0.50, 0.55, 0.66), smoothstep(0.25, 0.9, a) * uShadeK); }
+          float s = max(dot(d, uSunW), 0.0), air = 1.0 - exp(-len * uHaze); c = mix(c, uGlowC, air * (0.06 + 0.30 * pow(s, 3.0) + 0.42 * pow(s, 14.0)));
+          if (uMist > 0.0) { float f = 0.16, a0 = clamp(o.y - uY0, -4.0, 90.0), a1 = clamp(w.y - uY0, -4.0, 90.0), dy = a1 - a0, m = abs(dy) < 0.05 ? exp(-a0 * f) : (exp(-a0 * f) - exp(-a1 * f)) / (dy * f);
+            vec2 g = w.xz * 0.021 + uTime * vec2(0.020, 0.011); float torn = 0.35 + 1.3 * smoothstep(0.25, 0.8, an(g) * 0.62 + an(g * 2.7 + 5.0) * 0.38);
+            float k = 1.0 - exp(-m * max(len - 9.0, 0.0) * 0.010 * uMist * torn); c = mix(c, uMistC * (1.0 + 1.6 * pow(s, 5.0)), k * 0.92); }
+          return c; }
+        #endif
         /* shafts of light: where the open sky shows between here and the sun, its light streams across the picture */
         vec3 shafts() {
           if (uSunK <= 0.0) return vec3(0.0);
@@ -122,7 +142,12 @@ class ShadePass extends Pass {
           #ifdef AO_ONLY
           if (fade <= 0.0) { gl_FragColor = vec4(1.0); return; }
           #endif
-          if (fade <= 0.0) { gl_FragColor = vec4(src.rgb + sh, src.a); return; }
+          #ifdef AIR
+          #define THROUGH(c) (uAir > 0.0 ? mix(c, through(c, p, length(p)), uAir) : c)
+          #else
+          #define THROUGH(c) (c)
+          #endif
+          if (fade <= 0.0) { gl_FragColor = vec4(THROUGH(src.rgb) + sh, src.a); return; }
           #ifdef AO_MAP
           float ao = smoothAO(dist);
           #else
@@ -147,7 +172,7 @@ class ShadePass extends Pass {
           gl_FragColor = vec4(ao, ao, ao, 1.0); return;
           #endif
           ao = mix(ao, 1.0, smoothstep(1.2, 3.0, max(src.r, max(src.g, src.b))));   // glows aren't shaded
-          gl_FragColor = vec4(src.rgb * mix(uShade, vec3(1.0), ao) + sh, src.a);
+          gl_FragColor = vec4(THROUGH(src.rgb * mix(uShade, vec3(1.0), ao)) + sh, src.a);
           #ifdef LENS_DEBUG
             gl_FragColor = vec4(vec3(ao), 1.0);
           #endif
@@ -157,7 +182,7 @@ class ShadePass extends Pass {
     if (FULL) {   // the shading by itself first, then smoothed as it is laid on
       this.aoMat = this.material.clone(); this.aoMat.uniforms = this.material.uniforms; this.aoMat.defines = { AO_ONLY: 1 };
       this.aoRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-      this.material.defines = { AO_MAP: 1 }; this.material.uniforms.tAO = { value: null };
+      this.material.defines = { AO_MAP: 1, AIR: 1 }; this.material.uniforms.tAO = { value: null };
     }
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     this.qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -178,6 +203,11 @@ class ShadePass extends Pass {
         if (L) u.uSunCol.value.copy(L.color).multiplyScalar(0.9);
       }
     }
+    const A = this.air; u.uAir.value = A && this.aoRT ? A.k ?? 1 : 0;
+    if (u.uAir.value > 0) {
+      u.uWorld.value.copy(this.camera.matrixWorld); u.uHaze.value = A.haze || 0; u.uMist.value = A.mist || 0; u.uY0.value = A.y0 || 0; u.uGlowC.value.copy(A.glow); u.uMistC.value.copy(A.mistC); u.uSunW.value.copy(A.sunDir); u.uTime.value = (performance.now() / 1000) % 5000;
+      const v = A.vapour, D = v && v.du; u.uShadeK.value = D && D.tB.value ? (A.shade || 0) : 0; if (u.uShadeK.value > 0) { u.tCloud.value = D.tB.value; u.uCloudO.value.copy(D.oB.value); }
+    }
     if (this.aoRT) {
       u.tAO.value = null; this.quad.material = this.aoMat; renderer.setRenderTarget(this.aoRT); renderer.render(this.quad, this.qcam);
       this.quad.material = this.material; u.tAO.value = this.aoRT.texture;
@@ -194,12 +224,12 @@ class GradePass extends Pass {
     this.material = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
-        uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: REAL.on ? 0.86 : 1.05 }, uLoud: { value: REAL.on ? 0.5 : 0.3 }, uContrast: { value: REAL.on ? 1.0 : 1.09 }, uVig: { value: 0.3 },
+        uSharp: { value: COARSE ? 0.2 : 0.38 }, uSat: { value: REAL.on ? 0.86 : 1.05 }, uLoud: { value: REAL.on ? 0.5 : 0.3 }, uContrast: { value: REAL.on ? 1.0 : 1.09 }, uVig: { value: 0.3 }, uDark: { value: 0 },
         uCool: { value: REAL.on ? new THREE.Color(0.97, 0.99, 1.04) : new THREE.Color(0.93, 0.975, 1.09) }, uWarm: { value: new THREE.Color(1.05, 1.012, 0.945) },
       },
       vertexShader: VERT,
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; uniform float uSat; uniform float uLoud; uniform float uContrast; uniform float uVig;
+        uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; uniform float uSat; uniform float uLoud; uniform float uContrast; uniform float uVig; uniform float uDark;
         uniform vec3 uCool; uniform vec3 uWarm; varying vec2 vUv;
         void main() {
           vec4 src = texture2D(tDiffuse, vUv);
@@ -213,6 +243,7 @@ class GradePass extends Pass {
           c = max(mix(vec3(l), c, uSat), 0.0);                                   // colour
           { float mxc = max(c.r, max(c.g, c.b)), mnc = min(c.r, min(c.g, c.b)), st = (mxc - mnc) / max(mxc, 1e-3);
             c = mix(c, vec3(l), smoothstep(0.5, 1.0, st) * uLoud); }                // the loudest colours brought back toward what a camera sees
+          c = mix(c, l * vec3(0.78, 0.98, 1.32), uDark * (1.0 - smoothstep(0.10, 0.55, l)));   // by night eyes lose colours, all but those of lamps
           c *= mix(uCool, uWarm, smoothstep(0.03, 0.75, l));                     // cool shadows, warm lights
           c = mix(pow(c / 0.2, vec3(uContrast)) * 0.2, c, smoothstep(0.5, 1.6, l)); // contrast, about a mid grey (bright haze and glows left as they are)
           vec2 q = (vUv - 0.5) * vec2(1.0, 0.82);

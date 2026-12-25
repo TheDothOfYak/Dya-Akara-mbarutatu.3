@@ -11,6 +11,7 @@ import { REAL, cloudPicture } from './foliage.js';
 import { fbm, mulberry32 } from './util.js';
 import { glowSprite } from './gfx.js';
 import { noSolid } from './solid.js';
+import { heavenlyBody, starField, galaxy, GALAXY_SAMPLER, BODY_LIFT, Vapour, VAPOUR } from './heavens.js';
 
 /* SUN_DIR is the LIVE direction toward the shadow-casting light (sun by day, Velki-shine by
    night). daynight.js rewrites it every frame; main places the DirectionalLight along it.
@@ -28,6 +29,47 @@ const NOISE_GLSL = `
   float fbm3(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += n3(p) * a; p *= 2.02; a *= 0.5; } return s; }
 `;
 
+/* haze takes the colour of the sky behind it, and the sky is deeper and bluer higher up: so a far mountain's foot is lost in
+   the pale of the horizon and its head stands blue, instead of the whole of it being washed one colour (every material's fog) */
+if (REAL.on) {
+  const K = THREE.ShaderChunk;
+  K.fog_pars_vertex = K.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogUp;');
+  K.fog_vertex = K.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogUp = dot( viewMatrix[ 1 ].xyz, mvPosition.xyz ) / max( length( mvPosition.xyz ), 0.001 );');
+  K.fog_pars_fragment = K.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogUp;');
+  K.fog_fragment = K.fog_fragment.replace(/mix\( gl_FragColor\.rgb, fogColor, fogFactor \)/, 'mix( gl_FragColor.rgb, fogColor * mix( vec3( 1.0 ), vec3( 0.30, 0.44, 0.86 ), smoothstep( 0.015, 0.34, vFogUp ) ), fogFactor * ( 1.0 - 0.25 * smoothstep( 0.05, 0.4, vFogUp ) ) )');
+}
+/* the sky as it really is (heavens.js holds what is beyond it): the colours of the hour, the sun's own glare in the haze,
+   and behind them, by day only just and by night in full, Pia'don's outer cloud */
+function realDome(pal) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uSun: { value: SKY_SUN }, uTime: { value: 0 }, uFlash: { value: 0 }, uSunVis: { value: 1 }, uStars: { value: 1 }, uNeb: { value: 1 }, uBand: { value: 0 }, uNight: { value: 0 }, tG: GALAXY_SAMPLER,
+      uZen: { value: new THREE.Vector3(...pal.zen) }, uMid: { value: new THREE.Vector3(...pal.mid) }, uHor: { value: new THREE.Vector3(...pal.hor) }, uLow: { value: new THREE.Vector3(...pal.low) }, uGlow: { value: new THREE.Vector3(...pal.glow) }, uStorm: { value: pal.storm } },
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: `varying vec3 vDir; uniform vec3 uSun, uZen, uMid, uHor, uLow, uGlow; uniform float uTime, uFlash, uStorm, uSunVis, uStars, uNeb, uBand, uNight; uniform samplerCube tG;
+      float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+      void main(){
+        vec3 d = normalize(vDir); float h = d.y, s = max(dot(d, uSun), 0.0);
+        vec3 col = h > 0.0 ? mix(mix(uHor, uMid, 1.0 - exp(-h * 7.5)), uZen, smoothstep(0.10, 0.85, h)) : mix(uHor, uLow, smoothstep(0.0, -0.35, h));
+        // the side of the sky the sun is on is warmer, low down, and the far side cooler
+        float side = dot(normalize(d.xz + 1e-4), normalize(uSun.xz + 1e-4)) * 0.5 + 0.5, lowd = exp(-abs(h) * 6.0);
+        col = mix(col, col * mix(vec3(0.80, 0.86, 1.06), vec3(1.05, 1.0, 0.94), side), lowd * uSunVis);
+        col = pow(max(col, 0.0), vec3(2.2));
+        vec3 g = pow(uGlow, vec3(2.2));
+        col += g * (pow(s, 5.0) * 0.20 + pow(s, 28.0) * 0.45 + pow(s, 220.0) * 1.1) * uSunVis;
+        col += vec3(1.0, 0.88, 0.68) * smoothstep(0.99972, 0.99990, s) * 14.0 * uSunVis * step(-0.03, uSun.y);
+        float up = mix(smoothstep(0.02, 0.55, h), smoothstep(-0.03, 0.20, h), uNight) * (1.0 - pow(s, 3.0) * uSunVis);
+        col += textureCube(tG, d).rgb * up * mix(0.10 * uNeb, 0.95 + 0.25 * uBand, uNight) * (1.0 - uStorm * 0.55);
+        // airglow: even a dark night has a breath of light along the bottom of it
+        col += vec3(0.020, 0.040, 0.044) * uNight * exp(-abs(h - 0.05) * 9.0);
+        col += vec3(0.42, 0.46, 0.7) * uFlash * 0.16 * smoothstep(-0.1, 0.4, h);
+        col += (ign(gl_FragCoord.xy) - 0.5) / 700.0 * sqrt(max(col, 0.0) + 0.002);   // (a grain too fine to see, so slow changes of colour don't show as steps)
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
+      }`,
+    side: THREE.BackSide, depthWrite: false, toneMapped: false,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), mat); m.frustumCulled = false; m.renderOrder = -10; m.onBeforeRender = r => galaxy(r);
+  return m;
+}
 function skyDome(pal) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -113,47 +155,11 @@ export function planetTexture(seed, pal) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-const PLANET_LIFT = { value: 0 };   // shared: planets glow a touch brighter against the night
-/* the same worlds as seen from orbit: ragged coasts, mountains, weather in swirls, night coming on softly round the limb,
-   and the day sky's own haze laid over them, since they stand behind it */
-function realPlanet({ seed, pal }, atmo) {
-  const C = a => new THREE.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, THREE.SRGBColorSpace);
-  const airless = pal.sea > 0.6;
-  return new THREE.ShaderMaterial({
-    uniforms: { uSun: { value: SKY_SUN }, uAtmo: { value: new THREE.Color(atmo) }, uLift: PLANET_LIFT, uSeed: { value: seed }, uSea: { value: pal.sea }, uWater: { value: C(pal.water) }, uLand: { value: C(pal.land) }, uHigh: { value: C(pal.high) } },
-    vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
-      void main(){ vP = normalize(position); vN = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `uniform vec3 uSun, uAtmo, uWater, uLand, uHigh; uniform float uLift, uSeed, uSea; varying vec3 vP, vN, vV;
-      float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-      float fb(vec3 p, int o){ float a = 0.5, s = 0.0; for (int i = 0; i < 7; i++) { if (i >= o) break; s += a * n3(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
-      void main(){
-        vec3 N = normalize(vN), V = normalize(vV), P = vP + uSeed * 3.1; float ndl = dot(N, uSun);
-        vec3 w = vec3(fb(P * 2.0, 4), fb(P * 2.0 + 9.0, 4), fb(P * 2.0 + 19.0, 4)) - 0.47;
-        vec3 col; float spec = 0.0;
-        ${airless ? `
-          float m = fb(P * 2.2 + w * 1.5, 6), pits = 0.0;                      // seas of old lava, and craters at three sizes
-          for (int k = 0; k < 3; k++) { float s = k == 0 ? 5.0 : k == 1 ? 11.0 : 23.0; vec3 q = P * s, i = floor(q); float best = 1.0; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 c = i + vec3(x, y, z); vec3 o = vec3(h3(c), h3(c + 7.0), h3(c + 13.0)); best = min(best, length(q - c - o) / (0.25 + 0.5 * h3(c + 3.0))); } pits += (smoothstep(0.75, 1.0, best) - 1.0) * 0.28 + smoothstep(0.8, 0.95, best) * (1.0 - smoothstep(0.95, 1.25, best)) * 0.22; }
-          col = mix(uWater * 0.7, uHigh, smoothstep(0.36, 0.56, m)) * (1.0 + pits) * 0.8;` : `
-          float land = fb(P * 1.7 + w * 1.1, 7), hgt = smoothstep(uSea * 0.96, uSea * 0.96 + 0.2, land), dry = fb(P * 3.1 + 5.0, 5), coast = smoothstep(uSea * 0.955, uSea * 0.965, land);
-          vec3 sea = uWater * mix(0.32, 0.95, smoothstep(uSea * 0.82, uSea * 0.96, land));
-          vec3 gr = mix(uLand * 0.55, uHigh * 0.8, smoothstep(0.38, 0.62, dry)) * (0.7 + 0.6 * fb(P * 14.0, 4)); gr = mix(gr, uHigh * 0.55, hgt * 0.6);
-          col = mix(sea, gr, coast); float cap = smoothstep(0.8, 0.88, abs(vP.y) + (dry - 0.5) * 0.18); col = mix(col, vec3(0.82, 0.87, 0.92), cap);
-          float cl = fb(P * vec3(2.6, 4.4, 2.6) + w * 3.4, 7); cl = smoothstep(0.47, 0.7, cl); col = mix(col * (1.0 - 0.35 * cl), vec3(0.95), cl * 0.92);
-          spec = (1.0 - coast) * (1.0 - cl) * pow(max(dot(reflect(-uSun, N), V), 0.0), 40.0) * 0.5;`}
-        float day = smoothstep(${airless ? '-0.03, 0.22' : '-0.16, 0.42'}, ndl);
-        col *= mix(vec3(1.0), vec3(1.15, 0.72, 0.48), ${airless ? '0.0' : '(1.0 - smoothstep(0.0, 0.32, ndl)) * smoothstep(-0.16, 0.05, ndl)'});   // sunset along the edge of night
-        float ndv = max(dot(N, V), 0.0), rim = pow(1.0 - ndv, 3.0);
-        col = col * (day * 1.05 + 0.035 + uLift * 0.12) + spec * day + uAtmo * rim * ${airless ? '0.03' : '(0.1 + 0.9 * day)'};
-        col = min(col, vec3(1.15)); col *= 1.0 - 0.3 * col;   // ice and cloud in full sun are white, not lamps
-        vec3 haze = mix(vec3(0.13, 0.19, 0.36), uAtmo * 0.45, 0.25);
-        gl_FragColor = vec4(mix(col, haze, clamp(0.36 - uLift * 1.03, 0.0, 0.36)), 1.0);
-      }` });
-}
-export function planet(radius, tex, atmo, pos) {
+const PLANET_LIFT = BODY_LIFT;   // shared: planets glow a touch brighter against the night
+export function planet(radius, tex, atmo, pos, sun = SKY_SUN) {
+  if (REAL.on) return heavenlyBody(radius, { seed: tex.seed, ...tex.pal }, atmo, pos, sun);
   const grp = new THREE.Group();
-  const mat = REAL.on ? realPlanet(tex, atmo) : new THREE.ShaderMaterial({
+  const mat = new THREE.ShaderMaterial({
     uniforms: { uMap: { value: tex }, uSun: { value: SKY_SUN }, uAtmo: { value: new THREE.Color(atmo) }, uLift: PLANET_LIFT },
     vertexShader: `
       varying vec2 vUv; varying vec3 vN; varying vec3 vV;
@@ -215,29 +221,32 @@ export function buildSky(scene, buildShip, palName = 'golden') {
   const pal = SKY_PALETTES[palName];
   const rng = mulberry32(77);
   const before = new Set(scene.children);
-  const dome = skyDome(pal); scene.add(dome);
+  const dome = REAL.on ? realDome(pal) : skyDome(pal); scene.add(dome);
 
   // the sister Tatu, hanging huge and close
   const big = planet(520, planetTexture(3.1, { sea: 0.5, water: [50, 110, 165], land: [96, 150, 92], high: [170, 160, 120] }), 0x9fd6ff,
     new THREE.Vector3(-1500, 980, -2300));
-  const wild = planet(260, planetTexture(8.7, { sea: 0.44, water: [60, 95, 120], land: [128, 140, 60], high: [150, 82, 52] }), 0xffb38a,
+  const wild = planet(260, planetTexture(8.7, { veil: 0.05, sea: 0.44, water: [60, 95, 120], land: [128, 140, 60], high: [150, 82, 52] }), 0xffb38a,
     new THREE.Vector3(1900, 620, -1500));
   scene.add(big, wild);
   // Kalo — the moons
   const kalo = [];
-  [[60, -600, 1150, -2600, 0xd8d0c4], [34, 900, 1400, -2100, 0xb7c2d6], [22, 2300, 300, 900, 0xe6c9a8]].forEach(([r, x, y, z, c]) => {
-    const tex = planetTexture(r * 0.37, { sea: 0.62, water: [140, 140, 150], land: [190, 184, 170], high: [215, 210, 200] });
+  (REAL.on ? [[96, -330, 1330, -2500, 0xd8d0c4], [54, 900, 1500, -2100, 0xb7c2d6], [40, 2300, 420, 900, 0xe6c9a8]] : [[60, -600, 1150, -2600, 0xd8d0c4], [34, 900, 1400, -2100, 0xb7c2d6], [22, 2300, 300, 900, 0xe6c9a8]]).forEach(([r, x, y, z, c], i) => {
+    const tex = planetTexture((REAL.on ? [60, 34, 22][i] : r) * 0.37, { sea: 0.62, water: [140, 140, 150], land: [190, 184, 170], high: i === 2 && REAL.on ? [226, 190, 150] : [215, 210, 200] });
     const k = planet(r, tex, c, new THREE.Vector3(x, y, z)); scene.add(k); kalo.push(k);
   });
-  // a distant ringed wanderer of Pia'don
-  const ringed = planet(90, planetTexture(12.2, { sea: 0.3, water: [200, 140, 90], land: [220, 170, 110], high: [240, 210, 160] }), 0xffd9a0,
-    new THREE.Vector3(2600, 1500, 1400));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(130, 210, 96, 1), new THREE.MeshBasicMaterial({ color: 0xf0d2a0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false, depthWrite: false }));
-  ring.rotation.x = 1.2; ring.rotation.y = 0.3; ringed.add(ring); scene.add(ringed);
+  // the ringed wanderer of Pia'don
+  const ringed = planet(REAL.on ? 170 : 90, planetTexture(12.2, { kind: 'giant', rings: new THREE.Vector3(0.30, 0.86, -0.42), sea: 0.3, water: [200, 140, 90], land: [220, 170, 110], high: [240, 210, 160] }), 0xffd9a0,
+    REAL.on ? new THREE.Vector3(1500, 1180, 2500) : new THREE.Vector3(2600, 1500, 1400));
+  if (!REAL.on) { const ring = new THREE.Mesh(new THREE.RingGeometry(130, 210, 96, 1), new THREE.MeshBasicMaterial({ color: 0xf0d2a0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false, depthWrite: false }));
+    ring.rotation.x = 1.2; ring.rotation.y = 0.3; ringed.add(ring); }
+  scene.add(ringed);
 
   // the sun's disc glow
   const sun = glowSprite(0xffd7a0, 900, 0.9);
   sun.position.copy(SKY_SUN).multiplyScalar(3800); sun.material.fog = false; scene.add(sun);
+  const stars = REAL.on ? starField() : null; if (stars) scene.add(stars);
+  const vapour = REAL.on && VAPOUR ? new Vapour({ cover: pal.storm ? 0.66 : 0.50, storm: pal.storm, seed: pal.storm ? 5 : 1, wind: pal.storm ? [0.03, 0.012] : [0.010, 0.004] }) : null; if (vapour) scene.add(vapour.mesh);
 
   [big, wild, ringed, ...kalo].forEach(p => p.traverse(o => { if (o.material) o.material.fog = false; }));
 
@@ -259,7 +268,7 @@ export function buildSky(scene, buildShip, palName = 'golden') {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   const cloudMats = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 40; i++) {   // (its dice are thrown even where the real clouds take its place)
     const a = rng() * Math.PI * 2, r = 520 + rng() * 1100;
     const bank = new THREE.Group();
     const n = 2 + Math.floor(rng() * 3);
@@ -273,7 +282,7 @@ export function buildSky(scene, buildShip, palName = 'golden') {
     bank.userData.drift = 0.6 + rng() * 1.4;
     puffs.add(bank);
   }
-  scene.add(puffs);
+  if (!vapour) scene.add(puffs);
 
   const flocks = [];
   for (let i = 0; i < 4; i++) { const f = flock(rng); flocks.push(f); scene.add(f); }
@@ -290,7 +299,7 @@ export function buildSky(scene, buildShip, palName = 'golden') {
   let flash = 0, flashT = 3;
   const U = dome.material.uniforms;
   const api = {
-    dome, flash: 0, thunder: false, palette: palName,
+    dome, vapour, stars, flash: 0, thunder: false, palette: palName,
     /* daynight.js drives the look: sky colours (linear-ish [r,g,b] in the dome's pre-gamma space),
        star / nebula / Pia'don band strength, how visible the sun is, and a 0..1 night factor. */
     setTime(st) {
@@ -299,7 +308,7 @@ export function buildSky(scene, buildShip, palName = 'golden') {
       U.uStars.value = st.stars; U.uNeb.value = st.neb; U.uBand.value = st.band; U.uNight.value = st.night;
       U.uSunVis.value = st.sunVis;
       sun.position.copy(SKY_SUN).multiplyScalar(3800);
-      sun.material.opacity = 0.9 * st.sunVis;
+      sun.material.opacity = (REAL.on ? 0.35 : 0.9) * st.sunVis;
       sun.visible = st.sunVis > 0.01;
       PLANET_LIFT.value = st.night * 0.35;
       // clouds: lit by the scene lights, plus a little self-tint so they read against the night
@@ -307,7 +316,12 @@ export function buildSky(scene, buildShip, palName = 'golden') {
       puffMat.emissive.copy(puffEmis).lerp(st.cloudGlow, Math.max(st.night, st.twilight));
       puffMat.emissiveIntensity = 0.25 + st.twilight * 0.25 - st.night * 0.05;
       _cc.copy(puffMat.color).multiplyScalar(0.92).add(_ce.copy(puffMat.emissive).multiplyScalar(puffMat.emissiveIntensity * 1.6));
+      if (REAL.on) _cc.multiplyScalar(1 - 0.72 * st.night);
       for (const m of cloudMats) m.color.copy(_cc);
+      if (stars) { const w = stars.material.uniforms; w.uK.value = st.stars * (0.35 + 0.65 * st.night) * (pal.storm ? 0.5 : 1); w.uUp.value = st.night; }
+      if (vapour) { const L = vapour.light, p = v => Math.pow(v, 2.2), a = st.zen, m = st.mid, h = st.hor;
+        L.dir.copy(SUN_DIR); if (st.light) L.sun.copy(st.light).multiplyScalar(st.lightI * (1 - 0.45 * st.night));
+        L.top.setRGB(p(a[0] * 0.45 + m[0] * 0.55), p(a[1] * 0.45 + m[1] * 0.55), p(a[2] * 0.45 + m[2] * 0.55)).multiplyScalar(1.5); L.low.setRGB(p(h[0]), p(h[1]), p(h[2])).multiplyScalar(0.8); }
     },
     update(t, dt, camPos) {
       dome.material.uniforms.uTime.value = t;
@@ -320,6 +334,8 @@ export function buildSky(scene, buildShip, palName = 'golden') {
         dome.material.uniforms.uFlash.value = api.flash;
       }
       dome.position.copy(camPos);
+      if (stars) stars.material.uniforms.uT.value = t % 3600;
+      if (vapour) { vapour.update(dt, camPos); vapour.du.uFlash.value = api.flash || 0; }
       big.userData.ball.rotation.y = t * 0.004;
       wild.userData.ball.rotation.y = -t * 0.006;
       puffs.children.forEach(b => {
