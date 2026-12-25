@@ -272,6 +272,15 @@
     shadow(g, v, set, x + w * 0.08, y + k * 0.18, w * 0.85, k * 0.42, 0.45); g.drawImage(set.stones[o.seed % 4], x - w / 2, y - h * 0.985 + k * 0.1, w, h);
   }
 
+  /* way stones every 250 m, and the flag at your best */
+  function words(g, text, x, y, size, col, al) { g.textAlign = al || 'center'; g.font = '700 ' + size + 'px Georgia, serif'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(20,12,22,.66)'; g.strokeText(text, x, y); g.fillStyle = col; g.fillText(text, x, y); }
+  function markers(g, v, set, run, t) {
+    const land = run.land, k = v.k, x0 = v.cx - v.W / k, x1 = v.cx + v.W / k;
+    for (let m = Math.ceil(x0 / 250) * 250; m < x1; m += 250) { if (m <= 0) continue; const x = X(v, m), y = Y(v, land.h(m)), w = 2.0 * k, h = 3.9 * k; shadow(g, v, set, x, y + k * 0.1, w * 0.9, k * 0.4, 0.45); g.drawImage(set.stones[1], x - w / 2, y - h * 0.97, w, h); words(g, m + ' m', x, y - h - 6, clamp(k * 0.95, 13, 19), '#fff3d8'); }
+    if (run.best > 30 && run.best > x0 && run.best < x1) { const x = X(v, run.best), y = Y(v, land.h(run.best)), h = 6.8 * k, L = set.L, key = L.sun.map((q, i) => q * 0.7 + L.amb[i] * 0.4); g.lineCap = 'round'; g.strokeStyle = css(mul(hx('#5a3c22'), key)); g.lineWidth = Math.max(2, k * 0.17); g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke();
+      const top = [], bot = []; for (let i = 0; i <= 10; i++) { const u = i / 10, wv = CALM ? 0 : Math.sin(t * 5 - u * 5) * 0.28 * u; top.push([x + u * 3.4 * k, y - h + (wv + u * 0.3) * k]); bot.push([x + u * 3.4 * k * (u === 1 ? 0.86 : 1), y - h + (1.7 + wv - u * 0.15) * k]); } g.beginPath(); g.moveTo(top[0][0], top[0][1]); for (const p of top) g.lineTo(p[0], p[1]); for (const p of bot.reverse()) g.lineTo(p[0], p[1]); g.closePath(); const fg = g.createLinearGradient(x, 0, x + 3.4 * k, 0); fg.addColorStop(0, css(mul(hx('#c8502c'), key))); fg.addColorStop(0.5, css(mul(hx('#f0a03c'), key))); fg.addColorStop(1, css(mul(hx('#c8602c'), key))); g.fillStyle = fg; g.fill(); words(g, 'best', x + 1.7 * k, y - h - 6, clamp(k * 0.85, 12, 17), '#ffe2a0'); }
+  }
+
   /* ================= the start: the roost, or a cave in the mountainside ================= */
   let ROOST = null;
   function roostPic(set) {
@@ -350,14 +359,14 @@
   }
   /* pale lines off the wing tips when it is going hard, and the air it cuts */
   function trails(g, v, run, set, an, dt, sp, f, at) {
-    an.tr = an.tr || []; const go = !run.grounded && sp > 15 && !run.over; if (dt > 0) { for (const p of an.tr) p.a += dt; while (an.tr.length && an.tr[0].a > 0.75) an.tr.shift(); if (go) { const tip = at([f.body[0] - 74, 14]); an.tr.push({ x: tip[0], y: tip[1], a: 0, s: clamp((sp - 15) / 16, 0, 1) }); if (an.tr.length > 60) an.tr.shift(); } }
+    an.tr = an.tr || []; const go = !run.grounded && sp > 15 && !run.over && !run.beating && !(an.flapOn > 0); if (dt > 0) { for (const p of an.tr) p.a += dt; while (an.tr.length && an.tr[0].a > 0.75) an.tr.shift(); if (go) { const tip = at([f.body[0] - 74, 14]); an.tr.push({ x: tip[0], y: tip[1], a: 0, s: clamp((sp - 15) / 16, 0, 1) }); if (an.tr.length > 60) an.tr.shift(); } }
     const tr = an.tr; if (tr.length > 2) { g.lineCap = 'round'; for (let i = 1; i < tr.length; i++) { const p = tr[i - 1], q = tr[i], u = 1 - q.a / 0.75; if (u <= 0 || Math.hypot(p.x - q.x, p.y - q.y) > 4) continue; g.strokeStyle = 'rgba(255,255,255,' + (0.34 * u * q.s) + ')'; g.lineWidth = Math.max(0.6, v.k * 0.13 * u); g.beginPath(); g.moveTo(X(v, p.x), Y(v, p.y)); g.lineTo(X(v, q.x), Y(v, q.y)); g.stroke(); } }
   }
   /* the Eikar's long scarf */
   function ribbon(g, v, set, sx, sy, run, t, dt) {
-    const N = 9, seg = 0.27; if (scarf.length !== N || Math.hypot(scarf[0].x - sx, scarf[0].y - sy) > 6) { scarf.length = 0; for (let i = 0; i < N; i++) scarf.push({ x: sx - i * seg, y: sy }); }
+    const N = 10, seg = 0.25; if (scarf.length !== N || Math.hypot(scarf[0].x - sx, scarf[0].y - sy) > 6) { scarf.length = 0; for (let i = 0; i < N; i++) scarf.push({ x: sx - i * seg, y: sy }); }
     if (dt > 0) { const wx = -run.vx * 0.35 - 2.5, wy = -run.vy * 0.35 - 1.2; scarf[0].x = sx; scarf[0].y = sy; for (let i = 1; i < N; i++) { const p = scarf[i], q = scarf[i - 1]; p.x += (run.vx + wx) * dt; p.y += (run.vy + wy) * dt + Math.sin(t * 13 - i * 1.15) * (CALM ? 0 : 0.028) * Math.min(1.4, Math.hypot(run.vx, run.vy) / 12); const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1; p.x = q.x + dx / d * seg; p.y = q.y + dy / d * seg; } }
-    const L = set.L, c = mul(hx('#d23a24'), L.sun.map((q, i) => q * 0.75 + L.amb[i] * 0.45)), w = v.k * 0.13, up = [], dn = []; for (let i = 0; i < N; i++) { const a = scarf[Math.max(0, i - 1)], b = scarf[Math.min(N - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, ww = w * (0.7 + 0.9 * i / N), x = X(v, scarf[i].x), y = Y(v, scarf[i].y); up.push([x + dy / d * ww, y + dx / d * ww]); dn.push([x - dy / d * ww, y - dx / d * ww]); }
+    const L = set.L, c = mul(hx('#d23a24'), L.sun.map((q, i) => q * 0.75 + L.amb[i] * 0.45)), w = v.k * 0.055, up = [], dn = []; for (let i = 0; i < N; i++) { const a = scarf[Math.max(0, i - 1)], b = scarf[Math.min(N - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, ww = w * (0.8 + 1.5 * i / N) * (i === N - 1 ? 0.5 : 1), x = X(v, scarf[i].x), y = Y(v, scarf[i].y); up.push([x + dy / d * ww, y + dx / d * ww]); dn.push([x - dy / d * ww, y - dx / d * ww]); }
     g.beginPath(); g.moveTo(up[0][0], up[0][1]); for (const p of up) g.lineTo(p[0], p[1]); for (const p of dn.reverse()) g.lineTo(p[0], p[1]); g.closePath(); g.fillStyle = css(c); g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(40,8,8,.55)'; g.stroke();
   }
   /* what the ride throws up as it goes: dust, grass, spray, snow */
@@ -389,7 +398,7 @@
     if (kind === 'rain') { const wx = -0.32 - clamp(run.vx, 0, 40) * 0.028, n = Math.round(150 * q); for (const lay of [0, 1]) { g.strokeStyle = 'rgba(214,226,238,' + (lay ? 0.34 : 0.18) * hi + ')'; g.lineWidth = lay ? 1.5 : 0.9; g.beginPath(); for (let i = lay; i < n; i += 2) { const sp = (lay ? 1500 : 950) * (0.8 + 0.4 * hash(71, i)), y = wrap(hash(67, i) * H + t * sp, H + 60) - 30, x = wrap(hash(61, i) * (W + 300) - v.cx * v.k * (lay ? 1 : 0.5) + wx * y * 0.5, W + 300) - 100, l = lay ? 26 : 15; g.moveTo(x, y); g.lineTo(x + wx * l, y + l); } g.stroke(); }
       if (!CALM && dt) { boltT -= dt; if (boltT <= 0) { boltT = 5 + Math.random() * 8; const x = W * (0.15 + Math.random() * 0.7); bolt = { t: 0.42, p: [[x, 0]] }; for (let i = 1; i < 13; i++) bolt.p.push([bolt.p[i - 1][0] + (Math.random() - 0.5) * W * 0.05, H * 0.55 * i / 12]); } }
     } else if (kind === 'snow') { for (let i = 0; i < 130 * q; i++) { const d = 0.35 + hash(71, i), s = 2 + d * 5, y = wrap(hash(67, i) * H + t * 46 * d, H + 20) - 10, x = wrap(hash(61, i) * W * 1.3 - v.cx * v.k * 0.55 * d + Math.sin(t * 0.8 + i) * 20, W + 40) - 20; g.globalAlpha = (0.35 + 0.5 * hash(73, i)) * hi; g.drawImage(D.w, x - s, y - s, s * 2, s * 2); } }
-    else if (kind === 'embers' || kind === 'fireflies' || kind === 'motes' || kind === 'dust') { const em = kind === 'embers', ff = kind === 'fireflies', n = (em ? 80 : ff ? 34 : 44) * q, im = em ? D.e : ff ? D.f : D.g; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const d = 0.3 + hash(71, i), y = em ? wrap(hash(67, i) * H - t * 46 * d, H + 20) - 10 : wrap((ff ? 0.42 + 0.5 * hash(67, i) : hash(67, i)) * H + Math.sin(t * 0.5 * d + i) * 24, H), x = wrap(hash(61, i) * W * 1.3 - v.cx * v.k * 0.4 * d + Math.sin(t * 0.7 + i) * 22, W + 40) - 20, s = (em ? 4 : ff ? 9 : 3.4) * (0.6 + d); g.globalAlpha = hi * (ff ? clamp(Math.sin(t * 1.6 + i * 2.3) * 1.2, 0, 1) : em ? 0.75 : 0.32 * (1 - L.night * 0.6)); g.drawImage(im, x - s, y - s, s * 2, s * 2); } g.globalCompositeOperation = 'source-over'; }
+    else if (kind === 'embers' || kind === 'fireflies' || kind === 'motes' || kind === 'dust') { const em = kind === 'embers', ff = kind === 'fireflies', n = (em ? 80 : ff ? 34 : 44) * q, im = em ? D.e : ff ? D.f : D.g; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const d = 0.3 + hash(71, i), y = em ? wrap(hash(67, i) * H - t * 46 * d, H + 20) - 10 : wrap((ff ? 0.42 + 0.5 * hash(67, i) : hash(67, i)) * H + Math.sin(t * 0.5 * d + i) * 24, H), x = wrap(hash(61, i) * W * 1.3 - v.cx * v.k * 0.4 * d + Math.sin(t * 0.7 + i) * 22, W + 40) - 20, s = (em ? 4 : ff ? 9 : 3.4) * (0.6 + d); g.globalAlpha = hi * (ff ? clamp(Math.sin(t * 1.6 + i * 2.3) * 1.2, 0, 1) : em ? 0.75 : 0.20 * (1 - L.night * 0.6)); g.drawImage(im, x - s, y - s, s * 2, s * 2); } g.globalCompositeOperation = 'source-over'; }
     if (kind === 'leaves') { const cs = set.leafC || (set.leafC = ['#b8c84a', '#e0a83c', '#8aa83a'].map(c => css(mul(hx(c), L.sun.map((s, i) => s * 0.7 + L.amb[i] * 0.4))))); for (let i = 0; i < 34 * q; i++) { const d = 0.5 + hash(71, i) * 0.8, y = wrap(hash(67, i) * H + t * 34 * d + Math.sin(t + i) * 14, H + 30) - 15, x = wrap(hash(61, i) * W * 1.3 - v.cx * v.k * 0.7 * d - t * 30 * d, W + 40) - 20; g.save(); g.translate(x, y); g.rotate(t * d * 1.4 + i); g.scale(1, 0.25 + 0.75 * Math.abs(Math.sin(t * 2 * d + i))); g.globalAlpha = 0.85 * hi; g.fillStyle = cs[i % 3]; g.beginPath(); const s = 4 + d * 3.4; g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * 0.7, s, 0); g.quadraticCurveTo(0, s * 0.7, -s, 0); g.fill(); g.restore(); } }
     g.globalAlpha = 1;
   }
@@ -408,7 +417,7 @@
     lightning(g, v, dt); nearClouds(g, v, set, t, false, run);
     const k = v.k, x0 = v.cx - W * 0.5 / k - 30, x1 = v.cx + W * 0.5 / k + 30, segs = run.land.segsIn(x0, x1); g.globalCompositeOperation = 'lighter'; T.thermals(g, v, run, t); g.globalCompositeOperation = 'source-over';
     for (const sg of segs) for (const o of sg.trees) tree(g, v, set, o, P, t);
-    ground(g, v, run, set, t); T.pools(g, v, run, t); start(g, v, run, set, t, dt); T.markers(g, v, run);
+    ground(g, v, run, set, t); T.pools(g, v, run, t); start(g, v, run, set, t, dt); markers(g, v, set, run, t);
     for (const sg of segs) for (const o of sg.rocks) stone(g, v, set, o, P);
     const tc = T.TCOL[LR.toothValue(run.dist)], D = glowDot();
     for (const sg of segs) for (const tt of sg.teeth) if (!tt.got) { const x = X(v, tt.x), y = Y(v, tt.y + Math.sin(t * 3 + tt.x) * 0.15); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue; const star = tt.sky >= 12, r = k * (star ? 2.4 : tt.sky ? 1.5 : 1.1) * (1 + 0.12 * Math.sin(t * 4 + tt.x)); g.globalAlpha = star ? 0.9 : 0.5; g.drawImage(D[tt.sky ? 'w' : 'g'], x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; T.tooth(g, x, y, k * (star ? 0.85 : tt.sky ? 0.7 : 0.6), star ? T.STAR : tt.sky >= 4 ? T.SKY4 : tt.sky ? T.SKY2 : tc); }
@@ -416,7 +425,7 @@
     lutut(g, v, run, set, anim, t, dt);
     if (run.rider) { const R = run.rider; T.fall(g, R, X(v, R.x), Y(v, R.y), k); T.aagac(g, X(v, R.hat.x), Y(v, R.hat.y), 0.32 * k); }
     T.smackFx(g, v, run, t); grass(g, v, run, set, t, 1); drawFx(g, v, set); nearClouds(g, v, set, t, true, run); weather(g, v, set, t, dt, run); foreground(g, v, set); rush(g, v, run, t);
-    if (A.quality >= 1 && set.L.sunI > 0.3) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.62 * (1 - set.L.over) * (CALM ? 1 : 0.88 + 0.12 * Math.sin(t * 0.4)) * (1 - clamp((v.cy - 300) / 400, 0, 1)); g.drawImage(set.rays, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    if (A.quality >= 1 && set.L.sunI > 0.3) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.44 * (1 - set.L.night * 0.6) * (1 - set.L.over) * (CALM ? 1 : 0.88 + 0.12 * Math.sin(t * 0.4)) * (1 - clamp((v.cy - 300) / 400, 0, 1)); g.drawImage(set.rays, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     g.drawImage(set.vig, 0, 0, W, H);
     g.textAlign = 'center'; for (const p of A.popText) { const u = clamp(p.age / 0.16, 0, 1), s = Math.max(17, Math.min(26, k * 1.15)) * (u < 1 ? 0.6 + 0.55 * u : 1.15 - 0.15 * clamp((p.age - 0.16) / 0.12, 0, 1)); g.globalAlpha = clamp((1.7 - p.age) * 2, 0, 1); g.font = '700 ' + s.toFixed(1) + 'px Georgia, serif'; const x = clamp(X(v, p.x), 130, W - 130), y = clamp(Y(v, p.y), 100, H - 40); g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,12,22,.72)'; g.strokeText(p.text, x, y); g.fillStyle = p.col; g.fillText(p.text, x, y); }
     g.globalAlpha = 1; v.k = k0;
@@ -424,18 +433,18 @@
 
   /* ================= pictures for the roost ================= */
   const VISTA = new Map();
-  function vista(id) {
-    if (VISTA.has(id)) return VISTA.get(id); const m = M[id] || M.downs, L = lightOf(id, m.at + 0.01), w = 480, h = 240, c = off(w, h), g = c.getContext('2d'), lf = m.leaf; g.drawImage(B.draw('sky', w, h, L, { seed: 1 + hash(3, id.length) * 6 }), 0, 0);
-    const cl = B.draw('cloud', 320, 190, L, { seed: 2.3 }); g.globalAlpha = 0.9; g.drawImage(cl, 20, 6, 190, 104); g.drawImage(cl, 300, -14, 150, 84); g.globalAlpha = 1;
-    m.far.forEach((o, i) => { const im = B.draw('strip', 1024, 256, L, { a: lf.a, b: lf.b, c: o.kind === 3 ? hx('#2e1c10') : lf.c, d: o.kind === 3 ? hx('#80583a') : lf.d, ...o, seed: 3 + i * 9.1 + id.length }), hh = Math.min(1.05, o.hh * 1.12) * h, yb = (o.yb + 0.03) * h; g.drawImage(im, -hh * (0.5 + i * 0.35), yb - hh, hh * 4, hh); });
-    if (m.trees[0] !== 5) { const tr = B.draw('tree', 240, 274, L, { kind: m.trees[0], seed: 4, tree: m.trees[0] === 1 ? 0.022 : 0.032, snow: m.snow || 0, a: lf.a, b: lf.b, c: hx('#22150c'), d: hx('#83603e') }); g.drawImage(tr, w * 0.74, h * 0.28, h * 0.70, h * 0.80); }
-    VISTA.set(id, c); return c;
+  function vista(id, big) {
+    const key = id + (big ? '+' : ''); if (VISTA.has(key)) return VISTA.get(key); const m = M[id] || M.downs, L = lightOf(id, m.at + 0.01), w = big ? 1120 : 480, h = big ? 460 : 240, z = h / 240, c = off(w, h), g = c.getContext('2d'), lf = m.leaf; g.drawImage(B.draw('sky', w, h, L, { seed: 1 + hash(3, id.length) * 6 }), 0, 0);
+    const cl = B.draw('cloud', 320 * (big ? 1.7 : 1), 190 * (big ? 1.7 : 1), L, { seed: 2.3 }); g.globalAlpha = 0.9; g.drawImage(cl, 20 * z, 6 * z, 190 * z, 104 * z); g.drawImage(cl, w - 180 * z, -14 * z, 150 * z, 84 * z); g.globalAlpha = 1;
+    m.far.forEach((o, i) => { const im = B.draw('strip', big ? 2048 : 1024, big ? 512 : 256, L, { a: lf.a, b: lf.b, c: o.kind === 3 ? hx('#2e1c10') : lf.c, d: o.kind === 3 ? hx('#80583a') : lf.d, ...o, seed: 3 + i * 9.1 + id.length }), hh = Math.min(1.05, o.hh * 1.12) * h, yb = (o.yb + 0.03) * h; g.drawImage(im, -hh * (0.5 + i * 0.35), yb - hh, hh * 4, hh); });
+    if (m.trees[0] !== 5) { const tr = B.draw('tree', big ? 440 : 240, big ? 502 : 274, L, { kind: m.trees[0], seed: 4, tree: m.trees[0] === 1 ? 0.022 : 0.032, snow: m.snow || 0, a: lf.a, b: lf.b, c: hx('#22150c'), d: hx('#83603e') }); g.drawImage(tr, big ? w * 0.86 : w * 0.72, h * 0.28, h * 0.70, h * 0.80); }
+    VISTA.set(key, c); return c;
   }
   A.thumb = function (cv, id) { try { const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(vista(id), 0, 0, cv.width, cv.height); } catch (e) { /* no picture, no harm */ } };
   A.portrait = function (cv, kind, stage) {
     const id = typeof stage === 'string' ? stage : 'downs', n = 'glide_r', im = T.ready('lutut', n), K = LR.KINDS[kind], g = cv.getContext('2d'), W = cv.width, H = cv.height, m = M[id] || M.downs; if (!im) { const w = T.img('lutut', n); if (w) w.addEventListener('load', () => A.portrait(cv, kind, stage), { once: true }); return; }
-    const v = vista(id), s = Math.max(W / v.width, H / v.height); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(v, (W - v.width * s) / 2, (H - v.height * s) / 2, v.width * s, v.height * s);
-    const set = { L: lightOf(id, m.at + 0.01), lit: new Map() }, pic = lit(set, n), f = MF.lutut[n], sc = W * 0.80 / f.w * clamp(0.55 + K.scale * 0.36, 0.7, 1.05); g.save(); g.translate(W * 0.5, H * 0.52); g.rotate(-0.08); g.drawImage(pic, -f.w * sc / 2, -f.h * sc / 2, f.w * sc, f.h * sc); g.restore();
+    const wide = W / H > 2, v = vista(id, wide), s = Math.max(W / v.width, H / v.height); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(v, (W - v.width * s) / 2, (H - v.height * s) / 2, v.width * s, v.height * s);
+    const set = { L: lightOf(id, m.at + 0.01), lit: new Map() }, pic = lit(set, n), f = MF.lutut[n], sc = (wide ? W * 0.40 : W * 0.80) / f.w * clamp(0.55 + K.scale * 0.36, 0.7, 1.05); g.save(); g.translate(W * (wide ? 0.63 : 0.5), H * (wide ? 0.44 : 0.50)); g.rotate(-0.08); g.drawImage(pic, -f.w * sc / 2, -f.h * sc / 2, f.w * sc, f.h * sc); g.restore();
   };
   /* for looking things over: the light and the hour */
   A.lightOf = lightOf; A.start = () => B.start();

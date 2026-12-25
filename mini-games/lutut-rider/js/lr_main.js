@@ -396,7 +396,7 @@
       body = '<div class="card hero"><div class="grow"><div class="muted small">Riding out over</div><div class="pname">' + esc(S.name) + '</div>' +
         '<div class="muted">' + esc(S.blurb) + '</div><div class="row">' + medalDots(S.id) + '<span class="muted small">best ' + fmt(D.best[S.id] || 0) + ' m</span></div>' +
         '<div class="row"><span class="chip">' + esc(K.name) + '</span><span class="chip">🍖 ' + st.gullet + '</span><span class="chip">💎 ' + st.cracks + ' cracks</span></div></div>' +
-        '<div class="ride"><canvas id="heroPic" width="600" height="400"></canvas>' + (D.tamed[D.pick] ? '<button class="btn primary big" id="rideBtn" type="button">▶ Ride out</button>' : '<button class="btn primary big" data-tame="' + D.pick + '" type="button">🦇 Tame it first</button>') + '</div></div>' +
+        '<div class="ride"><canvas id="heroPic" width="' + (A.thumb ? 1120 : 600) + '" height="' + (A.thumb ? 440 : 400) + '"></canvas>' + (D.tamed[D.pick] ? '<button class="btn primary big" id="rideBtn" type="button">▶ Ride out</button>' : '<button class="btn primary big" data-tame="' + D.pick + '" type="button">🦇 Tame it first</button>') + '</div></div>' +
         missionsCard(S.id) +
         '<h2>Regions</h2><div class="grid">' + LR.STAGES.map(s => {
           const open = D.stages[s.id], on = s.id === D.stage;
