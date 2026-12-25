@@ -24,7 +24,7 @@
     const auto = SU.save.listLocal().find(s => s.slot === 'auto');
     const acc = SU.save.account();
     const box = el('div', { cls: 'panel box' }, [
-      el('h1', { text: 'Skaar Uverkhron' }),
+      el('h1', { html: '<span>Skaar</span> <span>Uverkhron</span>' }),
       el('div', { cls: 'sub', text: 'The greatest factions of the Mbaru Tatu' }),
       el('div', { cls: 'menu' }, [
         auto ? btn('Continue — ' + auto.name.replace(' (autosave)', '') + ', day ' + auto.day, () => G.loadSlot('local', 'auto'), 'primary big') : null,
@@ -41,28 +41,8 @@
     ]);
     t.appendChild(box);
   };
-  function titleArt(cv) {
-    let raf;
-    const draw = now => {
-      if ($('title').classList.contains('hidden')) { cancelAnimationFrame(raf); return; }
-      raf = requestAnimationFrame(draw);
-      const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-      if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
-      const g = cv.getContext('2d'), t = now / 1000, w = r.width, h = r.height; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fillStyle = A.lin(g, 0, 0, 0, h, [[0, '#07060f'], [0.55, '#241a3c'], [0.8, '#6a3a4a'], [1, '#1a1018']]); g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 140; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(t + i)) + ')'; g.fillRect((i * 263.7) % w, (i * 97.3) % (h * 0.6), 1.6, 1.6); }
-      /* Velki at the heart, Xikia and Leotik swinging round it */
-      const cx = w * 0.5, cy = h * 0.3;
-      g.fillStyle = A.radial(g, cx, cy, h * 0.11, '#8ab8e8', '#1a3a6a'); A.ell(g, cx, cy, h * 0.1, h * 0.1); g.fill();
-      [['#9ab06a', 0.2, 0.034, 24], ['#7ab0d0', 0.3, 0.05, 54]].forEach(([c, rad, sz, per], i) => { const a = t * (i ? 0.05 : 0.09) + i * 2; const x = cx + Math.cos(a) * w * rad, y = cy + Math.sin(a) * h * rad * 0.35;
-        g.fillStyle = A.radial(g, x, y, h * sz, A.mix(c, '#ffffff', 0.4), A.shade(c, -50)); A.ell(g, x, y, h * sz, h * sz); g.fill(); });
-      /* the Duskwaste and the worm rising */
-      g.fillStyle = '#120e1c'; g.beginPath(); g.moveTo(0, h); g.lineTo(0, h * 0.78); for (let x = 0; x <= w; x += 30) g.lineTo(x, h * 0.78 - Math.abs(Math.sin(x * 0.01)) * h * 0.06); g.lineTo(w, h); g.fill();
-      A.creature(g, 'nekh', w * 0.16, h * 0.86, h * 0.3, { t, noShadow: true });
-      A.creature(g, 'lutut', w * 0.84 + Math.sin(t * 0.4) * 40, h * 0.45 + Math.sin(t * 0.7) * 10, h * 0.12, { t, f: -1, noShadow: true });
-    };
-    raf = requestAnimationFrame(draw);
-  }
+  /* the picture behind it is painted in title.js */
+  function titleArt(cv) { SU.titleScene.start(cv, () => !$('title').classList.contains('hidden') && cv.isConnected); }
 
   G.howTo = function () {
     U.modal([el('h2', { text: 'How to play' }), el('div', { cls: 'small', html: [

@@ -55,6 +55,65 @@
   }
   SPR.hueShift = hueShift;
 
+  /* ============ small painted pictures shared by every effect ============
+     made once, then copied: far cheaper than building a gradient each time */
+  const bits = {};
+  function bit(key, w, h, fn) {
+    let c = bits[key]; if (c) return c;
+    c = bits[key] = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c;
+  }
+  /* a soft round light in this colour (hot in the middle) */
+  SPR.glow = function (col) {
+    return bit('g' + col, 64, 64, (g) => {
+      const q = g.createRadialGradient(32, 32, 0, 32, 32, 32), c = String(col).slice(0, 7);
+      q.addColorStop(0, '#ffffff'); q.addColorStop(0.12, shade(c, 90) + 'e6'); q.addColorStop(0.32, c + '80'); q.addColorStop(0.62, c + '26'); q.addColorStop(1, c + '00');
+      g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+    });
+  };
+  /* the same without the hot middle: a tint of light on the ground */
+  SPR.halo = function (col) {
+    return bit('h' + col, 64, 64, (g) => {
+      const q = g.createRadialGradient(32, 32, 0, 32, 32, 32), c = String(col).slice(0, 7);
+      q.addColorStop(0, c + 'b0'); q.addColorStop(0.4, c + '58'); q.addColorStop(1, c + '00');
+      g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+    });
+  };
+  /* a lump of dust or smoke; v picks one of four shapes */
+  SPR.puff = function (col, v) {
+    v = (v | 0) & 3;
+    return bit('p' + col + v, 64, 64, (g) => {
+      for (let i = 0; i < 16; i++) {
+        const a = i * 2.4 + v * 1.7, d = 4 + ((i * 7 + v * 5) % 13), x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d * 0.8, r = 9 + ((i * 5 + v * 3) % 9);
+        const q = g.createRadialGradient(x - r * 0.3, y - r * 0.4, 0, x, y, r), c = String(col).slice(0, 7);
+        q.addColorStop(0, shade(c, i % 3 ? 14 : 34) + '3c'); q.addColorStop(0.6, c + '22'); q.addColorStop(1, c + '00');
+        g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+      }
+    });
+  };
+  /* sixteen pictures of a flame, burning in a loop */
+  const FN = 16;
+  function flameFrame(i, cool) {
+    return bit('f' + i + (cool || ''), 40, 60, (g, w, h) => {
+      const im = g.createImageData(w, h), D = im.data, ph = i / FN * TAU;
+      for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) {
+        const v = 1 - y / h, u = (x - w / 2) / (w / 2);
+        const n = Math.sin(v * 7 - ph * 2 + u * 3) * 0.5 + Math.sin(v * 13 - ph * 3 - u * 5 + 2) * 0.32 + Math.sin(v * 21 - ph * 5 + u * 9 + 4) * 0.2;
+        const wv = u + Math.sin(v * 5 - ph) * 0.24 * v + n * 0.13 * v, body = Math.sin(Math.PI * Math.pow(Math.min(1, v * 1.02 + 0.06), 0.62)) * 0.82 * (1 - v * 0.42);
+        let f = (body - Math.abs(wv)) * 2.4 + n * 0.3 * v; f = Math.max(0, Math.min(1, f)) * Math.min(1, v * 14);
+        const a = Math.min(1, f * 2.2), hot = Math.max(0, Math.min(1, f * 1.5 - v * 0.75 + 0.18));
+        if (cool) { D[k] = 60 + 190 * hot * hot; D[k + 1] = 150 + 105 * hot; D[k + 2] = 200 + 55 * hot; }
+        else { D[k] = 255; D[k + 1] = 74 + 176 * hot; D[k + 2] = 14 + 190 * hot * hot * hot; }
+        D[k + 3] = 255 * a * (1 - v * 0.3);
+      }
+      g.putImageData(im, 0, 0);
+    });
+  }
+  /* x, y: the foot of the flame; s: how tall */
+  SPR.flame = function (ctx, x, y, s, t, seed, cool) {
+    const n = Math.floor(t * 15 + (seed || 0) * 7.3) % FN;
+    ctx.drawImage(flameFrame((n + FN) % FN, cool), x - s * 0.33, y - s, s * 0.66, s);
+  };
+
   /* per-individual species tint, cached — every token wears its own coat */
   const tintCache = {};
   function tintedSpecies(sp, indiv) {
@@ -131,16 +190,12 @@
 
     /* death: sink + fade handled via alpha by caller; here we squash */
     let squash = 1;
-    if (state === 'death') squash = 0.6;
+    if (state === 'death') squash = o.anim ? 1 - 0.4 * Math.min(1, o.anim.dead * 4) : 0.6;
 
     /* bioluminescent under-glow */
     if (o.biolum && (sp.features.biolum || sp.features.biolumTail || sp.features.glow)) {
-      const g = ctx.createRadialGradient(0, 0, o.r * 0.2, 0, 0, o.r * 2.2);
-      const glowCol = sp.color2 || '#68e0e8';
-      g.addColorStop(0, glowCol + 'aa');
-      g.addColorStop(1, glowCol + '00');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, o.r * 2.2, 0, TAU); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.42 + Math.sin(t * 1.7) * 0.07;
+      const G = o.r * 2.1; ctx.drawImage(SPR.halo(sp.color2 || '#68e0e8'), -G, -G * 0.92, G * 2, G * 2); ctx.restore();
     }
 
     /* team ring (subtle, under the creature) — player's seal engraved inside (§3) */
@@ -164,7 +219,7 @@
       SPR.drawSeal(ctx, 0, -o.r * 2.1 + Math.sin(t * 2) * 2, o.r * 0.32, o.seal);
     }
 
-    ctx.scale(o.facing < 0 ? -1 : 1, squash);
+    ctx.scale(o.turn != null ? o.turn : o.facing < 0 ? -1 : 1, squash);
 
     /* the creature's body. Character-look plug-ins (engine/char_looks.js +
        engine/looks/*) may redraw a species or layer shading/outline over it;
@@ -202,29 +257,6 @@
     if (DYA.charLooks) DYA.charLooks.body(ctx, o, t, state, drawBody);
     else drawBody(ctx);
 
-    ctx.scale(o.facing < 0 ? -1 : 1, 1); // unflip for shimmer
-
-    /* magical shimmer — subtle color shimmer playing across the surface */
-    if (o.shimmer && state !== 'death') {
-      const sw = Math.sin(t * 1.4) * o.r;
-      const hue = (t * 40) % 360;
-      const g = ctx.createLinearGradient(sw - o.r * 0.6, -o.r, sw + o.r * 0.6, o.r);
-      g.addColorStop(0, 'hsla(' + hue + ',80%,75%,0)');
-      g.addColorStop(0.5, 'hsla(' + hue + ',80%,80%,0.16)');
-      g.addColorStop(1, 'hsla(' + hue + ',80%,75%,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.ellipse(0, 0, o.r * 1.15, o.r * 1.05, 0, 0, TAU); ctx.fill();
-      /* occasional gentle flicker */
-      if (Math.sin(t * 0.7 + (o.phase || 0) * 13) > 0.985) {
-        ctx.globalAlpha *= 0.85;
-      }
-    }
-
-    /* hit flash */
-    if (state === 'hit') {
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.25 * Math.sin(t * 30)) + ')';
-      ctx.beginPath(); ctx.ellipse(0, 0, o.r * 1.1, o.r, 0, 0, TAU); ctx.fill();
-    }
     ctx.restore();
   };
 

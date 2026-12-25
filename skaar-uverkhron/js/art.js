@@ -27,6 +27,7 @@
   function outline(ctx, w) { ctx.lineWidth = w || 1.4; ctx.strokeStyle = 'rgba(16,10,6,0.78)'; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
   /* the one shadow everything casts on the ground: soft-edged, darkest under the feet, the same everywhere */
   function contact(ctx, x, y, rx, ry, a) {
+    if (A.bare) return;             /* the overland map throws its own long shadows */
     rx = Math.max(0.5, rx); ry = Math.max(0.3, ry); a = a == null ? 0.42 : a;
     ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
     const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);

@@ -12,7 +12,7 @@
   const U = SU.ui, el = U.el, btn = U.btn, DL = SU.dialogs;
   const T = SU.townView = {};
   const VW = 1600, VH = 900;
-  const TAU = Math.PI * 2, rgba = A.rgba, shade = A.shade, ell = A.ell, lin = A.lin, radial = A.radial, outline = A.outline;
+  const TAU = Math.PI * 2, rgba = A.rgba, shade = A.shade, ell = A.ell, lin = A.lin, outline = A.outline;
 
   /* where each building stands in the picture (virtual 1600×900), and how it is drawn */
   const SPOT = {
@@ -86,7 +86,7 @@
 
   function visitor() { const t = T.town, a = S.armyAt(U.st, t.layer, t.x, t.y); return a && a.owner === t.owner ? a : null; }
   function layout() {
-    const r = T.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = T.cv.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
     if (T.cv.width !== Math.round(r.width * dpr) || T.cv.height !== Math.round(r.height * dpr)) { T.cv.width = Math.round(r.width * dpr); T.cv.height = Math.round(r.height * dpr); }
     /* the picture covers the whole screen (cropped at the edges if it must) */
     const sc = Math.max(r.width / VW, r.height / VH);
@@ -107,118 +107,22 @@
     g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
     g.fillStyle = '#0a0806'; g.fillRect(0, 0, L.w, L.h);
     g.save(); g.translate(L.ox, L.oy); g.scale(L.sc, L.sc);
-    /* the sky over the Duskareth: dusk deepening to violet, with the other Tatu */
-    g.fillStyle = lin(g, 0, 0, 0, 560, [[0, '#14102a'], [0.55, '#3a2a55'], [0.85, '#a8566a'], [1, '#e89a6a']]); g.fillRect(-400, -200, VW + 800, 780);
-    const sky = [['xikia', '#7ab0d0', 1180, 130, 46], ['leotik', '#9ab06a', 330, 90, 30], ['velki', '#5a8ac0', 1450, 60, 70]].filter(s => D.LAYERS[town.layer].id !== s[0]);
-    sky.forEach(([, c, x, y, r]) => { g.fillStyle = radial(g, x, y, r, A.mix(c, '#ffffff', 0.4), shade(c, -50)); ell(g, x, y, r, r); g.fill(); g.fillStyle = 'rgba(10,8,20,0.45)'; ell(g, x + r * 0.35, y + r * 0.1, r * 0.85, r); g.fill(); });
-    for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(t + i)) + ')'; g.fillRect((i * 263) % VW, (i * 97) % 300, 2, 2); }
-    /* far mountains and the Duskwaste */
-    g.fillStyle = '#2a2240'; g.beginPath(); g.moveTo(-400, 520); for (let x = -400; x <= VW + 400; x += 80) g.lineTo(x, 430 - Math.abs(Math.sin(x * 0.011)) * 120 - Math.sin(x * 0.037) * 30); g.lineTo(VW + 400, 600); g.lineTo(-400, 600); g.fill();
-    g.fillStyle = '#1e1830'; g.beginPath(); g.moveTo(-400, 560); for (let x = -400; x <= VW + 400; x += 60) g.lineTo(x, 500 - Math.abs(Math.sin(x * 0.02 + 1)) * 60); g.lineTo(VW + 400, 620); g.lineTo(-400, 620); g.fill();
-    g.fillStyle = lin(g, 0, 520, 0, 900, [[0, '#2e2840'], [1, '#141020']]); g.fillRect(-400, 540, VW + 800, 400);
-    /* paths and a flagstone plaza before the hall */
-    g.fillStyle = lin(g, 0, 620, 0, 900, [[0, '#3a3448'], [1, '#26202f']]); g.beginPath(); g.ellipse(800, 700, 520, 120, 0, 0, Math.PI * 2); g.fill();
-    g.save(); g.beginPath(); g.ellipse(800, 700, 520, 120, 0, 0, Math.PI * 2); g.clip();
-    for (let yy = 590; yy < 830; yy += 16) for (let xx = 260 + ((yy / 16) % 2) * 14; xx < 1340; xx += 28) { g.fillStyle = 'rgba(255,255,255,' + (0.02 + ((xx * 7 + yy) % 5) * 0.012) + ')'; g.fillRect(xx, yy, 26, 14); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.strokeRect(xx, yy, 26, 14); }
-    g.restore();
-    g.strokeStyle = rgba('#8e7cff', 0.22); g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * 190 - 50, 900); g.lineTo(i * 190 + 30 + Math.sin(i) * 60, 620); g.stroke(); }
-    /* lanterns */
-    [[330, 690], [560, 650], [1050, 650], [1280, 690], [800, 760]].forEach(([lx, ly], i) => { g.strokeStyle = '#2a2236'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx, ly - 60); g.stroke();
-      g.save(); g.shadowColor = '#ffcf6a'; g.shadowBlur = 24; g.fillStyle = 'rgba(255,214,130,' + (0.8 + Math.sin(t * 3 + i) * 0.15) + ')'; g.beginPath(); g.ellipse(lx, ly - 66, 7, 9, 0, 0, Math.PI * 2); g.fill(); g.restore();
-      g.fillStyle = radial(g, lx, ly - 30, 70, 'rgba(255,200,120,0.14)', 'rgba(255,200,120,0)'); g.beginPath(); g.ellipse(lx, ly, 70, 22, 0, 0, Math.PI * 2); g.fill(); });
-    if (town.coast || town.built.includes('shipyard')) { g.fillStyle = lin(g, 0, 700, 0, 900, [[0, '#2a5f86'], [1, '#12344e']]); g.beginPath(); g.moveTo(-400, 700); g.quadraticCurveTo(100, 690, 180, 900); g.lineTo(-400, 900); g.fill(); }
-    /* the Elsha'ryn live under the canopy: great trunks, shafts of light, moss and lantern-moss */
-    if (town.faction === 'elsharyn') forestBackdrop(g, t, town);
-    /* buildings, back to front */
-    const list = town.built.filter(b => spotOf(b)).sort((a, b) => spotOf(a)[1] - spotOf(b)[1]);
-    list.forEach(b => { const [x, y, kind, lvl] = spotOf(b); g.save(); g.translate(x, y); drawBuilding(g, kind, lvl || 1, t, b === T.hoverB); g.restore(); });
-    /* mist low over the land */
-    for (let k = 0; k < 3; k++) { const yy = 560 + k * 50, off = (t * (6 + k * 4)) % 400; g.fillStyle = lin(g, 0, yy - 30, 0, yy + 30, [[0, 'rgba(180,170,220,0)'], [0.5, 'rgba(180,170,220,' + (0.08 - k * 0.02) + ')'], [1, 'rgba(180,170,220,0)']]); g.fillRect(-400 + off - 400, yy - 30, VW + 1600, 60); }
+    /* the evening behind the town, then the buildings, back to front, each on its own lit sheet (js/town_scene.js) */
+    TS.begin(); TS.drawBack(g, t, town, L.sc * L.dpr);
+    const list = town.built.filter(b => spotOf(b)).sort((a, b) => spotOf(a)[1] - spotOf(b)[1]), done = new Set();
+    list.forEach(b => { const [x, y, kind, lvl] = spotOf(b); TS.building(g, town.id + b, kind, x, y, t, L.sc * L.dpr, b === T.hoverB, p => drawBuilding(p, kind, lvl || 1, t)); done.add(b);
+      const ch = CHIM[kind]; if (ch) TS.smoke(g, x + ch[0], y + ch[1], t, x % 7); });
     /* the visiting hero at the gate */
-    const vis = visitor(); if (vis && vis.heroId) A.mountedHero(g, 860, 880, 70, st.heroes[vis.heroId], st.players[town.owner].color, t, -1);
+    const vis = visitor(); if (vis && vis.heroId) TS.building(g, 'hero' + vis.heroId, 'rider', 860, 880, t, L.sc * L.dpr, false, p => A.mountedHero(p, 0, 0, 92, st.heroes[vis.heroId], st.players[town.owner].color, t, -1));
+    TS.drawFront(g, t, town);
     g.restore();
   }
-  function forestBackdrop(g, t, town) {
-    g.fillStyle = lin(g, 0, -200, 0, 620, [[0, '#06120e'], [0.5, '#123a2c'], [0.85, '#3a6a4a'], [1, '#8ab06a']]); g.fillRect(-400, -200, VW + 800, 820);
-    /* far trunks fading into the green dark */
-    for (let i = 0; i < 16; i++) { const x = -300 + i * 140 + (i * 53) % 60, w = 40 + (i * 37) % 50; g.fillStyle = 'rgba(14,34,24,' + (0.55 + (i % 3) * 0.12) + ')'; g.fillRect(x - w / 2, -200, w, 820); }
-    /* light falling through the canopy */
-    for (let i = 0; i < 6; i++) { const x = 140 + i * 260, k = 0.06 + 0.03 * Math.sin(t * 0.6 + i); g.fillStyle = lin(g, 0, -200, 0, 700, [[0, 'rgba(255,246,200,' + (k * 2) + ')'], [1, 'rgba(255,246,200,0)']]); g.beginPath(); g.moveTo(x - 30, -200); g.lineTo(x + 30, -200); g.lineTo(x + 170, 700); g.lineTo(x + 40, 700); g.closePath(); g.fill(); }
-    /* the canopy overhead */
-    for (let i = 0; i < 22; i++) { const x = -350 + i * 100, y = -60 + Math.sin(i * 1.7) * 50; g.fillStyle = i % 2 ? '#0e2a1c' : '#143424'; g.beginPath(); g.ellipse(x, y, 140, 90, 0, 0, TAU); g.fill(); }
-    /* near trunks at the edges */
-    [[-120, 160], [1720, 170], [60, 90], [1560, 100]].forEach(([x, w]) => { g.fillStyle = lin(g, x - w / 2, 0, x + w / 2, 0, [[0, '#2a1c10'], [0.5, '#4a3220'], [1, '#1a1008']]); g.fillRect(x - w / 2, -200, w, 1100); });
-    /* the mossy ground and a plaza of roots */
-    g.fillStyle = lin(g, 0, 540, 0, 900, [[0, '#2e4a24'], [1, '#16261a']]); g.fillRect(-400, 540, VW + 800, 400);
-    g.fillStyle = lin(g, 0, 620, 0, 900, [[0, '#3a5a2c'], [1, '#22381c']]); g.beginPath(); g.ellipse(800, 700, 520, 120, 0, 0, TAU); g.fill();
-    if (town.coast || town.built.includes('shipyard')) { g.fillStyle = lin(g, 0, 700, 0, 900, [[0, '#2a6a6a'], [1, '#12343e']]); g.beginPath(); g.moveTo(-400, 720); g.quadraticCurveTo(80, 710, 160, 900); g.lineTo(-400, 900); g.fill(); }
-    /* a pond of still water at the back of the glade, catching the light */
-    g.fillStyle = lin(g, 0, 560, 0, 620, [[0, '#2a5a5a'], [1, '#143a3a']]); g.beginPath(); g.ellipse(700, 585, 150, 26, 0, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(200,255,240,0.18)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(640 + i * 30, 580 + (i % 2) * 6, 20 + Math.sin(t + i) * 4, 2, 0, 0, TAU); g.fill(); }
-    /* stepping stones from the gate to the door of the great tree */
-    for (let i = 0; i <= 13; i++) { const k = i / 13, x = SU.lerp(810, 520, k) + Math.sin(k * Math.PI) * 90, y = SU.lerp(870, 610, k), r = 22 - k * 9;
-      g.fillStyle = '#8a8a7a'; g.beginPath(); g.ellipse(x, y, r, r * 0.38, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(x - r * 0.2, y - r * 0.08, r * 0.6, r * 0.18, 0, 0, TAU); g.fill(); }
-    /* lantern-moss on posts along the path */
-    [[740, 800], [890, 800], [640, 720], [790, 720], [560, 650]].forEach(([lx, ly], i) => { g.strokeStyle = '#2a1c10'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx, ly - 60); g.stroke();
-      g.save(); g.shadowColor = '#9ff8e8'; g.shadowBlur = 24; g.fillStyle = 'rgba(160,250,230,' + (0.75 + Math.sin(t * 3 + i) * 0.15) + ')'; g.beginPath(); g.ellipse(lx, ly - 66, 8, 8, 0, 0, TAU); g.fill(); g.restore();
-      g.fillStyle = radial(g, lx, ly - 30, 70, 'rgba(160,250,230,0.12)', 'rgba(160,250,230,0)'); g.beginPath(); g.ellipse(lx, ly, 70, 22, 0, 0, TAU); g.fill(); });
-    /* drifting motes */
-    for (let i = 0; i < 40; i++) { const x = (i * 211 + t * 12) % VW, y = 200 + (i * 97) % 500 + Math.sin(t + i) * 8; g.fillStyle = 'rgba(220,255,200,' + (0.25 + 0.25 * Math.sin(t * 2 + i)) + ')'; g.fillRect(x, y, 2, 2); }
-  }
-  /* a block of masonry seen from the front and a little to the side */
-  function stone(g, x, y, w, h, col) {
-    const d = Math.min(w * 0.28, 30), dy = d * 0.5;
-    /* contact shadow */
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(x + w / 2 + d * 0.5, y + h + 4, w * 0.62 + d * 0.5, 10, 0, 0, Math.PI * 2); g.fill();
-    /* side face, in shade */
-    g.fillStyle = lin(g, x + w, y, x + w + d, y, [[0, shade(col, -42)], [1, shade(col, -58)]]);
-    g.beginPath(); g.moveTo(x + w, y); g.lineTo(x + w + d, y - dy); g.lineTo(x + w + d, y + h - dy); g.lineTo(x + w, y + h); g.closePath(); g.fill();
-    /* top */
-    g.fillStyle = shade(col, 22); g.beginPath(); g.moveTo(x, y); g.lineTo(x + d, y - dy); g.lineTo(x + w + d, y - dy); g.lineTo(x + w, y); g.closePath(); g.fill();
-    /* front face with light from the left */
-    g.fillStyle = lin(g, x, y, x + w, y + h, [[0, shade(col, 18)], [0.7, col], [1, shade(col, -22)]]); g.fillRect(x, y, w, h);
-    /* brick courses, staggered, each stone a little different */
-    const R = SU.makeRng(Math.round(x * 3 + y * 7 + w));
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    for (let r = 0, yy = y; yy < y + h; r++, yy += 11) for (let xx = x - (r % 2) * 9; xx < x + w; xx += 18) {
-      g.fillStyle = rgba(R.chance(0.5) ? '#ffffff' : '#000000', R.range(0.02, 0.08)); g.fillRect(xx + 1, yy + 1, 16, 9);
-      g.strokeStyle = 'rgba(8,6,12,0.28)'; g.lineWidth = 1; g.strokeRect(xx + 0.5, yy + 0.5, 18, 11);
-    }
-    /* weathering at the foot */
-    g.fillStyle = lin(g, 0, y + h - 30, 0, y + h, [[0, 'rgba(10,8,16,0)'], [1, 'rgba(10,8,16,0.45)']]); g.fillRect(x, y + h - 30, w, 30);
-    g.restore();
-    g.strokeStyle = 'rgba(8,6,12,0.55)'; g.lineWidth = 1.2; g.strokeRect(x, y, w, h);
-    /* side courses */
-    g.strokeStyle = 'rgba(0,0,0,0.25)'; for (let yy = y + 11; yy < y + h; yy += 11) { g.beginPath(); g.moveTo(x + w, yy); g.lineTo(x + w + d, yy - dy); g.stroke(); }
-  }
-  /* a pitched roof of tiles: the gable at the front, a slope running back */
-  function roof(g, x, y, w, h, col) {
-    const d = Math.min(w * 0.28, 30), dy = d * 0.5;
-    /* the far slope, receding */
-    g.fillStyle = lin(g, x + w / 2, y - h, x + w + d, y, [[0, shade(col, -20)], [1, shade(col, -48)]]);
-    g.beginPath(); g.moveTo(x + w / 2, y - h); g.lineTo(x + w / 2 + d, y - h - dy); g.lineTo(x + w + 8 + d, y - dy); g.lineTo(x + w + 8, y); g.closePath(); g.fill();
-    /* tile rows on the slope */
-    g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 1;
-    for (let k = 1; k < 6; k++) { const f = k / 6; g.beginPath(); g.moveTo(SU.lerp(x + w / 2, x + w + 8, f), SU.lerp(y - h, y, f)); g.lineTo(SU.lerp(x + w / 2, x + w + 8, f) + d, SU.lerp(y - h, y, f) - dy); g.stroke(); }
-    /* the gable */
-    g.fillStyle = lin(g, x, y - h, x + w, y, [[0, shade(col, 28)], [1, shade(col, -26)]]);
-    g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + w / 2, y - h); g.lineTo(x + w + 8, y); g.closePath(); g.fill();
-    g.save(); g.clip(); g.strokeStyle = 'rgba(0,0,0,0.22)';
-    for (let yy = y - h + 8; yy < y; yy += 8) { g.beginPath(); g.moveTo(x - 10, yy); g.lineTo(x + w + 10, yy); g.stroke(); for (let xx = x - 10 + ((yy / 8) % 2) * 6; xx < x + w + 10; xx += 12) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + 8); g.stroke(); } }
-    g.restore();
-    g.strokeStyle = shade(col, 40); g.lineWidth = 2; g.beginPath(); g.moveTo(x + w / 2, y - h); g.lineTo(x + w / 2 + d, y - h - dy); g.stroke();
-    g.strokeStyle = 'rgba(8,6,12,0.6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + w / 2, y - h); g.lineTo(x + w + 8, y); g.stroke();
-  }
-  function windowLit(g, x, y, w, h, col) {
-    const shape = () => { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath(); };
-    g.save(); g.fillStyle = 'rgba(10,8,14,0.8)'; g.translate(-2, -2); g.scale(1, 1); shape(); g.lineWidth = 4; g.strokeStyle = 'rgba(30,24,36,0.9)'; g.stroke(); g.restore();
-    g.save(); g.shadowColor = col || '#ffcf6a'; g.shadowBlur = 14; g.fillStyle = lin(g, x, y, x, y + h, [[0, A.mix(col || '#ffcf6a', '#ffffff', 0.4)], [1, col || '#ffcf6a']]); shape(); g.fill(); g.restore();
-    g.strokeStyle = 'rgba(40,28,20,0.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + w / 2, y + 2); g.lineTo(x + w / 2, y + h); g.moveTo(x, y + h * 0.55); g.lineTo(x + w, y + h * 0.55); g.stroke();
-    g.fillStyle = 'rgba(160,150,170,0.6)'; g.fillRect(x - 2, y + h, w + 4, 3);
-  }
-  function glowOrb(g, x, y, r, col, t) { g.save(); g.shadowColor = col; g.shadowBlur = r * 2; g.fillStyle = radial(g, x, y, r, '#ffffff', col); ell(g, x, y + Math.sin(t * 2) * 3, r, r); g.fill(); g.restore(); }
-  function drawBuilding(g, kind, lvl, t, hov) {
-    if (hov) { g.save(); g.shadowColor = '#ffe3a3'; g.shadowBlur = 24; }
+  /* what the buildings are made of */
+  const TS = SU.townScene, stone = TS.stone, roof = TS.roof, windowLit = TS.windowLit, glowOrb = TS.glowOrb;
+  const radial = function () { const q = A.radial.apply(A, arguments); q._c = arguments[5] && /^#[0-9a-f]{6}$/i.test(arguments[4]) ? arguments[4] : null; return q; };
+  /* where the smoke comes out */
+  const CHIM = { inn: [46, -128], stumpinn: [40, -196], houses: [-60, -84], lodge: [40, -96], lodge2: [44, -110], barracks: [60, -118], roothouses: [30, -60] };
+  function drawBuilding(g, kind, lvl, t) {
     const DUSK = '#4a4462', DARK = '#2a2440', VIOLET = '#8e7cff';
     switch (kind) {
       /* ---------------- the Elsha'ryn: grown, not built ---------------- */
@@ -380,29 +284,8 @@
         g.lineCap = 'butt'; g.fillStyle = '#3e6a2e'; ell(g, -34, -126, 44, 16); g.fill(); ell(g, 40, -118, 38, 14); g.fill(); break;
       case 'raftdock': for (let x = -60; x < 110; x += 16) { g.fillStyle = (x / 16) % 2 ? '#6a4a2c' : '#5a3e26'; g.fillRect(x, -22, 14, 22); g.fillStyle = '#c9a26a'; ell(g, x + 7, -22, 7, 3); g.fill(); }
         g.fillStyle = '#4a3220'; [-50, 30, 100].forEach(x => g.fillRect(x, -30, 8, 50)); A.boat(g, {}, -10, -64, 80, t, '#4a9a5a'); break;
-      case 'hall': {
-        const L3 = Math.min(lvl, 3), w = 150 + L3 * 50, h = 110 + L3 * 40;
-        /* the palace (4) and the throne (5): tall towers either side, then gold crowns on them */
-        if (lvl >= 4) [-1, 1].forEach(sd => { const tx = sd * (w / 2 + 78) - 30, th = h * 1.35 + (lvl - 4) * 40;
-          stone(g, tx, -th, 60, th, '#3e3956'); g.fillStyle = DARK; g.beginPath(); g.moveTo(tx - 8, -th); g.lineTo(tx + 30, -th - 90); g.lineTo(tx + 68, -th); g.fill(); outline(g, 2);
-          for (let i = 0; i < 3; i++) windowLit(g, tx + 22, -th + 30 + i * 48, 16, 26, '#b9a8ff');
-          if (lvl >= 5) { g.save(); g.shadowColor = '#ffd27a'; g.shadowBlur = 24; g.fillStyle = '#e8c25a'; g.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.35; g.moveTo(tx + 30, -th - 92); g.lineTo(tx + 30 + Math.cos(a) * 30, -th - 92 + Math.sin(a) * 30); } g.strokeStyle = '#ffe08a'; g.lineWidth = 3; g.stroke(); g.restore(); A.flag(g, tx + 30, -th - 96, 40, '#c9a24e', t + sd); } });
-        stone(g, -w / 2, -h, w, h, DUSK); roof(g, -w / 2, -h, w, 60 + L3 * 10, DARK);
-        for (let i = 0; i < 2 + L3; i++) windowLit(g, -w / 2 + 22 + i * (w - 44) / (1 + L3), -h + 30, 16, 30, lvl >= 5 ? '#ffe3a3' : '#b9a8ff');
-        g.fillStyle = '#0a0812'; g.beginPath(); g.moveTo(-22, 0); g.lineTo(-22, -48); g.arc(0, -48, 22, Math.PI, 0); g.lineTo(22, 0); g.fill();
-        if (lvl >= 2) { stone(g, -w / 2 - 50, -h * 0.8, 50, h * 0.8, DUSK); roof(g, -w / 2 - 50, -h * 0.8, 50, 70, DARK); stone(g, w / 2, -h * 0.8, 50, h * 0.8, DUSK); roof(g, w / 2, -h * 0.8, 50, 70, DARK); }
-        if (lvl >= 3) { g.save(); g.shadowColor = VIOLET; g.shadowBlur = 30; g.fillStyle = lin(g, 0, -h - 260, 0, -h - 50, [[0, '#ffffff'], [1, '#5d4fb0']]); g.beginPath(); g.moveTo(-14, -h - 60); g.lineTo(0, -h - 280); g.lineTo(14, -h - 60); g.fill(); g.restore(); }
-        g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(0, -h - 20 - L3 * 5, 12 + (lvl >= 5 ? 6 : 0), 0, TAU); g.fill(); outline(g, 2);
-        if (lvl >= 5) glowOrb(g, 0, -h - 20 - L3 * 5, 10, '#ffe3a3', t);
-        break; }
-      case 'wall': {
-        const h = 40 + lvl * 18, col = lvl === 1 ? '#5a4a3a' : '#575170';
-        if (lvl === 1) { g.fillStyle = '#5a4030'; for (let x = -760; x < 760; x += 26) { g.fillRect(x, -h, 20, h); g.beginPath(); g.moveTo(x, -h); g.lineTo(x + 10, -h - 14); g.lineTo(x + 20, -h); g.fill(); } }
-        else { stone(g, -760, -h, 1520, h, col); g.fillStyle = shade(col, 10); for (let x = -760; x < 760; x += 40) g.fillRect(x, -h - 16, 24, 16); }
-        if (lvl >= 2) [-500, 500].concat(lvl >= 3 ? [-180, 180] : []).forEach(x => { stone(g, x - 40, -h - 80, 80, h + 80, col); roof(g, x - 40, -h - 80, 80, 70, DARK); windowLit(g, x - 8, -h - 50, 16, 26, '#b9a8ff'); });
-        g.fillStyle = '#0a0812'; g.beginPath(); g.moveTo(-50, 0); g.lineTo(-50, -h + 10); g.arc(0, -h + 10, 50, Math.PI, 0); g.lineTo(50, 0); g.fill();
-        g.save(); g.shadowColor = VIOLET; g.shadowBlur = 20; g.strokeStyle = rgba('#b9a8ff', 0.8); g.lineWidth = 3; g.stroke(); g.restore();
-        break; }
+      case 'hall': TS.hall(g, lvl, t); break;
+      case 'wall': TS.wall(g, lvl, t); break;
       case 'inn': stone(g, -80, -90, 160, 90, '#6a5040'); roof(g, -80, -90, 160, 60, '#5a2a1a'); windowLit(g, -50, -70, 18, 26); windowLit(g, 30, -70, 18, 26);
         g.strokeStyle = '#3a2a1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(80, -70); g.lineTo(110, -70); g.stroke(); glowOrb(g, 110, -55, 8, '#ffcf6a', t); break;
       case 'stalls': [['#c43a3a', -90], ['#d0a23a', 0], ['#3a6fd0', 90]].forEach(([c, x]) => { g.fillStyle = '#5a3a20'; g.fillRect(x - 36, -40, 72, 40); outline(g, 2); g.fillStyle = c; g.beginPath(); g.moveTo(x - 46, -40); g.lineTo(x, -78); g.lineTo(x + 46, -40); g.closePath(); g.fill(); outline(g, 2); g.fillStyle = '#e8c25a'; g.beginPath(); g.arc(x - 12, -18, 7, 0, TAU); g.fill(); }); break;
@@ -418,10 +301,9 @@
         break; }
       case 'yard': g.fillStyle = '#6a5a3a'; ell(g, 0, -10, 110, 24); g.fill(); [-70, 0, 70].forEach(x => { g.strokeStyle = '#5a3a20'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, -10); g.lineTo(x, -70); g.moveTo(x - 20, -55); g.lineTo(x + 20, -55); g.stroke(); g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(x, -76, 9, 0, TAU); g.fill(); }); break;
       case 'lodge': stone(g, -70, -70, 140, 70, '#6a5a44'); roof(g, -70, -70, 140, 50, '#3a4a2a'); windowLit(g, -10, -50, 20, 26); break;
-      case 'lodge2': stone(g, -70, -80, 140, 80, '#5a4a5a'); roof(g, -70, -80, 140, 50, '#5a2a2a'); A.flag(g, 60, -120, 40, '#c43a3a', t); windowLit(g, -10, -56, 20, 28); break;
+      case 'lodge2': stone(g, -70, -80, 140, 80, '#6a5a62'); roof(g, -70, -80, 140, 50, '#5a2a2a'); A.flag(g, 60, -120, 40, '#c43a3a', t); windowLit(g, -10, -56, 20, 28); break;
       case 'counting': stone(g, -60, -90, 120, 90, '#6a6050'); g.fillStyle = '#3a3428'; g.fillRect(-68, -104, 136, 16); outline(g, 2); [-36, 0, 36].forEach(x => { g.fillStyle = '#8a8070'; g.fillRect(x - 6, -88, 12, 88); }); A.resIcon(g, 'gold', 0, -118, 26); break;
-      case 'duattower': stone(g, -36, -230, 72, 230, '#3a3456'); g.fillStyle = DARK; g.beginPath(); g.moveTo(-46, -230); g.lineTo(0, -320); g.lineTo(46, -230); g.fill(); outline(g, 2);
-        for (let i = 0; i < 4; i++) windowLit(g, -8, -200 + i * 46, 16, 24, VIOLET); glowOrb(g, 0, -335, 10, VIOLET, t); break;
+      case 'duattower': SU.paint.tower(g, 0, 0, 66, 210, { col: '#6a5e88', roof: '#3c2f74', seed: 5, win: '#b49aff', windows: 5, pitch: 1.8 }); glowOrb(g, 0, -362, 9, VIOLET, t); break;
       case 'pens': g.strokeStyle = '#6a4a2a'; g.lineWidth = 5; for (let x = -80; x <= 80; x += 20) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, -40); g.stroke(); } g.beginPath(); g.moveTo(-80, -30); g.lineTo(80, -30); g.stroke(); A.creature(g, 'punk', -30, -4, 34, { t, tint: 2 }); A.coreIcon(g, 40, -60, 16, t, 'hero'); break;
       case 'vault': stone(g, -60, -110, 120, 110, '#4a4a66'); g.fillStyle = '#2a2a40'; g.beginPath(); g.arc(0, -110, 60, Math.PI, 0); g.fill(); outline(g, 2); g.fillStyle = '#0a0812'; g.fillRect(-20, -60, 40, 60); A.coreIcon(g, 0, -150, 20, t, 'hero'); break;
       case 'dock': g.fillStyle = '#5a3a20'; g.fillRect(-60, -16, 160, 16); for (let x = -50; x < 100; x += 30) g.fillRect(x, -16, 8, 40); A.boat(g, {}, -10, -60, 80, t, '#c43a3a'); break;
@@ -450,7 +332,6 @@
       case 'hole': g.fillStyle = radial(g, 0, -10, 150, '#2a2040', '#05030a'); ell(g, 0, 0, 160, 50); g.fill(); g.strokeStyle = rgba('#4fb4e8', 0.6); g.lineWidth = 4; g.stroke();
         A.creature(g, 'nekh', 20, 10, 110, { t, noShadow: true }); break;
     }
-    if (hov) g.restore();
   }
 
   /* ======================= the panels ======================= */

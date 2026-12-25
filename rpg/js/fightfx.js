@@ -34,7 +34,7 @@ const starTex = () => canvasTex(256, (g, S) => {
 
 const add = (map, order) => new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false, rotation: 0 });
 
-export function createFightFx({ scene, camera, P, torcain, enemies, sfx, chain, playing }) {
+export function createFightFx({ scene, camera, P, torcain, enemies, sfx, chain, playing, also = () => null }) {
   const own = o => { o.userData.noOutline = true; o.visible = false; o.renderOrder = 12; scene.add(o); return o; };
 
   /* ---- the shell of the guard ---- */
@@ -79,7 +79,8 @@ export function createFightFx({ scene, camera, P, torcain, enemies, sfx, chain, 
       // the marks: up to four, the soonest first
       head.set(P.pos.x, P.pos.y + 1.55, P.pos.z);
       let n = 0;
-      if (on) for (const e of enemies.list) {
+      const more = on && also(), foes = more ? [more, ...enemies.list] : enemies.list;
+      if (on) for (const e of foes) {
         if (n >= marks.length || e.dead || !e.warn || Math.abs(e.pos.x - P.pos.x) > 22 || Math.abs(e.pos.z - P.pos.z) > 22) continue;
         const w = e.warn, left = Math.max(0, w.t), s = marks[n++], k = Math.min(1, left / Math.max(0.3, w.dur));
         if (told.get(w) !== 1) { told.set(w, 1); sfx.warn(w.red); }

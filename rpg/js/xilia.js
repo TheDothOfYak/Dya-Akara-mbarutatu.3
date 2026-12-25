@@ -11,14 +11,15 @@
    Most of the cottages can be gone into (interiors.js).
    ============================================================ */
 import * as THREE from 'three';
-import { REAL, NO_PUT, forest } from './foliage.js';
+import { REAL, NO_PUT, forest, emberCrown } from './foliage.js';
 import { isletGeometry } from './shapes.js';
 import { prop, propsOn, wares, awning } from './props.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { buildCampfire, toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { still } from './fuse.js';
+import { hideTent, millSails, eaves, pole } from './built.js';
 import { noSolid, folkSolid } from './solid.js';
-import { Colliders, Kit, buildGrass, STEP, makePass } from './terrain.js';
+import { Colliders, Kit, buildGrass, STEP, makePass, drawnGround, seamNormals } from './terrain.js';
 export { STEP };
 
 const SQUARE = { x: 0, z: 50 };
@@ -153,7 +154,9 @@ const PASS_A = 2.85;
 export const PASS = makePass({ id: 'x_ashroad', name: 'The Megla Pass', dir: 'Eldi', to: 'aakalay', toPass: 'a_ashroad', a: PASS_A,
   r0: barrierR(PASS_A) - 75, r1: barrierR(PASS_A) + 28, w: 9, rise: 16 }, heightRaw);
 
-export function heightAt(x, z) {
+let DRAWN = null;   // once the land is laid: the ground exactly as it is drawn (terrain.js, drawnGround). What stands on the ground stands on that; which spots will do is still asked of the land's own formula (landAt), so nothing moves
+export function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+function landAt(x, z) {
   let h = heightRaw(x, z);
   for (const p of PADS) {
     const d = Math.hypot(x - p.x, z - p.z);
@@ -165,7 +168,7 @@ export function heightAt(x, z) {
 
 /* the region's edge for the old "safe ground" logic: just past the barrier everywhere */
 function edgeRadius(x, z) { return barrierR(Math.atan2(z, x)) + 10; }
-const waterDepth = (x, z) => Math.max(0, WATER_LEVEL - heightAt(x, z));
+const waterDepth = (x, z) => Math.max(0, WATER_LEVEL - landAt(x, z));
 function barrierKind(x, z) {
   const r = Math.hypot(x, z), a = Math.atan2(z, x), Rb = barrierR(a);
   const gw = gorgeW(a);
@@ -234,6 +237,7 @@ const STONE = ['#e2c9a0', '#d4b88a', '#c9a878', '#ead6b0'];
 const LEAF = ['#7ab04a', '#9ac04a', '#e0b03a', '#6a9a3a', '#c8a03a', '#5a8a3a'];
 
 export function buildXilia(scene) {
+  DRAWN = null;
   const rng = mulberry32(2024);
   const trees = [];   // trunks a Punk can swing round
   const pick = a => a[Math.floor(rng() * a.length)];
@@ -277,17 +281,23 @@ export function buildXilia(scene) {
   };
   const terrainMat = paint(toon(0xffffff, { vertexColors: true }), 'land');
   const finish = (g, colorFn) => {
-    g.computeVertexNormals();
+    g.computeVertexNormals(); seamNormals(g, landAt, (x, z) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - 229.4) < 0.01);
     const P = g.attributes.position, N = g.attributes.normal, col = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) { colorFn(P.getX(i), P.getZ(i), P.getY(i), N.getY(i), c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = noSolid(new THREE.Mesh(g, terrainMat)); m.receiveShadow = true; scene.add(m); return m;   // (the land: solid by heightAt, exactly)
   };
   {
-    const SIZE = 460, SEG = 220;
+    // (the town's mesh ends exactly on a line of the wider one's, and its edge follows that one's straight runs: one ground, no step and no slit)
+    const MS = 1240, MSEG = 200, CELL = MS / MSEG, HALF = 37 * CELL;
+    const SIZE = HALF * 2, SEG = 222;   // (six squares to three of the wider mesh's)
+    const onEdge = (x, z) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - HALF) < 0.01;
+    const along = (x, z) => { const r = v => Math.floor((v + MS / 2) / CELL + 1e-4) * CELL - MS / 2;
+      if (Math.abs(Math.abs(z) - HALF) < 0.01) { const a = r(x), t = (x - a) / CELL; return t < 0.01 ? landAt(x, z) : lerp(landAt(a, z), landAt(a + CELL, z), t); }
+      const a = r(z), t = (z - a) / CELL; return t < 0.01 ? landAt(x, z) : lerp(landAt(x, a), landAt(x, a + CELL), t); };
     const tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); tg.rotateX(-Math.PI / 2);
     const tp = tg.attributes.position;
-    for (let i = 0; i < tp.count; i++) tp.setY(i, heightAt(tp.getX(i), tp.getZ(i)));
+    for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i); tp.setY(i, onEdge(x, z) ? along(x, z) : landAt(x, z)); }
     finish(tg, (x, z, y, ny, out) => {
       const r = Math.hypot(x, z), R = oldEdge(x, z);
       const n = fbm(x * 0.03 + 4, z * 0.03, 3), n2 = fbm(x * 0.12, z * 0.12, 2);
@@ -301,25 +311,25 @@ export function buildXilia(scene) {
       // the little road shows through, out past the town too
       out.lerp(dirt, smooth(4, 2, roadDist(x, z)) * 0.85 * b);
     });
-    // the mid mesh (6.2 m cells) with a hole under the town mesh; its overlap rim is tucked just below
-    const MS = 1240, MSEG = 200, HOLE = 226;
+    // the mid mesh (6.2 m cells) with a hole where the town mesh lies
     const mg = new THREE.PlaneGeometry(MS, MS, MSEG, MSEG); mg.rotateX(-Math.PI / 2);
     const mp = mg.attributes.position;
     for (let i = 0; i < mp.count; i++) {
       const x = mp.getX(i), z = mp.getZ(i);
-      mp.setY(i, heightAt(x, z) - (Math.abs(x) < 231 && Math.abs(z) < 231 ? 0.6 : 0));
+      mp.setY(i, landAt(x, z));
     }
     const src = mg.index.array, keep = [];
-    const inside = i => Math.abs(mp.getX(i)) < HOLE && Math.abs(mp.getZ(i)) < HOLE;
+    const inside = i => Math.abs(mp.getX(i)) < HALF + 0.01 && Math.abs(mp.getZ(i)) < HALF + 0.01;
     for (let t = 0; t < src.length; t += 3) if (!(inside(src[t]) && inside(src[t + 1]) && inside(src[t + 2]))) keep.push(src[t], src[t + 1], src[t + 2]);
     mg.setIndex(keep);
     finish(mg, wildColor);
+    DRAWN = drawnGround(landAt, [tg], [mg]);
     // the far ring: ranges to the horizon (tucked under the mid mesh where they overlap)
     const RADII = [560, 600, 650, 710, 780, 860, 950, 1050, 1170, 1300, 1450, 1650, 1900, 2200, 2600, 3000, 3500], A = 128;
     const pos = [], idx = [];
     for (const rr of RADII) for (let j = 0; j <= A; j++) {
       const an = j / A * Math.PI * 2, x = Math.cos(an) * rr, z = Math.sin(an) * rr;
-      pos.push(x, heightAt(x, z) - (Math.abs(x) < 618 && Math.abs(z) < 618 ? 6 : 0), z);
+      pos.push(x, landAt(x, z) - (Math.abs(x) < 618 && Math.abs(z) < 618 ? 6 : 0), z);
     }
     for (let k = 0; k < RADII.length - 1; k++) for (let j = 0; j < A; j++) { const p0 = k * (A + 1) + j, p1 = p0 + A + 1; idx.push(p0, p0 + 1, p1, p1, p0 + 1, p1 + 1); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(idx);
@@ -360,9 +370,11 @@ export function buildXilia(scene) {
   function cottage(x, z, r, rot, opts = {}) {
     const g = heightAt(x, z), H = opts.h || 3.2 + rng() * 1.2;
     const grp = new THREE.Group(); grp.position.set(x, g, z); grp.rotation.y = rot;
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, H, 16), pick(wallMats)); wall.position.y = H / 2 - 0.2; grp.add(wall);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, H + 1.1, 16), pick(wallMats)); wall.position.y = H / 2 - 0.75; grp.add(wall);   // (it goes well down into the ground: on a slope the low side showed air under it)
     const roof = new THREE.Mesh(new THREE.SphereGeometry(r * 1.32, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), roofMat); roof.scale.y = 0.75; roof.position.y = H - 0.25; grp.add(roof);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.3, 0.22, 6, 20), roofMat); rim.rotation.x = Math.PI / 2; rim.position.y = H - 0.2; grp.add(rim);
+    // boards under the eaves, from the wall out to the rim, on rafter ends: from the ground you used to see up past the wall and out through the cap
+    if (REAL.on) grp.add(eaves(r * 0.94, r * 1.31, H - 0.27, frameM));
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 1.1, 6), toon(0x4a2c18)); stem.position.y = H + r * 0.95; stem.rotation.z = 0.3; grp.add(stem);
     const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.2), doorMat); door.position.set(0, 1.0, r + 0.02); grp.add(door);
     if (REAL.on) {   // set in a timber frame that stands clear of the round wall, with a stone step
@@ -485,8 +497,16 @@ export function buildXilia(scene) {
     const x = -78, z = 2, g = heightAt(x, z);
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.8, 11, 10), paint(toon(0xf0dcb4), 'plaster')); tower.position.set(x, g + 5.5, z); addOutline(tower, 0.06); tower.castShadow = true; scene.add(folkSolid(tower));
     const cap = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), roofMat); cap.position.set(x, g + 11, z); scene.add(cap);
+    if (REAL.on) {   // boards under the cap's edge, a door with a step, two small windows, and the axle the sails turn on, let into the tower
+      const under = eaves(1.96, 2.58, 11.02, frameM, 14); under.position.set(x, g, z); scene.add(under);
+      const put = (geo, m, lx, ly, lz) => { const o = new THREE.Mesh(geo, m); o.position.set(x + lx, g + ly, z + lz); o.castShadow = o.receiveShadow = true; scene.add(folkSolid(o)); return o; };
+      put(new THREE.CylinderGeometry(0.17, 0.2, 2.2, 10), frameM, 0, 9, 1.9).rotation.x = Math.PI / 2;
+      put(new THREE.BoxGeometry(1.1, 2.1, 0.5), doorMat, 0, 1.0, 2.62); for (const q of [-1, 1]) put(new THREE.BoxGeometry(0.2, 2.35, 0.62), frameM, q * 0.64, 1.1, 2.62); put(new THREE.BoxGeometry(1.7, 0.24, 0.7), frameM, 0, 2.3, 2.6);
+      put(new THREE.BoxGeometry(1.7, 0.24, 0.8), paint(toon(0x9a8a74), 'stone'), 0, 0.02, 3.1);
+      for (const [a, h] of [[Math.PI / 2, 4.6], [-Math.PI / 2, 6.6], [0, 5.4]]) { const rr = 2.8 - 0.8 * h / 11 + 0.02; const w = put(new THREE.CircleGeometry(0.34, 16), windowMat, Math.sin(a) * rr, h, Math.cos(a) * rr); w.rotation.y = a; w.userData.noOutline = true; const fr = put(new THREE.TorusGeometry(0.38, 0.07, 6, 18), frameM, Math.sin(a) * rr, h, Math.cos(a) * rr); fr.rotation.y = a; }
+    }
     var mill = new THREE.Group(); mill.position.set(x, g + 9, z + 2.8); scene.add(mill);
-    for (let k = 0; k < 4; k++) { const blade = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.1), paint(toon(0xe8d8b0), 'wood')); blade.position.y = 3; const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; arm.add(blade); mill.add(arm); }
+    if (REAL.on) mill.add(millSails()); else for (let k = 0; k < 4; k++) { const blade = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.1), paint(toon(0xe8d8b0), 'wood')); blade.position.y = 3; const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; arm.add(blade); mill.add(arm); }
   }
 
   /* ---------- forests and trees ---------- */
@@ -522,10 +542,15 @@ export function buildXilia(scene) {
   {
     const { x, z } = GROVE, g = heightAt(x, z);
     const ft = new THREE.Group();
-    const barkMat = toon(0x6a2c1c, { emissive: 0x3a0e04, emissiveIntensity: 0.4 });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.8, 16, 10), barkMat); trunk.position.y = 8; ft.add(trunk);
+    const barkMat = REAL.on ? paint(toon(0x5c3020, { emissive: 0x2a0a04, emissiveIntensity: 0.3 }), 'bark', 0.5) : toon(0x6a2c1c, { emissive: 0x3a0e04, emissiveIntensity: 0.4 }), balls = [];
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.8, 16, REAL.on ? 16 : 10), barkMat); trunk.position.y = 8; ft.add(trunk);
+    if (REAL.on) {   // roots that grip the ground, and boughs reaching up into the crown
+      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + 0.3, cs = Math.cos(a), sn = Math.sin(a), L = 5.6 + (k * 7 % 3) * 0.7, gy = heightAt(x + cs * L, z + sn * L) - g; ft.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(cs * 1.5, 3, sn * 1.5), new THREE.Vector3(cs * 3.4, 1, sn * 3.4), new THREE.Vector3(cs * L, gy - 0.5, sn * L)]), 12, 0.68, 8), barkMat)); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.2, cs = Math.cos(a), sn = Math.sin(a); ft.add(pole(new THREE.Vector3(cs * 0.7, 13.2, sn * 0.7), new THREE.Vector3(cs * 5.4, 19.6 + (k % 2) * 1.4, sn * 5.4), 0.62, 0.24, barkMat, 9)); }
+    }
     const leaf = new THREE.MeshToonMaterial({ color: 0xff6f22, emissive: 0xff4a10, emissiveIntensity: 0.55, gradientMap: ramp() });
-    for (let k = 0; k < 10; k++) { const a = rng() * 6.28, r = rng() * 7; const b = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(3 + rng() * 2.5, 1), leaf)); b.position.set(Math.cos(a) * r, 18 + rng() * 6, Math.sin(a) * r); ft.add(b); }
+    for (let k = 0; k < 10; k++) { const a = rng() * 6.28, r = rng() * 7; const b = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(3 + rng() * 2.5, 1), leaf)); b.position.set(Math.cos(a) * r, 18 + rng() * 6, Math.sin(a) * r); if (REAL.on) balls.push([b.position.x, b.position.y, b.position.z, b.geometry.parameters.radius, k % 2 ? '#f0641c' : '#f0a030']); else ft.add(b); }
+    if (REAL.on) ft.add(emberCrown(balls));
     outlineAll(ft, 0.1); ft.traverse(m => { if (m.isMesh && m.name !== 'outline') m.castShadow = true; });
     ft.position.set(x, g - 0.4, z); scene.add(folkSolid(ft));
     const glow = glowSprite(0xff8a3a, 40, 0.3); glow.position.set(x, g + 20, z); scene.add(glow);
@@ -537,6 +562,7 @@ export function buildXilia(scene) {
     const { x, z } = HIDEOUT;
     for (const [dx, dz, r] of [[-6, 4, 0.3], [6, -2, -0.5], [0, -8, 0.1]]) {
       const tg2 = heightAt(x + dx, z + dz);
+      if (REAL.on) { const t = hideTent({ r: 2.9, h: 3.3, color: 0x4a3e5a, seed: dx + 9 }); t.position.set(x + dx, tg2, z + dz); t.rotation.y = Math.atan2(-dx, -dz); scene.add(folkSolid(t)); continue; }   // (open toward the middle of the camp)
       const tent = new THREE.Mesh(new THREE.ConeGeometry(3, 3.4, 5, 1, true), toon(0x2a2236, { side: THREE.DoubleSide })); tent.position.set(x + dx, tg2 + 1.6, z + dz); tent.rotation.y = r; tent.castShadow = true; scene.add(folkSolid(tent));
     }
     const sig = glowSprite(0x9a4aff, 6, 0.5); sig.position.set(x, heightAt(x, z) + 2, z); scene.add(sig);

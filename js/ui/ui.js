@@ -30,10 +30,7 @@
       if (!UI.animCards.size || !gate(now)) return;
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       UI._animT += dt;
-      for (const c of UI.animCards) {
-        if (!c.isConnected) { UI.animCards.delete(c); continue; }
-        drawTokenArt(c, UI._animT);
-      }
+      animateArt(UI._animT, now);
     }
     requestAnimationFrame(loop);
     /* world sim heartbeat */
@@ -47,6 +44,7 @@
     const next = UI.screens[name];
     if (!next) { console.error('no screen', name); return; }
     if (UI.current && UI.current.leave) UI.current.leave();
+    UI.root.classList.toggle('same-page', UI.currentName === name);   // a page being refreshed does not slide in again
     UI.root.innerHTML = '';
     if (hoverTip) hoverTip.style.display = 'none';
     UI.current = next; UI.currentName = name;
@@ -270,34 +268,58 @@
   function drawTokenArt(cv, t) {
     const sp = cv._sp; if (!sp) return;
     const ctx = cv.getContext('2d');
-    const w = cv.width, h = cv.height;
+    const w = cv.width, h = cv.height, TS = DYA.tokenScene;
     ctx.clearRect(0, 0, w, h);
-    /* subtle backdrop by element */
-    const col = SP.ELEMENT_COLORS[sp.element] || '#888';
-    const g = ctx.createRadialGradient(w / 2, h * 0.62, 2, w / 2, h * 0.62, w * 0.55);
-    g.addColorStop(0, col + '2e'); g.addColorStop(1, col + '00');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    /* a token under the pointer: the creature steps forward a little */
+    const hot = UI._hot === cv; cv._near = (cv._near || 0) + ((hot ? 1 : 0) - (cv._near || 0)) * 0.22;
+    const r = w * (0.245 + 0.022 * cv._near), y = h * 0.55;
+    if (TS && w > 24) { ctx.drawImage(TS.coin(sp.element, w, cv._rar), 0, 0); TS.shadow(ctx, w / 2, y + r * 0.92, r); }
     ctx.save();
-    ctx.translate(w / 2, h * 0.6);
+    ctx.translate(w / 2, y);
     SPR.draw(ctx, {
-      sp, r: w * 0.26, state: cv._state || 'idle', t: t, phase: cv._phase || 0,
+      sp, r, state: cv._state || 'idle', t: t, phase: cv._phase || 0,
       facing: 1, alpha: 1, shimmer: true, biolum: true,
       heads: cv._heads, heat: 0.7, indiv: cv._indiv,
     });
     ctx.restore();
+    cv._at = performance.now();
   }
+
+  /* only the tokens that can be seen move, the one under the pointer most smoothly; the rest take turns,
+     within a few thousandths of a second each frame, so a full collection stays light */
+  const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const watcher = window.IntersectionObserver ? new IntersectionObserver(es => es.forEach(e => { e.target._out = !e.isIntersecting; }), { rootMargin: '40px' }) : null;
+  function animateArt(t, now) {
+    if (UI._hot && UI._hot.isConnected && UI.animCards.has(UI._hot)) drawTokenArt(UI._hot, t);
+    const budget = UI.currentName === 'match' ? 2 : 5, t0 = performance.now();
+    let old = null;
+    const wait = [];
+    for (const c of UI.animCards) {
+      if (!c.isConnected) { UI.animCards.delete(c); if (watcher) watcher.unobserve(c); continue; }
+      if (c._out || c === UI._hot || (calm && c._at && !(c._near > 0.02))) continue;
+      if (now - (c._at || 0) > 60) wait.push(c);
+    }
+    wait.sort((a, b) => (a._at || 0) - (b._at || 0));
+    for (old of wait) { drawTokenArt(old, t); if (performance.now() - t0 > budget) break; }
+  }
+  document.addEventListener('pointerover', e => {
+    const card = e.target.closest && e.target.closest('.tok-card, .wheel-card, .readied-slot, .play-card'), cv = card && card.querySelector('canvas');
+    UI._hot = cv && cv._sp ? cv : null;
+  });
 
   /* live animated art canvas for a species */
   UI.tokenArt = function (speciesId, size, state, heads, tok) {
-    const cv = U.el('canvas', { width: size, height: size });
+    const px = Math.min(2, window.devicePixelRatio || 1);      // sharp on phones
+    const cv = U.el('canvas', { width: Math.round(size * px), height: Math.round(size * px), style: 'width:' + size + 'px' });
     cv._sp = SP.get(speciesId);
+    cv._rar = tok ? tok.rarity || 0 : null;
     cv._state = state || 'idle';
     cv._phase = Math.random() * 6.28;
     cv._heads = heads;
     /* with the token in hand, draw THIS individual — its own coat,
        build, and markings — not the species template */
     cv._indiv = tok && TK.physique ? TK.physique(tok) : null;
-    UI.animCards.add(cv);
+    UI.animCards.add(cv); if (watcher) watcher.observe(cv);
     drawTokenArt(cv, UI._animT);
     return cv;
   };
@@ -362,7 +384,7 @@
 
     /* left: rotating render fills half */
     const left = U.el('div', { cls: 'detail-left' });
-    const cv = U.el('canvas', { width: 460, height: 460 });
+    const cv = U.el('canvas', { cls: 'detail-stage' });
     left.appendChild(cv);
     const back = U.el('div', { cls: 'back-arrow', text: '‹', style: 'position:absolute;top:14px;left:14px;font-size:30px;z-index:3' });
     back.onclick = () => opts.onBack && opts.onBack();
@@ -373,22 +395,25 @@
       if (!cv.isConnected) { cancelAnimationFrame(raf); return; }
       if (!gate(now)) { raf = requestAnimationFrame(turntable); return; }
       const t = (now - t0) / 1000;
-      const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, 460, 460);
-      /* pedestal */
-      ctx.fillStyle = '#00000055';
-      ctx.beginPath(); ctx.ellipse(230, 350, 120 * (0.8 + 0.2 * Math.abs(Math.cos(t * 0.8))), 26, 0, 0, 6.29); ctx.fill();
+      const px = Math.min(1.5, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * px), H = Math.round(cv.clientHeight * px);
+      if (!W || !H) { raf = requestAnimationFrame(turntable); return; }
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = cv.getContext('2d'), TS = DYA.tokenScene, r = Math.min(W * 0.2, H * 0.185), cy = H * 0.72 - r * 0.9;
+      ctx.clearRect(0, 0, W, H);
+      if (TS) { ctx.drawImage(TS.scene(sp.element, W, H, 0.7), 0, 0); TS.shadow(ctx, W / 2, H * 0.725, r * 1.1); }
+      /* it turns to look the other way now and then */
+      const turn = U.clamp(Math.sin(t * 0.55) * 5, -1, 1);
       ctx.save();
-      ctx.translate(230, 280);
-      const facing = Math.cos(t * 0.8) >= 0 ? 1 : -1; // slow turntable rotation
-      const squish = Math.abs(Math.cos(t * 0.8)) * 0.25 + 0.75;
-      ctx.scale(squish, 1);
-      SPR.draw(cv.getContext('2d'), {
-        sp, r: 95, state: 'idle', t, facing,
+      ctx.translate(W / 2, cy);
+      SPR.draw(ctx, {
+        sp, r, state: 'idle', t, facing: turn >= 0 ? 1 : -1, turn: Math.abs(turn) < 0.15 ? (turn < 0 ? -0.15 : 0.15) : turn,
         alpha: 1, shimmer: true, biolum: true, indiv: TK.physique ? TK.physique(tok) : null,
         heads: tok.picks && tok.picks.headCount, heat: 0.8,
       });
       ctx.restore();
+      /* dust turning in the light */
+      const P = TS && TS.PAL[sp.element];
+      if (P) { ctx.fillStyle = P.mote; for (let i = 0; i < 26; i++) { const u = (i * 0.618 + t * (0.008 + (i % 5) * 0.003)) % 1, v = (i * 0.377 + t * 0.012 * (1 + i % 3)) % 1; ctx.globalAlpha = 0.5 * Math.sin(v * Math.PI) * (0.6 + 0.4 * Math.sin(t * 1.4 + i)); ctx.beginPath(); ctx.arc(W * u + Math.sin(t * 0.6 + i) * 12, H * (1 - v), (1 + i % 3) * px, 0, 6.29); ctx.fill(); } ctx.globalAlpha = 1; }
       raf = requestAnimationFrame(turntable);
     }
     raf = requestAnimationFrame(turntable);

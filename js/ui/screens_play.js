@@ -107,9 +107,13 @@
       const body = U.el('div', { cls: 'page-body' });
       const grid = U.el('div', { cls: 'grid', style: 'grid-template-columns:repeat(auto-fill,minmax(290px,1fr));max-width:1000px;margin:0 auto' });
 
+      /* the creature that stands on each card */
+      const PLAY_ART = { '⚡': 'sword_eikar', '🧪': 'rubbermcfly', '🏆': 'ular_naga', '🎖': 'lutut', '🌐': 'kuni_byrd_ridden', '🤝': 'kofi', '⚔': 'rodak', '🛡': 'raf_krabbi', '👁': 'tyndael' };
       function bigCard(icon, title, desc, fn) {
-        const c = U.el('div', { cls: 'panel', style: 'cursor:pointer;text-align:center;padding:28px' });
-        c.appendChild(U.el('div', { style: 'font-size:40px', text: icon }));
+        const c = U.el('div', { cls: 'panel play-card', style: 'cursor:pointer;text-align:center;padding:20px' });
+        const who = PLAY_ART[icon];
+        if (who && SP.get(who)) { const art = UI.tokenArt(who, 104); art.style.margin = '0 auto'; c.appendChild(art); }
+        else c.appendChild(U.el('div', { style: 'font-size:40px', text: icon }));
         c.appendChild(U.el('h3', { cls: 'gold mt', text: title }));
         c.appendChild(U.el('p', { cls: 'muted small mt', text: desc }));
         c.onclick = fn;
@@ -1441,6 +1445,16 @@
         mouseWorld = renderer.toWorld(e.clientX - r.left, e.clientY - r.top);
         if (selectedSlot != null) { triggerSlot(selectedSlot, mouseWorld.x, mouseWorld.y); selectedSlot = null; }
       });
+      /* what the controller and the finger (js/ui/controls_pad.js) can do here: the same things as the keys */
+      scr._play = {
+        renderer, canvas, match: M, isDuel, controlBoth,
+        aimAt: (x, y) => { mouseWorld = { x, y }; }, aim: () => mouseWorld,
+        readied: () => T0.readied, cooling: en => en.readiedAtPulse === M.pulseIndex,
+        throwSlot: i => triggerSlot(i, mouseWorld.x, mouseWorld.y),
+        ready: () => { if (!isDuel) readyCentered(); }, wheel: d => { if (!isDuel) moveWheel(d); },
+        pause: () => togglePause(), switchSide: () => switchSide(), slotEls: () => readiedEl.querySelectorAll('.readied-slot'),
+        placing: () => selectedSlot != null, busy: () => !!costPicker || M.over,
+      };
       canvas.addEventListener('dragover', e => e.preventDefault());
       canvas.addEventListener('drop', e => {
         e.preventDefault();
@@ -1626,7 +1640,6 @@
 
       function renderReadied() {
         readiedEl.innerHTML = '';
-        readiedEl.appendChild(U.el('div', { cls: 'small muted center', text: isDuel ? '' : 'READIED' }));
         const keys = ['SPACE', '2', '3', '4', '5'];
         T0.readied.forEach((en, slot) => {
           const cool = en.readiedAtPulse === M.pulseIndex;

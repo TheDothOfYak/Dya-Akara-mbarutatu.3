@@ -20,7 +20,7 @@
     if (c.hp < rec.hp - 0.5) rec.until = now + FLASH_MS;
     rec.hp = c.hp;
     seen.set(c, rec);
-    return now < rec.until ? 0.75 * (rec.until - now) / FLASH_MS : 0;
+    return now < rec.until ? 0.45 * (rec.until - now) / FLASH_MS : 0;
   }
 
   CL.register({

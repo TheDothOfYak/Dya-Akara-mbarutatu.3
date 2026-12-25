@@ -27,7 +27,7 @@ const TAU = Math.PI * 2;
 /* the folk of the sky live in skyfolk.js now; these stay importable from here */
 export { buildAngel, buildSniller } from './skyfolk.js';
 import { createSkyWar } from './skyfolk.js';
-import { Colliders, buildMeadow, MEADOW } from './terrain.js';
+import { Colliders, buildMeadow, MEADOW, drawnGround } from './terrain.js';
 import { storyPlanet, storyNight, storyClouds, storyAir } from './storysky.js';
 import { REAL } from './foliage.js';
 import { createSolids, inColliders } from './solid.js';
@@ -119,7 +119,9 @@ export function createVelki(ctx) {
     return h;
   }
   for (const T of HOMES_OUT) T.g = rawHeight(T.x, T.z);
-  function heightAt(x, z) {
+  let DRAWN = null;   // what's drawn is flat triangles, so once they're laid you stand (and everything is set) on those, not on the smooth curve they were cut from
+  function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+  function landAt(x, z) {
     let h = rawHeight(x, z);
     for (const T of HOMES_OUT) { const d = Math.hypot(x - T.x, z - T.z), RB = T.R * 1.75; if (d < RB * 3) h += (T.g - h) * (1 - smooth(RB * 1.4, RB * 3, d)); }
     return h;
@@ -166,7 +168,7 @@ export function createVelki(ctx) {
       if (Math.abs(x) < 4.5 && z < 0 && z > -260) c.lerp(road, 0.8);
       cols.set([c.r, c.g, c.b], i * 3);
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals(); DRAWN = drawnGround(landAt, [geo]);
     const ground = new THREE.Mesh(geo, paint(new THREE.MeshToonMaterial({ vertexColors: true }), 'land')); ground.receiveShadow = true; scene.add(ground);
     // dry autumn grass over the plain and round the walls: not on the beach, the fields or the roads
     const grows = (x, z) => {
@@ -296,7 +298,7 @@ export function createVelki(ctx) {
     const crng = mulberry32(77), rows = [], stacks = [], scatter = [], rocks = [];
     for (const f of FIELDS) {
       const c = Math.cos(f.ry), s2 = Math.sin(f.ry);
-      for (let lz = -f.d + 1; lz < f.d; lz += 1.6) { const x = f.x + lz * s2, z = f.z + lz * c; rows.push([x, heightAt(x, z) + 0.35, z, f.w * 2 - 1, f.ry, f.c]); }
+      for (let lz = -f.d + 1; lz < f.d; lz += 1.6) { const x = f.x + lz * s2, z = f.z + lz * c; const n = Math.ceil((f.w * 2 - 1) / 2.5), w = (f.w * 2 - 1) / n; for (let k = 0; k < n; k++) { const q = (k + 0.5) * w - (f.w - 0.5), h = d => heightAt(x + (q + d) * c, z - (q + d) * s2); rows.push([x + q * c, (h(-w / 2) + h(w / 2)) / 2 + 0.3, z - q * s2, w * 1.03, f.ry, f.c, Math.atan2(h(w / 2) - h(-w / 2), w)]); } }   // (in short lengths that follow the ground: one long bar dived into it and hung over it)
       if (crng() < 0.6) for (let k = 0; k < 3; k++) { const x = f.x + (crng() - 0.5) * f.w, z = f.z + (crng() - 0.5) * f.d; stacks.push([x, heightAt(x, z), z]); }
     }
     for (let gx = -400; gx <= 420; gx += 14) for (let gz = -320; gz <= 420; gz += 14) {
@@ -310,7 +312,7 @@ export function createVelki(ctx) {
     }
     const inst = (geo, mat, arr, put) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, arr.length)); m.count = arr.length; const o = new THREE.Object3D(); arr.forEach((v, i) => { put(o, v, m, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
     const cc = new THREE.Color();
-    inst(new THREE.BoxGeometry(1, 0.7, 0.8), toon(0xffffff), rows, (o, [x, y, z, w, ry, c], m, i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(w, 1, 1); m.setColorAt(i, cc.set(c)); });
+    inst(new THREE.BoxGeometry(1, 0.7, 0.8), toon(0xffffff), rows, (o, [x, y, z, w, ry, c, tilt], m, i) => { o.position.set(x, y, z); o.rotation.set(0, ry, tilt); o.scale.set(w, 1, 1); m.setColorAt(i, cc.set(c)); });
     inst(new THREE.CylinderGeometry(1.1, 1.4, 1.8, 8), toon(0xd8b860), stacks, (o, [x, y, z]) => { o.position.set(x, y + 0.9, z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
     inst(new THREE.DodecahedronGeometry(1, 0), toon(0x9a8a7a), rocks, (o, [x, y, z, sc]) => { o.position.set(x, y + sc * 0.25, z); o.rotation.set(crng() * 3, crng() * 3, 0); o.scale.set(sc * 1.3, sc * 0.7, sc); });
     buildForest(scene, scatter, { rng: crng, heightAt });

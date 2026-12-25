@@ -1,46 +1,35 @@
 // © 2026 Isaac Flake. All Rights Reserved.
 /* ============================================================
-   Match visual: ARENA FRAME
-   Darkens the field toward its edges and rings the arena in a
-   leather-and-gold border, so the playing field reads as a place.
+   Match visual: ARENA EDGE
+   The carved stones that mark the ring of play are part of the
+   painted ground. This adds the light that runs along them, which
+   warns when a creature nears the edge, and a plain border when
+   the painted ground is switched off.
    Delete this file (and its <script> line) to remove it.
    ============================================================ */
 (function () {
   'use strict';
   const FX = DYA.matchFx;
   if (!FX) return;
+  const TAU = Math.PI * 2;
 
   FX.register({
-    id: 'arenaFrame', name: 'Arena frame',
-    desc: 'Shaded edges and a gold-trimmed border around the field.',
-    ground(ctx, R, M) {
-      const W = M.world.w, H = M.world.h, E = 70;
-      const edge = (x0, y0, x1, y1) => {
-        const g = ctx.createLinearGradient(x0, y0, x1, y1);
-        g.addColorStop(0, 'rgba(10,8,5,0.42)'); g.addColorStop(1, 'rgba(10,8,5,0)');
-        return g;
-      };
-      ctx.fillStyle = edge(0, 0, 0, E); ctx.fillRect(0, 0, W, E);
-      ctx.fillStyle = edge(0, H, 0, H - E); ctx.fillRect(0, H - E, W, E);
-      ctx.fillStyle = edge(0, 0, E, 0); ctx.fillRect(0, 0, E, H);
-      ctx.fillStyle = edge(W, 0, W - E, 0); ctx.fillRect(W - E, 0, E, H);
-    },
-    world(ctx, R, M) {
-      const W = M.world.w, H = M.world.h;
-      /* leather band just outside the field */
-      ctx.strokeStyle = '#2a2016'; ctx.lineWidth = 14;
-      ctx.strokeRect(-7, -7, W + 14, H + 14);
-      ctx.strokeStyle = '#8a6f42'; ctx.lineWidth = 2;
-      ctx.strokeRect(-1, -1, W + 2, H + 2);
-      ctx.strokeStyle = '#d9b87a55'; ctx.lineWidth = 1;
-      ctx.strokeRect(-12, -12, W + 24, H + 24);
-      /* studs at the corners and midpoints */
-      ctx.fillStyle = '#d9b87a';
-      [[0, 0], [W / 2, 0], [W, 0], [0, H / 2], [W, H / 2], [0, H], [W / 2, H], [W, H]].forEach(([x, y]) => {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-4, -4, 8, 8);
-        ctx.restore();
-      });
+    id: 'arenaFrame', name: 'Arena edge',
+    desc: 'A border round the ring of play that lights up when a creature comes close.',
+    ground(ctx, R, M, env) {
+      const W = M.world.w, H = M.world.h * (R.KY || 1), E = 90;
+      if (!R.pic) {
+        ctx.strokeStyle = '#2a2016'; ctx.lineWidth = 12; ctx.strokeRect(-7, -7, W + 14, H + 14);
+        ctx.strokeStyle = '#b8935a'; ctx.lineWidth = 2; ctx.strokeRect(-1, -1, W + 2, H + 2);
+      }
+      const G = DYA.sprites.halo('#ffdc96');
+      ctx.globalCompositeOperation = 'lighter';
+      for (const c of M.creatures) {
+        if (c.dead || c.inHut) continue;
+        const ds = [c.x, W - c.x, c.y, M.world.h - c.y], d = Math.min(ds[0], ds[1], ds[2], ds[3]); if (d > E) continue;
+        const i = ds.indexOf(d), y = c.y * (R.KY || 1), a = (1 - d / E) * 0.5; ctx.globalAlpha = a;
+        if (i < 2) ctx.drawImage(G, (i ? W : 0) - 16, y - 80, 32, 160); else ctx.drawImage(G, c.x - 110, (i === 3 ? H : 0) - 12, 220, 24);
+      }
     },
   });
 })();

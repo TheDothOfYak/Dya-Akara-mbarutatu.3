@@ -34,7 +34,7 @@ import { NPC_LOOKS } from './npcs.js';
 import { buildAngel, buildSniller } from './velki.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, fbm, orbitPitch, tiltUp } from './util.js';
 import * as STORY from './story.js';
-import { Colliders, buildMeadow, MEADOW } from './terrain.js';
+import { Colliders, buildMeadow, MEADOW, drawnGround } from './terrain.js';
 import { FULL } from './tier.js';
 import { storyPlanet, storyNight, storyClouds, storyAir, farPeaks } from './storysky.js';
 import { REAL, cloudPicture } from './foliage.js';
@@ -63,7 +63,10 @@ function baseH(z) {
   if (z > -830) return lerp(34, 72, smooth(PASS0, -830, z));
   return lerp(72, 56, smooth(-830, END, z));
 }
-function heightAt(x, z) {
+// what's drawn is flat triangles, so once they're laid you stand (and everything is set) on those, not on the smooth curve they were cut from
+let DRAWN = null;
+function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+function landAt(x, z) {
   if (z > GATE_Z - 4 && Math.hypot(x - CITY.x, z - CITY.z) < CITY_R + 4) return 0;
   const lat = Math.abs(x - roadX(z)), zz = zone(z);
   const walls = zz === 'pass' ? 75 : zz === 'forest' ? 20 : 6;
@@ -103,7 +106,7 @@ function outlineInst(th) {
 export function createRoad(ctx) {
   const { camera, keys, touch, CAM, sfx } = ctx;
   const scene = new THREE.Scene();
-  const rng = mulberry32(611);
+  const rng = mulberry32(611); DRAWN = null;
   const fog = new THREE.Fog(0xcfe0f0, 260, 3400); scene.fog = fog;
 
   /* ---------------- sky: Xikia by day, and dusk at the camps ---------------- */
@@ -172,7 +175,7 @@ export function createRoad(ctx) {
       else c.multiplyScalar(REAL.on ? 0.8 : 1).lerp(dirt, smooth(4, 2, lat) * 0.9);
       cols.set([c.r, c.g, c.b], i * 3);
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals(); DRAWN = drawnGround(landAt, [geo]);
     const ground = new THREE.Mesh(geo, paint(new THREE.MeshToonMaterial({ vertexColors: true }), 'land')); ground.receiveShadow = true; scene.add(ground);
     // the meadow either side of the road, thick underfoot: not on the farm strips, in the ford, or up among the rocks
     const fire = [CAMP1, CAMP2].map(c => [roadX(c.z), c.z]);
@@ -181,7 +184,7 @@ export function createRoad(ctx) {
       const lat = Math.abs(x - roadX(z)), zz = zone(z);
       if (lat < 2.7 + 1.1 * fbm(x * 0.3, z * 0.3, 2) || lat > 120) return false;
       if (zz === 'low' && Math.sin(x * 0.08) > 0.6 && lat > 16 && lat < 50) return false;
-      if (zz === 'pass' && heightAt(x, z) > baseH(z) + 14) return false;
+      if (zz === 'pass' && landAt(x, z) > baseH(z) + 14) return false;
       for (const [fx, fz] of fire) if (Math.hypot(x - fx, z - fz) < 9) return false;
       return true;
     };

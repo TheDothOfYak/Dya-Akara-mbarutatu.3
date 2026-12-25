@@ -44,6 +44,9 @@ import * as THREE from 'three';
 import { toon, glowSprite, outlineAll } from './gfx.js';
 import { bioKit, bioDots, bioMesh } from './actors.js';
 import { noSolid } from './solid.js';
+import { hull, on, limb, paw, join } from './forms.js';
+import { Walker } from './gait.js';
+import { beastLeg } from './esik_land.js';
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -810,56 +813,39 @@ export function buildVyrenalur(opts = {}) {
   const antlerM = bio.basic(basicM(lightC), 0.9, 0xfff4d0);
   const body = new THREE.Group(); body.position.y = 4.1; root.add(body);
 
-  // torso, shoulders, haunches
-  const SX = 1.05, SY = 1.15, SZ = 2.6;
-  const torso = mesh(new THREE.SphereGeometry(1, 24, 16), hideM, body); torso.scale.set(SX, SY, SZ);
-  const chest = mesh(new THREE.SphereGeometry(1, 20, 14), hideM, body); chest.scale.set(1.15, 1.35, 1.2); chest.position.set(0, 0.25, 1.7);
-  const hips = mesh(new THREE.SphereGeometry(1, 20, 14), hideM, body); hips.scale.set(1.05, 1.15, 1.1); hips.position.set(0, 0.15, -1.75);
+  // one body from the rump to the breast: deep at the chest, tucked at the belly, the withers higher than the hips
+  const TB = [[-2.8, 0.5, 0.34, 0.36, 0.42], [-2.4, 0.42, 0.74, 0.7, 0.84], [-1.75, 0.28, 0.98, 0.94, 1.08], [-0.95, 0.12, 0.9, 0.88, 0.86], [0, 0.06, 0.94, 0.94, 0.98], [0.9, 0.16, 1.0, 1.06, 1.14], [1.6, 0.32, 0.98, 1.2, 1.24], [2.15, 0.5, 0.74, 0.98, 1.02], [2.55, 0.62, 0.42, 0.6, 0.64]];
+  mesh(hull(TB, { rings: 40, seg: 24 }), hideM, body);
   // dappled light: discs of sunlight on the hide that drift as if under a moving canopy
   const dapM = [0, 1, 2].map(i => bio.mat(lightC, shadowC, 0.75, 0.55, 2.0));
-  const dapples = [];
-  const addDapples = (part, sx, sy, sz, count) => {
-    for (let k = 0; k < 3; k++) {
-      const L = [];
-      for (let i = 0; i < count; i++) {
-        const y = rnd() * 1.6 - 0.45, a = rnd() * TAU, rr = Math.sqrt(Math.max(0, 1 - y * y));
-        L.push([Math.cos(a) * rr, y, Math.sin(a) * rr, 0.03 + Math.pow(rnd(), 2) * 0.14, 0.2]);
-      }
-      const holder = new THREE.Group(); part.add(holder);
-      bioMesh(bioDots(L, sx, sy, sz, 8), dapM[k], holder);
-      dapples.push({ holder, sp: (rnd() - 0.5) * 0.12, ph: rnd() * TAU, axis: k });
-    }
-  };
-  addDapples(torso, SX, SY, SZ, 11); addDapples(chest, 1.15, 1.35, 1.2, 6); addDapples(hips, 1.05, 1.15, 1.1, 6);
+  for (let k = 0; k < 3; k++) {   // in loose rows down the back and flanks, as on a fawn
+    const L = [];
+    for (let i = 0; i < 24; i++) { const z = -2.3 + rnd() * 4.2, a = (rnd() < 0.5 ? -1 : 1) * (0.25 + Math.floor(rnd() * 4) * 0.36 + (rnd() - 0.5) * 0.16), q = on(TB, z, a, 0.0); L.push([...q, 0.035 + Math.pow(rnd(), 2) * 0.1, 0.2]); }
+    bioMesh(bioDots(L, 1, 1, 1, 8), dapM[k], body);
+  }
 
   // neck & head
-  const neckBase = V3(0, 0.6, 2.1), headPos = V3(0, 2.5, 3.75);
-  const neck = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([neckBase, V3(0, 1.4, 2.75), V3(0, 2.1, 3.35), headPos]), 12, 0.72, 12), hideM, body);
-  neck.geometry.computeVertexNormals();
-  const { array: na } = neck.geometry.attributes.position; // taper the neck toward the head
-  for (let i = 0; i < na.length; i += 3) {
-    const t = clamp01((na[i + 1] - 0.6) / 1.9), c = new THREE.Vector3(0, na[i + 1], 0);
-    const cz = lerp(2.1, 3.75, t), k = lerp(1.15, 0.7, t);
-    na[i] *= k; na[i + 2] = cz + (na[i + 2] - cz) * k; c.set(0, 0, 0);
-  }
-  neck.geometry.computeVertexNormals();
+  const headPos = V3(0, 2.5, 3.75), neckAt = V3(0, 0.72, 1.62), NL = 3.25;
+  const neckG = new THREE.Group(); neckG.position.copy(neckAt); body.add(neckG);   // (it reaches for the head wherever that goes)
+  mesh(hull([[-0.35, -0.1, 0.72, 0.8, 0.95], [0.35, 0, 0.72, 0.86, 1.02], [1.05, 0.05, 0.56, 0.72, 0.8], [1.9, 0.08, 0.42, 0.56, 0.52], [2.7, 0.04, 0.37, 0.48, 0.42], [3.3, 0, 0.36, 0.42, 0.4]], { rings: 26, seg: 20 }), hideM, neckG);
   const headG = new THREE.Group(); headG.position.copy(headPos); headG.scale.setScalar(1.2); body.add(headG);
-  const skull = mesh(new THREE.SphereGeometry(1, 20, 14), hideM, headG); skull.scale.set(0.5, 0.55, 0.92); skull.position.set(0, 0.1, 0.2);
-  const snout = mesh(new THREE.SphereGeometry(1, 16, 12), deepM, headG); snout.scale.set(0.3, 0.33, 0.85); snout.position.set(0, -0.22, 0.95); snout.rotation.x = 0.4;
+  const HB = [[-0.52, 0.12, 0.24, 0.28, 0.3], [-0.22, 0.14, 0.42, 0.44, 0.46], [0.2, 0.12, 0.44, 0.44, 0.46], [0.6, 0, 0.34, 0.36, 0.38], [1.0, -0.16, 0.245, 0.26, 0.27], [1.4, -0.3, 0.215, 0.215, 0.22], [1.66, -0.38, 0.17, 0.15, 0.17]];
+  mesh(hull(HB, { rings: 26, seg: 20 }), hideM, headG);
+  mesh(hull([[1.36, -0.285, 0.22, 0.222, 0.225], [1.5, -0.33, 0.21, 0.2, 0.21], [1.69, -0.39, 0.165, 0.145, 0.165]], { rings: 8, seg: 18 }), deepM, headG);   // the dark of the nose
   for (const s of [-1, 1]) {
-    const ear = mesh(new THREE.ConeGeometry(0.16, 0.7, 6), hideM, headG); ear.position.set(s * 0.48, 0.45, -0.1); ear.rotation.set(-0.4, 0, s * -1.0); ear.scale.z = 0.5;
+    const ear = mesh(limb(0.74, 0.1, 0.03, { swell: 0.075, at: 0.4, flat: 0.45 }), hideM, headG); ear.position.set(s * 0.34, 0.42, -0.2); ear.rotation.set(0.5, s * 0.5, s * 2.05);
   }
   // eyes of light, no pupils
   const eyeM = bio.basic(basicM(0xfff6d8), 0.95);
   for (const s of [-1, 1]) {
-    const e = noOut(mesh(new THREE.SphereGeometry(0.1, 10, 8), eyeM, headG)); e.scale.set(0.6, 0.8, 1.4); e.position.set(s * 0.46, 0.18, 0.5); e.rotation.y = s * 0.3;
+    const e = noOut(mesh(new THREE.SphereGeometry(0.1, 10, 8), eyeM, headG)); { const q = on(HB, 0.42, s * 1.2, -0.02); e.scale.set(0.5, 0.75, 1.35); e.position.set(q[0], q[1], q[2]); e.rotation.y = s * 0.28; e.userData.noSkin = true; }
     const g = bio.sprite(glowSprite(0xfff0c0, 0.8, 0.8), 0.8, 0.3); g.position.set(s * 0.52, 0.18, 0.55); headG.add(g);
   }
   // a stripe of light down the face, a line along the spine
   const lineM = bio.mat(lightC, shadowC, 0.75, 0.6, 2.2);
-  const face = []; for (let i = 0; i < 6; i++) face.push([0, 0.62 - i * 0.12, 0.6 + i * 0.14, 0, 1, 0.3 + i * 0.1, 0.06 - i * 0.005, 0.3]);
+  const face = []; for (let i = 0; i < 6; i++) face.push([...on(HB, 0.3 + i * 0.17, 0), 0.055 - i * 0.005, 0.3]);
   bioMesh(bioDots(face), lineM, headG);
-  const spine = []; for (let i = 0; i < 16; i++) { const z = 1.9 - i * 0.26, y = Math.sqrt(Math.max(0, 1 - (z / SZ) ** 2)) * SY + (z > 1.0 ? 0.3 : z < -1.2 ? 0.1 : 0.05); spine.push([0, y, z, 0, 1, 0, 0.07, 0.3]); }
+  const spine = []; for (let i = 0; i < 16; i++) { spine.push([...on(TB, 1.35 - i * 0.24, 0), 0.07, 0.3]); }
   bioMesh(bioDots(spine), lineM, body);
 
   // the antler crown: branching light, mirrored
@@ -905,23 +891,16 @@ export function buildVyrenalur(opts = {}) {
 
   // long legs: upper + lower + hoof with a ring of light at the fetlock
   const legs = [];
-  const legDefs = [[-0.62, 0.0, 1.75, 0], [0.62, 0.0, 1.75, 1], [-0.6, 0.0, -1.85, 2], [0.6, 0.0, -1.85, 3]];
-  const ringM = bio.mat(lightC, shadowC, 0.7, 0.5, 2.2);
-  const GAIT = [0.5 * Math.PI, 1.5 * Math.PI, 0, Math.PI];
-  for (const [x, y, z, i] of legDefs) {
-    const hip = new THREE.Group(); hip.position.set(x, y - 0.2, z); body.add(hip);
-    const hind = i >= 2;
-    const up = mesh(new THREE.CylinderGeometry(hind ? 0.42 : 0.36, 0.2, 2.0, 10), hideM, hip); up.position.y = -1.0;
-    const knee = new THREE.Group(); knee.position.y = -2.0; hip.add(knee);
-    mesh(new THREE.SphereGeometry(0.21, 10, 8), hideM, knee);
-    const lo = mesh(new THREE.CylinderGeometry(0.17, 0.12, 1.75, 8), deepM, knee); lo.position.y = -0.875;
-    const hoof = mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.22, 8), hoofM, knee); hoof.position.y = -1.8;
-    bioMesh(new THREE.TorusGeometry(0.16, 0.04, 5, 14).rotateX(Math.PI / 2), ringM, knee, 0, -1.6, 0);
-    legs.push({ hip, knee, ph: GAIT[i], hind });
+  const ringM = bio.mat(lightC, shadowC, 0.7, 0.5, 2.2), hoofG = paw(0.17, 0.27, 0.27, 2);
+  for (const [s, hind, off, offRun] of [[-1, 1, 0, 0], [-1, 0, 0.25, 0.42], [1, 1, 0.5, 0.12], [1, 0, 0.75, 0.55]]) {
+    const L = beastLeg(body, hind ? { at: [s * 0.56, 0.2, -1.8], a: 1.4, b: 1.5, c: 1.62, tilt: 0.2, up: limb(1.4, 0.62, 0.25, { swell: 0.12, at: 0.25 }), lo: limb(1.5, 0.27, 0.15, { swell: 0.05, at: 0.2 }), hk: limb(1.62, 0.16, 0.115), mat: hideM, mat2: deepM, matF: hoofM, paw: hoofG, sole: 0.2, x: s * 0.5, z: -2.0, off, offRun }
+      : { at: [s * 0.6, 0.0, 1.55], a: 1.9, b: 2.0, up: limb(1.9, 0.48, 0.2, { swell: 0.06, at: 0.25 }), lo: limb(2.0, 0.19, 0.115), mat: hideM, mat2: deepM, matF: hoofM, paw: hoofG, sole: 0.2, x: s * 0.5, z: 1.6, off, offRun });
+    bioMesh(new THREE.TorusGeometry(0.13, 0.035, 5, 14).rotateX(Math.PI / 2), ringM, L.foot, 0, 0.16, 0); legs.push(L);
   }
+  const walk = new Walker(root, legs, { stride: 2.6, run: 9, duty: 0.68, runDuty: 0.4, lift: 0.5, most: 1.5, body, tilt: 0.8 });
   // tail of shadow and light
   const tailG = new THREE.Group(); tailG.position.set(0, 0.6, -2.6); body.add(tailG);
-  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0, 0, 0), V3(0, -0.4, -0.7), V3(0, -1.4, -1.1), V3(0, -2.4, -1.2)]), 10, 0.16, 6), deepM, tailG);
+  { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0, 0, 0.25), V3(0, -0.12, -0.3), V3(0, -0.8, -0.85), V3(0, -1.6, -1.1), V3(0, -2.5, -1.2)]), 22, 1, 10), p = g.attributes.position, C = new THREE.CatmullRomCurve3([V3(0, 0, 0.25), V3(0, -0.12, -0.3), V3(0, -0.8, -0.85), V3(0, -1.6, -1.1), V3(0, -2.5, -1.2)]), c = V3(); for (let i = 0; i <= 22; i++) { const t = i / 22, r = (0.17 - 0.09 * Math.min(1, t * 2)) + 0.13 * Math.max(0, Math.sin((t - 0.45) / 0.55 * Math.PI)); C.getPointAt(t, c); for (let k = 0; k <= 10; k++) { const v = i * 11 + k; p.setXYZ(v, c.x + (p.getX(v) - c.x) * r, c.y + (p.getY(v) - c.y) * r, c.z + (p.getZ(v) - c.z) * r); } } g.computeVertexNormals(); mesh(g, deepM, tailG); }
   const tailTip = bio.sprite(glowSprite(lightC, 1.0, 0.6), 0.6, 0.2); tailTip.position.set(0, -2.5, -1.2); tailG.add(tailTip);
   // shadow wisps: soft dark smoke peeling off its back and legs
   const wisps = [];
@@ -940,9 +919,9 @@ export function buildVyrenalur(opts = {}) {
   applyScale(root, opts);
   bio.glow(0);
   const flashF = makeFlash([hideM, deepM]);
-  let T = rnd() * 10, gait = 0, wu = 0, at = 0, fade = opts.fade ?? 0, burst = 0;
+  let T = rnd() * 10, wu = 0, at = 0, fade = opts.fade ?? 0, burst = 0;
   const anim = {
-    root, mats: [hideM, deepM], glow: bio.glow, flash: flashF,
+    root, mats: [hideM, deepM], glow: bio.glow, flash: flashF, walk,
     animate(dt, st = {}) {
       T += dt;
       const sp = st.speed || 0;
@@ -950,26 +929,18 @@ export function buildVyrenalur(opts = {}) {
       if (st.fade !== undefined) fade = damp(fade, st.fade, 3, dt);
       if ((st.attack || 0) > 0.6) burst = 1; burst = Math.max(0, burst - dt * 2);
       // stately walk
-      const walk = clamp01(sp / 2);
-      gait += dt * (0.6 + sp * 0.55);
-      for (const L of legs) {
-        const p = gait * 1.0 + L.ph, s = Math.sin(p) * 0.38 * walk;
-        L.hip.rotation.x = s + (L.hind ? -0.08 : 0.04) + (L.hind ? wu * 0.25 : -wu * 0.15);
-        L.knee.rotation.x = (L.hind ? -1 : 1) * Math.max(0, Math.cos(p)) * 0.55 * walk + (L.hind ? -0.12 : 0.1) + (L.hind ? -wu * 0.25 : wu * 0.3);
-      }
-      body.position.y = 4.1 - Math.abs(Math.sin(gait)) * 0.08 * walk + Math.sin(T * 0.9) * 0.03 - wu * 0.05;
-      body.rotation.x = wu * 0.08 - at * 0.06;
+      const w = walk.w, beat = walk.ph * TAU;
+      body.position.y = 4.1 + Math.sin(beat * 2 + 0.6) * 0.06 * w + Math.sin(T * 0.9) * 0.03 - wu * 0.2;
+      body.rotation.set(wu * 0.08 - at * 0.06, 0, Math.sin(beat) * 0.02 * w);
       body.position.z = at * 1.6;
       // head: grazes and listens; lowers the crown to charge
       headG.rotation.x = Math.sin(T * 0.37) * 0.08 + wu * 1.0 - at * 0.15;
       headG.rotation.y = Math.sin(T * 0.23) * 0.25 * (1 - wu);
-      headG.position.y = 3.0 - wu * 1.1; headG.position.z = 3.9 + wu * 0.4 + at * 0.4;
+      headG.position.y = 3.0 - wu * 1.1; headG.position.z = 3.9 + wu * 0.4 + at * 0.4; headG.position.y += Math.sin(beat * 2 - 0.4) * 0.07 * w;
+      { const dy = headG.position.y + 0.05 - neckAt.y, dz = headG.position.z - 0.12 - neckAt.z; neckG.rotation.x = -Math.atan2(dy, dz); neckG.scale.z = Math.hypot(dy, dz) / NL; }
+      walk.step(dt, sp);
       tailG.rotation.x = Math.sin(T * 0.8) * 0.12; tailG.rotation.y = Math.sin(T * 0.55) * 0.3;
       // dappled light drifts over the hide, each set on its own pulse
-      for (const D of dapples) {
-        D.holder.rotation.x = Math.sin(T * 0.11 + D.ph) * 0.25;
-        D.holder.rotation.y = T * D.sp + D.ph;
-      }
       const v = bio.v, lit = 1 - fade * 0.85;
       dapM.forEach((m, i) => { const b = m.userData.bio; m.emissiveIntensity = (b[0] + (b[1] - b[0]) * v) * (0.55 + 0.45 * Math.sin(T * 0.7 + i * 2.1)) * lit; });
       // the crown of light breathes, blazes on a charge

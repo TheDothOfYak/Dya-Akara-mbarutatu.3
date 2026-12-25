@@ -9,12 +9,13 @@
    fights with one. KARNEN are their own small, quick, angular folk
    in worn triangular hats.
    ============================================================ */
+import { hull, limb, wedge } from './forms.js';
 import { sculpt } from './beasts.js';
 import * as THREE from 'three';
 import { toon, ramp, glowSprite, outlineAll, paint } from './gfx.js';
 import { peopleOn, realize } from './people.js';
 import { dress } from './assets.js';
-import { buildEikar, cartoon, faceActing, rigArm, poseArm, rigLeg, strideLegs, bioKit, bioDots, bioMesh } from './actors.js';
+import { buildEikar, cartoon, faceActing, rigArm, poseArm, rigLeg, walkLegs, bioKit, bioDots, bioMesh } from './actors.js';
 import { mulberry32, lerp, clamp, railing } from './util.js';
 import { noSolid, folkSolid } from './solid.js';
 
@@ -108,7 +109,7 @@ export function buildKeilia(o = {}) {
   const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), trousers); hips.scale.set(1, 0.6, 0.72); hips.position.y = -0.05; body.add(hips);
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.022, 4, 20), leather); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.74, 1.4); belt.position.y = 0.04; torso.add(belt);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), toon(0x8a7a5a)); buckle.position.set(0, 0.04, 0.125); torso.add(buckle);
-  const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.12), toon(0x6a4a2a)); pouch.position.set(0.17, -0.04, 0.03); torso.add(pouch);
+  const pouch = new THREE.Mesh(hull([[-0.055, 0, 0.026, 0.045], [-0.045, 0, 0.034, 0.053], [0, -0.004, 0.038, 0.056], [0.045, 0, 0.034, 0.053], [0.055, 0, 0.026, 0.045]], { rings: 10, seg: 18, cap: 0.25, square: 0.5 }), toon(0x6a4a2a)); pouch.position.set(0.17, -0.04, 0.03); torso.add(pouch);
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 8), skin); neck.position.y = 0.57; torso.add(neck);
 
   // head with ONE eye
@@ -148,7 +149,7 @@ export function buildKeilia(o = {}) {
       if (lat > 0.55 && Math.cos(az) > 0.45) continue;
       const nx = Math.sin(lat) * Math.sin(az), ny = Math.cos(lat), nz = Math.sin(lat) * Math.cos(az);
       const p = new THREE.Vector3(nx * HR * 0.98, 0.15 + ny * HR * 1.1 + 0.015, nz * HR);
-      hs.push({ p, n: new THREE.Vector3(nx, ny * 0.6 + 0.25, nz).normalize(), w: 0.045, l: 0.05, th: 0.016, tilt: 0.5, c: pick(r, i) });
+      hs.push({ p, n: new THREE.Vector3(nx, ny * 0.6 + 0.25, nz).normalize(), w: 0.045, l: 0.052, th: 0.014, tilt: 0.26, c: pick(r, i) });
     }
   }
   const crest = scaleMesh(hs, scaleMat); head.add(crest);
@@ -161,7 +162,7 @@ export function buildKeilia(o = {}) {
   for (let r = 0; r < ROWS; r++) {
     const tt = r / (ROWS - 1);
     const y = 0.02 - tt * 1.18;                         // down to the calf
-    const X = r < 2 ? 0.17 + r * 0.08 : r < 4 ? 0.27 : 0.29 + tt * 0.07, Z = r < 2 ? 0.12 + r * 0.04 : 0.2 + tt * 0.06;
+    const X = r < 2 ? 0.13 + r * 0.095 : r < 4 ? 0.27 : 0.29 + tt * 0.07, Z = r < 2 ? 0.1 + r * 0.05 : 0.2 + tt * 0.06;
     const span = r < 2 ? 1.25 : r < 4 ? 1.6 : 1.32;    // wraps over the shoulders near the top
     const n = r < 2 ? 9 : 11;
     for (let i = 0; i < n; i++) {
@@ -170,9 +171,9 @@ export function buildKeilia(o = {}) {
       const nx = Math.sin(a), nz = -Math.cos(a);
       const lift = r >= 2 && r < 4 ? Math.max(0, Math.abs(a) - 1.0) * 0.06 : 0;
       const p = new THREE.Vector3(nx * X, y + lift - (r < 2 ? 0 : 0.03), nz * Z - (r >= 4 ? tt * 0.04 : 0));
-      const nrm = new THREE.Vector3(nx, r < 4 ? 0.7 - r * 0.12 : 0.05, nz * (Z / X)).normalize();
+      const nrm = new THREE.Vector3(nx, r < 4 ? [0.85, 0.6, 0.3, 0.12][r] : 0.05, nz * (Z / X)).normalize();
       const big = r < 4 ? 1.12 : 1 - tt * 0.15;
-      cs.push({ p, n: nrm, w: 0.075 * big, l: 0.1 * big, th: 0.022 * big, tilt: r < 4 ? 0.7 : 0.38, c: pick(r, i) });
+      cs.push({ p, n: nrm, w: 0.075 * big, l: 0.1 * big, th: 0.022 * big, tilt: r < 4 ? 0.3 : 0.34, c: pick(r, i) });
     }
   }
   const capeMesh = scaleMesh(cs, scaleMat); cape.add(capeMesh);
@@ -198,7 +199,7 @@ export function buildKeilia(o = {}) {
   for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), skin); d.position.set(s * 0.235, 0.47, 0); torso.add(d); }
   for (const a of arms) { const L = []; for (let k = 0; k < 4; k++) L.push([a.s * 0.045, -0.12 - k * 0.035, 0.02, a.s, 0, 0.3, 0.0065, 0.5]); bioMesh(bioDots(L), freckM, a.fore); }
   const legOpts = { Lt: 0.47, Ls: 0.44, rt: 0.08, rs: 0.06, leg: trousers, shin: trousers, boot: leather, bootTop: true, foot: 0.14, fh: 0.075, fw: 0.1, ah: 0.07 };
-  const legs = [-1, 1].map(s => rigLeg(body, s, new THREE.Vector3(s * 0.1, -0.03, 0), legOpts));
+  const legs = [-1, 1].map(s => rigLeg(body, s, new THREE.Vector3(s * 0.1, -0.03, 0), legOpts)), KFOOT = { h: 0.07, f: 0.165, b: 0.07 };
 
   // builders carry the Kalo-made hammer — in hand, never swung at anyone
   const R = arms[0], L = arms[1];
@@ -219,17 +220,16 @@ export function buildKeilia(o = {}) {
 
   const rT = new THREE.Vector3(), rD = new THREE.Vector3(), rB = new THREE.Vector3();
   const lT = new THREE.Vector3(), lD = new THREE.Vector3(), lB = new THREE.Vector3();
-  let ph = 0, act = 0;
+  let ph = 0, act = 0; const W = {};
   return {
     root, body, head, hammer, cape, arms, legs, mats: [skin, cloth, scaleMat], glow: bio.glow,
     animate(dt, st) {
       const t = st.t || 0, spd = st.speed || 0;
       const k = clamp(spd / 5, 0, 1.2), moving = k > 0.06;
-      ph += dt * (moving ? 2.6 + spd * 0.9 : 0);
       act = lerp(act, Math.max(st.attack || 0, typeof st.swing === 'number' ? st.swing : st.swing ? 1 : 0, st.windup || 0), 1 - Math.exp(-12 * dt));
-      const sway = moving ? Math.sin(ph) * 0.14 * k : Math.sin(t * 1.4) * 0.01;
-      strideLegs(legs, ph, moving ? k * 0.85 : 0, st.onGround === false, dt);
-      body.position.y = HIP + (moving ? Math.abs(Math.cos(ph)) * 0.035 * k : Math.sin(t * 1.8) * 0.006);
+      body.position.y = HIP + Math.sin(t * 1.8) * 0.006 - 0.36 * (st.kneel || 0) - (st.blow ? 0.1 * st.blow.out + 0.03 * st.blow.up : 0);
+      walkLegs(W, legs, root, spd, st.onGround === false, dt, KFOOT); ph = W.phase;
+      const sway = lerp(Math.sin(t * 1.4) * 0.01, -Math.cos(ph) * 0.16 * Math.min(1, 0.45 + k), W.on);
       torso.rotation.set(moving ? 0.06 * k : 0.02, 0, moving ? Math.sin(ph) * 0.03 : 0);
       head.rotation.set(st.talking ? Math.sin(t * 5) * 0.05 : 0, st.look ?? Math.sin(t * 0.4) * 0.3, 0);
       // the hammer hangs at the right side, head down
@@ -238,7 +238,13 @@ export function buildKeilia(o = {}) {
       if (st.talking) { lT.set(0.24, 0.14 + Math.sin(t * 4) * 0.05, 0.3); lD.set(0.2, 1, 0.4); lB.set(1, 0, 0); }
       else if (act > 0.05) { lT.set(0.2, 0.3, 0.12 + act * 0.4); lD.set(0, 1, 0.2); lB.set(1, 0, 0); }   // a shove, never a hammer blow
       else { lT.set(0.27, -0.18, 0.06 + sway); lD.set(0, 1, 0.2); lB.set(1, 0, 0); }
-      poseArm(L, lT, lD, lB);
+      if (st.blow) {   // an open blow: drawn back past the shoulder, then the whole body behind it. side 1 left, -1 right, 0 both
+        const { up, out, side } = st.blow, U = 1 - up - out, arm = (m, T, D, B) => { const x = T.x, y = T.y, z = T.z; T.set(x * U + m * (side ? 0.46 : 0.2) * up + m * (side ? -0.05 : 0.12) * out, y * U + (side ? 0.4 : 0.82) * up + (side ? 0.1 : -0.12) * out, z * U + (side ? -0.3 : -0.14) * up + 0.62 * out); D.set(m * 0.1, up > out ? 0.9 : 0.1, up > out ? 0.3 : 1); B.set(m, 0, 0); };
+        if (side <= 0) { arm(-1, rT, rD, rB); poseArm(R, rT, rD, rB); } if (side >= 0) arm(1, lT, lD, lB);
+        torso.rotation.y = side * (0.5 * up - 0.6 * out); torso.rotation.x += -0.16 * up + (side ? 0.2 : 0.42) * out; head.rotation.y = -torso.rotation.y * 0.8;
+      }
+      if (st.kneel) { torso.rotation.x += 0.5 * st.kneel; head.rotation.x += 0.35 * st.kneel; }
+      poseArm(L, lT, lD, lB); L.hold(!!st.blow); R.hold(!!hammer || !!st.blow);
       cape.rotation.x = 0.02 + k * 0.12 + Math.sin(t * 1.2) * 0.015;
       acting(dt, st);
       if (hammer) hammer.userData.glow.material.opacity = 0.45 + Math.sin(t * 2.3) * 0.15;
@@ -248,6 +254,8 @@ export function buildKeilia(o = {}) {
 }
 
 /* ---------------- a Karnen ---------------- */
+/* a small flat piece with soft corners */
+const bagSoft = (x, y, z) => hull([[-z, 0, x * 0.8, y * 0.8], [0, 0, x, y], [z, 0, x * 0.8, y * 0.8]], { rings: 5, seg: 16, cap: 0.3, square: 0.5 });
 export function buildKarnen(o = {}) {
   const root = noSolid(new THREE.Group());   // it moves, and sees to its own bumps
   const rng = mulberry32(o.seed || 5);
@@ -265,45 +273,48 @@ export function buildKarnen(o = {}) {
   const kGlow = o.bioColor ?? KAR_GLOW[Math.floor(mulberry32((o.seed || 5) + 101)() * KAR_GLOW.length)];
   const markM = bio.mat(kGlow, o.skin || 0xb49a68, 0.2, 0.0, 1.9);
 
-  // an inverted-triangle torso in a three-cornered vest
-  const chest = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 3), vest); chest.rotation.set(Math.PI, Math.PI / 3, 0); chest.scale.set(1, 1, 0.75); chest.position.y = 0.16; torso.add(chest);
-  const hips = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.12, 3), toon(o.trousers || 0x4a3a2a)); hips.position.y = -0.02; hips.rotation.y = Math.PI / 3; body.add(hips);
-  const sash = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.15), toon(o.sash || 0xa8442a)); sash.position.set(0, 0.17, 0); sash.rotation.z = 0.55; torso.add(sash);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.08, 5), skin); neck.position.y = 0.35; torso.add(neck);
+  // a three-cornered body, its shoulders the wide corners, in a vest, with a sash laid round it
+  const place = (m, q, parent, spin = 0) => { m.position.copy(q.p); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), q.n); if (spin) m.rotateZ(spin); m.userData.noOutline = true; parent.add(m); return m; };
+  const chestW = wedge([[-0.05, 0.088, 0], [0.02, 0.092, 0], [0.1, 0.112, -0.004], [0.19, 0.142, -0.012], [0.27, 0.168, -0.02], [0.31, 0.162, -0.022], [0.335, 0.11, -0.016], [0.352, 0.05, -0.006]], { turn: Math.PI, flat: 0.86, round: 0.55 });
+  const chest = new THREE.Mesh(chestW.geo, vest); torso.add(chest);
+  const hips = new THREE.Mesh(wedge([[-0.1, 0.05], [-0.075, 0.09], [-0.02, 0.098], [0.04, 0.09]], { turn: Math.PI, flat: 0.86, round: 0.8, steps: 10 }).geo, toon(o.trousers || 0x4a3a2a)); body.add(hips);
+  const sash = new THREE.Mesh(chestW.band(0.16, -0.85, 0.016, 0.006), toon(o.sash || 0xa8442a)); torso.add(sash);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.036, 0.09, 10), skin); neck.position.y = 0.365; torso.add(neck);
 
-  // the angular head: a downward wedge, a ridge of a nose, triangular ears
+  // the angular head: a wedge that comes to a ridge down the middle of the face and to a point at the chin
   const head = new THREE.Group(); head.position.y = 0.37; torso.add(head);
   const kEyes = [], kPupils = [], kBrows = [];
-  const skull = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.25, 3), skin); skull.rotation.x = Math.PI; skull.position.y = 0.13; skull.scale.set(1, 1, 0.9); head.add(skull);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.04, 3), skin); top.position.y = 0.27; top.scale.set(1, 1, 0.9); head.add(top);
+  const HW = wedge([[0.012, 0.022, 0.03], [0.035, 0.05, 0.022], [0.09, 0.086, 0.01], [0.16, 0.118, 0], [0.22, 0.134, -0.004], [0.27, 0.13, -0.006], [0.3, 0.1, -0.008], [0.318, 0.04, -0.01]], { round: 0.6, flat: 0.95 });
+  const skull = new THREE.Mesh(HW.geo, skin); head.add(skull);
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.11, 3), skin); ear.rotation.z = -s * 1.25; ear.position.set(s * 0.12, 0.2, -0.04); head.add(ear);
-    // triangular eyes on the two front faces
-    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.026, 3, Math.PI / 2 + (s > 0 ? 0.25 : -0.25)), new THREE.MeshLambertMaterial({ color: 0xf2e6c8, emissive: 0x6a645a }));
-    eye.position.set(s * 0.043, 0.2, 0.082); eye.rotation.y = s * 0.55; eye.userData.noOutline = true; head.add(eye); kEyes.push(eye);
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.012, 3, Math.PI / 2), dark); pupil.position.set(s * 0.043, 0.195, 0.086); pupil.rotation.y = s * 0.55; pupil.userData.noOutline = true; head.add(pupil); kEyes.push(pupil); kPupils.push(pupil);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.008), dark); brow.position.set(s * 0.045, 0.232, 0.08); brow.rotation.set(0, s * 0.55, s * 0.35); brow.userData.noOutline = true; head.add(brow); kBrows.push(brow);
+    const ear = new THREE.Mesh(limb(0.115, 0.03, 0.006, { swell: 0.004, at: 0.2, flat: 0.5 }), skin); ear.position.set(s * 0.088, 0.2, -0.045); ear.rotation.set(-0.25, 0, s * 1.95); head.add(ear);
+    // the eyes: three-cornered too, one on each side of the ridge
+    const eye = place(new THREE.Mesh(new THREE.CircleGeometry(0.031, 3, Math.PI / 2 + (s > 0 ? 0.25 : -0.25)), new THREE.MeshLambertMaterial({ color: 0xf2e6c8, emissive: 0x6a645a })), HW.at(0.198, s * 0.66, 0.0045), head); kEyes.push(eye);
+    const pupil = place(new THREE.Mesh(new THREE.CircleGeometry(0.0145, 3, Math.PI / 2), dark), HW.at(0.194, s * 0.63, 0.0075), head); kEyes.push(pupil); kPupils.push(pupil);
+    const brow = place(new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.05, 3, 6).rotateZ(Math.PI / 2), dark), HW.at(0.24, s * 0.62, 0.003), head, s * 0.3); kBrows.push(brow);
   }
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.08, 3), skin); nose.rotation.x = Math.PI / 2 + 0.35; nose.position.set(0, 0.16, 0.1); head.add(nose);
-  { const brow = new THREE.Mesh(new THREE.CircleGeometry(0.017, 3, -Math.PI / 2), markM); brow.position.set(0, 0.245, 0.074); brow.rotation.x = -0.3; brow.userData.noOutline = true; head.add(brow);
-    for (const s of [-1, 1]) { const ch = new THREE.Mesh(new THREE.CircleGeometry(0.009, 3, -Math.PI / 2), markM); ch.position.set(s * 0.05, 0.168, 0.078); ch.rotation.y = s * 0.55; ch.userData.noOutline = true; head.add(ch); } }
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.006, 0.006), dark); mouth.position.set(0, 0.095, 0.062); mouth.rotation.z = 0.12; mouth.userData.noOutline = true; head.add(mouth);
+  const nose = new THREE.Mesh(limb(0.062, 0.011, 0.02, { swell: 0.002 }), skin); nose.position.copy(HW.at(0.205, 0, -0.008).p); nose.rotation.x = -0.34; head.add(nose);
+  place(new THREE.Mesh(new THREE.CircleGeometry(0.015, 3, -Math.PI / 2), markM), HW.at(0.252, 0, 0.003), head);
+  for (const s of [-1, 1]) place(new THREE.Mesh(new THREE.CircleGeometry(0.01, 3, -Math.PI / 2), markM), HW.at(0.15, s * 0.7, 0.003), head);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0035, 5, 12, 1.1), dark); { const q = HW.at(0.082, 0, 0.001); mouth.position.set(0, q.p.y + 0.036, q.p.z - 0.0125); mouth.rotation.set(-0.25, 0, -Math.PI / 2 - 0.55 + 0.1); } mouth.userData.noOutline = true; head.add(mouth);
 
   // the worn triangular hat (worn, not grown): a three-cornered brim, a bent crown, a patch
-  const hat = new THREE.Group(); hat.position.set(0, 0.3, -0.01); hat.rotation.set(-0.08, 0.15, 0.1); head.add(hat);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.025, 3), hatMat); brim.rotation.y = Math.PI / 3 * (0.5 + rng() * 0.2); hat.add(brim);
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.17, 3), hatMat); crown.position.y = 0.09; crown.rotation.y = brim.rotation.y; hat.add(crown);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.08, 3), hatMat); tip.position.set(0.035, 0.19, 0); tip.rotation.z = -0.9; hat.add(tip);
-  const patch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.01), toon(o.patch || 0x8a6a42)); patch.position.set(0.035, 0.075, 0.07); patch.rotation.set(-0.4, 0.3, 0.2); hat.add(patch);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.025, 3), toon(o.sash || 0xa8442a)); band.position.y = 0.025; band.rotation.y = brim.rotation.y; hat.add(band);
+  const hat = new THREE.Group(); hat.position.set(0, 0.285, -0.012); hat.rotation.set(-0.08, 0.1, 0.07); head.add(hat);
+  const ht = 0.12 * (rng() - 0.5);
+  const brim = new THREE.Mesh(wedge([[-0.016, 0.1], [-0.013, 0.19], [-0.002, 0.236], [0.008, 0.232], [0.012, 0.19], [0.022, 0.1]], { turn: ht, round: 0.35, steps: 4 }).geo, hatMat); hat.add(brim);
+  const CR = wedge([[0.005, 0.152], [0.04, 0.144], [0.09, 0.112], [0.14, 0.078, -0.004, 0.008], [0.18, 0.05, -0.008, 0.026], [0.205, 0.034, -0.01, 0.048], [0.218, 0.012, -0.012, 0.066]], { turn: ht, round: 0.6 });
+  const crown = new THREE.Mesh(CR.geo, hatMat); hat.add(crown);
+  const patch = place(new THREE.Mesh(bagSoft(0.024, 0.021, 0.004), toon(o.patch || 0x8a6a42)), CR.at(0.085, 0.75, 0.001), hat, 0.2);
+  const band = new THREE.Mesh(CR.band(0.034, 0, 0.012, 0.005), toon(o.sash || 0xa8442a)); hat.add(band);
 
   // quick stick-like limbs with knobbly joints
   const armOpts = { L1: 0.21, L2: 0.22, ru: 0.02, rf: 0.018, rh: 0.03, skin };
   const arms = [-1, 1].map(s => rigArm(torso, s, new THREE.Vector3(s * 0.13, 0.3, 0), armOpts));
   const legOpts = { Lt: 0.28, Ls: 0.27, rt: 0.024, rs: 0.021, leg: skin, shin: skin, boot: toon(o.shoes || 0x3a2a1a), foot: 0.07, fh: 0.04, fw: 0.05, ah: 0.05 };
   const legs = [-1, 1].map(s => rigLeg(body, s, new THREE.Vector3(s * 0.05, -0.02, 0), legOpts));
-  for (const L of legs) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), skin); L.knee.add(kn); bioMesh(bioDots([[0, 0, 0.03, 0, 0, 1, 0.008, 0.6]]), markM, L.knee); }
-  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 5), toon(0x8a7a5a)); sack.scale.set(0.8, 1, 0.7); sack.position.set(0.1, -0.03, -0.05); torso.add(sack);
+  for (const L of legs) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.029, 12, 9), skin); kn.userData.noOutline = true; L.knee.add(kn); bioMesh(bioDots([[0, 0, 0.03, 0, 0, 1, 0.008, 0.6]]), markM, L.knee); }
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), toon(0x8a7a5a)); sack.scale.set(0.8, 1, 0.7); sack.position.set(0.06, -0.045, -0.085); torso.add(sack);
+  const shorts = toon(o.trousers || 0x4a3a2a); for (const L of legs) L.thigh.add(new THREE.Mesh(limb(0.15, 0.043, 0.036, { swell: 0.004 }), shorts));
 
   sculpt(root);   // the full game: one skin over all the parts (beasts.js)
   outlineAll(root, 0.01);
@@ -313,25 +324,24 @@ export function buildKarnen(o = {}) {
 
   const acting = faceActing({ eyes: kEyes, pupils: kPupils, brows: kBrows, mouth, glance: 0.006 });
   const T = new THREE.Vector3(), D = new THREE.Vector3(), B = new THREE.Vector3();
-  let ph = rng() * 6, act = 0;
+  let ph = rng() * 6, act = 0; const W = {}, KFOOT = { h: 0.05, f: 0.082, b: 0.035 };
   return {
     root, body, head, hat, arms, legs, mats: [skin, vest, hatMat], glow: bio.glow,
     animate(dt, st) {
       const t = st.t || 0, spd = st.speed || 0;
       const k = clamp(spd / 4, 0, 1.3), moving = k > 0.06;
-      ph += dt * (moving ? 5 + spd * 1.6 : 0);         // quick little steps
       act = lerp(act, Math.max(st.attack || 0, typeof st.swing === 'number' ? st.swing : st.swing ? 1 : 0, st.windup || 0), 1 - Math.exp(-14 * dt));
-      strideLegs(legs, ph, moving ? k : 0, st.onGround === false, dt);
-      body.position.y = HIP + (moving ? Math.abs(Math.cos(ph)) * 0.04 * k : Math.sin(t * 3) * 0.006);
+      body.position.y = HIP + Math.sin(t * 3) * 0.006;
+      walkLegs(W, legs, root, spd, st.onGround === false, dt, KFOOT); ph = W.phase;   // quick little steps
       torso.rotation.set(moving ? 0.15 * k : 0, 0, moving ? Math.sin(ph) * 0.06 : 0);
       head.rotation.set(st.talking ? Math.sin(t * 7) * 0.08 : 0, st.look ?? Math.sin(t * 0.9) * 0.35, Math.sin(t * 1.3) * 0.06);
       arms.forEach((a, i) => {
-        const s = a.s, sw = moving ? Math.sin(ph + (i ? 0 : Math.PI)) * 0.16 * k : Math.sin(t * 2 + i) * 0.01;
+        const s = a.s, sw = moving ? Math.cos(ph + (i ? 0 : Math.PI)) * 0.16 * k : Math.sin(t * 2 + i) * 0.01;
         if (st.talking && i === 1) T.set(0.16, 0.18 + Math.sin(t * 6) * 0.04, 0.2);
         else if (act > 0.05 && i === 0) T.set(-0.08, 0.25, 0.08 + act * 0.3);
         else T.set(s * 0.15, -0.09, 0.03 + sw);
         D.set(0, 1, 0.3); B.set(-s, 0, 0);
-        poseArm(a, T, D, B);
+        poseArm(a, T, D, B); a.hold(false);
       });
       acting(dt, st);
     },

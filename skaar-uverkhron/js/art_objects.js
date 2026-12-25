@@ -375,7 +375,7 @@
   /* every built place sits on trampled earth, so it belongs to the land */
   function groundPatch(ctx, o, x, y, ts) {
     const big = o.type === 'town' ? 2.1 : o.type === 'mine' || o.type === 'urverk' || o.type === 'keep' ? 1.25 : o.type === 'visit' || o.type === 'ruin' ? 0.85 : 0;
-    if (!big) return;
+    if (!big || A.bare) return;
     const cx = o.type === 'mine' || o.type === 'keep' ? x : x + ts / 2, cy = y + ts * (o.type === 'town' ? 0.55 : 0.75);
     const g = ctx.createRadialGradient(cx, cy, ts * 0.1, cx, cy, ts * big);
     g.addColorStop(0, 'rgba(70,52,34,0.42)'); g.addColorStop(0.6, 'rgba(70,52,34,0.22)'); g.addColorStop(1, 'rgba(70,52,34,0)');

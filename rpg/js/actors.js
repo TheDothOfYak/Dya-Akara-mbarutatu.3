@@ -16,6 +16,8 @@
    grows into — and in Aakalay, one grew from the city's lord.
    ============================================================ */
 import * as THREE from 'three';
+import { LAND, groundNear } from './gait.js';
+import { hull, limb, join } from './forms.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, celAll } from './gfx.js';
 import { lerp, clamp, mulberry32 } from './util.js';
 import { noSolid } from './solid.js';
@@ -122,13 +124,79 @@ export function limbGeo(L, r0, r1, bulge = 0, at = 0.35) {
   if (limbCache.has(key)) return limbCache.get(key);
   const pts = [], M = 14, C = 5;
   const rad = t => r0 + (r1 - r0) * t + bulge * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (t - at) / 0.95 + 0.5)))), 1.6);
-  for (let i = 0; i <= C; i++) { const a = (i / C) * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(1e-4, Math.sin(a) * rad(0)), Math.cos(a) * r0 * 0.7)); }
+  for (let i = 0; i <= C; i++) { const a = (i / C) * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(1e-4, Math.sin(a) * rad(0)), Math.cos(a) * r0 * 0.96)); }
   for (let i = 1; i < M; i++) { const t = i / M; pts.push(new THREE.Vector2(rad(t), -t * L)); }
-  for (let i = 0; i <= C; i++) { const a = (i / C) * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(1e-4, Math.cos(a) * rad(1)), -L - Math.sin(a) * r1 * 0.8)); }
+  for (let i = 0; i <= C; i++) { const a = (i / C) * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(1e-4, Math.cos(a) * rad(1)), -L - Math.sin(a) * r1 * 0.96)); }
   const g = new THREE.LatheGeometry(pts.reverse(), 20);
   limbCache.set(key, g);
   return g;
 }
+
+/* ---- shapes every two-legged body shares: hands with fingers, boots with a sole and a heel, a trunk with a chest and a back ---- */
+const shapeCache = new Map(), once = (k, f) => { let g = shapeCache.get(k); if (!g) shapeCache.set(k, g = f()); return g; };
+const bean = (x, y, z, a, b, c) => { const g = new THREE.SphereGeometry(1, 10, 7); g.scale(a, b, c); g.translate(x, y, z); return g; };
+/* a hand closed on something that runs along y through it: the palm and wrist to +z, four fingers round the front, the thumb over them */
+const fistGeo = r => once('fist' + r.toFixed(4), () => {
+  const P = [bean(0, 0, r * 0.62, r * 0.78, r * 0.92, r * 0.62), bean(0, r * 0.05, r * 1.0, r * 0.62, r * 0.68, r * 0.5)];
+  for (let i = 0; i < 4; i++) { const R = r * (i === 3 ? 0.56 : 0.62), g = new THREE.TorusGeometry(R, r * (i === 3 ? 0.24 : 0.275), 7, 12, 4.7); g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2 - (Math.PI - 4.7 / 2) + Math.PI); g.translate(0, r * (0.72 - i * 0.48), -r * 0.05); P.push(g); }
+  const th = new THREE.CapsuleGeometry(r * 0.24, r * 0.62, 3, 8); th.rotateZ(1.25); th.rotateY(0.35); th.translate(0, r * 0.98, -r * 0.42); P.push(th, bean(0, r * 0.82, r * 0.3, r * 0.4, r * 0.36, r * 0.5));
+  return join(P);
+});
+/* a hand at rest, hanging from the wrist down -y, its palm to -x * s and its thumb to the front */
+const openGeo = (r, s) => once('open' + s + r.toFixed(4), () => {
+  const P = [bean(0, -r * 0.55, 0, r * 0.42, r * 0.95, r * 0.8), bean(0, r * 0.05, 0, r * 0.5, r * 0.6, r * 0.55)];
+  for (let i = 0; i < 4; i++) {
+    const z = r * (0.6 - i * 0.4), len = r * [0.8, 0.92, 0.84, 0.62][i], w = r * (i === 3 ? 0.18 : 0.21), y0 = -r * [1.22, 1.32, 1.26, 1.1][i], g = new THREE.CapsuleGeometry(w, len * 0.6, 3, 7), h = new THREE.CapsuleGeometry(w * 0.92, len * 0.6, 3, 7);
+    g.translate(0, -len * 0.3, 0); g.rotateZ(-s * 0.28); g.rotateX(-(z / r) * 0.12); g.translate(0, y0, z); h.translate(0, -len * 0.3, 0); h.rotateZ(-s * 0.75); h.translate(-s * len * 0.2, y0 - len * 0.62, z * 1.08); P.push(g, h);
+  }
+  const t = new THREE.CapsuleGeometry(r * 0.24, r * 0.6, 3, 7); t.translate(0, -r * 0.35, 0); t.rotateX(-0.6); t.rotateZ(-s * 0.35); t.translate(-s * r * 0.1, -r * 0.35, r * 0.55); P.push(t);
+  return join(P);
+});
+/* a boot's foot, the ankle at the middle: a heel, an arch and a toe turned up a little; its sole lies flat at -ah */
+const bootGeo = (fl, fh, fw, ah) => once(['boot', fl, fh, fw, ah].join(), () => {
+  const h = -(fl * 0.2 + fh * 0.5) * 1.1, t = (fl * 0.8 + fh * 0.5) * 1.25, L = t - h, w = fw * 0.62, at = (u, hw, up, lift = 0) => { const H = up / 2; return [h + L * u, -ah + lift + H, hw, H, H]; };
+  const g = hull([at(0.06, w * 0.62, ah * 1.15, 0.004), at(0.2, w * 0.78, ah * 1.5), at(0.36, w * 0.78, ah * 1.42), at(0.52, w * 0.86, ah * 1.02), at(0.72, w * 1.02, ah * 0.78), at(0.88, w * 0.92, ah * 0.62, 0.002), at(0.97, w * 0.58, ah * 0.42, 0.008)], { rings: 18, seg: 16, cap: 0.5, square: 0.78 });
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); if (y < -ah + 0.012) p.setY(i, Math.max(y, -ah) * 0.35 - ah * 0.65 + (z > t * 0.72 ? (z - t * 0.72) * 0.16 : 0)); } g.computeVertexNormals(); return g;
+});
+/* the boot's leg, on the shin: it follows the calf, folds over at the top, and closes in on the ankle */
+const shaftGeo = (Ls, rs, k = 1, up = 0.52) => once(['shaft', Ls, rs, k, up].join(), () => {
+  const P = [[0.0001, -Ls - rs * 0.86], [rs * 0.55, -Ls - rs * 0.7], [rs * 0.92, -Ls - rs * 0.1], [rs * 0.94, -Ls * 0.94], [rs * 1.02, -Ls * 0.84], [rs * 1.16, -Ls * 0.7], [rs * 1.24, -Ls * (up + 0.07)], [rs * 1.36, -Ls * (up + 0.06)], [rs * 1.4, -Ls * (up + 0.02)], [rs * 1.34, -Ls * up], [rs * 1.02, -Ls * (up + 0.01)]];
+  return new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r * (r > 0.001 ? k : 1), y)), 16);
+});
+/* a trunk: rows of [y, half width, front, back], drawn as one smooth skin. trunkAt gives a spot on it (angle 0 the front, a quarter turn +x) */
+const TRUNK = [[-0.17, 0.162, 0.108, 0.112], [-0.1, 0.153, 0.103, 0.108], [-0.01, 0.132, 0.09, 0.086], [0.06, 0.122, 0.085, 0.077], [0.15, 0.134, 0.098, 0.084], [0.24, 0.155, 0.111, 0.098], [0.3, 0.17, 0.107, 0.103], [0.345, 0.168, 0.09, 0.095], [0.378, 0.128, 0.072, 0.081], [0.402, 0.074, 0.057, 0.063], [0.42, 0.049, 0.048, 0.052]];
+const ROBE = [[-0.2, 0.17, 0.118, 0.12], ...TRUNK.slice(1)];
+function trunkRow(R, y, o) {
+  const n = R.length - 1; let i = 0; while (i < n - 1 && y > R[i + 1][0]) i++; const A = R[Math.max(0, i - 1)], B = R[i], C = R[i + 1], D = R[Math.min(n, i + 2)], t = clamp((y - B[0]) / (C[0] - B[0]), 0, 1);
+  for (let k = 1; k < 4; k++) o[k] = 0.5 * (2 * B[k] + (C[k] - A[k]) * t + (2 * A[k] - 5 * B[k] + 4 * C[k] - D[k]) * t * t + (3 * B[k] - A[k] - 3 * C[k] + D[k]) * t * t * t); return o;
+}
+const _tr = [0, 0, 0, 0], pw = c => Math.sign(c) * Math.pow(Math.abs(c), 0.86);
+export function trunkAt(y, a, lift, out, R = TRUNK) { trunkRow(R, y, _tr); const c = Math.cos(a), n = Math.sin(a); return out.set(pw(n) * (_tr[1] + lift), y, pw(c) * ((c > 0 ? _tr[2] : _tr[3]) + lift)); }
+function trunkGeo(R, y0, y1, lift = 0, rows = 26, seg = 26) {
+  return once(['trunk', R === ROBE, y0, y1, lift].join(), () => {
+    const P = [], U = [], I = [], v = new THREE.Vector3();
+    for (let r = 0; r <= rows; r++) for (let i = 0; i <= seg; i++) { trunkAt(lerp(y0, y1, r / rows), i / seg * TAU, lift, v, R); P.push(v.x, v.y, v.z); U.push(i / seg, r / rows); }
+    for (let r = 0; r < rows; r++) for (let i = 0; i < seg; i++) { const a = r * (seg + 1) + i, b = a + 1, c = a + seg + 1, d = c + 1; I.push(a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    const N = g.attributes.normal; for (let r = 0; r <= rows; r++) { const a = r * (seg + 1), b = a + seg, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
+    return g;
+  });
+}
+/* a leather band laid right round the trunk: level (a belt) or slung from one shoulder to the other hip */
+function bandGeo(y0, slope, half, thick, lift = 0.002, seg = 40) {
+  return once(['band', y0, slope, half, thick, lift].join(), () => {
+    const P = [], I = [], v = new THREE.Vector3(), M = 6;
+    for (let i = 0; i < seg; i++) {
+      const a = i / seg * TAU; let y = y0; for (let k = 0; k < 7; k++) { trunkAt(clamp(y, -0.15, 0.372), a, lift, v); y = lerp(y, y0 + slope * v.x, 0.6); }
+      const wide = half * (1 + 0.45 * Math.abs(slope) * Math.abs(Math.cos(a)));
+      for (const [dy, out] of [[-1, 0], [-0.92, 1], [0, 1.12], [0.92, 1], [1, 0], [0, -0.3]]) { trunkAt(clamp(y + dy * wide, -0.16, 0.385), a, lift + out * thick, v); P.push(v.x, v.y, v.z); }
+    }
+    for (let i = 0; i < seg; i++) for (let k = 0; k < M; k++) { const a = i * M + k, b = i * M + (k + 1) % M, c = ((i + 1) % seg) * M + k, d = ((i + 1) % seg) * M + (k + 1) % M; I.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+  });
+}
+/* a soft bag with rounded corners */
+const bagGeo = (x, y, z) => once(['bag', x, y, z].join(), () => { const g = hull([[-z, 0, x * 0.75, y * 0.86], [-z * 0.8, 0, x, y], [0, -y * 0.04, x * 1.12, y * 1.02], [z * 0.8, 0, x, y], [z, 0, x * 0.75, y * 0.86]], { rings: 12, seg: 20, cap: 0.25, square: 0.5 }); return g; });
 
 /* ================================================================
    A small shared humanoid rig: two-bone arms solved toward a grip
@@ -160,14 +228,14 @@ export function rigArm(parent, s, S, o) {
   const fl = L2 - o.rh * 0.9;
   const fm = new THREE.Mesh(limbGeo(fl, o.rf * 1.0, o.rf * 0.72, o.rf * 0.2, 0.22), o.skin); fore.add(fm);
   if (o.cuff) {
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(o.rf * 1.28, o.rf * 1.12, fl * 0.42, 8), o.cuff); cuff.position.y = -fl * 0.62; fore.add(cuff);
+    const cuff = new THREE.Mesh(once(['cuff', o.rf, fl].join(), () => { const r = o.rf; return new THREE.LatheGeometry([[r * 0.7, -0.86], [r * 0.98, -0.865], [r * 1.02, -0.82], [r * 1.08, -0.6], [r * 1.26, -0.42], [r * 1.34, -0.4], [r * 1.34, -0.36], [r * 0.9, -0.35]].map(([a, y]) => new THREE.Vector2(a, y * fl)), 16); }), o.cuff); fore.add(cuff);
   }
   const grip = new THREE.Group(); grip.position.y = -L2; fore.add(grip);
-  const fist = new THREE.Mesh(new THREE.SphereGeometry(o.rh, 20, 14), o.hand || o.skin); fist.scale.set(1.2, 1.05, 1.15); fist.position.set(0, 0, 0); grip.add(fist);
-  const knuck = new THREE.Mesh(new THREE.CapsuleGeometry(o.rh * 0.42, o.rh * 1.1, 2, 6), o.hand || o.skin);
-  knuck.position.set(0, 0, o.rh * 0.75); grip.add(knuck);
-  const thumb = new THREE.Mesh(new THREE.SphereGeometry(o.rh * 0.45, 6, 5), o.hand || o.skin); thumb.scale.set(1, 1.5, 1); thumb.position.set(-s * o.rh * 0.25, o.rh * 0.75, o.rh * 0.45); grip.add(thumb);
-  return { s, S: S.clone(), L1, L2, upper, fore, grip, fist, pole: new THREE.Vector3(s * 0.75, -0.45, -0.6) };
+  // the hand: closed round what it holds, or open and at rest (hold() changes it)
+  const fist = new THREE.Mesh(fistGeo(o.rh), o.hand || o.skin); grip.add(fist);
+  const wrist = new THREE.Mesh(once('wrist' + o.rf, () => bean(0, 0, 0, o.rf * 0.78, o.rf * 0.95, o.rf * 0.78)), o.hand || o.skin); wrist.position.y = -fl; wrist.userData.noOutline = true; fore.add(wrist);
+  const rest = new THREE.Mesh(openGeo(o.rh, s), o.hand || o.skin); rest.position.y = -L2 + o.rh * 0.75; rest.visible = false; fore.add(rest);
+  return { s, S: S.clone(), L1, L2, upper, fore, grip, fist, rest, hold(on) { fist.visible = on; rest.visible = !on; }, pole: new THREE.Vector3(s * 0.75, -0.45, -0.6) };
 }
 
 /* solve the arm so its grip sits at T with the held thing along dir (its +x toward blade) */
@@ -188,6 +256,7 @@ export function poseArm(arm, T, dir, blade) {
   arm.fore.quaternion.copy(arm.upper.quaternion).invert().multiply(_q);
   gripQuat(_q2, dir, blade);
   arm.grip.quaternion.copy(_q).invert().multiply(_q2);
+  if (arm.fist) { _f.set(0, 1, 0).applyQuaternion(_q2.copy(arm.grip.quaternion).invert()); const l = Math.hypot(_f.x, _f.z); if (l > 0.25) arm.fist.rotation.y = Math.atan2(_f.x, _f.z); }   // the wrist to the forearm, however the thing in it is turned
 }
 
 /* a leg from the hip: thigh → knee → ankle with a boot */
@@ -197,12 +266,8 @@ export function rigLeg(parent, s, hip, o) {
   const knee = new THREE.Group(); knee.position.y = -o.Lt; thigh.add(knee);
   const sm = new THREE.Mesh(limbGeo(o.Ls, o.rs * 1.04, o.rs * 0.74, o.rs * 0.22, 0.26), o.shin || o.leg); knee.add(sm);
   const ankle = new THREE.Group(); ankle.position.y = -o.Ls; knee.add(ankle);
-  if (o.bootTop) {
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(o.rs * 1.35, o.rs * 1.25, o.Ls * 0.4, 8), o.boot); cuff.position.y = o.Ls * 0.18; ankle.add(cuff);
-  }
-  const fl = o.foot;
-  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(o.fh * 0.5, fl, 3, 8), o.boot);
-  foot.rotation.x = Math.PI / 2; foot.scale.set(o.fw / o.fh, 1, 1); foot.position.set(0, -o.ah + o.fh * 0.5, fl * 0.3); ankle.add(foot);
+  if (o.bootTop) knee.add(new THREE.Mesh(shaftGeo(o.Ls, o.rs), o.boot));
+  ankle.add(new THREE.Mesh(bootGeo(o.foot, o.fh, o.fw, o.ah), o.boot));
   return { s, thigh, knee, ankle, Lt: o.Lt, Ls: o.Ls, ah: o.ah, hip: hip.clone() };
 }
 
@@ -259,8 +324,13 @@ export const dutyOf = v => ramp3(v, [[0, 0.64], [2.4, 0.62], [4, 0.5], [7, 0.37]
 
 /* where one foot is in its stride. ph 0..1 (0 = it lands), duty = the part of the stride it is down, SL = how far
    the ground slides by under it while it is, H = how high it is carried, runK 0 walk .. 1 run.
+   foot: { h (the ankle over the sole), f, b (from the ankle to the ball of the foot and to the heel) }. What touches the
+   ground stays where it is: he lands on the heel, comes down flat, and goes up and over the ball of the foot.
    out: { z (ahead of the hip), y (ankle above the ground, less its rest height), pitch } */
-export function footPath(ph, duty, SL, H, runK, out) {
+const FOOT = { h: 0.06, f: 0.075, b: 0.045 };
+/* the ankle of a foot tipped by `pitch`, with its ball (or its heel) still on its spot: moves it this far on and up */
+function rollFoot(pitch, F, out) { const c = 1 - Math.cos(pitch), n = Math.sin(pitch); out.z += n > 0 ? F.f * c + F.h * n : -(F.b * c - F.h * n); out.y += (n > 0 ? F.f * n : -F.b * n) - F.h * c; }
+export function footPath(ph, duty, SL, H, runK, out, F = FOOT) {
   const offP = 0.62 + 0.42 * runK;                                      // the heel is this far up as the toe leaves
   if (ph < duty) {
     const u = ph / duty;
@@ -268,36 +338,44 @@ export function footPath(ph, duty, SL, H, runK, out) {
     const hs = u < 0.14 ? -(0.3 - 0.12 * runK) * (1 - u / 0.14) : 0;    // lands on the heel, toes up
     const off = u > 0.56 ? Math.pow((u - 0.56) / 0.44, 1.6) * offP : 0; // rolls up onto the toe
     out.pitch = hs + off;
-    out.y = Math.sin(Math.max(0, off)) * 0.085;
+    out.y = 0; rollFoot(out.pitch, F, out);
   } else {
     const q = (ph - duty) / (1 - duty), e = q * q * (3 - 2 * q);
-    out.z = SL * (-0.5 + e);
-    out.y = Math.sin(offP) * 0.085 * (1 - e) + H * Math.sin(Math.PI * Math.pow(q, 0.82));
+    out.z = SL * (-0.5 + e); out.y = 0;
     out.pitch = lerp(offP + runK * 0.35 * Math.sin(Math.PI * q), -(0.3 - 0.12 * runK), Math.min(1, e * 1.15));
+    rollFoot(out.pitch, F, out);
+    out.y += H * Math.sin(Math.PI * Math.pow(q, 0.82));
   }
   return out;
 }
 const _fp = { z: 0, y: 0, pitch: 0 }, _lt = new THREE.Vector3();
 
-/* step the legs: phase in radians, k = stride 0..1.3, air = airborne. (For the simpler rigs: their own code moves the
-   pelvis; this walks the feet under it, on the ground, by the same stride as everyone else's.) */
-export function strideLegs(legs, phase, k, air, dt, stance = 0) {
-  const a = 1 - Math.exp(-18 * dt);
-  const v = k * 7, duty = dutyOf(v), cyc = ((phase / TAU) % 1 + 1) % 1, runK = clamp((v - 3) / 3.5, 0, 1), on = clamp(k / 0.12, 0, 1);
+/* the lie of the ground under a foot: how far it is over (or under) the ground the walker stands on, and its slope, told in
+   the walker's own size. (x, z) is where the foot is from the walker's middle; O keeps what was found from frame to frame */
+const _gr = new THREE.Vector3();
+export function underfoot(root, x, z, O, dt, yaw = 0) {
+  if (!LAND.height) { O.y = O.tip = 0; return O; }
+  const e = root.matrixWorld.elements, s = Math.hypot(e[4], e[5], e[6]) || 1, y0 = e[13], at = (a, b) => (groundNear(e[0] * a + e[8] * b + e[12], e[2] * a + e[10] * b + e[14], y0, 0.45 * s) - y0) / s;
+  const g = at(x, z), sn = Math.sin(yaw) * 0.09, cs = Math.cos(yaw) * 0.09, g1 = at(x + sn, z + cs), g0 = at(x - sn * 0.6, z - cs * 0.6), k = O.has ? 1 - Math.exp(-30 * dt) : 1;
+  const steep = Math.atan2(g1 - g0, 0.144), far = O.has === 1 ? 5 * dt : 9; O.has = 1; O.y = (O.y || 0) + clamp(g - (O.y || 0), -far, far); O.tip = lerp(O.tip || 0, Math.abs(steep) < 0.75 ? steep : 0, k); return O;
+}
+/* walk a simpler rig's legs at the speed it really goes: feet that are down stay down, on slopes and steps as well.
+   W: { cyc, v } is kept by the caller; gives back { phase (radians), k (0 standing .. 1 a run), on }. The caller has set the pelvis's place first */
+export function walkLegs(W, legs, root, spd, air, dt, F = FOOT) {
+  const L0 = legs[0], reach = L0.Lt + L0.Ls, body = L0.thigh.parent, size = reach / 0.7; root.updateMatrixWorld(); const e = root.matrixWorld.elements, scale = Math.hypot(e[4], e[5], e[6]) || 1;
+  W.v = lerp(W.v || 0, air ? 0 : spd / scale, 1 - Math.exp(-14 * dt)); W.on = lerp(W.on || 0, spd > 0.25 && !air ? 1 : 0, 1 - Math.exp(-10 * dt)); W.air = lerp(W.air || 0, air ? 1 : 0, 1 - Math.exp(-14 * dt));
+  const v = W.v, vv = v / Math.sqrt(size), duty = dutyOf(vv), fq = Math.max(cadence(vv) / Math.sqrt(size), v * duty / (reach * 1.28)), runK = clamp((vv - 3) / 3.6, 0, 1), on = W.on; W.cyc = ((W.cyc || 0) + dt * fq * on) % 1;
+  const SL = Math.min(v * duty / fq, reach * 1.28), half = SL * 0.35, drop = Math.max(0, reach * 0.992 - Math.sqrt(Math.max(0.09 * reach * reach, reach * reach * 0.97 - half * half))) * on;
+  const phase = W.cyc * TAU; body.position.y += -drop + Math.max(-0.12, Math.min(0, W.g0 || 0, W.g1 || 0)) - (0.013 + 0.024 * runK) * size * Math.cos(2 * phase - runK * duty * TAU) * on;
   legs.forEach((L, i) => {
-    if (L.Lt == null) return;
-    const body = L.thigh.parent, reach = L.Lt + L.Ls, gy = -body.position.y + L.ah, hy = L.thigh.position.y;
-    const st = L._st || (L._st = { p: new THREE.Vector3(L.thigh.position.x, gy, 0), pitch: 0 });
-    let x = L.thigh.position.x * (1.15 - 0.5 * runK * on), y = gy, z = 0, pitch = 0;
-    if (air) { y = hy - reach * (i ? 0.72 : 0.86); z = i ? 0.2 : -0.14; pitch = 0.5; }
-    else if (k > 0.02) {
-      const SL = Math.min(0.5 * reach * 2 * 0.62, 0.42 * reach + v * 0.06) * Math.min(1, k * 1.6);
-      footPath((cyc + (i ? 0.5 : 0)) % 1, duty, SL, (0.07 + 0.2 * runK) * reach * on, runK, _fp);
-      z = _fp.z + 0.02; y = gy + _fp.y; pitch = _fp.pitch;
-    } else { z = stance * (i ? -0.16 : 0.2) + (i ? -0.02 : 0.02); x *= 1 + stance * 0.4; }
-    st.p.x = lerp(st.p.x, x, a); st.p.y = lerp(st.p.y, y, a); st.p.z = lerp(st.p.z, z, a); st.pitch = lerp(st.pitch, pitch, a);
-    poseLeg(L, _lt.copy(st.p), st.pitch, L.s * 0.1 * (1 - on));
+    const O = W['o' + i] || (W['o' + i] = {}), hx = L.thigh.position.x;
+    footPath((W.cyc + (i ? 0.5 : 0)) % 1, duty, SL, (0.045 + 0.2 * runK) * size, runK, _fp, F);
+    let x = hx * lerp(1.2, lerp(1.05, 0.55, runK), on), z = lerp(i ? -0.02 : 0.02, _fp.z + 0.02, on), y = L.ah + _fp.y * on, pitch = _fp.pitch * on;
+    underfoot(root, x, z, O, dt); W['g' + i] = O.y; y += O.y; pitch -= O.tip * (_fp.y > 0.03 ? 0.4 : 1);
+    if (W.air > 0.001) { y = lerp(y, body.position.y + L.thigh.position.y - reach * (i ? 0.72 : 0.86), W.air); z = lerp(z, i ? 0.2 : -0.14, W.air); pitch = lerp(pitch, 0.5, W.air); }
+    _lt.set(x - body.position.x, y - body.position.y, z - body.position.z); poseLeg(L, _lt, pitch, L.s * 0.15 * (1 - on));
   });
+  W.phase = phase; W.k = clamp(v / 5 / size, 0, 1.2) * on; W.runK = runK; return W;
 }
 
 /* a marking painted on a skin: not a thing stuck on, just the skin a different colour. pts run along it, nrm is the
@@ -653,6 +731,8 @@ export function armsShot(kind) { const m = kind === 'hatchet' ? makeHatchet() : 
       duat (true or 0..1: void-purple glow under the eyes), satchel,
       flasks (belt flask kit, default true), nur, scale
    ================================================================ */
+/* where the hips go in a tumble: down, over his hands and head, and along his back, so he rolls ON the ground */
+const ROLLY = [0.76, 0.52, 0.43, 0.43, 0.49, 0.58, 0.66, 0.65, 0.55, 0.42, 0.3, 0.22, 0.2, 0.2, 0.19, 0.19, 0.21, 0.3, 0.52, 0.72, 0.76], rollHip = p => { const u = clamp(p, 0, 1) * 20, i = Math.min(19, Math.floor(u)); return lerp(ROLLY[i], ROLLY[i + 1], u - i); };
 export function buildEikar(o = {}) {
   const root = noSolid(new THREE.Group());   // it moves, and sees to its own bumps
   const kalo = !!o.kalo;
@@ -671,19 +751,18 @@ export function buildEikar(o = {}) {
   const mats = [skinMat];
 
   // the tunic-clad torso: hips, a narrow waist, an athlete's chest
-  const P = [[0.158, -0.17], [0.152, -0.1], [0.132, -0.01], [0.118, 0.09], [0.13, 0.18], [0.152, 0.26], [0.156, 0.32], [0.13, 0.37], [0.075, 0.405], [0.001, 0.415]];
-  const tg = new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), 18);
-  const tunic = new THREE.Mesh(tg, tunicMat); tunic.scale.set(bw, 1, 0.68 * (kalo ? 1.08 : 1)); torso.add(tunic);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.012, 4, 18), trimMat); hem.rotation.x = Math.PI / 2; hem.scale.set(bw, 0.68 * (kalo ? 1.08 : 1), 1); hem.position.y = -0.165; torso.add(hem);
-  const hips = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), legMat); hips.scale.set(bw, 0.62, 0.7); hips.position.y = -0.04; body.add(hips);
+  const DZ = 0.68 * (kalo ? 1.08 : 1), deep = kalo ? 1.08 : 1;
+  const tunic = new THREE.Mesh(trunkGeo(TRUNK, -0.17, 0.42), tunicMat); tunic.scale.set(bw, 1, deep); torso.add(tunic);
+  const hem = new THREE.Mesh(bandGeo(-0.158, 0, 0.011, 0.007), trimMat); hem.scale.set(bw, 1, deep); torso.add(hem);
+  const seat = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 8, 0, TAU, Math.PI / 2, Math.PI / 2), legMat); seat.scale.set(bw, 0.3, 0.69 * deep); seat.position.y = -0.13; seat.userData.noOutline = true; torso.add(seat);   // (so he isn't hollow when he tumbles)
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 12), legMat); hips.scale.set(bw, 0.72, 0.72 * deep); hips.position.y = -0.045; body.add(hips);
   // a V of skin at the neckline
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.12, 8), skinMat); neck.position.y = 0.42; torso.add(neck);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 4, 12), trimMat); collar.rotation.x = Math.PI / 2; collar.position.y = 0.395; torso.add(collar);
   // belt, buckle, a strap across the chest
-  const DZ = 0.68 * (kalo ? 1.08 : 1);
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.017, 4, 20), beltMat); belt.rotation.x = Math.PI / 2; belt.scale.set(bw, DZ * 1.04, 1.4); belt.position.y = 0.035; torso.add(belt);
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.016), trimMat); buckle.position.set(0, 0.035, 0.128 * DZ * 1.04 + 0.01); torso.add(buckle);
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 0.152 * 2 * DZ + 0.012), beltMat); strap.position.set(0, 0.2, 0); strap.rotation.z = -0.62; torso.add(strap);
+  const belt = new THREE.Mesh(bandGeo(0.035, 0, 0.02, 0.012), beltMat); belt.scale.set(bw, 1, deep); torso.add(belt);
+  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0055, 6, 4), trimMat); buckle.rotation.z = Math.PI / 4; buckle.scale.set(1.15, 1, 0.8); buckle.position.set(0, 0.035, 0.088 * deep + 0.013); torso.add(buckle);
+  const strap = new THREE.Mesh(bandGeo(0.2, 1.12, 0.017, 0.008), beltMat); strap.scale.set(bw, 1, deep); torso.add(strap);
 
   // shoulders
   const SH = 0.355, SX = 0.168 * bw;
@@ -781,7 +860,7 @@ export function buildEikar(o = {}) {
   capMat.userData.ink = o.cap || '#4a2a14';
   mats.push(capMat, tunicMat);
   const hat = new THREE.Group(); hat.position.set(0, 0.155, -0.004); head.add(hat);
-  const CR = kalo ? 0.13 : 0.124, ct = (o.capTall || 0.62) * (kalo ? 1.0 : 1.12);
+  const CR = kalo ? 0.13 : 0.124, ct = Math.max((o.capTall || 0.62) * (kalo ? 1.0 : 1.12), (kalo ? 0.09 : 0.098) / (kalo ? 0.13 : 0.124));   // (never so flat that the crown of the head comes through it)
   const capMesh = new THREE.Mesh(new THREE.SphereGeometry(CR, 20, 10, 0, TAU, 0, Math.PI * 0.5), capMat);
   capMesh.scale.set(1, ct, 1); hat.add(capMesh);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(CR - 0.004, 0.016, 6, 22), capMat); rim.rotation.x = Math.PI / 2; hat.add(rim);
@@ -808,8 +887,8 @@ export function buildEikar(o = {}) {
     }
   }
   if (o.satchel) {
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.16), toon(o.satchel === true ? 0x7a5a3a : o.satchel)); bag.position.set(-0.155 * bw, -0.05, 0.0); bag.userData.gear = true; torso.add(bag);
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.05, 0.165), beltMat); flap.position.set(-0.155 * bw, 0.025, 0); flap.userData.gear = true; torso.add(flap);
+    const bag = new THREE.Mesh(bagGeo(0.03, 0.062, 0.078), toon(o.satchel === true ? 0x7a5a3a : o.satchel)); bag.position.set(-0.158 * bw, -0.075, -0.07); bag.rotation.y = 0.5; bag.rotation.z = -0.06; bag.userData.gear = true; torso.add(bag);
+    const flap = new THREE.Mesh(bagGeo(0.0335, 0.032, 0.082), beltMat); flap.position.set(-0.159 * bw, -0.04, -0.07); flap.rotation.y = 0.5; flap.rotation.z = -0.06; flap.userData.gear = true; torso.add(flap);
   }
 
   // a cape from the shoulders, for the swagger (it can be put on and taken off: setCape below)
@@ -844,7 +923,7 @@ export function buildEikar(o = {}) {
       const top = -r * C.seg * 0.3; if (_cl.y > top) _cl.y = top;   // it trails; it never stands up over his head
       n[r].copy(_cl).applyMatrix4(M);
       _cv.subVectors(n[r], n[r - 1]); const d = _cv.length() || 1e-6;
-      n[r].copy(n[r - 1]).addScaledVector(_cv, seg / d);
+      n[r].copy(n[r - 1]).addScaledVector(_cv, seg / d); if (C.floor != null && n[r].y < C.floor) n[r].y = C.floor;   // it lies along the ground, not in it
     }
     const pos = cape.geometry.attributes.position, R = C.rest;
     for (let r = 0; r < 9; r++) {
@@ -852,6 +931,7 @@ export function buildEikar(o = {}) {
       for (let c = 0; c < 5; c++) { const i = r * 5 + c; pos.setXYZ(i, _cl.x + R[i * 3], _cl.y, _cl.z + R[i * 3 + 2] + Math.sin(t * 7.3 + r * 1.1 + c * 1.7) * 0.006 * (0.3 + k) * r / 8); }
     }
     pos.needsUpdate = true;
+    if (cloakTrim) for (const f of cloakTrim.children) { const i = f.userData.on; if (i === undefined) continue; _cl.fromBufferAttribute(pos, i); _cv.fromBufferAttribute(pos, Math.min(i + 5, 44)).sub(_cl); f.position.copy(cape.position).add(_cl).addScaledVector(_cv, 0.5); f.position.z -= 0.012; f.rotation.set((f.userData.seam ? 0 : Math.PI) + Math.atan2(-_cv.z, -_cv.y), 0, 0); }
     if (fine) { for (let r = 0; r < 9; r++) FN[r].copy(n[r]).applyMatrix4(_cInv); fine.move(FN, t, k); } else cape.geometry.computeVertexNormals();
   }
   function makeCape(color) {
@@ -904,7 +984,7 @@ export function buildEikar(o = {}) {
   // the tunic's short sleeves: a cap over each shoulder that moves with the arm, so the arm comes out of his clothes
   // instead of being pinned to the side of them
   for (const a of arms) {
-    const ru = armOpts.ru, cap = new THREE.Mesh(new THREE.SphereGeometry(ru * 1.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), tunicMat); cap.scale.set(1.05, 1.0, 1.1); cap.position.y = 0.004; a.upper.add(cap);
+    const ru = armOpts.ru, cap = new THREE.Mesh(new THREE.SphereGeometry(ru * 1.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), tunicMat); cap.scale.set(1.0, 0.95, 1.12); cap.position.y = -0.003; a.upper.add(cap);
     const slv = new THREE.Mesh(new THREE.CylinderGeometry(ru * 1.32, ru * 1.62, armOpts.L1 * 0.4, 14, 1, true), tunicMat); slv.position.y = -armOpts.L1 * 0.2; a.upper.add(slv);
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(ru * 1.6, 0.008, 4, 14), trimMat); cuff.rotation.x = Math.PI / 2; cuff.position.y = -armOpts.L1 * 0.4; a.upper.add(cuff);
   }
@@ -951,7 +1031,7 @@ export function buildEikar(o = {}) {
 
   // the weapon, in hand. The bow is held in the left hand; everything else in the right.
   let kind = o.weapon || 'axe';
-  let twoHands = false;   // both hands are on the weapon
+  let fists = false, twoHands = false;   // both hands are on the weapon
   const carried = [];
   let W = kind === 'bow' ? arms[1] : arms[0], Fr = kind === 'bow' ? arms[0] : arms[1];
   let off = null, kit = {};   // what's in the other hand (a shield, a second blade), and how the weapon is held (see setArms)
@@ -1007,6 +1087,7 @@ export function buildEikar(o = {}) {
   const backMount = new THREE.Group(); backMount.position.set(-0.05, 0.02, -0.105 * (kalo ? 1.08 : 1) - 0.035); backMount.rotation.set(0.06, 0, -0.42); torso.add(backMount);
   let cyc = Math.random(), mvA = 0, yawRate = 0, accS = 0, lastSpd = 0, lastX = null, lastZ = 0, lastYaw = 0, stK = 0, rollK = 0, rollP = 0, hurtK = 0, guardK = 0, hipTurn = 0, lungeZ = 0, crouchS = 0, moveT = 0;
   const footI = legs.map(L => new THREE.Vector3(L.hip.x * 1.25, legOpts.ah, 0)), footT = new THREE.Vector3(), footB = new THREE.Vector3(), bodyInv = new THREE.Matrix4();
+  const under = [{}, {}], EFOOT = { h: legOpts.ah, f: 0.12, b: 0.055 }; let sinkG = 0;   // the lie of the ground under each foot
   const FP = { z: 0, y: 0, pitch: 0 }, LEG = legOpts.Lt + legOpts.Ls;
   // the hand-drawn acting: squash & stretch, follow-through, blinks, glances, brows, talk
   let sq = 0, sqV = 0, lastY = null, wasAir = false, vyS = 0;
@@ -1019,35 +1100,51 @@ export function buildEikar(o = {}) {
   const inkG = g => { g.traverse(m => { if (m.isMesh && m.name !== 'outline' && !m.userData.noOutline) { addOutline(m, 0.012); } }); celAll(g); realize(g); };
   const seamMat = c => new THREE.MeshBasicMaterial({ color: c });
   const DZW = 0.68 * (kalo ? 1.08 : 1);
+  /* a robe's skirt gives way to the legs inside it, before and behind */
+  let robe = null; const _rk = [new THREE.Vector3(), new THREE.Vector3()], _ra = [new THREE.Vector3(), new THREE.Vector3()], _rh = [new THREE.Vector3(), new THREE.Vector3()];
+  function robeTick() {
+    const { q, rest } = robe, y0 = robe.skirt.position.y;
+    legs.forEach((L, i) => { _rh[i].copy(L.thigh.position); _rk[i].set(0, -L.Lt, 0).applyQuaternion(L.thigh.quaternion).add(L.thigh.position); _f.set(0, -L.Ls, 0).applyQuaternion(_q.copy(L.thigh.quaternion).multiply(L.knee.quaternion)); _ra[i].copy(_rk[i]).add(_f); });
+    for (let v = 0; v < q.count; v++) {
+      let x = rest[v * 3], y = rest[v * 3 + 1] + y0, z = rest[v * 3 + 2]; const f = clamp((0.25 - rest[v * 3 + 1]) / 0.5, 0, 1); let front = z, back = z, wide = 0;
+      for (let i = 0; i < 2; i++) {
+        const H = _rh[i], K = _rk[i], A = _ra[i], top = Math.max(H.y, K.y); if (y > top) continue;
+        for (let k = 0; k <= 5; k++) { const u = k / 5, px = u < 0.6 ? lerp(H.x, K.x, u / 0.6) : lerp(K.x, A.x, (u - 0.6) / 0.4), py = u < 0.6 ? lerp(H.y, K.y, u / 0.6) : lerp(K.y, A.y, (u - 0.6) / 0.4), pz = u < 0.6 ? lerp(H.z, K.z, u / 0.6) : lerp(K.z, A.z, (u - 0.6) / 0.4); const near = Math.exp(-(Math.max(0, Math.abs(x - px) - 0.05) ** 2) / 0.012 - Math.max(0, Math.abs(py - y) - 0.075) ** 2 / 0.02); if (px * x > 0) wide = Math.max(wide, Math.exp(-(Math.max(0, Math.abs(py - y) - 0.075) ** 2) / 0.02) * (Math.abs(px) + 0.085)); front = Math.max(front, z + (pz + 0.115 - z) * near); back = Math.min(back, z + (pz - 0.1 - z) * near); }
+      }
+      z = rest[v * 3 + 2] >= 0 ? front : back; const r0 = 0.158 * bw + 0.092 * bw * f; if (wide > r0) x *= wide / r0; q.setXYZ(v, x, y - y0 + Math.min(0.12, Math.abs(z - rest[v * 3 + 2]) * 0.3) * f, z);
+    }
+    q.needsUpdate = true; robe.skirt.geometry.computeVertexNormals();
+  }
   function buildPiece(slot, look, glow, key) {
     const m = paint(toon(0xffffff, glow != null ? { emissive: glow, emissiveIntensity: 0.22 } : {}), 'cloth'), metal = toon(0x9a9ca6), dark = toon(0x2a1a10), gs = [];
     const seam = glow != null ? seamMat(glow) : null;
     const glowLine = (g, geo, x, y, z, rx = 0, ry = 0, rz = 0) => { if (!seam) return; const q = new THREE.Mesh(geo, seam); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.userData.noOutline = true; g.add(q); };
     if (slot === 'body') {
       const g = new THREE.Group();
-      const VP = look === 'robe' ? [[0.17, -0.2], [0.15, -0.05], [0.13, 0.09], [0.14, 0.18], [0.16, 0.26], [0.163, 0.32], [0.136, 0.37]] : [[0.166, -0.12], [0.14, -0.01], [0.126, 0.09], [0.138, 0.18], [0.16, 0.26], [0.162, 0.32], [0.136, 0.365]];
-      const vest = new THREE.Mesh(new THREE.LatheGeometry(VP.map(([r, y]) => new THREE.Vector2(r, y)), 18), m); vest.scale.set(bw * 1.04, 1, DZW * 1.08); g.add(vest);
+      const vest = new THREE.Mesh(look === 'robe' ? trunkGeo(ROBE, -0.2, 0.385, 0.009) : trunkGeo(TRUNK, -0.12, 0.38, 0.009), m); vest.scale.set(bw, 1, deep); vest.material.side = THREE.DoubleSide; g.add(vest);
       const padR = look === 'plate' ? 0.09 : look === 'robe' ? 0 : 0.07;
       for (const q of [-1, 1]) if (padR) { const pad = new THREE.Mesh(new THREE.SphereGeometry(padR, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), look === 'vest' ? m : m); pad.scale.set(1.15, look === 'plate' ? 0.8 : 0.6, 1.05); pad.position.set(q * SX, SH + 0.01, 0); pad.rotation.z = -q * 0.35; g.add(pad); }
       if (look === 'chain') for (let k = 0; k < 6; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.152 - Math.abs(k - 3) * 0.004, 0.004, 4, 24), metal); ring.rotation.x = Math.PI / 2; ring.scale.set(bw * 1.06, DZW * 1.1, 1); ring.position.y = -0.06 + k * 0.065; ring.userData.noOutline = true; g.add(ring); }
       if (look === 'plate') for (let row = 0; row < 4; row++) for (let k = -2; k <= 2; k++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.014), m); const a = k * 0.32; pl.position.set(Math.sin(a) * 0.15 * bw, 0.0 + row * 0.07, Math.cos(a) * 0.15 * DZW * 1.12); pl.rotation.y = a; pl.rotation.x = -0.15; g.add(pl); }
-      if (look === 'robe') { const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * bw, 0.24 * bw, 0.5, 16, 1, true), m); skirt.material.side = THREE.DoubleSide; skirt.scale.z = DZW * 1.1; skirt.position.y = -0.42; g.add(skirt); gs.push(skirt); const sash = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.016, 5, 20), toon(0xd8b060)); sash.rotation.x = Math.PI / 2; sash.scale.set(bw * 1.05, DZW * 1.12, 1); sash.position.y = 0.0; g.add(sash); }
+      if (look === 'robe') {
+        const N = 28, H = 9, sg = new THREE.CylinderGeometry(0.158 * bw, 0.25 * bw, 0.5, N, H, true), q = sg.attributes.position; for (let i = 0; i < q.count; i++) { const f = (0.25 - q.getY(i)) / 0.5, a = Math.atan2(q.getX(i), q.getZ(i)), w = 1 + 0.05 * f * Math.cos(a * 7); q.setXYZ(i, q.getX(i) * w, q.getY(i), q.getZ(i) * w * DZW * 1.06); } sg.computeVertexNormals();
+        const skirt = new THREE.Mesh(sg, m); m.side = THREE.DoubleSide; skirt.frustumCulled = false; skirt.position.y = -0.42; g.add(skirt); gs.push(skirt); robe = { skirt, q, rest: Float32Array.from(q.array), gs: null }; const sash = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.016, 5, 20), toon(0xd8b060)); sash.rotation.x = Math.PI / 2; sash.scale.set(bw * 1.05, DZW * 1.12, 1); sash.position.y = 0.0; g.add(sash); }
       if (look === 'vest' || look === 'chain') for (let k = 0; k < 4; k++) { const lace = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.01), dark); lace.position.set(0, 0.02 + k * 0.07, 0.118 * DZW * 1.12 + 0.012); lace.rotation.z = (k % 2 ? 0.5 : -0.5); g.add(lace); }
       glowLine(g, new THREE.BoxGeometry(0.012, 0.36, 0.012), 0, 0.12, 0.13 * DZW * 1.12 + 0.01);
       glowLine(g, new THREE.TorusGeometry(0.14, 0.005, 4, 20), 0, 0.27, 0, Math.PI / 2);
       inkG(g); torso.add(g); gs.unshift(g);
       // the robe's skirt hangs from the hips, not the chest (the torso leans; the skirt should hang)
-      if (look === 'robe') { const sk = gs.pop(); g.remove(sk); const sg = new THREE.Group(); sg.add(sk); sk.position.y = -0.22; body.add(sg); gs.push(sg); }
+      if (look === 'robe') { const sk = gs.pop(); g.remove(sk); const sg = new THREE.Group(); sg.add(sk); sk.position.y = -0.22; body.add(sg); gs.push(sg); robe.of = sg; }
     } else if (slot === 'hands') {
       for (const a of arms) {
         const g = new THREE.Group(), fl = armOpts.L2 - armOpts.rh * 0.9, rf = armOpts.rf;
         if (look === 'wrap') for (let k = 0; k < 6; k++) { const w = new THREE.Mesh(new THREE.TorusGeometry(rf * 1.18 - k * 0.002, 0.008, 4, 10), m); w.rotation.x = Math.PI / 2 + 0.2; w.position.y = -fl * (0.45 + k * 0.1); g.add(w); }
         else {
           const big = look === 'gauntlet' ? 1.12 : 1;
-          const br = new THREE.Mesh(new THREE.CylinderGeometry(rf * 1.38 * big, rf * 1.22 * big, fl * (look === 'gauntlet' ? 0.75 : 0.62), 10), m); br.position.y = -fl * (look === 'gauntlet' ? 0.6 : 0.55); g.add(br);
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(rf * 1.42 * big, rf * 1.12 * big, fl * (look === 'gauntlet' ? 0.75 : 0.62), 16), m); br.position.y = -fl * (look === 'gauntlet' ? 0.6 : 0.55); g.add(br);
           if (look === 'gauntlet') {
             const cuffF = new THREE.Mesh(new THREE.CylinderGeometry(rf * 1.75, rf * 1.4, fl * 0.16, 10), m); cuffF.position.y = -fl * 0.24; g.add(cuffF);
-            const kn = new THREE.Mesh(new THREE.BoxGeometry(armOpts.rh * 2.3, armOpts.rh * 0.7, armOpts.rh * 1.2), m); kn.position.set(0, -armOpts.L2, armOpts.rh * 0.75); g.add(kn);
+            const kn = new THREE.Mesh(bagGeo(armOpts.rh * 0.5, armOpts.rh * 0.85, armOpts.rh * 0.9), m); kn.position.set(a.s * armOpts.rh * 0.34, -armOpts.L2 + armOpts.rh * 0.1, 0); g.add(kn);
           } else for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.TorusGeometry(rf * 1.36, 0.004, 4, 10), toon(0xd8c098)); l.rotation.x = Math.PI / 2; l.position.y = -fl * (0.34 + k * 0.2); g.add(l); }
         }
         glowLine(g, new THREE.TorusGeometry(rf * 1.42, 0.006, 4, 12), 0, -fl * 0.62, 0, Math.PI / 2);
@@ -1055,20 +1152,20 @@ export function buildEikar(o = {}) {
       }
     } else {
       for (const L of legs) {
-        const g = new THREE.Group(), Ls = legOpts.Ls, rs = legOpts.rs;
+        const g = new THREE.Group(), gf = new THREE.Group(), Ls = legOpts.Ls, rs = legOpts.rs;   // gf: what goes on the foot, and turns with it
         if (look === 'sandal') {
           for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.TorusGeometry(rs * 1.05, 0.006, 4, 10), m); st.rotation.x = Math.PI / 2; st.position.y = -Ls * (0.72 + k * 0.08); g.add(st); }
-          const sole = new THREE.Mesh(new THREE.BoxGeometry(legOpts.fw * 1.5, 0.018, legOpts.foot * 1.9), m); sole.position.set(0, -Ls - legOpts.ah + 0.006, legOpts.foot * 0.3); g.add(sole);
+          const sole = new THREE.Mesh(bootGeo(legOpts.foot * 1.06, legOpts.fh * 1.06, legOpts.fw * 1.1, legOpts.ah), m); sole.scale.y = 0.42; sole.position.y = -legOpts.ah * 0.58; gf.add(sole);
         } else {
-          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(rs * 1.42, rs * 1.3, Ls * 0.62, 10), m); shaft.position.y = -Ls * 0.62; g.add(shaft);
-          const toe = new THREE.Mesh(new THREE.CapsuleGeometry(legOpts.fh * 0.56, legOpts.foot * 1.05, 3, 8), m); toe.rotation.x = Math.PI / 2; toe.scale.set(legOpts.fw / legOpts.fh * 1.08, 1, 1.05); toe.position.set(0, -Ls - legOpts.ah + legOpts.fh * 0.5, legOpts.foot * 0.3); g.add(toe);
+          g.add(new THREE.Mesh(shaftGeo(Ls, rs, 1.07, look === 'greave' ? 0.44 : 0.36), m));
+          const toe = new THREE.Mesh(bootGeo(legOpts.foot, legOpts.fh, legOpts.fw, legOpts.ah), m); toe.scale.set(1.09, 1.0, 1.045); toe.position.y = 0.003; gf.add(toe);
           if (look === 'greave') {
             const plate = new THREE.Mesh(new THREE.CylinderGeometry(rs * 1.62, rs * 1.48, Ls * 0.7, 10, 1, true, -1.1, 2.2), m); plate.material.side = THREE.DoubleSide; plate.position.y = -Ls * 0.5; g.add(plate);
             const cop = new THREE.Mesh(new THREE.SphereGeometry(rs * 1.3, 10, 6), m); cop.scale.set(1, 0.8, 0.7); cop.position.set(0, 0, rs * 0.7); g.add(cop);
-          } else { const fold = new THREE.Mesh(new THREE.TorusGeometry(rs * 1.45, 0.012, 5, 12), m); fold.rotation.x = Math.PI / 2; fold.position.y = -Ls * 0.31; g.add(fold); }
+          }
         }
         glowLine(g, new THREE.BoxGeometry(0.008, Ls * 0.5, 0.008), 0, -Ls * 0.55, rs * 1.6);
-        inkG(g); L.knee.add(g); gs.push(g);
+        inkG(g); inkG(gf); L.knee.add(g); L.ankle.add(gf); gs.push(g, gf);
       }
     }
     return { gs, m, key };
@@ -1081,8 +1178,8 @@ export function buildEikar(o = {}) {
     if (!look && glow == null) return;
     cloakTrim = new THREE.Group();
     if (look === 'fur') { const fur = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.05, 6, 16, Math.PI * 1.2), capeMat); fur.rotation.x = Math.PI / 2; fur.rotation.z = Math.PI * 0.9; fur.scale.set(bw * 1.2, 1, 0.9); fur.position.set(0, 0.395, -0.01); cloakTrim.add(fur); }
-    if (look === 'feather') for (let row = 0; row < 4; row++) for (let k = -2; k <= 2; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 4), capeMat); f.rotation.x = Math.PI; f.position.set(k * 0.075 * (1 + row * 0.15), 0.3 - row * 0.17, -0.13 - row * 0.03); cloakTrim.add(f); }
-    if (glow != null) { const line = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.7, 0.01), seamMat(glow)); line.position.set(0, 0.03, -0.14); line.userData.noOutline = true; cloakTrim.add(line); }
+    if (look === 'feather') for (let row = 0; row < 4; row++) for (let k = -2; k <= 2; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 4), capeMat); f.rotation.x = Math.PI; f.userData.on = (row * 2 + 1) * 5 + k + 2; cloakTrim.add(f); }
+    if (glow != null) { for (let r = 0; r < 8; r++) { const line = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.106, 0.008), seamMat(glow)); line.userData.noOutline = true; line.userData.on = r * 5 + 2; line.userData.seam = true; cloakTrim.add(line); } }
     inkG(cloakTrim); capeG.add(cloakTrim);
   }
 
@@ -1096,7 +1193,7 @@ export function buildEikar(o = {}) {
       const vis = weapon.visible;
       weapon.parent && weapon.parent.remove(weapon); if (off) { off.parent && off.parent.remove(off); off = null; }
       if (arrow) { arrow.parent && arrow.parent.remove(arrow); arrow = null; }
-      kind = K.pose; kit = K;
+      kind = K.pose; kit = K; fists = cls === 'fists';
       W = kind === 'bow' ? arms[1] : arms[0]; Fr = kind === 'bow' ? arms[0] : arms[1];
       wPivot = W.upper; wHold = W.grip; s = W.s;
       drinkFlask.parent && drinkFlask.parent.remove(drinkFlask); Fr.grip.add(drinkFlask);
@@ -1294,14 +1391,14 @@ export function buildEikar(o = {}) {
       const rollE = rollP * rollP * (3 - 2 * rollP), tuck = rollK * Math.sin(Math.min(1, rollP * 1.08) * Math.PI) ** 0.5, rollA = roll ? rollE * TAU : 0;
       body.position.set(
         hipX + sm * lean * 0.1,
-        lerp(stand + bob - crouchS - Math.max(0, -sq) * 0.9 - hurtK * 0.04 + airK * 0.02, 0.37 - Math.cos(rollA) * 0.2, tuck),
+        lerp(stand + bob - crouchS - Math.max(0, -sq) * 0.9 - hurtK * 0.04 + airK * 0.02, rollHip(rollP), tuck),
         lungeZ + cm * lean * 0.12 - hurtK * 0.05 - Math.sin(rollA) * 0.2 * tuck);
       body.rotation.set(
         glide * 1.42 + lean * cm * 0.38 + rollA,   // gliding: laid out flat along the way he's flying, like a hero in the old songs
         hipYaw + hipTurn,
         hipRoll - lean * sm * 0.4 + bank * 0.45);
       torso.rotation.set(
-        lean * cm * 0.62 - hurtK * 0.34 + tuck * 1.05 + airK * (vyS > 0 ? -0.06 : 0.12) * (1 - glide),
+        lean * cm * 0.62 - hurtK * 0.34 + tuck * 1.45 + airK * (vyS > 0 ? -0.06 : 0.12) * (1 - glide),
         twist - hipYaw * 1.75 - hipTurn * 0.25,
         -hipRoll * 1.5 - lean * sm * 0.6 + bank * 0.55 + Math.sin(phase) * 0.03 * walkK * runK);
       if (lieK > 0.001) {   // laid out on his back on the ground, looking straight up
@@ -1315,6 +1412,8 @@ export function buildEikar(o = {}) {
         torso.rotation.set(lerp(torso.rotation.x, -0.15, swimK), torso.rotation.y * (1 - swimK), torso.rotation.z * (1 - swimK));
       }
       // the feet: each one on its own spot of ground, carried forward when its turn comes
+      const offG = Math.max(airK, swimK, lieK, glide, rideK, tuck); if (LAND.height && offG < 0.98) root.updateWorldMatrix(true, false);
+      const lowG = Math.min(0, under[0].y || 0, under[1].y || 0), highG = Math.max(0, Math.min(under[0].y || 0, under[1].y || 0)); sinkG = lerp(sinkG, clamp(lowG + highG, -0.2, 0.2), 1 - Math.exp(-16 * dt)); body.position.y += sinkG * (1 - offG);   // the hips come down for the foot that stands lower
       body.updateMatrix(); bodyInv.copy(body.matrix).invert();
       const HF = (0.045 + 0.2 * runK + 0.1 * sprK) * walkK, rising = clamp(vyS / 6 + 0.5, 0, 1);
       for (let i = 0; i < 2; i++) {
@@ -1326,10 +1425,11 @@ export function buildEikar(o = {}) {
         const lift = Math.min(0.07, dI * 0.45);   // a foot that has to move is picked up, not slid
         let fx = I.x, fy = I.y + lift, fz = I.z, pitch = lift * 3, splay = L.s * 0.2 * (1 - walkK);
         if (walkK > 0.001) {
-          footPath((cyc + (i ? 0.5 : 0)) % 1, duty, SL, HF, runK, FP);
+          footPath((cyc + (i ? 0.5 : 0)) % 1, duty, SL, HF, runK, FP, EFOOT);
           const gx = L.hip.x * lerp(1.05, 0.5, runK) + sm * FP.z, gz = cm * FP.z + 0.03 + lean * 0.1;
           fx = lerp(fx, gx, walkK); fy = lerp(fy, legOpts.ah + FP.y, walkK); fz = lerp(fz, gz, walkK); pitch = lerp(pitch, FP.pitch * (0.35 + 0.65 * Math.abs(cm)), walkK);
         }
+        if (offG < 0.98) { const O = underfoot(root, fx, fz, under[i], dt, splay), kg = 1 - offG; fy += O.y * kg; pitch -= O.tip * kg * (FP.y * walkK > 0.03 ? 0.4 : 1); }
         if (airK > 0.001) {   // off the ground: one knee up on the way up, both legs reaching down for the landing
           const hy = body.position.y - 0.02, up = i ? 1 : 0;
           const ax = L.hip.x * lerp(1.5, 1.1, rising), ay = hy - lerp(0.6 + up * 0.03, up ? 0.38 : 0.6, rising), az = lerp(up ? 0.1 : -0.1, up ? 0.2 : -0.24, rising);
@@ -1366,7 +1466,7 @@ export function buildEikar(o = {}) {
       }
       if (hurtK > 0.01) { fT.y += hurtK * 0.1; fT.z += hurtK * 0.08; }
       // the head lags the body and overshoots it a little: follow-through
-      const hxT = (st.drink ? -0.35 : (st.talking ? Math.sin(t * 6) * 0.06 : 0) - lean * cm * 0.72) + Math.sin(phase * 2 - 0.9) * 0.035 * walkK + sq * 0.6 - hurtK * 0.3 + tuck * 0.5 - (rideK > 0.01 ? torso.rotation.x * 0.6 * rideK : 0);
+      const hxT = (st.drink ? -0.35 : (st.talking ? Math.sin(t * 6) * 0.06 : 0) - lean * cm * 0.72) + Math.sin(phase * 2 - 0.9) * 0.035 * walkK + sq * 0.6 - hurtK * 0.3 + tuck * 0.8 - (rideK > 0.01 ? torso.rotation.x * 0.6 * rideK : 0);
       const hyT = -twist * 0.6 + Math.sin(t * 0.5 + seed) * 0.18 * (1 - walkK) * (1 - b) + lookX * 0.35;
       headXV += ((hxT - headX) * 160 - headXV * 16) * dt; headX += headXV * dt;
       headY = lerp(headY, hyT, 1 - Math.exp(-9 * dt));
@@ -1417,12 +1517,13 @@ export function buildEikar(o = {}) {
       }
       if (st.carry) { wT.set(s * 0.27, 0.06, 0.36); wD.set(0, 1, 0.15); wB.set(-s, 0, 0); fT.set(-s * 0.27, 0.06, 0.36); fD.set(0, 1, 0.15); fB.set(s, 0, 0); }   // both arms round what he's carrying
       poseArm(W, wT, wD, wB);
-      poseArm(Fr, fT, fD, fB);
+      poseArm(Fr, fT, fD, fB); if (!body3) { W.hold(held(W)); Fr.hold(held(Fr)); }
       // the shade at his feet: under the pelvis, gone when he leaves the ground or sits a mount
       { const sk = Math.max(0, 1 - airK * 1.6) * (1 - rideK) * (1 - glide) * (1 - lieK) * (1 - swimK); shade.visible = sk > 0.02; shade.material.opacity = 0.8 * sk; shade.position.set(body.position.x, 0.03, body.position.z * 0.6); shade.scale.setScalar(1 + stK * 0.35 + tuck * 0.3); }
 
       if (wing) { wing.visible = glide > 0.08; wing.scale.set(Math.max(0.01, glide), 1, 1); cape.visible = glide < 0.5; if (fine) fine.mesh.visible = cape.visible; if (cloakTrim) cloakTrim.visible = cape.visible; }
-      if (cape && cape.visible && capeG.visible && dt > 0) capeTick(dt, t, k);
+      if (robe && robe.of && robe.of.parent && robe.of.visible && !body3) robeTick();
+      if (cape && cape.visible && capeG.visible && dt > 0) { capeSim.floor = onGround && !st.ride && !st.sit && !st.swim && !gliding ? root.getWorldPosition(wB).y + (0.02 + 0.06 * Math.max(lieK, tuck)) * root.scale.y : null; capeTick(dt, t, k); }
       if (relic) { relic.rotation.y += dt * 3; relic.userData.glow.scale.setScalar(0.22 + (st.heat || 0) * 0.3 + Math.sin(t * 8) * 0.02); }
       if (nur) nur.position.set(0.55 + Math.sin(t * 1.3) * 0.12, 1.7 + Math.sin(t * 2.1) * 0.12, -0.2);
       if (weapon.userData.glow) weapon.userData.glow.material.opacity = 0.35 + b * 0.65;
@@ -1447,7 +1548,8 @@ export function buildEikar(o = {}) {
   };
   // the full game: a real body on these same bones (people.js). What is carried or worn over it stays.
   for (const g of [weapon, drinkFlask, arrow, capeG, backMount, relic, relic && relic.userData.glow, nur, ...carried]) if (g) g.userData.gear = true;
-  body3 = flesh(A, o, { kalo, FS, tunic: tunicMat.color.getHex(), held: arm => (arm === W ? !slung && weapon.visible && kind !== 'none' : (!!off && off.visible) || drinkFlask.visible || (!!arrow && arrow.visible) || twoHands) });
+  const held = arm => (arm === W ? !slung && weapon.visible && (kind !== 'none' || fists) : (!!off && off.visible) || drinkFlask.visible || (!!arrow && arrow.visible) || twoHands);
+  body3 = flesh(A, o, { kalo, FS, tunic: tunicMat.color.getHex(), held });
   if (body3) { for (const g of [weapon, drinkFlask, arrow, capeG, ...torso.children]) if (g && g.userData.gear) realize(g); A.body3 = body3; const step = A.animate; A.animate = (dt, st) => { step(dt, st); body3.after(dt, st); }; }
   return dress(A, o.model || 'eikar', o.model ? 'eikar' : null);   // played by a model of your own, if rpg/assets/models.json has one for them (assets.js)
 }

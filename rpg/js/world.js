@@ -15,7 +15,7 @@ import { emberCrown, REAL, NO_PUT, forest } from './foliage.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint as paintMat, waterMaterial } from './gfx.js';   // (paintMat: this file has its own paint(), the land's colouring)
 import { noSolid, folkSolid } from './solid.js';
-import { Colliders, Kit, buildGrass, STEP, makePass } from './terrain.js';
+import { Colliders, Kit, buildGrass, STEP, makePass, drawnGround, seamNormals } from './terrain.js';
 export { STEP };
 
 const PLAZA = { x: 0, z: -10 };
@@ -145,7 +145,9 @@ const PASS_A = -2.1;
 export const PASS = makePass({ id: 'a_ashroad', name: 'The Megla Pass', dir: 'Fti', to: 'xilia', toPass: 'x_ashroad', a: PASS_A,
   r0: lut(LIM, PASS_A) - 75, r1: lut(LIM, PASS_A) + 28, w: 9, rise: 16 }, baseH);
 
-export function heightAt(x, z) {
+let DRAWN = null;   // once the land is laid: the ground exactly as it is drawn (terrain.js, drawnGround). What stands on the ground stands on that; which spots will do is still asked of the land's own formula (landAt), so nothing moves
+export function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+function landAt(x, z) {
   let h = PASS.carve(x, z, baseH(x, z));
   for (const f of FLATS) { const dx = x - f.x, dz = z - f.z; if (dx * dx + dz * dz < (f.r + 9) * (f.r + 9)) h = lerp(h, f.h, smooth(f.r + 9, f.r, Math.hypot(dx, dz))); }
   // water beds
@@ -165,7 +167,7 @@ export function heightAt(x, z) {
 
 /* ---------------- the rules of the land (pure) ---------------- */
 let PIER_BOX = null;      // set once the pier is laid
-function waterDepth(x, z) { return minE(x, z) < 1 ? Math.max(0, LEVEL - heightAt(x, z)) : 0; }
+function waterDepth(x, z) { return minE(x, z) < 1 ? Math.max(0, LEVEL - landAt(x, z)) : 0; }
 function onPier(x, z) { return PIER_BOX && Math.abs(x) < PIER_BOX.hw && z > PIER_BOX.z0 && z < PIER_BOX.z1; }
 function inBounds(x, z) {
   if (onPier(x, z)) return true;
@@ -198,6 +200,7 @@ const CLEAR = [{ x: CAMP.x, z: CAMP.z, r: 30 }, { x: -36, z: -100, r: 15 }, { x:
 
 /* ================================================================= */
 export function buildWorld(scene) {
+  DRAWN = null;
   const rng = mulberry32(1307);
   const pick = a => a[Math.floor(rng() * a.length)];
   const col = new Colliders(heightAt);
@@ -298,6 +301,7 @@ export function buildWorld(scene) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(idx); g.computeVertexNormals();
+    seamNormals(g, landAt, (x, z) => (Math.abs(x - IN.x0) < 0.01 || Math.abs(x - IN.x1) < 0.01) && z >= IN.z0 && z <= IN.z1 || (Math.abs(z - IN.z0) < 0.01 || Math.abs(z - IN.z1) < 0.01) && x >= IN.x0 && x <= IN.x1);
     const nrm = g.attributes.normal, col3 = new Float32Array(nx * nz * 3);
     for (let v = 0; v < nx * nz; v++) {
       paint(pos[v * 3], pos[v * 3 + 2], pos[v * 3 + 1], nrm.getY(v));
@@ -305,6 +309,7 @@ export function buildWorld(scene) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col3, 3));
     const m = new THREE.Mesh(g, landMat); m.receiveShadow = true; scene.add(m);
+    m.userData.grid = { xs, zs, ys: pos.filter((_, k) => k % 3 === 1) };
     return m;
   }
   const fineX = [], fineZ = [];
@@ -319,6 +324,7 @@ export function buildWorld(scene) {
   });
   const terrainOuter = gridMesh(axis(IN.x0, IN.x1), axis(IN.z0, IN.z1),
     (x0, x1, z0, z1) => x0 >= IN.x0 && x1 <= IN.x1 && z0 >= IN.z0 && z1 <= IN.z1, (x, z) => heightAt(x, z));
+  DRAWN = drawnGround(landAt, [terrain.userData.grid], [terrainOuter.userData.grid]); terrain.userData.grid = terrainOuter.userData.grid = null;
 
   /* ---------- water: the Oath Mere, the flooded quarter, the canal, pools and the tarn ---------- */
   const ripTex = (() => {
@@ -530,7 +536,7 @@ export function buildWorld(scene) {
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) column(x + i * 4.6, z + s * 4.5, 0.7, rng() < 0.35 ? 3 + rng() * 2 : 7.5, { broken: rng() < 0.3 });
     // shelves of dark wood and fallen tomes
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) block(x + i * 4.6, z + s * 7.6, 3, 0.8, 2.6 + rng() * 1.5, 0, '#5a3524');
-    for (let k = 0; k < 18; k++) blocks.put(x + (rng() - 0.5) * 20, heightAt(x, z) + 0.15, z + (rng() - 0.5) * 12, 0.5, 0.15, 0.7, 0, rng() * 3, 0, pick(['#7a2e2a', '#2e4a6a', '#6a5a2a', '#3d5d3a']));
+    for (let k = 0; k < 18; k++) { const bx = x + (rng() - 0.5) * 20, bz = z + (rng() - 0.5) * 12; blocks.put(bx, heightAt(bx, bz) + 0.06, bz, 0.5, 0.15, 0.7, 0, rng() * 3, 0, pick(['#7a2e2a', '#2e4a6a', '#6a5a2a', '#3d5d3a'])); }
     SITES.library.coreAt = new THREE.Vector3(x - 8, heightAt(x - 8, z) + 1.6, z);
     block(x - 8, z, 1.6, 1.6, 1.0, 0, '#8a7058');
   }
@@ -764,7 +770,7 @@ export function buildWorld(scene) {
     const a = Math.atan2(b.z, b.x), ca = Math.cos(a), sa = Math.sin(a);
     let tx = b.x, tz = b.z, top = LEVEL;
     for (let s = b.r * 0.5; s < b.r + 90; s += 1) {
-      tx = b.x + ca * s; tz = b.z + sa * s; top = heightAt(tx, tz);
+      tx = b.x + ca * s; tz = b.z + sa * s; top = landAt(tx, tz);
       if (top > LEVEL + 34) break;
     }
     // a cascade laid down the face of the rock, from the lip to the pool
@@ -809,7 +815,7 @@ export function buildWorld(scene) {
   const wRocks = new Kit(scene, new THREE.DodecahedronGeometry(1, 0), toon(0xffffff), 900); folkSolid(wRocks.mesh);
   const farTrees = new Kit(scene, new THREE.ConeGeometry(1, 1, 5), toon(0xffffff), 1600, false);
   const reeds = new Kit(scene, new THREE.CylinderGeometry(0.035, 0.07, 1, 3), toon(0xffffff), 1000, false); noSolid(reeds.mesh);   // you wade through reeds, like grass
-  const slopeAt = (x, z) => { const h = heightAt(x, z); return Math.max(Math.abs(heightAt(x + 1.5, z) - h), Math.abs(heightAt(x, z + 1.5) - h)) / 1.5; };
+  const slopeAt = (x, z) => { const h = landAt(x, z); return Math.max(Math.abs(landAt(x + 1.5, z) - h), Math.abs(landAt(x, z + 1.5) - h)) / 1.5; };
   const reserved = [...JU.map(f => ({ x: f.x, z: f.z, r: f.r + 4 })), ...ALBALI.map(a => ({ x: a.x, z: a.z, r: 10 })), { x: SPIRE.x, z: SPIRE.z, r: 24 }, { x: 21, z: -31, r: 8 }];
   const wildOk = (x, z, gap = 0) => {
     const r = Math.hypot(x, z);
@@ -943,7 +949,7 @@ export function buildWorld(scene) {
     const b = BODIES[i % 3 === 0 ? 0 : i % 3 === 1 ? 4 : Math.floor(rng2() * BODIES.length)];
     const a = rng2() * TAU, e = 0.75 + rng2() * 0.35;
     const x = b.kind === 'seg' ? lerp(b.ax, b.bx, rng2()) + Math.cos(a) * b.r : (b.x + Math.cos(a) * (b.rx || b.r) * e), z = b.kind === 'seg' ? lerp(b.az, b.bz, rng2()) + Math.sin(a) * b.r : (b.z + Math.sin(a) * (b.rz || b.r) * e);
-    const dep = LEVEL - heightAt(x, z);
+    const dep = LEVEL - landAt(x, z);
     if (dep < -0.2 || dep > 0.9 || onPier(x, z) || Math.abs(x) < 8 && z > 160 && z < 240) continue;
     for (let k = 0; k < 6; k++) {
       const rx = x + (rng2() - 0.5) * 1.8, rz = z + (rng2() - 0.5) * 1.8, h = 1.2 + rng2() * 1.4, g = heightAt(rx, rz);
@@ -956,7 +962,7 @@ export function buildWorld(scene) {
     const r = Math.sqrt(lerp(480 * 480, 1500 * 1500, rng2())), a = rng2() * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (r < limitR(x, z) + 25 || PASS.near(x, z, 20)) continue;
     const g = heightAt(x, z);
-    if (g > 170 || g < 4 || slopeAt(x, z) > 0.9) continue;
+    if (landAt(x, z) > 170 || landAt(x, z) < 4 || slopeAt(x, z) > 0.9) continue;
     const s = 3 + rng2() * 3.5;
     farTrees.put(x, g + s * 1.2, z, s, s * 3, s, 0, rng2() * 3, 0, pick2(['#7a4a24', '#8a5a2a', '#5a5a2c', '#6a3a20', '#9a6a30']));
   }

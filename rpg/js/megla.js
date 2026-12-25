@@ -42,7 +42,7 @@ import { createCine } from './cine.js';
 import { latchAlongRay } from './vines.js';
 import { clamp, damp, dampAngle, smooth, lerp, mulberry32, fbm, orbitPitch, tiltUp } from './util.js';
 import * as STORY from './story.js';
-import { Colliders, buildMeadow, MEADOW } from './terrain.js';
+import { Colliders, buildMeadow, MEADOW, drawnGround } from './terrain.js';
 import { storyPlanet, storyNight, storyClouds, storyAir } from './storysky.js';
 import { REAL } from './foliage.js';
 import { createSolids, inColliders, noSolid } from './solid.js';
@@ -72,7 +72,10 @@ function baseH(z) {
   if (z > EDGE_Z) return 38;
   return 38 + 4 * Math.sin(z * 0.013) + 2 * Math.sin(z * 0.041);
 }
-function heightAt(x, z) {
+// what's drawn is flat triangles, so once they're laid you stand (and everything is set) on those, not on the smooth curve they were cut from
+let DRAWN = null;
+function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+function landAt(x, z) {
   const zz = zoneOf(z), lat = Math.abs(x - pathX(z));
   let h = baseH(z);
   if (zz === 'pass' || zz === 'foot') h += smooth(20, 85, lat) * 110 * (0.65 + 0.7 * fbm(x * 0.012 + 3, z * 0.012, 3));
@@ -88,7 +91,7 @@ function heightAt(x, z) {
 export function createMegla(ctx) {
   const { camera, keys, touch, CAM, sfx } = ctx;
   const scene = new THREE.Scene();
-  const rng = mulberry32(2207);
+  const rng = mulberry32(2207); DRAWN = null;
   const fog = new THREE.Fog(0xb8c4c4, 200, 1400); scene.fog = fog;
 
   /* ---------------- sky: mist-grey day, Velki's eclipse, blue nights ---------------- */
@@ -187,7 +190,8 @@ export function createMegla(ctx) {
   /* ---------------- the ground ---------------- */
   {
     const W = 360, L = 1280 + SOUTH, geo = new THREE.PlaneGeometry(W, L, 150, Math.round(L * 540 / 1300)); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, SOUTH - L / 2);
-    const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c = new THREE.Color();
+    const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c = new THREE.Color(), nx = geo.parameters.widthSegments + 1, nz = geo.parameters.heightSegments + 1;
+    const xs = Array.from({ length: nx }, (_, i) => pos.getX(i)), zs = Array.from({ length: nz }, (_, j) => pos.getZ(j * nx));
     const grass = new THREE.Color(0x7aa456), grass2 = new THREE.Color(0x9ab45a), moss = new THREE.Color(0x3a5a34), moss2 = new THREE.Color(0x2a4430), rock = new THREE.Color(0x8a8478),
       dirt = new THREE.Color(0x8a6a48), bed = new THREE.Color(0x5a7a7a), stone = new THREE.Color(0x9a9488);
     for (let i = 0; i < pos.count; i++) {
@@ -204,6 +208,11 @@ export function createMegla(ctx) {
       cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    {   // (each row of the strip is slid sideways to follow the path: slide back, then look it up)
+      const off = zs.map(pathX), dz = zs[1] - zs[0], slid = z => { const v = Math.max(0, Math.min(nz - 1.001, (z - zs[0]) / dz)), j = Math.floor(v); return off[j] + (off[j + 1] - off[j]) * (v - j); };
+      const flat = drawnGround((u, z) => landAt(u + slid(z), z), [{ xs, zs, ys: Array.from({ length: pos.count }, (_, i) => pos.getY(i)) }]);
+      DRAWN = (x, z) => flat(x - slid(z), z);
+    }
     const m = new THREE.Mesh(geo, paint(toon(0xffffff, { vertexColors: true }), 'land')); m.receiveShadow = true; scene.add(m);
     // grass: thick on the floor of the pass, thin and dark under the great trees, none on the scree, the path or the river
     const grows = (x, z) => {

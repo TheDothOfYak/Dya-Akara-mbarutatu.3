@@ -24,7 +24,7 @@ import { buildCampfire, seatLog, toon, ramp, glowSprite, mistSprite, outlineAll,
 import { Batch } from './interiors.js';
 import { drawBale } from './joiner.js';
 import { noSolid, folkSolid } from './solid.js';
-import { Colliders, Kit, buildGrass, STEP, MEADOW } from './terrain.js';
+import { Colliders, Kit, buildGrass, STEP, MEADOW, drawnGround, seamNormals } from './terrain.js';
 import { MANOR_SPOTS } from './interiors.js';
 import { hanging, swing, podShape, podKit } from './smooth.js';
 export { STEP };
@@ -156,7 +156,9 @@ function heightRaw(x, z) {
 }
 /* a little shallow cave in the north shore the Carpenter knows about — and the lake bed beyond */
 export const SHALLOW_CAVE = { x: -560, z: -380 };
-export function heightAt(x, z) {
+let DRAWN = null;   // once the land is laid: the ground exactly as it is drawn (terrain.js, drawnGround). What stands on the ground stands on that; which spots will do is still asked of the land's own formula (landAt), so nothing moves
+export function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+function landAt(x, z) {
   let h = heightRaw(x, z);
   // paths are worn a little smooth
   const [pd] = segDist(x, z, PATH);
@@ -166,7 +168,7 @@ export function heightAt(x, z) {
 
 /* ---------------- edges: just where you stop being able to push through ---------------- */
 const BOUND = { x0: -1240, x1: 545, z0: -940, z1: 880 };
-const waterDepth = (x, z) => Math.max(0, WATER_LEVEL - heightAt(x, z));
+const waterDepth = (x, z) => Math.max(0, WATER_LEVEL - landAt(x, z));
 function onLand(x, z) {
   if (x >= BOUND.x0 && x <= BOUND.x1 && z >= BOUND.z0 && z <= BOUND.z1) return true;
   if (x > 500 && x < EAST_END + 30 && pathDist(x, z) < 20) return true;          // the forest path itself
@@ -222,6 +224,7 @@ function treeDensity(x, z) {
 }
 
 export function buildProperty(scene) {
+  DRAWN = null;
   const rng = mulberry32(1307);
   const col = new Colliders(heightAt);
   const trees = [];
@@ -277,37 +280,47 @@ export function buildProperty(scene) {
   };
   const terrainMat = paint(toon(0xffffff, { vertexColors: true }), 'land');
   const finish = (g, fn = colorAt) => {
-    g.computeVertexNormals();
+    g.computeVertexNormals(); seamNormals(g, landAt, onSeam);
     const P = g.attributes.position, N = g.attributes.normal, cc = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) { fn(P.getX(i), P.getZ(i), P.getY(i), N.getY(i), c); cc[i * 3] = c.r; cc[i * 3 + 1] = c.g; cc[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
     const m = noSolid(new THREE.Mesh(g, terrainMat)); m.receiveShadow = true; scene.add(m); return m;   // (the land: solid by heightAt, exactly — cut into boxes, its cells stood off its curves)
   };
-  const RECTS = [{ x0: -760, x1: 560, z0: -620, z1: 620 }, { x0: 500, x1: 1290, z0: -130, z1: 130 },
-    { x0: -1260, x1: -940, z0: -100, z1: 340 }, { x0: -720, x1: -400, z0: -900, z1: -620 }];   // fine ground round the colossi's roots
+  /* every fine piece is cut on the lines of the wide mesh (13.8 m squares), and its edges follow that one's straight runs:
+     one ground, with no step, no slit and no two meshes lying on each other where they meet */
+  const MS = 3600, MSEG = 260, CELL = MS / MSEG, line = k => k * CELL - MS / 2;
+  const RECTS = [[75, 171, 85, 175], [171, 224, 120, 140], [39, 62, 122, 155], [78, 102, 65, 85]]   // the property, the forest path, and fine ground round the colossi's roots
+    .map(([i0, i1, j0, j1]) => ({ i0, i1, j0, j1, x0: line(i0), x1: line(i1), z0: line(j0), z1: line(j1) }));
+  const near0 = v => Math.abs(v) < 0.01, onSeam = (x, z) => RECTS.some(r => (near0(x - r.x0) || near0(x - r.x1)) && z > r.z0 - 0.01 && z < r.z1 + 0.01 || (near0(z - r.z0) || near0(z - r.z1)) && x > r.x0 - 0.01 && x < r.x1 + 0.01);
+  const seamAt = (x, z) => {   // the height of the wide mesh's own line, between its corners
+    const base = v => line(Math.floor((v + MS / 2) / CELL + 1e-4)), a = base(x), b = base(z), t = (x - a) / CELL, u = (z - b) / CELL;
+    return t < 0.001 && u < 0.001 ? landAt(x, z) : t < 0.001 ? lerp(landAt(x, b), landAt(x, b + CELL), u) : u < 0.001 ? lerp(landAt(a, z), landAt(a + CELL, z), t) : landAt(x, z);
+  };
   const inRect = (x, z, r, pad = 0) => x > r.x0 + pad && x < r.x1 - pad && z > r.z0 + pad && z < r.z1 - pad;
   {
     // the fine meshes: the property, and the path
-    for (const [r, sx, sz] of [[RECTS[0], 330, 300], [RECTS[1], 260, 86], [RECTS[2], 80, 110], [RECTS[3], 80, 70]]) {
+    const fine = [];
+    for (const [r, n] of [[RECTS[0], 4], [RECTS[1], 5], [RECTS[2], 4], [RECTS[3], 4]]) {   // n: fine squares to a wide one
+      const sx = (r.i1 - r.i0) * n, sz = (r.j1 - r.j0) * n;
       const tg = new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0, sx, sz); tg.rotateX(-Math.PI / 2); tg.translate((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
       const tp = tg.attributes.position;
-      for (let i = 0; i < tp.count; i++) tp.setY(i, heightAt(tp.getX(i), tp.getZ(i)));
-      finish(tg);
+      for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i); tp.setY(i, onSeam(x, z) ? seamAt(x, z) : landAt(x, z)); }
+      finish(tg); fine.push(tg);
     }
-    // the wide mesh, with holes under the fine ones (tucked a touch below where they overlap)
-    const MS = 3600, MSEG = 260;
+    // the wide mesh, with holes where the fine ones lie
     const mg = new THREE.PlaneGeometry(MS, MS, MSEG, MSEG); mg.rotateX(-Math.PI / 2);
     const mp = mg.attributes.position;
-    for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), z = mp.getZ(i); mp.setY(i, heightAt(x, z) - (RECTS.some(r => inRect(x, z, r, -16)) ? 0.8 : 0)); }
+    for (let i = 0; i < mp.count; i++) { const x = mp.getX(i), z = mp.getZ(i); mp.setY(i, landAt(x, z)); }
     const src = mg.index.array, keep = [];
-    const inside = i => RECTS.some(r => inRect(mp.getX(i), mp.getZ(i), r, 6));
-    for (let t = 0; t < src.length; t += 3) if (!(inside(src[t]) && inside(src[t + 1]) && inside(src[t + 2]))) keep.push(src[t], src[t + 1], src[t + 2]);
+    const mid = (t, f) => (f(src[t]) + f(src[t + 1]) + f(src[t + 2])) / 3;
+    for (let t = 0; t < src.length; t += 3) { const x = mid(t, i => mp.getX(i)), z = mid(t, i => mp.getZ(i)); if (!RECTS.some(r => inRect(x, z, r))) keep.push(src[t], src[t + 1], src[t + 2]); }
     mg.setIndex(keep);
     finish(mg);
+    DRAWN = drawnGround(landAt, fine, [mg]);
     // the far ring out to the horizon: low forest everywhere, the mountains in the south
     const RADII = [1700, 1800, 1950, 2150, 2400, 2700, 3050, 3450, 3900, 4400, 5000, 5800], A = 160;
     const pos = [], idx = [];
-    for (const rr of RADII) for (let j = 0; j <= A; j++) { const an = j / A * Math.PI * 2, x = Math.cos(an) * rr, z = Math.sin(an) * rr; pos.push(x, heightAt(x, z) - (rr < 1800 ? 3 : 0), z); }
+    for (const rr of RADII) for (let j = 0; j <= A; j++) { const an = j / A * Math.PI * 2, x = Math.cos(an) * rr, z = Math.sin(an) * rr; pos.push(x, landAt(x, z) - (rr < 1800 ? 3 : 0), z); }
     for (let k = 0; k < RADII.length - 1; k++) for (let j = 0; j < A; j++) { const p0 = k * (A + 1) + j, p1 = p0 + A + 1; idx.push(p0, p0 + 1, p1, p1, p0 + 1, p1 + 1); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(idx);
     finish(fg);
@@ -377,7 +390,7 @@ export function buildProperty(scene) {
   const giants = [];
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
   const GLOWS = ['#bfeee6'];   // one soft colour for everything that glows in here
-  const ceilY = (x, z) => (heightAt(x, z) * 0.4 + (heightAt(x - 24, z) + heightAt(x + 24, z) + heightAt(x, z - 24) + heightAt(x, z + 24)) * 0.15) + 44;
+  const ceilY = (x, z) => (landAt(x, z) * 0.4 + (landAt(x - 24, z) + landAt(x + 24, z) + landAt(x, z - 24) + landAt(x, z + 24)) * 0.15) + 44;
   {
     // the roof: one sheet of leaf-dark over the whole corridor, sagging down into the walls at its edges
     const X0 = 584, X1 = 1250, Z0 = -170, Z1 = 170, SX = 112, SZ = 56;
@@ -745,7 +758,7 @@ export function buildProperty(scene) {
         const nb = 1 + Math.floor(R() * 5);
         for (let b = 0; b < nb; b++) {
           const u = R() * Math.PI * 2, v = Math.sqrt(R()) * r * 0.85, hx = x + Math.cos(u) * v, hz = z + Math.sin(u) * v, top = y - r * (0.2 + R() * 0.25);
-          const room = top - heightAt(hx, hz) - 3, len = Math.min(room, 3 + Math.pow(R(), 1.8) * 110);
+          const room = top - landAt(hx, hz) - 3, len = Math.min(room, 3 + Math.pow(R(), 1.8) * 110);
           if (len < 2) continue;
           const [ex, ey, ez, sw] = strand(hx, top, hz, len, 0.12 + R() * 0.38, vineCol());
           if (R() < 0.3) tips.put(sw, ex, ey - 0.3, ez, 0.35 + R() * 0.4, 0.5 + R() * 0.5, 0.35 + R() * 0.4, 0, R() * 6, 0, glowC());
@@ -1323,7 +1336,7 @@ export function buildProperty(scene) {
   fence(GARDEN, { x: GARDEN.x + GARDEN.w / 2, z: GARDEN.z });
 
   /* ---------------- the old dock, the boathouse, the shallow cave ---------------- */
-  let shoreX = -150; while (shoreX > -700 && heightAt(shoreX, 54) > WATER_LEVEL + 0.4) shoreX -= 1;
+  let shoreX = -150; while (shoreX > -700 && landAt(shoreX, 54) > WATER_LEVEL + 0.4) shoreX -= 1;
   const DOCK = { x: shoreX, z: 54 };
   const propShore = new THREE.Vector3(shoreX + 4, heightAt(shoreX + 4, 49), 49);
   {
@@ -1406,7 +1419,7 @@ export function buildProperty(scene) {
       const x = -1100 + rng() * 2300, z = -800 + rng() * 1500;
       const nearPath = x > 520 && pathDist(x, z) > 4 && pathDist(x, z) < 16;
       const edge = treeDensity(x, z) > 0.35 && treeDensity(x, z) < 0.8 && onLand(x, z);
-      const shore = Math.abs(heightAt(x, z) - WATER_LEVEL - 1.2) < 0.8;
+      const shore = Math.abs(landAt(x, z) - WATER_LEVEL - 1.2) < 0.8;
       if (!(nearPath || (edge && rng() < 0.3) || (shore && rng() < 0.4))) continue;
       spots.push([x, z]);
     }
@@ -1432,7 +1445,7 @@ export function buildProperty(scene) {
   for (let i = 0; i < 900; i++) {
     const x = -1200 + rng() * 1750, z = -900 + rng() * 1750;
     if (clearOf(x, z) || rng() < 0.6) continue;
-    const g = heightAt(x, z); if (g < WATER_LEVEL - 1) continue;
+    const g = heightAt(x, z); if (landAt(x, z) < WATER_LEVEL - 1) continue;
     const s = 0.5 + Math.pow(rng(), 3) * 3.4;
     rocks.put(x, g + s * 0.25, z, s * (1 + rng() * 0.5), s * 0.75, s, rng() * 3, rng() * 3, rng() * 3, pick(['#9a9284', '#8a8478', '#a8a090', '#b8a080']));
   }
@@ -1481,7 +1494,7 @@ export function buildProperty(scene) {
       for (let d = 0; d < L; d += 1.7) {
         const x0 = ax + (bx - ax) * d / L, z0 = az + (bz - az) * d / L; acc += 1.7;
         if (x0 > from || x0 < to) continue;
-        for (const s of [-1, 1]) { const x = x0 + nx * off * s + (rng() - 0.5) * 0.3, z = z0 + nz * off * s + (rng() - 0.5) * 0.3, gg = heightAt(x, z); if (gg < WATER_LEVEL + 0.3 || nearBuildings(x, z, -70)) continue; const sz = 0.12 + rng() * 0.1; pebbles.put(x, gg + sz * 0.15, z, sz * 1.3, sz * 0.7, sz, rng(), rng(), rng(), pick(['#e8e4d8', '#d8d4c8', '#c8c4b8', '#f0ece0'])); pave(x, z, 0.8); }
+        for (const s of [-1, 1]) { const x = x0 + nx * off * s + (rng() - 0.5) * 0.3, z = z0 + nz * off * s + (rng() - 0.5) * 0.3, gg = heightAt(x, z); if (landAt(x, z) < WATER_LEVEL + 0.3 || nearBuildings(x, z, -70)) continue; const sz = 0.12 + rng() * 0.1; pebbles.put(x, gg + sz * 0.15, z, sz * 1.3, sz * 0.7, sz, rng(), rng(), rng(), pick(['#e8e4d8', '#d8d4c8', '#c8c4b8', '#f0ece0'])); pave(x, z, 0.8); }
       }
     }
   };
@@ -1529,7 +1542,7 @@ export function buildProperty(scene) {
         if (x0 > from || x0 < to) continue;
         acc = 0; side = -side;
         const x = x0 + nx * off * side, z = z0 + nz * off * side, gg = heightAt(x, z);
-        if (gg < WATER_LEVEL + 0.5 || nearBuildings(x, z, -66)) continue;
+        if (landAt(x, z) < WATER_LEVEL + 0.5 || nearBuildings(x, z, -66)) continue;
         glowTree(x, z, nx * side, nz * side);
         lanePosts.push([x, z]);
       }
@@ -1642,7 +1655,7 @@ export function buildProperty(scene) {
   }
   // reeds and lilies along the lake shore
   for (let i = 0; i < 40000 && reeds.mesh.count < 8200; i++) {
-    const x = -1080 + rng() * 830, z = -440 + rng() * 940, h = heightAt(x, z);
+    const x = -1080 + rng() * 830, z = -440 + rng() * 940, h = landAt(x, z);
     if (h > -0.7 && h < 0.4 && rng() < 0.5) {
       const n = 5 + Math.floor(rng() * 8);
       for (let b = 0; b < n; b++) { const rx = x + (rng() - 0.5) * 2.2, rz = z + (rng() - 0.5) * 2.2, hh = 1.3 + rng() * 1.6, base = Math.max(WATER_LEVEL - 0.3, heightAt(rx, rz)); reeds.put(rx, base + hh / 2, rz, 1, hh, 1, (rng() - 0.5) * 0.25, 0, (rng() - 0.5) * 0.25, pick(['#6a8a3a', '#7a9a44', '#5a7a34', '#8aa04a'])); if (rng() < 0.25) put2(pCyl, rx, base + hh * 0.92, rz, 0.08, 0.4, 0.08, 0, 0, 0, '#6a4428'); }
@@ -1659,7 +1672,7 @@ export function buildProperty(scene) {
       const patch = fbm(x * 0.022 + 77, z * 0.022 - 31, 2);
       if (patch < 0.56 || rng() > smooth(0.56, 0.7, patch)) continue;
       if (!onLand(x, z) || clearOf(x, z) || !ok(x, z) || treeDensity(x, z) > 0.5) continue;
-      const g = heightAt(x, z); if (g < WATER_LEVEL + 1) continue;
+      const g = heightAt(x, z); if (landAt(x, z) < WATER_LEVEL + 1) continue;
       const pal = PAL[Math.floor(fbm(x * 0.006 - 9, z * 0.006 + 40, 2) * 17) % PAL.length], s = 0.12 + rng() * 0.1;
       blooms.put(x, g + 0.3 + rng() * 0.45, z, s, s * 0.7, s, rng(), rng(), 0, rng() < 0.8 ? pal[0] : pal[1]);
     }
@@ -1697,7 +1710,7 @@ export function buildProperty(scene) {
 
   blocks.done(); trunks.done(); boughs.done(); cones.done(); crowns.done(); tufts.done(); crops.done(); rocks.done();
   MEADOW.shade = (x, z) => 1 - 0.62 * shadeAt(x, z);   // the grass under the giants stands in their shade
-  const grass = buildGrass(scene, rng, (x, z) => onLand(x, z) && heightAt(x, z) > WATER_LEVEL + 0.6 && pathDist(x, z) > 2.5 && laneDist(x, z) > 2 && Math.hypot(x - YARD.x, z - YARD.z) > 20 && !inField(x, z) && !nearBuildings(x, z, -60) && Math.hypot(x - POND.x, z - POND.z) > POND.r + 0.5 && !onSolid(x, z) && !onPaved(x, z),
+  const grass = buildGrass(scene, rng, (x, z) => onLand(x, z) && landAt(x, z) > WATER_LEVEL + 0.6 && pathDist(x, z) > 2.5 && laneDist(x, z) > 2 && Math.hypot(x - YARD.x, z - YARD.z) > 20 && !inField(x, z) && !nearBuildings(x, z, -60) && Math.hypot(x - POND.x, z - POND.z) > POND.r + 0.5 && !onSolid(x, z) && !onPaved(x, z),
     heightAt, ['#8fbf52', '#a8c45a', '#7ab04a', '#c0c860', '#98b850'], 30000, 60, 0, 560);
 
   /* Zahreh flowers in the meadows */
@@ -1705,7 +1718,7 @@ export function buildProperty(scene) {
   const petal = new THREE.MeshToonMaterial({ color: 0xffb0d0, emissive: 0xff70b0, emissiveIntensity: 0.6, gradientMap: ramp() });
   for (let i = 0; i < 30; i++) {
     const fx = -250 + rng() * 700, fz = -350 + rng() * 700;
-    if (clearOf(fx, fz) || !onLand(fx, fz) || heightAt(fx, fz) < WATER_LEVEL + 1) continue;
+    if (clearOf(fx, fz) || !onLand(fx, fz) || landAt(fx, fz) < WATER_LEVEL + 1) continue;
     const grp = new THREE.Group();
     for (let k = 0; k < 5; k++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), petal); const pa = k / 5 * Math.PI * 2; p.position.set(Math.cos(pa) * 0.3, 0.9, Math.sin(pa) * 0.3); p.scale.set(1, 0.45, 1.6); p.rotation.y = -pa; grp.add(p); }
     const gl = glowSprite(0xff8ac8, 2.2, 0.6); gl.position.y = 1; grp.add(gl);

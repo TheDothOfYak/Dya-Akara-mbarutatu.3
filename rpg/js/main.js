@@ -7,6 +7,8 @@
    ============================================================ */
 import * as THREE from 'three';
 import { createFightFx } from './fightfx.js';
+import { dressOtlid } from './otlid.js';
+import { MOVES, pickMove, STANCE, createStance, blowPose, danger, createCracks, shardShapes, shardMaterial } from './bossfight.js';
 import { ATK, createBuffer, closeIn, standOff, REACH, GUARD, guardResult, CHAIN_T, chainHeat } from './combat.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -42,6 +44,7 @@ import { buildLeotik } from './leotik.js';
 import { buildXilia } from './xilia.js';
 import { buildProperty, COLOSSI } from './property.js';
 import { createInteriors } from './interiors.js';
+import { LAND } from './gait.js';
 import { buildTorcain, buildPhorus, buildCore, placeWalker, cartoon, armsShot } from './actors.js';
 import { buildDomesticPunk, buildWildPunk, buildMalstiPunk, buildSkorThal, buildGynge } from './esik_land.js';
 import { buildMeglaAagac } from './esik_sea.js';
@@ -223,6 +226,7 @@ function resize() {
 
 /* ---------------- world ---------------- */
 const world = REGION === 'leotik' ? buildLeotik(scene) : REGION === 'xilia' ? buildXilia(scene) : REGION === 'property' ? buildProperty(scene) : buildWorld(scene);
+LAND.height = (x, z, y) => (VK ? y : world.col.ground(x, z, y));   // what feet stand on: slopes, steps and decks (gait.js)
 /* houses you can go into: rooms built far off past the horizon, one at a time */
 const interiors = createInteriors({
   scene, world, picked: SAVE.picked,
@@ -623,8 +627,7 @@ const enemies = createEnemies({
     if (lines[k]) bark('phorus', lines[k], 4);
   },
   telegraph(x, z, r, dur, color) {
-    const m = ringMesh(r, color); m.position.set(x, world.col.ground(x, z, 99) + 0.15, z);
-    telegraphs.push({ mesh: m, x, z, r, t: 0, dur, kind: 'visual' });
+    telegraphs.push({ mesh: warnRing(x, z, r, color), x, z, r, t: 0, dur, kind: 'visual' });
   },
   arenaClamp: (p, R) => arenaClamp(p, R),
   onProvoke(e) { bark('phorus', e.T.disp === 'friendly' ? 'Torcain! That one was friendly!' : 'Now you’ve made it angry.', 2.5); },
@@ -661,14 +664,10 @@ let boss = null;
 const telegraphs = [];
 const projectiles = [];
 
-function ringMesh(r, color) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
-  m.rotation.x = -Math.PI / 2;
-  const fill = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
-  m.add(fill); fill.position.z = 0.01; m.userData.fill = fill;
-  scene.add(m);
-  return m;
-}
+const warnRing = (x, z, r, color) => { const y = world.col.ground(x, z, P.pos.y + 2); return danger(scene, x, z, r, color, (gx, gz) => { const h = world.col.ground(gx, gz, y + 1.6); return Number.isFinite(h) ? h : y; }); };
+const cracks = createCracks(scene);
+const crackAt = (x, z, r, color) => { const y = world.col.ground(x, z, P.pos.y + 2); cracks.add(x, z, r, color, (gx, gz) => { const h = world.col.ground(gx, gz, y + 1.2); return Number.isFinite(h) ? h : y; }); };
+const dropTelegraphs = () => { telegraphs.forEach(t => t.mesh.userData.drop()); telegraphs.length = 0; };
 
 const BOSSDEF = {
   duel: { name: 'OTLIÐ', sub: 'Master of the Keep · the Kahizecvar duel', hp: 1500, arena: 24 },
@@ -678,27 +677,19 @@ const BOSSDEF = {
    In the memory he is gold-lit flesh and pinecone wood; on Leotik the Urverk
    has poured his memory into black stygian. */
 function buildOtlid(stygian) {
-  const k = buildKeilia({ skin: stygian ? 0x2a2436 : 0x6a4a2a, hair: stygian ? 0x1a1424 : 0x3e4a2a, hair2: stygian ? 0x2a1f3a : 0x4f5a30, scale: 1 });
+  const k = buildKeilia({ skin: stygian ? 0x2a2436 : 0xd8a468, hair: stygian ? 0x1a1424 : 0x3e4a2a, hair2: stygian ? 0x2a1f3a : 0x4f5a30, scale: 1 });
   const s = stygian ? 2.1 : 1.35;
   k.root.scale.multiplyScalar(s);
-  const glowCol = stygian ? 0xb070ff : 0xffd060;
-  if (stygian) k.root.traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.name !== 'outline') { o.material = o.material.clone(); o.material.emissive.setHex(0x2a0a4a); o.material.emissiveIntensity = 0.6; } });
-  // the Oath relic, circling him like a small dark moon
-  const relic = new THREE.Group();
-  const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), toon(stygian ? 0x3a2a4a : 0x6a5a48, { emissive: glowCol, emissiveIntensity: 0.35 }));
-  relic.add(stone); relic.add(glowSprite(glowCol, 1.6, 0.6));
-  k.root.add(relic);
-  const halo = glowSprite(glowCol, 6, 0.25); halo.position.y = 1.4; k.root.add(halo);
+  const dark = new Map(), flesh = [];   // one dark copy of each of his materials
+  if (stygian) k.root.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || !o.material || !o.material.emissive || o.name === 'outline') return; let m = dark.get(o.material); if (!m) { m = o.material.clone(); m.emissive.setHex(0x0c0416); m.emissiveIntensity = 1; dark.set(o.material, m); flesh.push(m); } o.material = m; });
+  const dress = dressOtlid(k, stygian);   // the mantle, the Stone's splinters, the relic that circles him like a small dark moon
   return {
-    root: k.root, tgtH: 1.4 * s, mats: k.mats,
+    root: k.root, tgtH: 1.4 * s, mats: k.mats, k,
     animate(dt, st) {
-      const t = st.t || 0;
-      k.animate(dt, { speed: st.moving ? 1.4 : 0, t, onGround: true, swing: st.slam || st.sweep || 0, attack: st.slam || 0 });
-      relic.position.set(Math.cos(t * 1.3) * 1.1, 1.7 + Math.sin(t * 2.1) * 0.15, Math.sin(t * 1.3) * 1.1);
-      stone.rotation.y += dt * 2;
-      halo.material.opacity = 0.2 + (st.enraged ? 0.2 : 0) + Math.sin(t * 3) * 0.06;
+      k.animate(dt, { speed: st.moving ? 1.4 : 0, t: st.t || 0, onGround: true, swing: st.slam || st.sweep || 0, attack: st.slam || 0, blow: st.blow, kneel: st.kneel });
+      dress.animate(dt, st);
     },
-    flash(v) { k.flash && k.flash(v); },
+    flash(v) { if (stygian) flesh.forEach(m => m.emissive.setRGB(0.047 + v * 0.8, 0.016 + v * 0.6, 0.086 + v)); else if (k.flash) k.flash(v); },
   };
 }
 /* the Kahizecvar: while the duel lasts, Torcain is Kiet, in golden memory */
@@ -724,7 +715,7 @@ function startBoss(kind) {
   scene.add(actor.root);
   const hp = Math.round(def.hp * D.bossHp);
   boss = { kind, def, actor, hp, maxHp: hp, t: 0, next: 3, phase: 1, rising: 0, sweep: 0, slam: 0, flash: 0, col: null, dead: false, deadT: 0, summonT: kind === 'duel' ? 1e9 : 12,
-    pos: kind === 'duel' ? V3(pz.x, pz.y, pz.z + 9) : V3(pz.x, pz.y, pz.z - 10), saidHalf: false, baseScale: actor.root.scale.x };
+    pos: kind === 'duel' ? V3(pz.x, pz.y, pz.z + 9) : V3(pz.x, pz.y, pz.z - 10), saidHalf: false, baseScale: actor.root.scale.x, stance: createStance(), blow: null, last: [], kneel: 0, turnT: 0, lag: 1, warn: null };
   G.bossActive = true; G.arena = def.arena;
   actor.root.position.set(boss.pos.x, pz.y, boss.pos.z);
   actor.root.scale.setScalar(0.01);
@@ -740,7 +731,7 @@ function abortBoss() {
   if (boss.col) world.col.remove(boss.col);
   if (boss.kind === 'duel') exitMemory();
   enemies.list.forEach(e => { if (e.bossMinion && !e.dead) { e.dead = true; e.gone = true; scene.remove(e.actor.root); } });
-  telegraphs.forEach(t => scene.remove(t.mesh)); telegraphs.length = 0;
+  dropTelegraphs(); cracks.clear();
   boss = null; G.bossActive = false; G.arena = 0; G.lock = null;
   $('boss').classList.add('hidden');
   setObjective();
@@ -755,21 +746,54 @@ function bossReach() { return boss.kind === 'duel' ? 2.6 : 3.6; }
 function damageBoss(dmg, opts = {}) {
   if (!boss || boss.dead || boss.rising < 1) return;
   dmg *= opts.raw ? 1 : D.playerDmg;
+  if (boss.turnT > 0) dmg *= 0.25;   // he's gathering himself: little gets through
+  if (boss.stance.open > 0) dmg *= STANCE.openMul; else if (!opts.raw && boss.stance.wear(opts.big ? STANCE.heavy : STANCE.light)) bossBreaks();
   boss.hp -= dmg; boss.flash = 1;
   const c = bossTargetPoint();
   dmgNumber(c.x + (Math.random() - 0.5) * 3, c.y + 2 + Math.random() * 2, c.z + 2, Math.round(dmg), opts.big ? 'big' : '');
   sfx.hit();
   if (boss.phase === 1 && boss.hp < boss.maxHp * 0.5) {
-    boss.phase = 2; sfx.roar(); G.shake = 0.8;
+    boss.phase = 2; boss.turnT = 1.7; boss.turned = false; bossDropBlow(); dropTelegraphs(); sfx.roar(); G.shake = 0.8;
     if (boss.kind === 'duel') bark('memory', STORY.DIALOG.bossHalf[0][1], 3.5); else bark('phorus', STORY.DIALOG2.lordHalf[0][1]);
   }
   if (boss.hp <= 0) {
     boss.hp = 0; boss.dead = true; boss.deadT = 0; sfx.victory(); G.shake = 1.5;
     enemies.list.forEach(e => { if (!e.dead && e.bossMinion) { e.hp = 0; enemies.kill(e); } });
-    telegraphs.forEach(tg => scene.remove(tg.mesh)); telegraphs.length = 0;
+    dropTelegraphs();
     projectiles.filter(p => p.owner === 'boss').forEach(p => { p.life = 0; });
     G.shards += Math.round((boss.kind === 'duel' ? 400 : 700) * (D === DIFFICULTY.realistic ? 1.3 : 1));
   }
+}
+
+/* ---- his own two hands ---- */
+function bossDropBlow() { if (boss) { boss.blow = null; boss.warn = null; } }
+/* a blow turned at the right moment, or enough hard ones: down he goes on one knee */
+function bossBreaks() {
+  const b = boss; bossDropBlow(); b.blink = null; b.actor.root.scale.setScalar(b.baseScale); G.slow = Math.max(G.slow || 0, 0.5); G.shake = Math.max(G.shake, 0.7); CAM.kick = 1; sfx.slam(); sfx.turned();
+  const c = bossTargetPoint(); dmgNumber(c.x, c.y + 2.2, c.z, 'OPEN', 'heal'); particles.ring(b.pos.x, world.PLAZA.y + 0.4, b.pos.z, 46, 13, { color: 0xffd070, size: 0.7, life: 0.5 }); crackAt(b.pos.x, b.pos.z, 4.2, 0xffc050);
+  if (!F_.bossOpenTold) { F_.bossOpenTold = true; bark('phorus', 'He’s down on one knee! Now, Torcain. Everything you have!', 3); }
+}
+function bossTurnedBlow() { const b = boss; if (!b || b.dead) return; const m = b.blow; if (m) { m.hit = true; m.t = Math.max(m.t, 0); } b.recoil = 0.5; if (b.stance.wear(STANCE.turned)) bossBreaks(); else { bossDropBlow(); b.next = Math.max(b.next, 1.1); } }
+function bossSwing(name) {
+  const b = boss; b.blow = { m: MOVES[name], i: 0, t: 0, hit: false, told: false };
+}
+/* one step of the swing he's in: he turns with you while his arm goes up, and is committed once it falls */
+function bossBlowTick(b, dt, slow, dP) {
+  const w = b.blow, m = w.m, q = m.blows[w.i], reach = bossReach() + q.reach, wind = q.wind * slow; w.t += dt;
+  if (!w.told) { w.told = true; b.warn = { t: wind + q.fall, dur: wind, red: !!q.red }; if (q.dash || q.slam) { const ax = P.pos.x, az = P.pos.z; w.x = ax; w.z = az; } sfx.swing && sfx.swing(); }
+  if (b.warn) { b.warn.t -= dt; if (b.warn.t <= 0) b.warn = null; }
+  const falling = w.t >= wind && w.t < wind + q.fall, dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z;
+  if (w.t < wind) { b.actor.root.rotation.y = dampAngle(b.actor.root.rotation.y, Math.atan2(dx, dz), 7, dt); w.dx = dx / (dP || 1); w.dz = dz / (dP || 1); w.gap = Math.max(0, dP - bossReach() * 0.75); }
+  else if (falling) { const v = Math.min(w.gap, q.dash ? 14 : 3.4) / q.fall; b.pos.x += w.dx * v * dt; b.pos.z += w.dz * v * dt; }
+  if (!w.hit && w.t >= wind + q.fall) {
+    w.hit = true; const d = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z), front = d < 1.2 || ((P.pos.x - b.pos.x) * w.dx + (P.pos.z - b.pos.z) * w.dz) / d > (q.slam ? -0.2 : 0.25), air = P.pos.y - world.PLAZA.y;
+    if (q.slam) { const fx = b.pos.x + w.dx * bossReach() * 0.8, fz = b.pos.z + w.dz * bossReach() * 0.8; crackAt(fx, fz, reach * 0.95, b.kind === 'duel' ? 0xffc050 : 0xa060ff); particles.ring(fx, world.PLAZA.y + 0.4, fz, 40, 12, { color: b.kind === 'duel' ? 0xffd890 : 0xc890ff, size: 0.7, life: 0.45 }); sfx.slam(); G.shake = Math.max(G.shake, 0.6); } else sfx.heavy();
+    if (d < reach && front && air < (q.slam ? 1.6 : 3)) hurtPlayer(m.dmg * q.dmg * (b.kind === 'lord' ? 1.25 : 1) * D.enemyDmg, b.pos, q.slam ? 14 : 8, { red: q.red, boss: true });
+    if (!b.blow) return null;   // it was turned aside
+  }
+  const pose = blowPose(q, w.t, slow);
+  if (pose.done) { w.i++; w.t = 0; w.hit = w.told = false; if (w.i >= m.blows.length || (dP > reach + 4 && !m.blows[w.i].dash)) { b.next = m.rest * slow; bossDropBlow(); return null; } }
+  return { up: pose.up, out: pose.out, side: q.side };
 }
 
 function summonMinions(n, kinds) {
@@ -801,9 +825,7 @@ function slamRings(n, color, dmg) {
     const lead = i === 0 ? 0 : 1;
     const x = P.pos.x + P.vel.x * 0.5 * lead + (i ? (Math.random() - 0.5) * 10 : 0);
     const z = P.pos.z + P.vel.z * 0.5 * lead + (i ? (Math.random() - 0.5) * 10 : 0);
-    const m = ringMesh(2.8, color);
-    m.position.set(x, world.col.ground(x, z, P.pos.y + 1) + 0.12, z);
-    telegraphs.push({ mesh: m, x, z, r: 2.8, t: -i * 0.18, dur: 1.15 * D.windup * (boss && boss.phase === 2 ? 0.8 : 1), dmg, kind: 'root' });
+    telegraphs.push({ mesh: warnRing(x, z, 2.8, color), x, z, r: 2.8, t: -i * 0.18, dur: 1.15 * D.windup * (boss && boss.phase === 2 ? 0.8 : 1), dmg, kind: 'root' });
   }
 }
 
@@ -838,19 +860,27 @@ function updateBoss(dt) {
   if (G.mode !== 'play' || P.dead) { a.animate(dt, { t: G.t }); return; }
   b.sweep = Math.max(0, b.sweep - dt * 2); b.slam = Math.max(0, b.slam - dt * 2);
   const fast = (b.phase === 2 ? 0.72 : 1) * D.windup;
-  b.next -= dt; b.summonT -= dt;
   const dP = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
+  b.stance.tick(dt); const down = b.stance.open > 0; b.kneel = damp(b.kneel, down ? 1 : 0, down ? 14 : 5, dt); b.recoil = Math.max(0, (b.recoil || 0) - dt);
+  let pose = null;
+  if (b.turnT > 0) {   // half his strength gone: he throws you off and gathers the rest
+    b.turnT -= dt; const u = 1.7 - b.turnT; pose = u < 0.95 ? { up: Math.min(1, u / 0.6), out: 0, side: 0 } : { up: 0, out: Math.max(0, 1 - Math.max(0, u - 1.2) / 0.5), side: 0 };
+    if (Math.random() < 0.8) particles.emit(b.pos.x + (Math.random() - 0.5) * 7, pz.y + 0.3, b.pos.z + (Math.random() - 0.5) * 7, { vy: 5, color: b.kind === 'duel' ? 0xffd27a : 0xb070ff, size: 1, life: 0.9, drag: 0.4 });
+    if (u >= 0.95 && !b.turned) { b.turned = true; const c = b.kind === 'duel' ? 0xffc050 : 0xa060ff; crackAt(b.pos.x, b.pos.z, 9, c); particles.ring(b.pos.x, pz.y + 0.5, b.pos.z, 80, 22, { color: c, size: 1, life: 0.7 }); sfx.slam(); G.shake = 1.1; if (dP < 11) { P.vel.x += (P.pos.x - b.pos.x) / (dP || 1) * 17; P.vel.z += (P.pos.z - b.pos.z) / (dP || 1) * 17; P.vel.y = Math.max(P.vel.y, 5); P.atk = null; } b.next = 0.9; }
+  } else if (!down) { if (b.blow) pose = bossBlowTick(b, dt, fast < 0.8 ? 0.86 * D.windup : D.windup, dP); else b.next -= dt; b.summonT -= dt; }
+  if (!boss || b.dead) return;
+  const busy = down || b.turnT > 0 || !!b.blow || b.recoil > 0;
 
   {
     // stalk Torcain, keeping a little distance
     const want = b.kind === 'duel' ? 3.2 : 7;
     if (!b.blink) {
       const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z;
-      b.moving = dP > want;
+      b.moving = dP > want && !busy;
       if (b.moving) { const sp = b.kind === 'duel' ? (b.phase === 2 ? 4.2 : 3.4) : 2.6; b.pos.x += dx / dP * sp * dt; b.pos.z += dz / dP * sp * dt; }
       arenaClamp(b.pos, b.def.arena - 5);
       a.root.position.set(b.pos.x, pz.y, b.pos.z);
-      a.root.rotation.y = dampAngle(a.root.rotation.y, Math.atan2(dx, dz), 2, dt);
+      if (!busy) a.root.rotation.y = dampAngle(a.root.rotation.y, Math.atan2(dx, dz), 3.4, dt);
     } else {
       b.blink.t += dt;
       a.root.scale.setScalar(Math.max(0.01, b.baseScale * (1 - b.blink.t * 3)));
@@ -863,32 +893,32 @@ function updateBoss(dt) {
     }
   }
 
-  if (b.summonT <= 0) {
+  if (b.summonT <= 0 && !busy) {
     b.summonT = (b.phase === 2 ? 15 : 20) * (D === DIFFICULTY.realistic ? 0.85 : 1.2);
     summonMinions(b.phase === 2 ? 3 : 2, b.phase === 2 ? ['rodak', 'tyndael'] : ['rodak']);
   }
-  if (b.next <= 0 && !b.blink) {
+  const pick = b.next <= 0 && !b.blink && !busy ? pickMove(dP, b.phase, b.last) : null;
+  if (pick) { b.last.push(pick); if (b.last.length > 4) b.last.shift(); }
+  if (pick && pick !== 'power') bossSwing(pick);
+  else if (pick) {
     const roll = Math.random();
     if (b.kind === 'duel') {
       // Otlið fights with the Oath Stone's power: a ringing sweep, oath-rings that bind, chains from the ground, sworn light
       if (dP < 6.5 && roll < 0.4) {
         b.next = 2.8 * fast;
-        const m = ringMesh(6, 0xffd060); m.position.set(b.pos.x, pz.y + 0.15, b.pos.z);
-        telegraphs.push({ mesh: m, x: b.pos.x, z: b.pos.z, r: 6, t: 0, dur: 0.95 * fast + 0.15, dmg: 20, kind: 'sweep' });
+        telegraphs.push({ mesh: warnRing(b.pos.x, b.pos.z, 6, 0xffd060), x: b.pos.x, z: b.pos.z, r: 6, t: 0, dur: 0.95 * fast + 0.15, dmg: 20, kind: 'sweep' });
         b.sweep = 1;
       } else if (roll < 0.65) {
         b.next = 2.8 * fast;
         const x = P.pos.x, z = P.pos.z;
-        const m = ringMesh(3.6, 0xffd060); m.position.set(x, world.col.ground(x, z, P.pos.y + 1) + 0.15, z);
-        telegraphs.push({ mesh: m, x, z, r: 3.6, t: 0, dur: 1.4 * fast, dmg: 12, kind: 'oath' });
+        telegraphs.push({ mesh: warnRing(x, z, 3.6, 0xffd060), x, z, r: 3.6, t: 0, dur: 1.4 * fast, dmg: 12, kind: 'oath' });
       } else if (roll < 0.85) { b.next = 3.2 * fast; slamRings(b.phase === 2 ? 5 : 3, 0xffc040, 20); b.slam = 1; }
       else { b.next = 3.0 * fast; bossOrbs(b.phase === 2 ? 6 : 4, b.phase === 2 ? 9 : 7.5); }
     } else {
       if (roll < 0.25) {
         b.next = 3.4 * fast;
         const x = P.pos.x, z = P.pos.z;
-        const m = ringMesh(5.5, 0xff5aa0); m.position.set(x, world.col.ground(x, z, P.pos.y + 1) + 0.15, z);
-        telegraphs.push({ mesh: m, x, z, r: 5.5, t: 0, dur: 1.1 * fast, kind: 'visual' });
+        telegraphs.push({ mesh: warnRing(x, z, 5.5, 0xff5aa0), x, z, r: 5.5, t: 0, dur: 1.1 * fast, kind: 'visual' });
         b.blink = { t: 0, dur: 1.1 * fast, x, z };
         particles.burst(b.pos.x, pz.y + 4, b.pos.z, 40, { color: 0x9a4aff, speed: 8, size: 0.7, life: 0.7 });
         sfx.blink();
@@ -898,26 +928,26 @@ function updateBoss(dt) {
         // the oath: a ring of gold closes on you — step out of it before it binds
         b.next = 3.0 * fast;
         const x = P.pos.x, z = P.pos.z;
-        const m = ringMesh(3.6, 0xffd060); m.position.set(x, world.col.ground(x, z, P.pos.y + 1) + 0.15, z);
-        telegraphs.push({ mesh: m, x, z, r: 3.6, t: 0, dur: 1.5 * fast, dmg: 12, kind: 'oath' });
+        telegraphs.push({ mesh: warnRing(x, z, 3.6, 0xffd060), x, z, r: 3.6, t: 0, dur: 1.5 * fast, dmg: 12, kind: 'oath' });
         bark('phorus', 'Out of the ring — it’s an oath!', 1.6);
       }
     }
   }
-  a.animate(dt, { t: G.t, sweep: b.sweep, slam: b.slam, enraged: b.phase === 2, moving: b.moving });
+  a.animate(dt, { t: G.t, sweep: b.sweep, slam: b.slam, enraged: b.phase === 2, moving: b.moving, blow: pose, kneel: b.kneel });
   const hpPct = b.hp / b.maxHp;
   $('boss-fill').style.transform = `scaleX(${hpPct})`;
   $('boss-lag').style.transform = `scaleX(${hpPct})`;
+  $('boss-stance').style.transform = `scaleX(${down ? b.stance.open / STANCE.open : b.stance.frac})`; $('boss').classList.toggle('open', down);
 }
 
 function updateTelegraphs(dt) {
+  cracks.update(dt);
   for (let i = telegraphs.length - 1; i >= 0; i--) {
     const tg = telegraphs[i];
     tg.t += dt;
     const p = clamp(tg.t / tg.dur, 0, 1);
     tg.mesh.visible = tg.t > 0;
-    tg.mesh.userData.fill.scale.setScalar(Math.max(0.01, p));
-    tg.mesh.material.opacity = 0.5 + Math.sin(G.t * 20) * 0.2;
+    tg.mesh.userData.set(p, G.t);
     if (tg.t >= tg.dur) {
       const d = Math.hypot(P.pos.x - tg.x, P.pos.z - tg.z);
       const air = P.pos.y - world.col.ground(P.pos.x, P.pos.z, P.pos.y);
@@ -933,30 +963,29 @@ function updateTelegraphs(dt) {
         particles.ring(tg.x, tg.mesh.position.y + 0.5, tg.z, 40, -4, { color: 0xffd060, size: 0.6, life: 0.6 });
         sfx.core();
       }
-      scene.remove(tg.mesh);
+      tg.mesh.userData.drop();
       telegraphs.splice(i, 1);
     }
   }
 }
 
 const spikes = [];
-const spikeGeo = new THREE.ConeGeometry(0.45, 3.4, 5);
-const spikeMat = new THREE.MeshToonMaterial({ color: 0x4a4258, emissive: 0x3a1a6a, emissiveIntensity: 0.5 });
+const spikeGeo = shardShapes(), spikeMat = shardMaterial();
 function rootSpikes(x, y, z) {
-  for (let i = 0; i < 7; i++) {
-    const m = new THREE.Mesh(spikeGeo, spikeMat);
-    const a = Math.random() * Math.PI * 2, r = Math.random() * 2.2;
-    m.position.set(x + Math.cos(a) * r, y - 2, z + Math.sin(a) * r);
-    m.rotation.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5);
-    m.castShadow = true; scene.add(m);
-    spikes.push({ m, t: 0, y });
+  crackAt(x, z, 3, 0xa060ff);
+  for (let i = 0; i < 9; i++) {   // the tallest in the middle, the rest leaning out from it
+    const a = i / 8 * 6.283 + Math.random() * 0.5, r = i === 8 ? 0 : 0.8 + Math.random() * 1.3, k = i === 8 ? 1.15 : 1.05 - r * 0.28 + Math.random() * 0.15, m = new THREE.Mesh(spikeGeo[(i + Math.floor(x * 3 + z)) % 4 & 3], spikeMat);
+    m.scale.set(k * 0.9, k, k * 0.9); m.rotation.set(Math.sin(a) * r * 0.22, Math.random() * 6.3, -Math.cos(a) * r * 0.22, 'XZY');
+    m.position.set(x + Math.cos(a) * r, y - 4, z + Math.sin(a) * r); m.castShadow = true; scene.add(m);
+    spikes.push({ m, t: -r * 0.05, y, h: 3.4 * k });
   }
   particles.burst(x, y + 0.3, z, 30, { color: 0x9a7ad8, speed: 8, size: 0.6, life: 0.7, gravity: -10 });
 }
 function updateSpikes(dt) {
   for (let i = spikes.length - 1; i >= 0; i--) {
     const s = spikes[i]; s.t += dt;
-    s.m.position.y = s.y - 2 + Math.min(1, s.t * 8) * 2.6 - Math.max(0, s.t - 0.9) * 6;
+    const u = clamp(s.t * 7, 0, 1), up = u < 1 ? 1 - Math.pow(1 - u, 3) : 1 + Math.sin(Math.min(1, (s.t - 0.143) * 9) * Math.PI) * 0.04;
+    s.m.position.y = s.y - s.h + up * (s.h - 0.15) - Math.max(0, s.t - 0.95) * 7;   // out of the ground whole, and back into it
     if (s.t > 1.5) { scene.remove(s.m); spikes.splice(i, 1); }
   }
 }
@@ -1183,7 +1212,7 @@ function updateTrail(dt) {
   T.m.geometry.attributes.position.needsUpdate = true; T.m.geometry.attributes.color.needsUpdate = true;
 }
 /* what a fight shows: the guard, the warnings round his head, and the burst where a blow lands (fightfx.js) */
-const fightFx = createFightFx({ scene, camera, P, torcain, enemies, sfx, chain: $('chain'), playing: () => G.mode === 'play' && !P.dead && !P.riding });
+const fightFx = createFightFx({ scene, camera, P, torcain, enemies, sfx, chain: $('chain'), playing: () => G.mode === 'play' && !P.dead && !P.riding, also: () => boss && !boss.dead ? boss : null });
 function struck(x, y, z, A, fx, fz) {
   const big = A.kind === 3, s = A.kind === 1 ? 1 : A.kind === 2 ? -1 : 0, rx = fz, rz = -fx;
   fightFx.hit(x, y, z, big, FX.burn ? 0xffa050 : big ? 0xffd890 : 0xe8dcff);
@@ -1389,7 +1418,8 @@ function meetGuard(dmg, from, opts) {
     particles.burst(hx, P.pos.y + 1.2, hz, 26, { color: 0xffe6a8, speed: 8, size: 0.35, life: 0.4 });
     particles.ring(P.pos.x, P.pos.y + 1.1, P.pos.z, 34, 11, { color: 0xffd070, size: 0.45, life: 0.35 });
     dmgNumber(P.pos.x, P.pos.y + 2.5, P.pos.z, 'TURNED', 'heal'); sfx.turned();
-    if (opts.e) enemies.stagger(opts.e, 1.7);
+    if (opts.boss) bossTurnedBlow();
+    else if (opts.e) enemies.stagger(opts.e, 1.7);
     else if (opts.shot) {   // a thing thrown at him goes back the way it came
       const b = enemies.list.filter(e => !e.dead && e.hostile && e.T.ai !== 'static').map(e => ({ e, s: e.pos.distanceTo(P.pos) + Math.abs(Math.atan2(Math.sin(a - Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z)), Math.cos(a - Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z)))) * 8 })).sort((x, y) => x.s - y.s)[0];
       if (b && b.s < 34) sendBack(b.e);
@@ -1568,7 +1598,7 @@ function playerDown() {
       if (boss && !boss.dead) boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.25);
       enemies.list.forEach(e => { if (!e.dead && !e.bossMinion) e.state = 'return'; });
     }
-    telegraphs.forEach(t => scene.remove(t.mesh)); telegraphs.length = 0;
+    dropTelegraphs(); cracks.clear();
     persist();
     $('death').classList.remove('show');
     CAM.target.set(P.pos.x, P.pos.y + 1.9, P.pos.z);
@@ -7069,6 +7099,7 @@ function makeLightPools() { return lightPools(scene, (x, z, y) => Math.max(world
 
 /* debugging handle for the console */
 window.__torcain = {
+  rootSpikes: (x, z) => rootSpikes(x, world.PLAZA.y, z), telegraphs,
   bookAct, applyWear, openBook, get npcs() { return npcs; }, npcTalk, get DRILL() { return DRILL; }, learnArms, armsOptions, jobBoardTalk, takeJob, finishJob, get jobBoard() { return jobBoard; }, get apV() { return apV; }, whipDrill, get mount() { return mount; }, toggleRide, makeMount, updateMount, torcain, projectiles, restyleAxe,
   get vk() { return VK; }, F_: () => F_, apBuhkon, apRaid, apStep, apGoal, readStone, skipCards, get storehouse() { return storehouse; }, get festival() { return festival; }, get oldBoat() { return oldBoat; }, stones, get DLG() { return DLG; }, startRoad, startMegla, arriveBeuhk, leaveRoad, startMorning, youngTakeRelic, youngBuhkon, RELIC_SPOT, get young() { return young(); },
   sunear, startStorm, get shurgr() { return G.shurgr; }, prophecy, alch, finishFound,

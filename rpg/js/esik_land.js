@@ -46,10 +46,12 @@
    UFF     — a walking rose-plant: a thorny stalk, two leaf feet,
             long thorny leaf arms and an eyeless flower head.
    ============================================================ */
-import { sculpt } from './beasts.js';
+import { sculpt, beastsOn } from './beasts.js';
 import * as THREE from 'three';
 import { toon, ramp, glowSprite, outlineAll } from './gfx.js';
 import { noSolid } from './solid.js';
+import { hull, on, limb, paw, join, weld } from './forms.js';
+import { Walker } from './gait.js';
 
 const TAU = Math.PI * 2;
 /* lateral-sequence walk phase offsets for legs [front L, front R, hind L, hind R] */
@@ -261,7 +263,7 @@ class Rope {
       const m = new THREE.Mesh(g, mat); parent.add(m); this.segs.push(m);
     }
     this.dir = new THREE.Vector3(); this._d = new THREE.Vector3();
-    this.end = this.pts[n]; this.push = null;
+    this.end = this.pts[n]; this.push = null; this.over = 0;   // over: how far each piece runs into the next
   }
   set(p0, p1, p2, p3) {
     const n = this.n;
@@ -279,7 +281,7 @@ class Rope {
       const d = this._d.subVectors(B, A); const len = d.length() || 1e-4;
       s.position.addVectors(A, B).multiplyScalar(0.5);
       s.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / len));
-      s.scale.set(1, len, 1);
+      s.scale.set(1, len + this.over, 1);
     }
     this.dir.copy(this._d);
   }
@@ -443,6 +445,10 @@ function buildPunkKind(cfg, opts) {
   }
   const nLegs = legK;
 
+  // where its legs stand: each foot stays put until it is lifted (gait.js); the vines are strung between the stem and the feet
+  const legV = vines.filter(v => !v.arm), walk = new Walker(root, legV.map(v => { const hip = new THREE.Group(), knee = new THREE.Group(); hip.position.set(v.attach.x, bodyY, v.attach.z); hip.add(knee); root.add(hip); return v.leg = { hip, knee, a: R * 2, b: R * 2, x: v.radial.x * R * cfg.footR, z: v.radial.z * R * cfg.footR, off: v.group * 0.5 + (v.jitter - 0.5) * 0.08 }; }),
+    { stride: R * cfg.stride * 2.1, run: cfg.runSpeed * 1.6, duty: 0.62, runDuty: 0.4, lift: R * cfg.lift, most: cfg.most || 2.6, least: 0.1 });
+
   // optional blanket + saddle (domestic); the stem stands in for the pommel
   if (opts.saddle) {
     const bl = M(opts.blanket ?? 0x2f6f8a), trim = M(0xe8c060), leather = M(0x6a3a1e), dark = M(0x3a2414);
@@ -515,10 +521,9 @@ function buildPunkKind(cfg, opts) {
   const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), P3 = new THREE.Vector3();
   const bodyInv = new THREE.Matrix4(), kp = new THREE.Vector3();
   const tmp = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
-  let ph = Math.random() * TAU, walkW = 0, t0 = Math.random() * 10;
+  walk.ph = Math.random(); let ph = 0, walkW = 0, t0 = Math.random() * 10;
   const lastGrab = [];
-  const Rf = R * cfg.footR, kneeH = cfg.kneeH;
-  const stride0 = R * cfg.stride;
+  const kneeH = cfg.kneeH;
 
   /* the vines never pass through the pumpkin: any point of a vine that ends up inside the rind is pushed
      back out along the body's own curve, so a leg reaching across the far side wraps round it */
@@ -535,11 +540,7 @@ function buildPunkKind(cfg, opts) {
   let bodyLift = 0;
   function animate(dt, st) {
     const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = (st.t || 0) + t0;
-    walkW += (clamp(sp / 0.5, 0, 1) - walkW) * Math.min(1, dt * 6);
-    // strides lengthen as she speeds up and the step rate tops out: a lope at speed, not a buzz
-    const stride = Math.min(stride0 * (0.6 + 0.4 * sp / cfg.runSpeed), stride0 * 2.2);
-    // at a walk the feet stay planted (phase speed from ground speed and stride)
-    ph += dt * TAU * Math.min(sp / (2 * stride), 2.2);
+    walk.step(dt, sp); walkW = walk.w; ph = walk.ph * TAU;
     // body: a soft rise and fall twice a cycle (smaller the faster she goes), a little sway, breathing, squash on wind-up
     const fast = clamp((sp - cfg.runSpeed) / (cfg.runSpeed * 2), 0, 1);
     const bob = walkW * (0.5 - 0.5 * Math.cos(2 * ph)) * R * 0.05 * (1 - 0.5 * fast);
@@ -585,10 +586,7 @@ function buildPunkKind(cfg, opts) {
         P2.copy(v.radial).multiplyScalar(R * 1.2); P2.y = P3.y - R * 0.3; P2.z -= R * 0.5 * air;
         tmp.copy(P3);
         // blend from the walking pose so landing isn't a snap
-        let u = ((ph + v.group * Math.PI) / TAU) % 1; if (u < 0) u += 1;
-        const wz = (u < 0.5 ? 1 - 4 * u : -1 + 2 * sstep((u - 0.5) * 2)) * walkW * stride * 0.5;
-        const W3 = new THREE.Vector3().copy(v.radial).multiplyScalar(Rf); W3.y = R * 0.03; W3.z += wz;
-        P3.lerpVectors(W3, tmp, air);
+        P3.copy(v.leg.now); P3.y += R * 0.03; P3.lerp(tmp, air);
         v.rope.set(P0, P1, P2, P3);
         v.tip.position.copy(v.rope.end); orientCurl(v.tip, v.radial, v.curlTo); v.tip.scale.setScalar(1);
         continue;
@@ -596,12 +594,7 @@ function buildPunkKind(cfg, opts) {
       v.tip.scale.setScalar(v.arm ? v.tip.scale.x : 1);
       if (!v.arm) {
         // gait: stance slides back under the body, swing lifts forward
-        let u = ((ph + v.group * Math.PI) / TAU) % 1; if (u < 0) u += 1;
-        let z, lift;
-        if (u < 0.5) { z = 1 - 4 * u; lift = 0; } else { const w = (u - 0.5) * 2; z = -1 + 2 * sstep(w); lift = Math.sin(w * Math.PI); }
-        z *= walkW * stride * 0.5; lift *= walkW * R * cfg.lift;
-        const idleCurl = Math.sin(t * 1.3 + v.jitter * 6) * R * 0.02;
-        P3.copy(v.radial).multiplyScalar(Rf + idleCurl); P3.y = R * 0.03 + lift; P3.z += z;
+        P3.copy(v.leg.now); P3.y += R * 0.03;
         P1.copy(v.radial).multiplyScalar(R * cfg.shoulder).add(P0); P1.y = P0.y + R * (0.25 + kneeH);
         P2.copy(v.radial).multiplyScalar(-R * 0.25).add(P3); P2.y = P3.y + bodyY * 0.55 + R * kneeH;
         v.rope.set(P0, P1, P2, P3);
@@ -636,7 +629,7 @@ function buildPunkKind(cfg, opts) {
   animate(0, { speed: 0, t: 0 });
   const flash = makeFlash([rind]);
   bio.glow(0);
-  return { root, animate, flash, glow: bio.glow, bio, mats: [rind], body, vines, nVines: n, nLegs, cfg };
+  return { root, animate, flash, walk, glow: bio.glow, bio, mats: [rind], body, vines, nVines: n, nLegs, cfg };
 }
 
 /* ---------------- DOMESTIC PUNK ---------------- */
@@ -676,7 +669,7 @@ export function buildMalstiPunk(opts = {}) {
     R: 0.05, sq: 0.8, bodyY: 0.085, ribs: 6,
     rind: 0x5a3a75, rindOpts: { emissive: 0x1a0830 }, vine: 0x1c1424, stem: 0x241830, leaf: 0x2a1c36,
     stemR: 0.007, stemH: 0.035, ring: 0.012,
-    vineR: 0.0036, segs: 6, footR: 1.55, shoulder: 1.15, kneeH: 0.3, lift: 0.4, stride: 0.9, runSpeed: 0.6, reach: 2.4,
+    vineR: 0.0036, segs: 6, most: 7, footR: 1.55, shoulder: 1.15, kneeH: 0.3, lift: 0.4, stride: 0.9, runSpeed: 0.6, reach: 2.4,
     leaves: 1, outline: 0.0025,
     lines: cracks, lineColor: 0x8a52c0, lineTube: 0.0012, aura: 0x9a4aff, bioPal: [0xff7ae8, 0xc88aff, 0x7ab8ff],
   }, opts);
@@ -748,6 +741,25 @@ function chain(parent, n, len, r0, r1, mat, opts = {}) {
   const end = new THREE.Group(); end.position.y = len; p.add(end);
   return { joints, end };
 }
+/* a jointed leg for a Walker: hip, knee, perhaps a hock, and the foot standing on the ground */
+export function beastLeg(body, o) {
+  const hip = new THREE.Group(), knee = new THREE.Group(), foot = new THREE.Group(); hip.position.set(o.at[0], o.at[1], o.at[2]); body.add(hip);
+  if (o.up) mesh(o.up, o.mat, hip); knee.position.y = -o.a; hip.add(knee); if (o.lo) mesh(o.lo, o.mat2 || o.mat, knee);
+  let hock = null; if (o.c) { const node = new THREE.Group(); node.position.y = -o.b; knee.add(node); mesh(o.hk, o.mat2 || o.mat, node); foot.position.y = -o.c; node.add(foot); hock = { node, c: o.c, tilt: o.tilt || 0.4 }; } else { foot.position.y = -o.b; knee.add(foot); }
+  if (o.paw) mesh(o.paw, o.matF || o.mat, foot, 0, -(o.sole || 0), o.pawZ || 0);
+  let toe, heel; if (o.paw) { o.paw.computeBoundingBox(); toe = o.paw.boundingBox.max.z + (o.pawZ || 0); heel = -(o.paw.boundingBox.min.z + (o.pawZ || 0)); }
+  return Object.assign({ hip, knee, foot, hock, toe, heel }, { a: o.a, b: o.b, x: o.x ?? o.at[0], z: o.z ?? o.at[2], sole: o.sole || 0, off: o.off || 0, offRun: o.offRun, bend: o.bend ?? 1, yaw: o.yaw }, o.pole ? { pole: new THREE.Vector3(...o.pole) } : null);
+}
+/* a long thing of joints (a tail, a neck) with a rounded piece on each, so it bends without steps */
+const softChain = (parent, n, len, r0, r1, mat, seg = 10) => chain(parent, n, len, r0, r1, mat, { noBalls: true, geo: (i, ra, rb) => limb(len, ra, rb, { seg, rows: 3 }).rotateX(Math.PI) });
+/* a part drawn only when the beast is seen as its parts (the full game's skins have their own fur) */
+const plain = m => { m.userData.noSkin = true; if (beastsOn()) m.visible = false; return m; };
+/* locks of hair lying along a body, all one mesh: spots [x, y, z, nx, ny, nz], the way they are combed, long and wide */
+function locks(spots, comb, long, wide, rnd, flat = 0.5) {
+  const g = bendGeo(new THREE.CylinderGeometry(0, wide, long, 4, 2, true).translate(0, long / 2, 0), 0.5 / long), parts = [], d = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const q of spots) { n.set(q[3], q[4], q[5]); d.copy(comb).addScaledVector(n, -comb.dot(n)).normalize().addScaledVector(n, flat); parts.push(along(g, new THREE.Vector3(q[0] - q[3] * wide * 0.6, q[1] - q[4] * wide * 0.6, q[2] - q[5] * wide * 0.6), d, 0.7 + rnd() * 0.6)); }
+  return join(parts);
+}
 /* simple glossy eye: dark ball with a white glint */
 function eye(parent, r, x, y, z, color = 0x14100c) {
   const e = noOut(mesh(new THREE.SphereGeometry(r, 10, 8), basic(color), parent, x, y, z));
@@ -777,57 +789,59 @@ export function buildKipsu(opts = {}) {
   const bio = bioKit();
   const glowM = bio.mat(glowC, furC, 0.4, 0.15, 1.9);
   const body = new THREE.Group(); body.position.y = 0.2; root.add(body);
-  const torso = mesh(new THREE.SphereGeometry(1, 16, 12), fur, body); torso.scale.set(0.105, 0.1, 0.22);
-  const chest = mesh(new THREE.SphereGeometry(1, 12, 10), fur, body, 0, 0.0, 0.13); chest.scale.set(0.1, 0.1, 0.1);
-  const bib = mesh(new THREE.SphereGeometry(1, 12, 10), belly, body, 0, -0.025, 0.17); bib.scale.set(0.075, 0.08, 0.07);
-  const hips = mesh(new THREE.SphereGeometry(1, 12, 10), fur, body, 0, 0.01, -0.13); hips.scale.set(0.105, 0.105, 0.11);
+  // a long weasel's body, one piece from the breast to the rump
+  const TR = [[0.23, 0.035, 0.05, 0.055, 0.055], [0.17, 0.01, 0.084, 0.085, 0.09], [0.05, 0.0, 0.082, 0.084, 0.078], [-0.07, 0.006, 0.084, 0.088, 0.072], [-0.17, 0.0, 0.088, 0.092, 0.082], [-0.25, -0.004, 0.046, 0.052, 0.05]];
+  mesh(hull(TR, { rings: 24, seg: 18 }), fur, body);
+  mesh(hull([[0.262, 0.045, 0.036, 0.03, 0.04], [0.2, 0.0, 0.064, 0.035, 0.085], [0.1, -0.02, 0.055, 0.03, 0.062], [-0.05, -0.02, 0.045, 0.03, 0.05]], { rings: 14, seg: 14 }), belly, body);
+  mesh(hull([[0.12, 0.03, 0.07, 0.07, 0.07], [0.2, 0.055, 0.062, 0.064, 0.064], [0.27, 0.085, 0.058, 0.055, 0.055]], { rings: 10, seg: 14 }), fur, body);
 
   // head: a weasel's blunt face with short, cute rounded ears
   const head = new THREE.Group(); head.position.set(0, 0.09, 0.26); body.add(head);
-  const skull = mesh(new THREE.SphereGeometry(1, 14, 12), fur, head); skull.scale.set(0.085, 0.075, 0.085);
-  const cheeks = mesh(new THREE.SphereGeometry(1, 12, 10), belly, head, 0, -0.03, 0.035); cheeks.scale.set(0.075, 0.045, 0.06);
-  const snout = mesh(new THREE.SphereGeometry(1, 12, 10), belly, head, 0, -0.018, 0.075); snout.scale.set(0.038, 0.032, 0.05);
-  mesh(new THREE.SphereGeometry(0.013, 8, 6), dark, head, 0, -0.008, 0.123);
-  const jaw = new THREE.Group(); jaw.position.set(0, -0.04, 0.04); head.add(jaw);
-  const jm = mesh(new THREE.SphereGeometry(1, 10, 8), belly, jaw, 0, 0, 0.035); jm.scale.set(0.03, 0.014, 0.04);
-  const whiskG = new THREE.CylinderGeometry(0.0012, 0.0012, 0.1, 3); whiskG.translate(0, 0.05, 0);
+  const HD = [[-0.06, 0.008, 0.05, 0.05, 0.05], [-0.01, 0.012, 0.08, 0.072, 0.066], [0.04, 0.0, 0.07, 0.056, 0.06], [0.082, -0.014, 0.037, 0.032, 0.03], [0.114, -0.018, 0.022, 0.02, 0.018]];
+  mesh(hull(HD, { rings: 20, seg: 18 }), fur, head);
+  mesh(hull([[0.0, -0.034, 0.066, 0.03, 0.036], [0.05, -0.03, 0.058, 0.03, 0.034], [0.09, -0.024, 0.032, 0.022, 0.024], [0.116, -0.022, 0.0215, 0.014, 0.017]], { rings: 12, seg: 14 }), belly, head);
+  const nose = noOut(mesh(new THREE.SphereGeometry(1, 10, 8), dark, head, 0, -0.008, 0.13)); nose.scale.set(0.0125, 0.0095, 0.0095); nose.userData.noSkin = true;
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.044, 0.03); head.add(jaw);
+  mesh(hull([[0, 0, 0.034, 0.012, 0.016], [0.04, -0.001, 0.028, 0.01, 0.013], [0.074, 0.002, 0.015, 0.007, 0.008]], { rings: 8, seg: 12 }), belly, jaw);
+  const whiskG = new THREE.CylinderGeometry(0.0004, 0.0011, 0.1, 4); whiskG.translate(0, 0.05, 0);
   for (const s of [-1, 1]) {
-    eye(head, 0.017, s * 0.042, 0.016, 0.068);
-    const ear = mesh(new THREE.ConeGeometry(0.032, 0.055, 8), fur, head, s * 0.05, 0.068, -0.012);
-    ear.scale.set(1, 1, 0.55); ear.rotation.z = -s * 0.35;
-    const inner = mesh(new THREE.ConeGeometry(0.02, 0.035, 6), pink, ear, 0, -0.004, 0.01); inner.scale.set(1, 1, 0.4);
+    const E = on(HD, 0.052, s * 0.92, 0); eye(head, 0.0165, E[0] * 0.95, E[1], E[2] - 0.002);
+    const ear = mesh(new THREE.SphereGeometry(1, 12, 10), fur, head, s * 0.052, 0.068, -0.012); ear.scale.set(0.03, 0.036, 0.013); ear.rotation.set(-0.15, s * 0.35, -s * 0.42);
+    const inner = noOut(mesh(new THREE.SphereGeometry(1, 10, 8), pink, ear, 0, 0.02, 0.45)); inner.scale.set(0.62, 0.68, 0.7); inner.userData.noSkin = true;
     for (let k = 0; k < 3; k++) {
-      const w = noOut(mesh(whiskG, dark, head, s * 0.03, -0.012 - k * 0.006, 0.1));
-      w.rotation.set(0.15 + k * 0.1 - 0.1, 0, -s * (1.35 + k * 0.12));
+      const w = noOut(mesh(whiskG, dark, head, s * 0.022, -0.014 - k * 0.006, 0.1));
+      w.rotation.set(0.15 + k * 0.1 - 0.1, 0, -s * (1.35 + k * 0.12)); w.userData.noSkin = true;
     }
   }
 
-  // big paws on short legs
-  const legs = [], pawG = new THREE.SphereGeometry(1, 10, 8), legG = new THREE.CapsuleGeometry(0.024, 0.09, 3, 8);
-  [[0.06, 0.13], [-0.06, 0.13], [0.065, -0.14], [-0.065, -0.14]].forEach(([x, z], i) => {
-    const hip = new THREE.Group(); hip.position.set(x, -0.03, z); body.add(hip);
-    mesh(legG, i < 2 ? fur : fur, hip, 0, -0.07, 0);
-    const paw = mesh(pawG, i < 2 ? belly : fur, hip, 0, -0.152, 0.015); paw.scale.set(0.038, 0.024, 0.05);
-    legs.push(hip);
+  // big paws on short, springy legs
+  const legs = [], pw = paw(0.034, 0.05, 0.04, 4), g4 = [limb(0.085, 0.036, 0.023, { swell: 0.012, at: 0.25, flat: 0.8 }), limb(0.09, 0.024, 0.02, {}), limb(0.08, 0.05, 0.027, { swell: 0.016, at: 0.3, flat: 0.75 }), limb(0.08, 0.028, 0.018, {}), limb(0.05, 0.019, 0.019, { rows: 3 })];
+  [[0.055, -0.02, 0.14, 0, 0.25, 0.5], [-0.055, -0.02, 0.14, 0, 0.75, 0.58], [0.058, -0.005, -0.15, 1, 0, 0], [-0.058, -0.005, -0.15, 1, 0.5, 0.08]].forEach(([x, y, z, h, off, offRun]) => {
+    const L = h ? beastLeg(body, { at: [x, y, z], a: 0.08, b: 0.08, c: 0.05, tilt: 0.5, up: g4[2], lo: g4[3], hk: g4[4], mat: fur, paw: pw, sole: 0.02, pawZ: 0.012, z: z - 0.005, off, offRun, bend: 1 })
+      : beastLeg(body, { at: [x, y, z], a: 0.085, b: 0.09, up: g4[0], lo: g4[1], mat: fur, paw: pw, matF: belly, sole: 0.02, pawZ: 0.012, z: z + 0.01, off, offRun, bend: -1 });
+    legs.push(L);
   });
+  const walk = new Walker(root, legs, { stride: 0.42, run: 5, duty: 0.6, runDuty: 0.3, lift: 0.05, most: 5.2, least: 0.16, body });
 
-  // the plume tail: three fluffy puffs, the last one pale-tipped
-  const puffG = displace(new THREE.IcosahedronGeometry(1, 2), 0.12, 2.5, 3);
-  const tail = new THREE.Group(); tail.position.set(0, 0.04, -0.27); body.add(tail);
-  const tj = []; let tp = tail;
-  [[0.06, 0.0], [0.095, 0.1], [0.1, 0.13], [0.075, 0.12]].forEach(([r, d], i) => {
-    const j = new THREE.Group(); j.position.y = d; tp.add(j); tj.push(j); tp = j;
-    const p = mesh(puffG, i === 3 ? belly : fur, j); p.scale.set(r, r * 1.25, r);
+  // the plume tail: a long brush, thin where it leaves the body, full in the middle, pale at the tip
+  const tail = new THREE.Group(); tail.position.set(0, 0.02, -0.25); body.add(tail);
+  const tj = []; let tp = tail; const lk = mulberry32(5);
+  [[0.0, 0.03, 0.066, 0.1], [0.1, 0.066, 0.086, 0.12], [0.12, 0.086, 0.078, 0.12], [0.12, 0.078, 0.022, 0.12]].forEach(([d, ra, rb, l], i) => {
+    const j = new THREE.Group(); j.position.y = d; tp.add(j); tj.push(j); tp = j; const mt = i === 3 ? belly : fur;
+    mesh(limb(l, ra, rb, { seg: 14, rows: 6, swell: i === 3 ? 0.008 : 0.004, at: 0.5 }).rotateX(Math.PI), mt, j);
+    const sp = []; for (let k = 0; k < 16; k++) { const a = k * 2.4, t = (k + 0.5) / 16, r = lerp(ra, rb, t); sp.push([Math.cos(a) * r, t * l, Math.sin(a) * r, Math.cos(a), 0, Math.sin(a)]); }
+    plain(noOut(mesh(locks(sp, UP, 0.055, 0.017, lk, 0.42), mt, j)));
   });
   tail.rotation.x = -2.0;
+  { const sp = []; for (let k = 0; k < 26; k++) { const z = lerp(0.2, -0.22, k / 25), a = (k % 5 - 2) * 0.62; sp.push(on(TR, z, a)); } plain(noOut(mesh(locks(sp, new THREE.Vector3(0, -0.1, -1), 0.05, 0.014, lk, 0.22), fur, body))); }
 
   // bioluminescent patches: anywhere on the body, not always many
   const spots = [];
   const anchors = [
-    [body, 0.09, 0.05, 0.02], [body, -0.09, 0.05, 0.02], [body, 0.08, 0.03, -0.1], [body, -0.08, 0.03, -0.1],
-    [body, 0, 0.1, -0.05], [body, 0, 0.1, 0.08], [head, 0.05, 0.05, 0.03], [head, -0.05, 0.05, 0.03],
-    [body, 0.1, -0.02, 0.12], [body, -0.1, -0.02, 0.12], [tj[2], 0.06, 0.03, 0], [tj[1], -0.07, 0.02, 0.02],
-    [legs[0], 0.02, -0.06, 0.02], [legs[3], -0.02, -0.06, 0.02], [head, 0, 0.07, 0.0], [body, 0, 0.1, -0.15]];
+    [body, 0.062, 0.058, 0.02], [body, -0.062, 0.058, 0.02], [body, 0.078, 0.035, -0.1], [body, -0.078, 0.035, -0.1],
+    [body, 0, 0.092, -0.05], [body, 0, 0.09, 0.08], [head, 0.05, 0.048, 0.02], [head, -0.05, 0.048, 0.02],
+    [body, 0.08, -0.02, 0.12], [body, -0.08, -0.02, 0.12], [tj[2], 0.082, 0.05, 0], [tj[1], -0.078, 0.05, 0.02],
+    [legs[0].hip, 0.034, -0.03, 0.008], [legs[3].hip, -0.044, -0.03, 0.008], [head, 0, 0.08, 0.0], [body, 0, 0.09, -0.15]];
   let pick = [0, 1, 2, 3, 11, 4];
   if (rnd) { pick = []; const cnt = 1 + Math.floor(rnd() * rnd() * 7); while (pick.length < cnt) { const k = Math.floor(rnd() * anchors.length); if (!pick.includes(k)) pick.push(k); } }
   const spotG = new THREE.SphereGeometry(1, 8, 6);
@@ -839,39 +853,37 @@ export function buildKipsu(opts = {}) {
   }
   // a second pattern on some: a dotted stripe down the spine, or glowing ear tips and tail tip
   const style = rnd ? Math.floor(rnd() * 3) : 1;
-  if (style === 1) bioMesh(bioDots(dotRun([0, 1, 0.75], [0, 0.85, -0.85], 7, 0.012, 0.007), 0.105, 0.1, 0.22), glowM, torso);
+  if (style === 1) bioMesh(bioDots(Array.from({ length: 7 }, (_, i) => [...on(TR, lerp(0.16, -0.21, i / 6), 0, 0.001), lerp(0.011, 0.007, i / 6), 0.4])), glowM, body);
   else if (style === 2) {
     for (const s of [-1, 1]) bioMesh(bioDots([[s * 0.05 + s * 0.012, 0.068 + 0.022, -0.012, s * 0.4, 1, 0, 0.009, 0.6]]), glowM, head);
-    const tipP = tj[3].children[0]; bioMesh(bioDots([[0, 1, 0, 0.5], [0.7, 0.5, 0.4, 0.35], [-0.7, 0.5, -0.3, 0.35]]), glowM, tipP);
+    bioMesh(bioDots([[0, 0.142, 0, 0, 1, 0, 0.014, 0.6], [0.045, 0.09, 0.02, 0.9, 0.5, 0.4, 0.012, 0.5], [-0.045, 0.085, -0.02, -0.9, 0.5, -0.4, 0.012, 0.5]]), glowM, tj[3]);
   }
   const halo = glowSprite(glowC, 0.5, 0.25); halo.position.y = 0.22; root.add(halo);
 
   finish(root, 0.0055);
   bio.glow(0); halo.visible = false;
   const sc = 1 * (opts.scale || 1); root.scale.setScalar(sc);
-  let ph = Math.random() * TAU, walkW = 0;
   const flash = makeFlash([fur]);
-  return {
-    root, mats: [fur], flash, head, tail,
+  const a = {
+    root, mats: [fur], flash, head, tail, walk,
     animate(dt, st) {
       const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.4, 0, 1) - walkW) * Math.min(1, dt * 6);
-      ph += dt * (sp / sc) * 9;
-      // a bounding gait: front pair, then hind pair, the back flexing between
-      const b = Math.sin(ph);
-      legs.forEach((l, i) => { l.rotation.x = walkW * (i < 2 ? b : -b) * 0.9; });
-      body.rotation.x = walkW * Math.cos(ph) * 0.12 + wind * 0.15 * (1 - atk) - atk * 0.2;
-      body.position.y = 0.2 + walkW * Math.abs(Math.cos(ph)) * 0.04 + Math.sin(t * 2.4) * 0.003 - wind * (1 - atk) * 0.05 + atk * 0.06;
+      const w = walk.w, R = walk.runK || 0, ph = walk.ph * TAU, b = Math.sin(ph - 0.5);
+      // a walk is low and even; a run is a bounding gait: hind pair, then front pair, the back rocking between
+      body.rotation.x = R * b * 0.15 + wind * 0.15 * (1 - atk) - atk * 0.2; body.rotation.z = w * (1 - R) * Math.sin(ph) * 0.05; body.rotation.y = w * (1 - R) * Math.sin(ph) * 0.06;
+      body.position.y = 0.2 + R * Math.sin(ph + 0.6) * 0.022 + w * (1 - R) * Math.sin(ph * 2) * 0.004 + Math.sin(t * 2.4) * 0.003 - wind * (1 - atk) * 0.05 + atk * 0.06;
       body.position.z = atk * 0.14;
-      head.rotation.x = -wind * 0.25 + atk * 0.1 + Math.sin(t * 1.3) * 0.04;
-      head.rotation.y = (1 - walkW) * Math.sin(t * 0.8) * 0.35;
+      walk.step(dt, sp);
+      head.rotation.x = -wind * 0.25 + atk * 0.1 + Math.sin(t * 1.3) * 0.04 - body.rotation.x * 0.7;
+      head.rotation.y = (1 - w) * Math.sin(t * 0.8) * 0.35;
       jaw.rotation.x = atk * 0.6;
-      tail.rotation.x = -2.15 + wind * 0.5 - walkW * 0.3;
-      tj.forEach((j, i) => { j.rotation.z = Math.sin(t * 2.2 - i * 0.7) * 0.18 * (1 + walkW); j.rotation.x = i ? 0.28 : 0; });
+      tail.rotation.x = -1.95 + wind * 0.5 + R * 0.35 - body.rotation.x * 1.1;
+      tj.forEach((j, i) => { j.rotation.z = Math.sin(t * 2.2 - i * 0.7) * 0.18 * (1 + w * 0.5); j.rotation.x = (i ? 0.2 - R * 0.12 : 0) + R * Math.sin(ph - 1 - i * 0.8) * 0.13; });
       halo.material.opacity = (0.2 + Math.sin(t * 2.5) * 0.08) * bio.v; halo.visible = bio.v > 0.02;
     },
     glow(v) { bio.glow(v); halo.visible = bio.v > 0.02; },
   };
+  a.animate(0, {}); return a;
 }
 
 /* ================================================================
@@ -880,116 +892,110 @@ export function buildKipsu(opts = {}) {
 export function buildRodak(opts = {}) {
   const rnd = seeded(opts);
   const root = noSolid(new THREE.Group());   // it moves, and sees to its own bumps
-  const oil = M(0x1d1c24, { emissive: 0x07060c }), sheen = M(0x2e3850, { emissive: 0x080c14 }), dark = M(0x0c0b10);
+  const oil = M(0x2b2a34, { emissive: 0x07060c }), sheen = M(0x36405a, { emissive: 0x080c14 }), dark = M(0x15131a);
   const blackEyes = opts.eyes === 'black' || (rnd && rnd() < 0.25);
   const bio = bioKit();
   const RODAK_GLOW = [0x6a9cff, 0x7affc0, 0xb07aff, 0x5ae0ff];
   const bioC = rnd ? RODAK_GLOW[Math.floor(rnd() * RODAK_GLOW.length)] : RODAK_GLOW[0];
   const lineM = bio.mat(bioC, 0x1d1c24, 0.3, 0.12, 2.0);
   const body = new THREE.Group(); body.position.y = 1.0; root.add(body);
-  // deep chest, tucked waist, narrow hips — lean
-  const chest = mesh(new THREE.SphereGeometry(1, 16, 12), oil, body, 0, -0.04, 0.33); chest.scale.set(0.2, 0.27, 0.3);
-  const waist = mesh(new THREE.CapsuleGeometry(0.12, 0.5, 4, 10), oil, body, 0, 0.03, -0.08); waist.rotation.x = Math.PI / 2;
-  const hips = mesh(new THREE.SphereGeometry(1, 14, 10), oil, body, 0, 0.02, -0.42); hips.scale.set(0.16, 0.18, 0.2);
-  // an oily sheen down the spine and over the shoulders
-  const spine = mesh(new THREE.CapsuleGeometry(0.06, 0.95, 3, 8), sheen, body, 0, 0.13, -0.05); spine.rotation.x = Math.PI / 2 - 0.05; spine.scale.set(1, 1, 0.5);
-  for (const s of [-1, 1]) { const sh = mesh(new THREE.SphereGeometry(1, 10, 8), sheen, body, s * 0.12, 0.08, 0.38); sh.scale.set(0.05, 0.09, 0.12); }
+  // one lean body: deep chest, tucked waist, narrow hips
+  const TR = [[0.6, 0.0, 0.075, 0.09, 0.1], [0.49, 0.0, 0.14, 0.16, 0.2], [0.32, 0.01, 0.175, 0.19, 0.29], [0.1, 0.02, 0.155, 0.165, 0.24], [-0.14, 0.035, 0.115, 0.135, 0.14], [-0.36, 0.025, 0.135, 0.155, 0.15], [-0.52, 0.0, 0.105, 0.14, 0.15], [-0.62, -0.02, 0.055, 0.08, 0.08]];
+  mesh(hull(TR, { rings: 34, seg: 20 }), oil, body);
+  // the oily sheen: a saddle of longer hair from the nape to the rump, standing a little off the back
+  const SD = TR.map(([z, y, w, u], i) => [z * 0.96, y + u * 0.45, w * 0.8, u * 0.62, u * 0.3]);
+  mesh(hull(SD, { rings: 26, seg: 14 }), sheen, body);
+  { // hackles down the neck and shoulders
+    const parts = [], tuft = hornGeo(0.12, 0.03, 0.5, 5);
+    for (let i = 0; i < 12; i++) { const z = lerp(0.62, -0.02, i / 11), q = on(TR, clamp(z, -0.6, 0.58), (i % 3 - 1) * 0.28); parts.push(along(tuft, new THREE.Vector3(q[0], q[1] - 0.03 - (z > 0.5 ? (z - 0.5) * 0.3 : 0), z), new THREE.Vector3(q[3] * 0.6, 0.55, -1), 0.75 + ((i * 7) % 5) * 0.1)); }
+    mesh(join(parts), sheen, body);
+  }
 
   // bioluminescence: a dotted lateral line down each flank, like a deep-sea fish, and a
   // few dots along the spine; some Rodak carry a second broken row lower down
   {
-    const sxAt = (y, z) => {
-      const ch = 1 - ((y + 0.04) / 0.27) ** 2 - ((z - 0.33) / 0.3) ** 2, hp = 1 - ((y - 0.02) / 0.18) ** 2 - ((z + 0.42) / 0.2) ** 2;
-      return Math.max(ch > 0 ? 0.2 * Math.sqrt(ch) : 0, hp > 0 ? 0.16 * Math.sqrt(hp) : 0, z > -0.42 && z < 0.3 ? Math.sqrt(Math.max(0, 0.0144 - (y - 0.03) ** 2)) : 0);
-    };
-    const pts = [], rows = [[0.02, 1]];
-    if (!rnd || rnd() < 0.5) rows.push([-0.07, 0]);
-    for (const [y, full] of rows) for (let i = 0; i < 11; i++) {
+    const pts = [], rows = [[1.45, 1]];
+    if (!rnd || rnd() < 0.5) rows.push([1.95, 0]);
+    for (const [a, full] of rows) for (let i = 0; i < 11; i++) {
       const z = lerp(0.52, -0.5, i / 10); if (!full && i % 3 === 2) continue;
-      for (const s of [-1, 1]) pts.push([s * (sxAt(y, z) + 0.004), y, z, s, 0, 0, full ? 0.014 : 0.01, 0.5]);
+      for (const s of [-1, 1]) pts.push([...on(TR, z, s * a, 0.004), full ? 0.014 : 0.01, 0.5]);
     }
-    for (let i = 0; i < 6; i++) pts.push([0, 0.205, lerp(0.35, -0.42, i / 5), 0, 1, 0, 0.012, 0.5]);
+    for (let i = 0; i < 6; i++) { const q = on(SD, lerp(0.35, -0.42, i / 5), 0, 0.004); pts.push([...q, 0.012, 0.5]); }
     bioMesh(bioDots(pts), lineM, body);
   }
   // a neck reaching forward and down: the head is carried low and watchful
-  const neck = mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.42, 9), oil, body, 0, 0.0, 0.66); neck.rotation.x = 1.9;
+  mesh(hull([[0.36, 0.06, 0.12, 0.13, 0.17], [0.55, 0.05, 0.105, 0.12, 0.14], [0.74, -0.01, 0.082, 0.1, 0.105], [0.9, -0.09, 0.075, 0.085, 0.085]], { rings: 16, seg: 16 }), oil, body);
   const head = new THREE.Group(); head.position.set(0, -0.12, 0.88); body.add(head);
-  const skull = mesh(new THREE.SphereGeometry(1, 14, 10), oil, head); skull.scale.set(0.1, 0.095, 0.13);
-  const muzzle = mesh(new THREE.CylinderGeometry(0.035, 0.07, 0.26, 8), oil, head, 0, -0.03, 0.17); muzzle.rotation.x = Math.PI / 2;
-  mesh(new THREE.SphereGeometry(0.03, 8, 6), dark, head, 0, -0.02, 0.3);
-  const jaw = new THREE.Group(); jaw.position.set(0, -0.06, 0.05); head.add(jaw);
-  const jm = mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.22, 7), oil, jaw, 0, -0.01, 0.12); jm.rotation.x = Math.PI / 2;
-  const fangG = hornGeo(0.04, 0.009, 0, 4);
+  const HD = [[-0.1, 0.03, 0.065, 0.07, 0.07], [-0.02, 0.03, 0.092, 0.082, 0.08], [0.06, 0.02, 0.09, 0.07, 0.07], [0.13, -0.005, 0.06, 0.05, 0.045], [0.22, -0.022, 0.043, 0.038, 0.026], [0.3, -0.03, 0.034, 0.032, 0.02]];
+  mesh(hull(HD, { rings: 24, seg: 18 }), oil, head);
+  const nose = noOut(mesh(new THREE.SphereGeometry(1, 10, 8), dark, head, 0, -0.012, 0.315)); nose.scale.set(0.022, 0.016, 0.018); nose.userData.noSkin = true;
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.045, 0.03); head.add(jaw);
+  mesh(hull([[-0.02, 0, 0.055, 0.03, 0.03], [0.09, -0.012, 0.042, 0.02, 0.022], [0.18, -0.012, 0.03, 0.013, 0.015], [0.25, -0.008, 0.022, 0.01, 0.01]], { rings: 12, seg: 14 }), oil, jaw);
+  const fangG = hornGeo(0.036, 0.008, 0.3, 5), fangM = M(0xe8e0c8);
   for (const s of [-1, 1]) {
-    const ear = mesh(new THREE.ConeGeometry(0.04, 0.14, 5), oil, head, s * 0.06, 0.1, -0.04); ear.rotation.set(-0.35, 0, -s * 0.2); ear.scale.z = 0.6;
-    const f = mesh(fangG, M(0xe8e0c8), head, s * 0.03, -0.06, 0.25); f.rotation.x = Math.PI;
-    if (blackEyes) eye(head, 0.022, s * 0.062, 0.03, 0.09);
+    // ears: laid back, hollow in front
+    const ear = mesh(limb(0.13, 0.036, 0.007, { swell: 0.008, at: 0.25, seg: 9 }), oil, head, s * 0.058, 0.085, -0.045); ear.rotation.set(Math.PI - 0.55, 0, s * 0.32); ear.scale.z = 0.42;
+    const inner = noOut(mesh(limb(0.095, 0.022, 0.004, { seg: 7 }), dark, ear, 0, -0.008, -0.018)); inner.scale.z = 0.6; inner.userData.noSkin = true;
+    const f = mesh(fangG, fangM, head, s * 0.026, -0.036, 0.26); f.rotation.x = Math.PI;
+    const f2 = mesh(fangG, fangM, jaw, s * 0.018, 0.004, 0.232); f2.scale.setScalar(0.75);
+    const E = on(HD, 0.082, s * 1.02, -0.004);
+    if (blackEyes) eye(head, 0.02, E[0], E[1], E[2]);
     else {
-      const e = noOut(mesh(new THREE.SphereGeometry(1, 10, 8), basic(0xf2cf2a), head, s * 0.062, 0.03, 0.09)); e.scale.set(0.024, 0.016, 0.014);
-      noOut(mesh(new THREE.BoxGeometry(0.006, 0.026, 0.01), basic(0x050505), head, s * 0.064, 0.03, 0.102));
-      const g = glowSprite(0xffe060, 0.09, 0.6); g.position.set(s * 0.064, 0.03, 0.1); head.add(g);
+      const e = noOut(mesh(new THREE.SphereGeometry(1, 12, 10), basic(0xf2cf2a), head, E[0], E[1], E[2])); e.scale.set(0.015, 0.0125, 0.02); e.rotation.y = -s * 0.25;
+      const sl = noOut(mesh(new THREE.SphereGeometry(1, 8, 8), basic(0x050505), e, s * 0.72, 0.02, 0.42)); sl.scale.set(0.35, 0.82, 0.16); sl.rotation.y = s * 1.0;
+      const g = glowSprite(0xffe060, 0.09, 0.6); g.position.set(E[0] + s * 0.006, E[1], E[2] + 0.008); head.add(g);
       bio.sprite(g, 0.85, 0.65);  // eyeshine at night
     }
   }
 
-  // long, lean legs with digitigrade hocks
-  const legs = [], upG = new THREE.CapsuleGeometry(0.05, 0.36, 3, 8), loG = new THREE.CapsuleGeometry(0.035, 0.36, 3, 8), pawG = new THREE.SphereGeometry(1, 8, 6);
-  const mkLeg = (x, y, z, hind) => {
-    const hip = new THREE.Group(); hip.position.set(x, y, z); body.add(hip);
-    const u = mesh(upG, oil, hip, 0, -0.2, 0); if (hind) u.scale.set(1.5, 1, 1.5);
-    const knee = new THREE.Group(); knee.position.y = -0.42; hip.add(knee);
-    mesh(loG, oil, knee, 0, -0.2, 0);
-    const ankle = new THREE.Group(); ankle.position.y = -0.4; knee.add(ankle);
-    if (hind) mesh(loG, oil, ankle, 0, -0.09, 0).scale.set(0.8, 0.45, 0.8);
-    const paw = mesh(pawG, dark, ankle, 0, hind ? -0.17 : -0.02, 0.03); paw.scale.set(0.045, 0.025, 0.07);
-    legs.push({ hip, knee, ankle, hind });
-  };
-  mkLeg(0.11, -0.08, 0.38, false); mkLeg(-0.11, -0.08, 0.38, false);
-  mkLeg(0.1, -0.02, -0.44, true); mkLeg(-0.1, -0.02, -0.44, true);
+  // long, lean legs, up on their toes: shoulder and elbow in front, knee and hock behind
+  const legs = [], loF = limb(0.45, 0.044, 0.028, { swell: 0.008, at: 0.2 }), upF = limb(0.46, 0.082, 0.042, { swell: 0.03, at: 0.22, flat: 0.8 }), upH = limb(0.42, 0.1, 0.05, { swell: 0.035, at: 0.3, flat: 0.72 }), loH = limb(0.43, 0.052, 0.028, { swell: 0.014, at: 0.22, back: -0.014 }), hkH = limb(0.26, 0.031, 0.027, {}), pawG = paw(0.045, 0.075, 0.05, 4, 0.024);
+  [[0.115, -0.05, 0.36, 0, 0.25, 0.45], [-0.115, -0.05, 0.36, 0, 0.75, 0.55], [0.095, 0.0, -0.42, 1, 0, 0], [-0.095, 0.0, -0.42, 1, 0.5, 0.1]].forEach(([x, y, z, hind, off, offRun]) => {
+    const hip = new THREE.Group(), knee = new THREE.Group(), foot = new THREE.Group(); hip.position.set(x, y, z); body.add(hip);
+    mesh(hind ? upH : upF, oil, hip); knee.position.y = hind ? -0.42 : -0.46; hip.add(knee); mesh(hind ? loH : loF, oil, knee);
+    let hock = null; if (hind) { const node = new THREE.Group(); node.position.y = -0.43; knee.add(node); mesh(hkH, oil, node); foot.position.y = -0.26; node.add(foot); hock = { node, c: 0.26, tilt: 0.42 }; } else { foot.position.y = -0.45; knee.add(foot); }
+    mesh(pawG, dark, foot, 0, -0.045, 0.02);
+    legs.push({ hip, knee, foot, hock, a: hind ? 0.42 : 0.46, b: hind ? 0.43 : 0.45, x: x * 0.9, z: hind ? z - 0.06 : z + 0.02, sole: 0.045, toe: 0.12, heel: 0.05, off, offRun, bend: hind ? 1 : -1 });
+  });
+  const walk = new Walker(root, legs, { stride: 1.25, run: 6, duty: 0.64, runDuty: 0.34, lift: 0.17, most: 2.9, body });
 
   // long thin tail
-  const tail = new THREE.Group(); tail.position.set(0, 0.06, -0.58); body.add(tail);
-  const tc = chain(tail, 7, 0.13, 0.035, 0.008, oil, { radial: 6 });
+  const tail = new THREE.Group(); tail.position.set(0, 0.03, -0.6); body.add(tail);
+  const tc = chain(tail, 7, 0.13, 0.038, 0.01, oil, { noBalls: true, geo: (i, ra, rb) => limb(0.13, ra, rb, { seg: 8, rows: 3 }).rotateX(Math.PI) });
   tail.rotation.x = -2.3;
 
   finish(root, 0.012);
   bio.glow(0);
-  let ph = Math.random() * TAU, walkW = 0;
   const flash = makeFlash([oil]);
-  return {
-    root, mats: [oil], flash, head, glow: bio.glow,
+  const a = {
+    root, mats: [oil], flash, head, glow: bio.glow, walk,
     animate(dt, st) {
-      const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.5, 0, 1) - walkW) * Math.min(1, dt * 6);
-      ph += dt * (sp / 1.4) * TAU;
-      // trot: diagonal pairs move together
-      legs.forEach((l, i) => {
-        const p = ph + ((i === 0 || i === 3) ? 0 : Math.PI);
-        const s = Math.sin(p), lift = Math.max(0, Math.cos(p));
-        if (l.hind) {
-          l.hip.rotation.x = -0.45 + walkW * s * 0.45 - wind * 0.3 * (1 - atk);
-          l.knee.rotation.x = 1.0 + walkW * lift * 0.5 + wind * 0.4 * (1 - atk);
-          l.ankle.rotation.x = -0.55 - walkW * lift * 0.2;
-        } else {
-          l.hip.rotation.x = walkW * s * 0.5 + atk * -0.4;
-          l.knee.rotation.x = -walkW * lift * 0.9;
-          l.ankle.rotation.x = walkW * lift * 0.4;
-        }
-      });
-      body.position.y = 1.0 + walkW * Math.abs(Math.cos(ph)) * 0.04 + Math.sin(t * 1.8) * 0.006 - wind * (1 - atk) * 0.15;
+      const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0, w = walk.w, R = walk.runK || 0, ph = walk.ph * TAU;
+      // at a walk the back barely moves; at a run it rocks from the hind feet to the front
+      body.position.y = 0.985 + w * (1 - R) * Math.sin(ph * 2) * 0.012 + R * Math.sin(ph + 0.6) * 0.05 + Math.sin(t * 1.8) * 0.006 - wind * (1 - atk) * 0.15;
       body.position.z = atk * 0.25;
-      body.rotation.x = -wind * (1 - atk) * 0.08 + atk * 0.1;
-      head.rotation.x = 0.15 + wind * 0.3 * (1 - atk) - atk * 0.35 + Math.sin(t * 1.1) * 0.03;
-      head.rotation.y = (1 - walkW) * Math.sin(t * 0.6) * 0.45;
-      jaw.rotation.x = atk * 0.55 + wind * 0.15;
-      tc.joints.forEach((j, i) => { j.rotation.x = i ? 0.06 : 0; j.rotation.z = Math.sin(t * 1.6 - i * 0.6) * 0.12 * (0.5 + walkW); });
+      body.rotation.x = -wind * (1 - atk) * 0.08 + atk * 0.1 + R * Math.sin(ph - 0.6) * 0.09; body.rotation.z = w * (1 - R) * Math.sin(ph) * 0.025; body.rotation.y = w * (1 - R) * Math.sin(ph) * 0.03;
+      walk.step(dt, sp);
+      head.rotation.x = 0.12 + wind * 0.3 * (1 - atk) - atk * 0.35 + Math.sin(t * 1.1) * 0.03 - body.rotation.x * 0.7;
+      head.rotation.y = (1 - w) * Math.sin(t * 0.6) * 0.45;
+      jaw.rotation.x = 0.02 + atk * 0.55 + wind * 0.15 + R * (0.12 + 0.05 * Math.sin(t * 9));
+      tail.rotation.x = -2.3 + R * 0.5;
+      tc.joints.forEach((j, i) => { j.rotation.x = (i ? 0.06 : 0) + R * Math.sin(ph - i * 0.5) * 0.05; j.rotation.z = Math.sin(t * 1.6 - i * 0.6) * 0.12 * (0.5 + w * 0.5); });
     },
   };
+  a.animate(0, {}); return a;
 }
 
 /* ================================================================
    KOFI GALTA — and BIG MOMMA KOFI
    ================================================================ */
+/* a round body a little uneven all over, smooth (no facets, no seam) */
+function shaggy(seg, amp, freq, off = 2) {
+  const y = Math.round(seg * 0.62), g = displace(new THREE.SphereGeometry(1, seg, y), amp, freq, off, 0.8), n = g.attributes.normal, p = g.attributes.position;
+  for (let r = 0; r <= y; r++) { const a = r * (seg + 1), b = a + seg; for (let c = 0; c < 3; c++) { const v = (n.array[a * 3 + c] + n.array[b * 3 + c]) / 2; n.array[a * 3 + c] = n.array[b * 3 + c] = v; } }
+  for (const r of [0, y]) for (let i = 0; i <= seg; i++) { const q = r * (seg + 1) + i; n.setXYZ(q, 0, r ? -1 : 1, 0); }
+  return g;
+}
 function kofiCore(opts, mode) {
   const rnd = seeded(opts);
   let c = opts.color ?? 0xb08a5a;
@@ -1002,25 +1008,27 @@ function kofiCore(opts, mode) {
   const glowC = opts.glowColor ?? (rnd ? hsl(0.45 + rnd() * 0.45, 0.85, 0.65).getHex() : 0x8ae8ff);
   const tipM = bio.mat(glowC, c, 0.35, 0.1, 2.0);
   const R = 0.18;
-  const body = new THREE.Group(); body.position.y = momma ? 0.2 : 0.19; root.add(body);
+  const body = new THREE.Group(); body.position.y = momma ? 0.232 : 0.212; root.add(body);
   // a shaggy ball of hair
-  const ball = mesh(displace(new THREE.IcosahedronGeometry(1, baby ? 2 : 3), 0.16, 5.5, 2, 0.6), hair, body);
+  const ball = mesh(shaggy(baby ? 16 : 28, 0.07, 4), hair, body);
   ball.scale.set(R * (momma ? 1.12 : 1), R * (momma ? 1.08 : 0.95), R * (momma ? 1.18 : 1.08));
+  // seen as its parts, the hair hangs in locks all over it
+  { const r2 = mulberry32(61), A = [], B = [], n = baby ? 70 : 330, BS = ball.scale; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.82 && Math.abs(x) < 0.5 && y > -0.1 && y < 0.55) continue; (i % 3 ? A : B).push([x * BS.x * 1.02, y * BS.y * 1.02, z * BS.z * 1.02, x, y, z]); }
+    const comb = new THREE.Vector3(0, -0.75, -0.8); plain(noOut(mesh(locks(A, comb, 0.075, 0.0135, r2, 0.2), hair, body))); plain(noOut(mesh(locks(B, comb, 0.08, 0.0135, r2, 0.24), hairD, body))); }
   // two horns at the front
   const hornG = hornGeo(0.13, 0.024, -0.9, 7);
   for (const s of [-1, 1]) {
     const h = mesh(hornG, horn, body, s * 0.07, 0.11, 0.1); h.rotation.set(0.5, 0, -s * 0.45);
-    eye(body, 0.018, s * 0.055, 0.045, R * 1.0);
+    const ey = eye(body, 0.019, s * 0.056, 0.045, R * (momma ? 1.16 : 1.04)); ey.renderOrder = 1;
   }
   // lots of tiny legs underneath (wave gait)
   const legs = [], nL = baby ? 6 : (opts.legs || 10);
-  const legG = merge([placed(new THREE.CylinderGeometry(0.007, 0.01, 0.08, 5), 0, -0.04, 0), placed(new THREE.SphereGeometry(0.013, 6, 4), 0, -0.08, 0.006, 0, 0, 0, 1, 0.6, 1.3)]);
+  const upG = limb(0.058, 0.0125, 0.009, { seg: 7, rows: 3 }), loG = limb(0.058, 0.009, 0.0065, { seg: 7, rows: 3 }), ftG = paw(0.0125, 0.019, 0.013, 3);
   for (let i = 0; i < nL; i++) {
-    const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), n2 = nL / 2;
-    const z = lerp(0.1, -0.1, n2 > 1 ? k / (n2 - 1) : 0.5);
-    const hip = new THREE.Group(); hip.position.set(s * 0.1, -0.1, z); hip.rotation.z = s * 0.35; body.add(hip);
-    mesh(legG, dark, hip); legs.push({ hip, k, s });
+    const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), n2 = nL / 2, u = n2 > 1 ? k / (n2 - 1) : 0.5, z = lerp(0.1, -0.1, u), wide = 0.07 + 0.03 * Math.sin(u * Math.PI);
+    legs.push(beastLeg(body, { at: [s * wide, -0.115, z], a: 0.058, b: 0.058, up: upG, lo: loG, mat: dark, paw: ftG, sole: 0.006, x: s * (wide + 0.025), z: z * 1.15, off: (k * 0.2 + (s > 0 ? 0.5 : 0)) % 1, offRun: (u > 0.5 ? 0 : 0.42) + (s > 0 ? 0.06 : 0), bend: 1, pole: [s, 0.5, 0] }));
   }
+  const walk = new Walker(root, legs, { stride: 0.11, run: 2.6, duty: 0.6, runDuty: 0.3, lift: 0.035, most: 6.5, least: 0.08, body, tilt: 0.8 });
   // long whisker-hairs from the back third, flowing behind
   const strands = [], nS = baby ? 4 : 9, segs = baby ? 2 : 4;
   for (let i = 0; i < nS; i++) {
@@ -1034,15 +1042,16 @@ function kofiCore(opts, mode) {
   // and a few freckles of light between the horns
   if (!baby) bioMesh(bioDots([-0.42, -0.14, 0.14, 0.42].map((x, i) => { const n = new THREE.Vector3(x, 0.7 + (i % 2) * 0.12, 0.62).normalize(); return [n.x * 1.12, n.y * 1.12, n.z * 1.12, n.x, n.y, n.z, 0.075, 0.5]; })), tipM, ball);
   bio.glow(0);
-  return { root, body, ball, legs, strands, hair, nL, bio };
+  return { root, body, ball, legs, strands, hair, nL, bio, walk };
 }
 function animateKofi(k, dt, st, ph) {
   const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-  const w = clamp(sp / 0.3, 0, 1);
-  for (const l of k.legs) l.hip.rotation.x = w * Math.sin(ph + l.k * 1.1 + (l.s > 0 ? Math.PI : 0)) * 0.7;
-  k.body.position.y = k.y0 + w * Math.abs(Math.sin(ph * 2)) * 0.012 + Math.sin(t * 3) * 0.004 - wind * (1 - atk) * 0.03;
-  k.body.rotation.x = -wind * (1 - atk) * 0.25 + atk * 0.35; // horns down to butt
+  const w = k.walk.w, R = k.walk.runK || 0; ph = k.walk.ph * TAU;
+  // at a walk the legs run along it in a wave; in a hurry it bounces from its back legs to its front ones
+  k.body.position.y = k.y0 + (1 - R) * w * Math.sin(ph * 2) * 0.004 + R * (0.012 + Math.sin(ph) * 0.026) + Math.sin(t * 3) * 0.004 - wind * (1 - atk) * 0.03;
+  k.body.rotation.x = -wind * (1 - atk) * 0.25 + atk * 0.35 + R * Math.sin(ph - 1.2) * 0.13; k.body.rotation.z = (1 - R) * w * Math.sin(ph) * 0.05; // horns down to butt
   k.body.position.z = atk * 0.1;
+  k.walk.step(dt, sp);
   for (const s of k.strands) s.joints.forEach((j, i) => {
     j.rotation.x = Math.sin(t * 3 + s.ph - i * 1.3) * (0.22 + w * 0.15) + (i ? 0.22 : 0) - w * 0.2;
     j.rotation.z = Math.sin(t * 2.2 + s.ph * 1.3 - i * 1.1) * 0.25;
@@ -1061,7 +1070,7 @@ export function buildBigMommaKofi(opts = {}) {
   const k = kofiCore(opts, 'momma'); k.y0 = k.body.position.y;
   // babies: two clinging to her back, one tagging along beside her
   const babies = [];
-  [[0.075, 0.135, -0.03, 0.32, 0.4], [-0.08, 0.12, -0.1, 0.3, -0.5], [0.3, 0, 0.05, 0.36, 0.2]].forEach(([x, y, z, s, ry], i) => {
+  [[0.075, 0.15, -0.03, 0.32, 0.4], [-0.08, 0.135, -0.1, 0.3, -0.5], [0.3, 0, 0.05, 0.36, 0.2]].forEach(([x, y, z, s, ry], i) => {
     const b = kofiCore({ color: opts.color, seed: opts.seed !== undefined ? opts.seed + i + 1 : undefined }, 'baby'); b.y0 = b.body.position.y;
     b.root.position.set(x, y, z); b.root.scale.setScalar(s); b.root.rotation.y = ry; k.body.add(b.root);
     if (i === 2) { k.root.add(b.root); b.root.position.set(x, 0, z); }
@@ -1084,7 +1093,7 @@ export function buildBigMommaKofi(opts = {}) {
    ================================================================ */
 /* a mace-ball: sphere studded with spikes (merged) */
 function maceGeo(r, n, spikeLen, spikeR) {
-  const parts = [new THREE.IcosahedronGeometry(r, 1)];
+  const parts = [new THREE.SphereGeometry(r, 16, 12)];
   const cone = hornGeo(spikeLen, spikeR, 0, 5), d = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     // golden-spiral directions spread the spikes evenly
@@ -1113,8 +1122,10 @@ export function buildSruVorn(opts = {}) {
   const skin = M(furC.clone().lerp(new THREE.Color(0x3a2a22), 0.5).getHex()), tusk = M(0xf0e4c8), claw = M(0x2a2018);
   const acid = basic(0x9cff3a);
   const root = noSolid(new THREE.Group());   // it moves, and sees to its own bumps
-  const BY = 1.08;   // long, low and heavy: the belly slung close to the ground
+  const BY = 1.0;   // long, low and heavy: the belly slung close to the ground
   const body = new THREE.Group(); body.position.y = BY; root.add(body);
+  // one long, deep, hairy body, from the heavy shoulders to the root of the tail
+  const TR = [[1.2, -0.06, 0.33, 0.29, 0.3], [0.98, -0.02, 0.42, 0.4, 0.4], [0.66, 0.0, 0.56, 0.52, 0.5], [0.2, 0.01, 0.6, 0.54, 0.54], [-0.3, 0.02, 0.56, 0.52, 0.5], [-0.72, 0.03, 0.5, 0.47, 0.44], [-1.05, 0.08, 0.34, 0.33, 0.32]];
   // bioluminescence: two staggered rows of rosettes along each flank and a glowing mace
   const bio = bioKit();
   const SRU_GLOW = [0xc8ff4a, 0x5affd0, 0xffb44a, 0x9a8aff];
@@ -1122,103 +1133,86 @@ export function buildSruVorn(opts = {}) {
   const rosM = bio.mat(bioC, c, 0.3, 0.1, 1.9);
   {
     const pts = [];
-    for (let i = 0; i < 9; i++) for (const [y, off] of [[0.24, 0], [0.08, 0.5]]) {
-      const z = lerp(0.8, -0.85, (i + off) / 9), x = 1.05 * Math.sqrt(0.3025 - y * y) + 0.03;
-      for (const s of [-1, 1]) pts.push([s * x, y, z, s * x / 1.1, y, 0, 0.06 - Math.abs(z) * 0.015, 0.4]);
+    for (let i = 0; i < 9; i++) for (const [a, off] of [[1.05, 0], [1.4, 0.5]]) {
+      const z = lerp(0.8, -0.85, (i + off) / 9);
+      for (const s of [-1, 1]) pts.push([...on(TR, z, s * a, 0.03), 0.06 - Math.abs(z) * 0.015, 0.4]);
     }
     bioMesh(bioDots(pts), rosM, body);
   }
-  // long, deep, hairy torso
-  const tg = displace(new THREE.CapsuleGeometry(0.55, 1.15, 6, 14), 0.07, 4, 1, 0.7); tg.rotateX(Math.PI / 2);
-  const torso = mesh(tg, fur, body); torso.scale.set(1.05, 1.0, 1);
-  // dense shaggy hair: a mane down the back and fringes hanging off the flanks
-  const back = [], flankL = [], flankR = [];
-  for (let i = 0; i < 60; i++) { const z = lerp(-0.95, 0.95, (i + fr()) / 60), x = (fr() - 0.5) * 0.85; back.push(new THREE.Vector3(x, Math.sqrt(0.3 - x * x) * 0.95, z)); }
-  for (let i = 0; i < 22; i++) { const z = lerp(-0.9, 0.8, i / 21); flankL.push(new THREE.Vector3(0.5, -0.08 + fr() * 0.1, z)); flankR.push(new THREE.Vector3(-0.5, -0.08 + fr() * 0.1, z)); }
-  mesh(fringeGeo(back, 0.26, 0.08, new THREE.Vector3(0, 0.45, -1), 0.9, fr), furD, body);
-  mesh(fringeGeo(flankL, 0.42, 0.1, new THREE.Vector3(0.35, -1, -0.15), 0.4, fr), furD, body);
-  mesh(fringeGeo(flankR, 0.42, 0.1, new THREE.Vector3(-0.35, -1, -0.15), 0.4, fr), furD, body);
+  mesh(displace(hull(TR, { rings: 34, seg: 24 }), 0.05, 4, 1, 0.8), fur, body);
+  // dense shaggy hair: a mane down the back and fringes hanging off the flanks, combed back in layers
+  { const back = [], fl = [];
+    for (let i = 0; i < 90; i++) { const z = lerp(1.05, -1.0, (i + fr()) / 90); back.push(on(TR, z, (fr() - 0.5) * 1.7)); }
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 26; i++) for (const s of [-1, 1]) fl.push(on(TR, lerp(0.95, -0.95, (i + fr() * 0.8) / 26), s * (1.15 + k * 0.3 + fr() * 0.12)));
+    mesh(locks(back, new THREE.Vector3(0, -0.12, -1), 0.3, 0.05, fr, 0.3), furD, body);
+    mesh(locks(fl, new THREE.Vector3(0, -1, -0.45), 0.36, 0.055, fr, 0.12), furD, body); }
 
   // komodo head: long, flat and broad, on a thick neck; tusks from the lower jaw
-  const neck = mesh(new THREE.CylinderGeometry(0.34, 0.46, 0.5, 10), fur, body, 0, 0.0, 1.05); neck.rotation.x = 1.75;
-  const head = new THREE.Group(); head.position.set(0, -0.12, 1.3); body.add(head);
-  const skull = mesh(new THREE.SphereGeometry(1, 16, 10), skin, head, 0, 0.02, 0.3); skull.scale.set(0.36, 0.24, 0.62);
-  const brow = mesh(displace(new THREE.SphereGeometry(1, 12, 8), 0.12, 4, 2), fur, head, 0, 0.14, 0.02); brow.scale.set(0.38, 0.2, 0.36);
-  const jaw = new THREE.Group(); jaw.position.set(0, -0.08, 0.0); head.add(jaw);
-  const jm = mesh(new THREE.SphereGeometry(1, 14, 8), skin, jaw, 0, -0.06, 0.32); jm.scale.set(0.32, 0.13, 0.56);
-  const nT = clamp(opts.tusks ?? 2, 0, 6), tuskG = hornGeo(0.55, 0.075, 1.2, 7);
+  const head = new THREE.Group(); head.position.set(0, -0.1, 1.22); body.add(head);
+  const HD = [[-0.12, 0.02, 0.3, 0.25, 0.22], [0.1, 0.05, 0.35, 0.25, 0.16], [0.36, 0.04, 0.31, 0.2, 0.09], [0.62, 0.0, 0.24, 0.13, 0.07], [0.84, -0.02, 0.17, 0.09, 0.06], [0.94, -0.03, 0.1, 0.055, 0.045]];
+  mesh(hull(HD, { rings: 26, seg: 20 }), skin, head);
+  { const mane = []; for (let i = 0; i < 26; i++) mane.push(on(HD, lerp(0.2, -0.1, (i % 4) / 3), (i / 25 - 0.5) * 3.4)); mesh(locks(mane, new THREE.Vector3(0, -0.15, -1), 0.3, 0.055, fr, 0.35), fur, head); }
+  for (const s of [-1, 1]) { const b = mesh(limb(0.2, 0.05, 0.035, { seg: 8, rows: 3 }), skin, head, s * 0.2, 0.2, 0.2); b.rotation.set(-1.45, 0, s * 0.12); }   // a heavy ridge over each eye
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.0); head.add(jaw);
+  mesh(hull([[-0.08, 0, 0.3, 0.07, 0.15], [0.2, -0.01, 0.29, 0.05, 0.12], [0.5, -0.01, 0.22, 0.045, 0.085], [0.76, 0.0, 0.15, 0.035, 0.05], [0.87, 0.0, 0.09, 0.025, 0.03]], { rings: 18, seg: 18 }), skin, jaw);
+  const nT = clamp(opts.tusks ?? 2, 0, 6), tuskG = hornGeo(0.5, 0.06, 1.1, 9);
   for (let i = 0; i < nT; i++) {
     const s = i % 2 ? -1 : 1, k = Math.floor(i / 2);
-    const t = mesh(tuskG, tusk, jaw, s * (0.27 - k * 0.03), -0.04, 0.62 - k * 0.22);
-    t.rotation.set(-0.2, 0, -s * 0.35); t.scale.setScalar(1 - k * 0.25);
+    const t = mesh(tuskG, tusk, jaw, s * (0.24 + k * 0.03), -0.03, 0.56 - k * 0.2); t.userData.noSkin = true;
+    t.rotation.set(-0.25, 0, -s * 0.42); t.scale.setScalar(1 - k * 0.25);
   }
   for (const s of [-1, 1]) {
-    const e = noOut(mesh(new THREE.SphereGeometry(0.04, 8, 6), basic(0xff9a20), head, s * 0.25, 0.13, 0.3));
-    const g = glowSprite(0xffa030, 0.18, 0.7); g.position.copy(e.position); head.add(g);
+    const E = on(HD, 0.33, s * 0.98, -0.012), e = noOut(mesh(new THREE.SphereGeometry(0.042, 12, 10), basic(0xff9a20), head, E[0], E[1], E[2]));
+    const pu = noOut(mesh(new THREE.SphereGeometry(1, 8, 8), basic(0x1a0c04), e, s * 0.028, 0.004, 0.017)); pu.scale.set(0.013, 0.032, 0.013);
+    const g = glowSprite(0xffa030, 0.18, 0.7); g.position.set(E[0] + s * 0.02, E[1], E[2] + 0.02); head.add(g);
     bio.sprite(g, 0.9, 0.7);
-    mesh(new THREE.SphereGeometry(0.025, 6, 4), claw, head, s * 0.08, 0.1, 0.88);
+    const N = on(HD, 0.9, s * 0.8, -0.006), no = noOut(mesh(new THREE.SphereGeometry(0.022, 8, 6), claw, head, N[0], N[1], N[2])); no.userData.noSkin = true;
   }
   // acid drool: drips hanging from the jaw
-  const dripG = merge([new THREE.SphereGeometry(0.04, 8, 6), placed(new THREE.ConeGeometry(0.03, 0.12, 6), 0, 0.07, 0)]);
+  const dripG = merge([new THREE.SphereGeometry(0.03, 8, 6), placed(new THREE.ConeGeometry(0.024, 0.1, 6), 0, 0.055, 0)]);
   const drips = [];
-  [[0.17, 0.45], [-0.15, 0.52], [0.05, 0.62]].forEach(([x, z], i) => {
-    const d = noOut(mesh(dripG, acid, jaw, x, -0.2, z)); drips.push(d);
+  [[0.17, 0.5], [-0.15, 0.56], [0.05, 0.8]].forEach(([x, z], i) => {
+    const d = noOut(mesh(dripG, acid, jaw, x, -0.12, z)); drips.push(d);
   });
-  const drool = glowSprite(0x9cff3a, 0.9, 0.6); drool.position.set(0, -0.25, 0.55); jaw.add(drool);
+  const drool = glowSprite(0x9cff3a, 0.9, 0.6); drool.position.set(0, -0.15, 0.6); jaw.add(drool);
 
   // short, thick legs splayed out to the sides like a komodo's, elbows out, feet planted
-  const legs = [], upG = new THREE.CylinderGeometry(0.16, 0.21, 0.52, 9), loG = new THREE.CylinderGeometry(0.13, 0.16, 0.5, 9);
-  const footG = merge([placed(new THREE.SphereGeometry(1, 10, 6), 0, 0, 0.06, 0, 0, 0, 0.18, 0.09, 0.25),
-    ...[-0.1, 0, 0.1].map(x => placed(hornGeo(0.14, 0.035, 0.6, 5), x, 0, 0.26, 1.35, 0, 0))]);
-  [[0.55, 0.7], [-0.55, 0.7], [0.55, -0.62], [-0.55, -0.62]].forEach(([x, z], i) => {
-    const sx = Math.sign(x);
-    const splay = new THREE.Group(); splay.position.set(x * 1.05, -0.14, z); splay.rotation.z = sx * 0.6; body.add(splay);
-    const hip = new THREE.Group(); splay.add(hip);
-    mesh(upG, fur, hip, 0, -0.26, 0);
-    const kneeS = new THREE.Group(); kneeS.position.y = -0.5; kneeS.rotation.z = -sx * 0.6; hip.add(kneeS);
-    const knee = new THREE.Group(); kneeS.add(knee);
-    mesh(new THREE.SphereGeometry(0.16, 8, 6), fur, knee);
-    mesh(loG, skin, knee, 0, -0.25, 0);
-    const foot = mesh(footG, claw, knee, 0, -0.5, 0);
-    legs.push({ hip, knee, foot, i });
+  const legs = [], upG = limb(0.58, 0.23, 0.145, { swell: 0.03, at: 0.25, seg: 14 }), loG = limb(0.6, 0.15, 0.105, { swell: 0.015, at: 0.25, seg: 14 }), footG = paw(0.18, 0.27, 0.15, 5, 0.12);
+  [[0.4, 0.66, 0.25], [-0.4, 0.66, 0.75], [0.38, -0.64, 0], [-0.38, -0.64, 0.5]].forEach(([x, z, off]) => {
+    const s = Math.sign(x);
+    legs.push(beastLeg(body, { at: [x, -0.06, z], a: 0.58, b: 0.6, up: upG, lo: loG, mat: fur, mat2: skin, paw: footG, matF: skin, sole: 0.11, pawZ: 0.06, x: s * 0.86, z: z + (z > 0 ? 0.06 : -0.02), off, pole: [s, 0.35, z > 0 ? -0.35 : 0.25], yaw: s * 0.25 }));
   });
+  const walk = new Walker(root, legs, { stride: 1.15, run: 4.4, duty: 0.68, runDuty: 0.45, lift: 0.2, most: 2.2, body });
 
   // heavy tail ending in a spiked mace-ball
   const tail = new THREE.Group(); tail.position.set(0, 0.1, -1.0); body.add(tail);
   tail.rotation.x = -2.05;
-  const tc = chain(tail, 3, 0.34, 0.4, 0.16, fur, { radial: 9 });
-  const mace = mesh(maceGeo(0.3, 18, 0.28, 0.08), bio.mat(bioC, 0x3a3028, 0.1, 0.0, 0.7), tc.end, 0, 0.2, 0);
+  const tc = softChain(tail, 5, 0.27, 0.32, 0.13, fur, 14);
+  const maceM = bio.mat(bioC, 0x3a3028, 0.1, 0.0, 0.7), mace = mesh(maceGeo(0.27, 26, 0.2, 0.06), maceM, tc.end, 0, 0.17, 0);
 
   finish(root, 0.03);
   bio.glow(0);
-  let ph = Math.random() * TAU, walkW = 0;
   const flash = makeFlash([fur, skin]);
-  return {
-    root, mats: [fur], flash, head, tail, acid, glow: bio.glow,
+  const a = {
+    root, mats: [fur], flash, head, tail, acid, glow: bio.glow, walk,
     animate(dt, st) {
       const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.5, 0, 1) - walkW) * Math.min(1, dt * 5);
-      ph += dt * (sp / 2.4) * TAU;
-      // lateral-sequence walk: LH, LF, RH, RF
-      legs.forEach((l, i) => {
-        const p = ph + GAIT4[i], s = Math.sin(p), lift = Math.max(0, Math.cos(p));
-        l.hip.rotation.x = walkW * s * 0.38;
-        l.knee.rotation.x = -walkW * lift * 0.5 * (i < 2 ? 1 : -1) * -1;
-        l.foot.rotation.x = -l.hip.rotation.x - l.knee.rotation.x;
-      });
-      // a body that rolls with each step; head swings low side to side
-      body.position.y = BY + walkW * Math.abs(Math.sin(ph)) * 0.05 + Math.sin(t * 1.3) * 0.015 - wind * (1 - atk) * 0.12;
-      body.rotation.z = walkW * Math.sin(ph) * 0.04;
-      body.rotation.y = walkW * Math.sin(ph) * 0.05;
+      const walkW = walk.w, ph = walk.ph * TAU;
+      // a body that rolls and bends with each step, like any lizard's; head swings low side to side
+      body.position.y = BY + walkW * Math.sin(ph * 2) * 0.02 + Math.sin(t * 1.3) * 0.015 - wind * (1 - atk) * 0.12;
+      body.rotation.x = 0; body.rotation.z = walkW * Math.sin(ph) * 0.05;
+      body.rotation.y = walkW * Math.sin(ph) * 0.09;
       body.position.z = atk * 0.35;
-      head.rotation.y = -walkW * Math.sin(ph) * 0.15 + (1 - walkW) * Math.sin(t * 0.5) * 0.25;
+      walk.step(dt, sp);
+      head.rotation.y = -walkW * Math.sin(ph) * 0.2 + (1 - walkW) * Math.sin(t * 0.5) * 0.25;
       head.rotation.x = 0.05 - wind * (1 - atk) * 0.3 + atk * 0.25;
-      jaw.rotation.x = 0.06 + wind * 0.5 * (1 - atk) + atk * 0.15 + Math.max(0, Math.sin(t * 0.7)) * 0.05;
-      tc.joints.forEach((j, i) => { j.rotation.z = Math.sin(t * 1.2 - i * 0.6) * 0.1 + walkW * Math.sin(ph - i) * 0.08; j.rotation.x = i ? 0.22 + wind * 0.15 : 0; });
-      for (let i = 0; i < drips.length; i++) { const k = ((t * 0.6 + i * 0.33) % 1); drips[i].scale.set(1, 0.6 + k * 1.4, 1); drips[i].position.y = -0.2 - k * 0.12; }
+      jaw.rotation.x = 0.03 + wind * 0.5 * (1 - atk) + atk * 0.15 + Math.max(0, Math.sin(t * 0.7)) * 0.05;
+      tc.joints.forEach((j, i) => { j.rotation.z = Math.sin(t * 1.2 - i * 0.6) * 0.07 + walkW * Math.sin(ph - i * 0.7) * 0.09; j.rotation.x = i ? 0.13 + wind * 0.1 : 0; });
+      for (let i = 0; i < drips.length; i++) { const k = ((t * 0.6 + i * 0.33) % 1); drips[i].scale.set(1, 0.6 + k * 1.4, 1); drips[i].position.y = -0.12 - k * 0.14; }
       drool.material.opacity = 0.45 + Math.sin(t * 5) * 0.2;
     },
   };
+  a.animate(0, {}); return a;
 }
 
 /* ================================================================
@@ -1255,28 +1249,25 @@ export function buildUlarNaga(opts = {}) {
   const bioC = rndB ? ULAR_GLOW[Math.floor(rndB() * ULAR_GLOW.length)] : ULAR_GLOW[0];
   const tendM = bio.mat(bioC, 0x7a8a4a, 0.3, 0.1, 1.8), lampM = bio.mat(bioC, 0x4f6b34, 0.3, 0.08, 2.0);
   const body = new THREE.Group(); body.position.y = 3.0; rig.add(body);
-  const torso = mesh(new THREE.SphereGeometry(1, 24, 16), hide, body); torso.scale.set(1.55, 1.35, 2.6);
-  const under = mesh(new THREE.SphereGeometry(1, 20, 12), belly, body, 0, -0.35, 0.1); under.scale.set(1.35, 1.05, 2.35);
-  mesh(scalesGeo(1.55, 1.35, 2.6, 7, 22, 0.05, 0.42, fr), plate, body);
+  const TR = [[2.55, 0.35, 0.85, 0.7, 0.75], [1.95, 0.15, 1.3, 1.05, 1.15], [1.1, 0.02, 1.52, 1.3, 1.32], [0.0, 0, 1.56, 1.36, 1.34], [-1.1, 0.05, 1.42, 1.24, 1.2], [-2.0, 0.18, 1.0, 0.92, 0.9], [-2.6, 0.28, 0.66, 0.62, 0.62]];
+  mesh(hull(TR, { rings: 34, seg: 26 }), hide, body);
+  mesh(hull(TR.map(([z, y, w, u, d]) => [z * 0.97, y - 0.09, w * 0.74, u * 0.3, d]), { rings: 26, seg: 20 }), belly, body);
+  { // armour plates laid in rows over the back and down the flanks, each over the edge of the one behind
+    const pl = new THREE.SphereGeometry(1, 8, 5, 0, TAU, 0, Math.PI / 2); pl.scale(0.36, 0.13, 0.42); const parts = [], N = new THREE.Vector3();
+    for (let r = 0; r < 12; r++) for (let i = 0; i < 11; i++) { const z = lerp(2.3, -2.4, r / 11), a = lerp(-1.62, 1.62, (i + (r % 2) * 0.5) / 10.5); if (Math.abs(a) > 1.7) continue; const q = on(TR, z, a, -0.05); N.set(q[3], q[4], q[5] + 0.18); parts.push(along(pl, new THREE.Vector3(q[0], q[1], q[2]), N, (0.78 + fr() * 0.22) * (0.55 + 0.45 * Math.min(1, on(TR, z, Math.PI / 2)[0] / 1.4)))); }
+    mesh(join(parts), plate, body); }
   // a row of spikes down the spine
   const spikeG = hornGeo(0.55, 0.2, -0.4, 5), sp = [];
-  for (let i = 0; i < 9; i++) { const z = lerp(-2.2, 1.9, i / 8); sp.push(placed(spikeG, 0, Math.sqrt(Math.max(0, 1 - (z / 2.6) ** 2)) * 1.35 + 0.05, z, -0.35, 0, 0, 1 - Math.abs(z) * 0.12)); }
+  for (let i = 0; i < 9; i++) { const z = lerp(-2.2, 1.9, i / 8); sp.push(placed(spikeG, 0, on(TR, z, 0)[1] + 0.02, z, -0.35, 0, 0, 1 - Math.abs(z) * 0.12)); }
   mesh(merge(sp), horn, body);
-  { const L = []; for (let i = 0; i < 9; i++) for (const s of [-1, 1]) L.push([s * 0.97, -0.17, lerp(0.72, -0.72, i / 8), 0.075 - Math.abs(i - 4) * 0.005]); bioMesh(bioDots(L, 1.55, 1.35, 2.6), lampM, torso); }
+  { const L = []; for (let i = 0; i < 9; i++) for (const s of [-1, 1]) L.push([...on(TR, lerp(1.9, -1.9, i / 8), s * 1.84, 0.01), 0.075 - Math.abs(i - 4) * 0.005, 0.4]); bioMesh(bioDots(L), lampM, body); }
 
   // four sturdy pillar legs
-  const legs = [], upG = new THREE.CylinderGeometry(0.5, 0.62, 1.5, 12), loG = new THREE.CylinderGeometry(0.42, 0.5, 1.4, 12);
-  const footG = merge([placed(new THREE.SphereGeometry(1, 12, 6), 0, 0.05, 0.15, 0, 0, 0, 0.6, 0.3, 0.75),
-    ...[-0.3, 0, 0.3].map(x => placed(hornGeo(0.35, 0.1, 0.6, 5), x, 0.05, 0.75, 1.4, 0, 0))]);
-  [[1.25, 1.5], [-1.25, 1.5], [1.25, -1.5], [-1.25, -1.5]].forEach(([x, z]) => {
-    const hip = new THREE.Group(); hip.position.set(x, -0.3, z); body.add(hip);
-    mesh(new THREE.SphereGeometry(0.7, 12, 8), hide, hip);
-    mesh(upG, hide, hip, 0, -0.75, 0);
-    const knee = new THREE.Group(); knee.position.y = -1.45; hip.add(knee);
-    mesh(loG, hide, knee, 0, -0.65, 0);
-    const foot = mesh(footG, dark, knee, 0, -1.3, 0);
-    legs.push({ hip, knee, foot });
+  const legs = [], upG = limb(1.45, 0.78, 0.52, { swell: 0.06, at: 0.2, seg: 18, rows: 10 }), loG = limb(1.2, 0.54, 0.44, { swell: 0.03, at: 0.25, seg: 18 }), footG = paw(0.62, 0.78, 0.5, 4, 0.4);
+  [[1.12, 1.5, 0.25], [-1.12, 1.5, 0.75], [1.08, -1.45, 0], [-1.08, -1.45, 0.5]].forEach(([x, z, off]) => {
+    legs.push(beastLeg(body, { at: [x, -0.3, z], a: 1.45, b: 1.2, up: upG, lo: loG, mat: hide, paw: footG, matF: dark, sole: 0.43, pawZ: 0.2, x: x * 1.22, z: z + (z > 0 ? 0.1 : -0.1), off, bend: z > 0 ? -1 : 1 }));
   });
+  const walk = new Walker(rig, legs, { stride: 2.3, run: 5.4, duty: 0.7, runDuty: 0.52, lift: 0.5, most: 1.6, body });
 
   // necks: rising from the shoulders, then reaching forward; a rounded head on each
   const sailShape = new THREE.Shape();
@@ -1298,7 +1289,7 @@ export function buildUlarNaga(opts = {}) {
   })();
   const skullG = merge([placed(new THREE.SphereGeometry(1, 16, 12), 0, 0.2, 0.1, 0, 0, 0, 0.5, 0.48, 0.55), placed(new THREE.SphereGeometry(1, 14, 10), 0, 0.1, 0.5, 0, 0, 0, 0.38, 0.3, 0.42)]);
   // neck segments: tube + joint ball + a dorsal plate, merged
-  const neckSeg = (i, ra, rb) => merge([new THREE.CylinderGeometry(rb, ra, 0.62, 10).translate(0, 0.31, 0), new THREE.SphereGeometry(ra, 10, 6), placed(new THREE.ConeGeometry(0.12, 0.3, 4), 0, 0.3, -ra + 0.05, -0.5)]);
+  const neckSeg = (i, ra, rb) => merge([limb(0.62, ra, rb, { seg: 14, rows: 4 }).rotateX(Math.PI), placed(new THREE.ConeGeometry(0.12, 0.3, 4), 0, 0.3, -ra + 0.05, -0.5)]);
   const necks = [];
   const spread = [0, -1, 1, -2, 2];
   for (let h = 0; h < 5; h++) {
@@ -1326,27 +1317,20 @@ export function buildUlarNaga(opts = {}) {
 
   // the spike-club tail
   const tail = new THREE.Group(); tail.position.set(0, 0.3, -2.4); body.add(tail); tail.rotation.x = -1.85;
-  const tc = chain(tail, 6, 0.65, 0.8, 0.22, hide, { radial: 10 });
+  const tc = softChain(tail, 6, 0.65, 0.66, 0.22, hide, 16);
   mesh(maceGeo(0.55, 16, 0.6, 0.16), horn, tc.end, 0, 0.35, 0);
 
   finish(root, 0.06);
   bio.glow(0);
-  let ph = Math.random() * TAU, walkW = 0;
   const flash = makeFlash([hide]);
-  return {
-    root, mats: [hide], flash, setHeads, necks, glow: bio.glow,
+  const a = {
+    root, mats: [hide], flash, setHeads, necks, glow: bio.glow, walk,
     animate(dt, st) {
       const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.6, 0, 1) - walkW) * Math.min(1, dt * 4);
-      ph += dt * (sp / 5) * TAU;
-      legs.forEach((l, i) => {
-        const p = ph + GAIT4[i], s = Math.sin(p), lift = Math.max(0, Math.cos(p));
-        l.hip.rotation.x = walkW * s * 0.3;
-        l.knee.rotation.x = walkW * lift * 0.35;
-        l.foot.rotation.x = -l.hip.rotation.x - l.knee.rotation.x;
-      });
-      body.position.y = 3.0 + walkW * Math.abs(Math.sin(ph)) * 0.08 + Math.sin(t * 0.9) * 0.03 - wind * (1 - atk) * 0.15;
-      body.rotation.z = walkW * Math.sin(ph) * 0.03;
+      const walkW = walk.w, ph = walk.ph * TAU;
+      body.position.y = 3.0 + walkW * Math.sin(ph * 2) * 0.05 + Math.sin(t * 0.9) * 0.03 - wind * (1 - atk) * 0.15;
+      body.rotation.x = 0; body.rotation.z = walkW * Math.sin(ph) * 0.035; body.rotation.y = walkW * Math.sin(ph) * 0.03;
+      walk.step(dt, sp);
       // each neck sways on its own; on attack they strike forward and down
       for (const nk of necks) {
         const o = nk.h * 1.7;
@@ -1364,6 +1348,7 @@ export function buildUlarNaga(opts = {}) {
       tc.joints.forEach((j, i) => { j.rotation.x = i ? 0.1 : 0; j.rotation.z = Math.sin(t * 0.8 - i * 0.5) * 0.06 + walkW * Math.sin(ph - i * 0.6) * 0.05; });
     },
   };
+  a.animate(0, {}); return a;
 }
 
 /* ================================================================
@@ -1372,6 +1357,12 @@ export function buildUlarNaga(opts = {}) {
 /* craggy rock: displaced icosahedron, faceted */
 function rockGeo(detail, amp, freq, off) {
   return displace(new THREE.IcosahedronGeometry(1, detail), amp, freq, off, 0.8);
+}
+/* weathered stone: rounded, with worn hollows and a few cracks, no flat facets */
+function stoneGeo(w, h, amp, freq, off) {
+  const g = new THREE.SphereGeometry(1, w, h), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const n = noise3(v.x * freq + off, v.y * freq + off, v.z * freq - off), m = noise3(v.x * freq * 2.7 - off, v.y * freq * 2.7, v.z * freq * 2.7 + off), c = Math.abs(noise3(v.x * 2.2 + off * 3, v.y * 2.2, v.z * 2.2) - 0.5); v.multiplyScalar(1 + (n - 0.5) * 2 * amp + (m - 0.5) * amp * 0.7 - Math.max(0, 0.06 - c) * 1.1 + Math.max(0, Math.abs(noise3(v.x * 3.3 + 7, v.y * 4.5 - off, v.z * 3.3) - 0.5) - 0.1) * amp * 1.5); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return weld(g);
 }
 export function buildGynge(opts = {}) {
   const root = noSolid(new THREE.Group());   // it moves, and sees to its own bumps
@@ -1386,9 +1377,9 @@ export function buildGynge(opts = {}) {
   const body = new THREE.Group(); root.add(body);
   // pale fleshy underbelly (seen when it heaves up)
   const belly = mesh(new THREE.SphereGeometry(1, 20, 10, 0, TAU, Math.PI * 0.45, Math.PI * 0.55), flesh, body, 0, 0.55, 0);
-  belly.scale.set(2.3, 0.75, 2.3);
+  belly.scale.set(2.08, 0.66, 2.08);
   // lower jaw: a craggy rock lip ringing the front
-  const lowG = rockGeo(2, 0.16, 1.6, 4); lowG.scale(2.45, 0.6, 2.45);
+  const lowG = stoneGeo(40, 22, 0.11, 1.6, 4); lowG.scale(2.5, 0.6, 2.5);
   const low = mesh(lowG, rockD, body, 0, 0.5, 0);
   // the throat inside
   const th = mesh(new THREE.SphereGeometry(1, 16, 10), throat, body, 0, 0.85, 0.5); th.scale.set(1.5, 0.55, 1.4);
@@ -1403,8 +1394,8 @@ export function buildGynge(opts = {}) {
   mesh(merge(lt), tooth, body);
   // the dome (upper jaw) hinges at the back
   const hinge = new THREE.Group(); hinge.position.set(0, 0.95, -1.9); body.add(hinge);
-  const dome = new THREE.Group(); dome.position.set(0, 0, 1.9); hinge.add(dome);
-  const dg = rockGeo(3, 0.13, 1.3, 9);
+  const dome = new THREE.Group(); dome.position.set(0, 0.1, 1.9); hinge.add(dome);
+  const dg = stoneGeo(56, 34, 0.13, 1.3, 9);
   { const p = dg.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * 0.15); dg.computeVertexNormals(); }
   dg.scale(2.55, 1.75, 2.55);
   mesh(dg, rock, dome);
@@ -1412,13 +1403,14 @@ export function buildGynge(opts = {}) {
   mesh(merge(ut), tooth, dome);
   const palate = mesh(new THREE.SphereGeometry(1, 16, 8, 0, TAU, Math.PI / 2, Math.PI / 2), throat, dome, 0, 0.02, 0.3); palate.scale.set(1.9, 0.35, 1.7);
   // crags and boulders on the dome, a little moss
-  const crag = rockGeo(1, 0.25, 2, 3);
+  const onDome = (x, y, z) => { const p = dg.attributes.position, d = new THREE.Vector3(x, y, z).normalize(), v = new THREE.Vector3(); let b = -2, o = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = v.dot(d) / v.length(); if (k > b) { b = k; o.copy(v); } } return o; };
+  const crag = stoneGeo(16, 11, 0.3, 2.1, 3);
   const cr = [];
   [[0.8, 1.45, -0.3, 0.55], [-1.1, 1.2, 0.2, 0.5], [0.2, 1.65, 0.6, 0.45], [1.6, 0.8, 0.8, 0.45], [-1.5, 0.9, -0.9, 0.6], [-0.3, 1.5, -1.1, 0.5]]
-    .forEach(([x, y, z, s]) => cr.push(placed(crag, x, y, z, x, z, y, s, s * 0.8, s)));
+    .forEach(([x, y, z, s]) => { const q = onDome(x, y, z); cr.push(placed(crag, q.x * 0.97, q.y * 0.97, q.z * 0.97, x, z, y, s, s * 0.8, s)); });
   mesh(merge(cr), rockD, dome);
   const mg = [];
-  [[-0.6, 1.7, 0.1], [1.0, 1.4, -0.9], [-1.4, 1.2, 0.9]].forEach(([x, y, z]) => mg.push(placed(new THREE.SphereGeometry(0.35, 7, 5), x, y, z, 0, 0, 0, 1, 0.3, 1)));
+  [[-0.6, 1.7, 0.1], [1.0, 1.4, -0.9], [-1.4, 1.2, 0.9]].forEach(([x, y, z]) => { const n = new THREE.Vector3(x / 6.5, y / 3.06, z / 6.5).normalize(), g = new THREE.SphereGeometry(0.42, 16, 9); g.scale(1, 0.24, 1); displace(g, 0.1, 5, x); mg.push(along(g, onDome(x, y, z), n)); });
   mesh(merge(mg), moss, dome);
   finish(root, 0.05);
   bio.glow(0);
@@ -1465,22 +1457,22 @@ export function buildStryx(opts = {}) {
   const tiers = [[1.02, 1.12, 0.4 * FH, 0], [0.9, 0.97, 0.36 * FH, 0.4 * FH], [0.8, 0.86, 0.32 * FH, 0.76 * FH]];
   const tg = [];
   tiers.forEach(([rt, rb, h, y], i) => {
-    const g = new THREE.CylinderGeometry(rt, rb, h, 9, 2);
+    const g = new THREE.LatheGeometry([[0.001, 0], [rb * 0.7, 0], [rb * 0.99, 0.01], [rb * 1.01, h * 0.16], [(rb + rt) * 0.505, h * 0.45], [rt * 1.015, h * 0.72], [rt * 0.985, h * 0.88], [rt * 0.93, h * 0.97], [rt * 0.82, h], [rt * 0.4, h], [0.001, h]].map(([r, y]) => new THREE.Vector2(r, y)), 64); g.translate(0, -h / 2, 0);   // worn at the edges, cracked down the sides
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const x = p.getX(k), z = p.getZ(k), yy = p.getY(k), a = Math.atan2(z, x);
-      const n = 1 + (noise3(Math.cos(a) * 2 + i, yy * 2, Math.sin(a) * 2) - 0.5) * 0.35;
+      const n = 1 + (noise3(Math.cos(a) * 2 + i, yy * 2, Math.sin(a) * 2) - 0.5) * 0.35 + (noise3(Math.cos(a) * 7 + i * 3, yy * 9, Math.sin(a) * 7) - 0.5) * 0.07 - 0.075 * Math.pow(Math.abs(Math.cos(a * 4.5 + i * 0.7 + yy * 1.4)), 26);
       p.setXYZ(k, x * n * WX, yy, z * n * 0.85 * WZ);
     }
-    g.translate(0, y + h / 2, 0); g.computeVertexNormals(); tg.push(g);
+    g.translate(0, y + h / 2, 0); g.computeVertexNormals(); tg.push(weld(g));
   });
   mesh(merge(tg.slice(0, 2)), rock, body);
   mesh(tg[2], rockD, body);
   { const all = merge(tg); bioMesh(bioDots(patchDots(all, rnd, 34, 0.05, 0.58, 2.2, (x, y, z, nx, ny) => Math.abs(ny) < 0.5 && y > 0.08)), seamM, body); }
-  const cap = mesh(new THREE.CylinderGeometry(0.74, 0.8, 0.06, 9), topM, body, 0, TOP - 0.02, 0); cap.scale.set(WX, 1, 0.85 * WZ);
+  const cap = mesh(displace(new THREE.SphereGeometry(0.8, 34, 14).scale(1, 0.09, 1), 0.12, 3.1, 2), topM, body, 0, TOP - 0.02, 0); cap.scale.set(WX, 1, 0.85 * WZ);
   // loose boulders and ledges
   const bl = [];
-  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; bl.push(placed(rockGeo(1, 0.3, 2, i), Math.cos(a) * 1.05 * WX, 0.12, Math.sin(a) * 0.95 * WZ, a, i, 0, 0.22 + (i % 2) * 0.1)); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; bl.push(placed(stoneGeo(16, 11, 0.26, 2, i), Math.cos(a) * 1.05 * WX, 0.12, Math.sin(a) * 0.95 * WZ, a, i, 0, 0.22 + (i % 2) * 0.1)); }
   mesh(merge(bl), rockD, body);
   // roots running out over the ground and diving in
   // (low and flat, hugging the ground, so they read as roots and never as horns or tusks)
@@ -1563,17 +1555,16 @@ export function buildTonguatjis(opts = {}) {
   const pl = mesh(new THREE.SphereGeometry(1, 18, 8, 0, TAU, Math.PI / 2, Math.PI / 2), plast, body, 0, 0.5, 0); pl.scale.set(0.74, 0.22, 0.9);
   { const L = []; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + 0.17; if (Math.sin(a) > 0.93) continue; L.push([Math.cos(a) * 0.865, 0.5, Math.sin(a) * 0.865 * 1.18, Math.cos(a), 0, Math.sin(a) / 1.18, 0.032, 0.5]); } bioMesh(bioDots(L), rimGlow, body); }
   // stumpy legs and claws
-  const legs = [], legG = new THREE.CylinderGeometry(0.15, 0.17, 0.42, 9), footG = merge([placed(new THREE.SphereGeometry(1, 9, 6), 0, 0, 0.04, 0, 0, 0, 0.18, 0.08, 0.2),
-    ...[-0.08, 0, 0.08].map(x => placed(hornGeo(0.08, 0.025, 0.5, 4), x, 0, 0.18, 1.4, 0, 0))]);
-  [[0.55, 0.5], [-0.55, 0.5], [0.55, -0.5], [-0.55, -0.5]].forEach(([x, z]) => {
-    const hip = new THREE.Group(); hip.position.set(x, 0.48, z); body.add(hip);
-    mesh(legG, skinD, hip, 0, -0.21, 0); mesh(footG, dark, hip, 0, -0.44, 0);
-    hip.rotation.z = Math.sign(x) * 0.15; legs.push(hip);
+  const legs = [], ulG = limb(0.27, 0.19, 0.15, { seg: 14 }), llG = limb(0.25, 0.155, 0.135, { seg: 14 }), footG = paw(0.17, 0.2, 0.15, 5, 0.07);
+  [[0.5, 0.5, 0.25], [-0.5, 0.5, 0.75], [0.48, -0.52, 0], [-0.48, -0.52, 0.5]].forEach(([x, z, off]) => {
+    const s = Math.sign(x);
+    legs.push(beastLeg(body, { at: [x, 0.5, z], a: 0.27, b: 0.25, up: ulG, lo: llG, mat: skinD, paw: footG, matF: skinD, sole: 0.135, pawZ: 0.04, x: s * 0.68, z: z + (z > 0 ? 0.08 : -0.06), off, pole: [s, 0.2, z > 0 ? -0.5 : 0.5], yaw: s * 0.35 }));
   });
-  const tailM = mesh(new THREE.ConeGeometry(0.08, 0.3, 6), skinD, body, 0, 0.42, -0.95); tailM.rotation.x = -1.9;
+  const walk = new Walker(root, legs, { stride: 0.44, run: 2.4, duty: 0.7, runDuty: 0.5, lift: 0.1, most: 3.4, body });
+  const tailM = mesh(limb(0.34, 0.1, 0.015, { seg: 12 }), skinD, body, 0, 0.42, -0.84); tailM.rotation.x = 1.15;
   // the neck: wrinkled rings that slide apart as it stretches (up to the shell's length)
   const neck = new THREE.Group(); neck.position.set(0, 0.55, 0.78); body.add(neck);
-  const rings = [], ringG = new THREE.CylinderGeometry(0.15, 0.17, 0.3, 10); ringG.rotateX(Math.PI / 2);
+  const rings = [], ringG = limb(0.24, 0.165, 0.15, { seg: 14, rows: 4, tip: 0.35 }); ringG.rotateX(-Math.PI / 2); ringG.translate(0, 0, -0.1);
   const ringDot = bioDots([[0, 0.16, 0.02, 0, 1, 0.1, 0.035, 0.5], [0.12, 0.1, 0.02, 0.8, 0.6, 0, 0.022, 0.5], [-0.12, 0.1, 0.02, -0.8, 0.6, 0, 0.022, 0.5]]);
   for (let i = 0; i < 6; i++) { const r = mesh(ringG, i % 2 ? skin : skinD, neck); r.scale.setScalar(1 - i * 0.04); rings.push(r); bioMesh(ringDot, rimGlow, r); }
   // craggy alligator head
@@ -1599,17 +1590,15 @@ export function buildTonguatjis(opts = {}) {
   const TONGUE = 5.0;
   finish(root, 0.02);
   bio.glow(0);
-  let ph = Math.random() * TAU, walkW = 0;
   const flash = makeFlash([skin, skinD, shellM]);
-  return {
-    root, mats: [shellM, skin], flash, head, tongue, glow: bio.glow,
+  const a = {
+    root, mats: [shellM, skin], flash, head, tongue, glow: bio.glow, walk,
     animate(dt, st) {
       const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.3, 0, 1) - walkW) * Math.min(1, dt * 4);
-      ph += dt * (sp / 0.7) * TAU;
-      legs.forEach((l, i) => { const p = ph + ((i === 0 || i === 3) ? 0 : Math.PI); l.rotation.x = walkW * Math.sin(p) * 0.4; });
-      body.position.y = walkW * Math.abs(Math.sin(ph)) * 0.03 + Math.sin(t * 1.2) * 0.005;
-      body.rotation.z = walkW * Math.sin(ph) * 0.03;
+      const walkW = walk.w, ph = walk.ph * TAU;
+      body.position.y = walkW * Math.sin(ph * 2) * 0.012 + Math.sin(t * 1.2) * 0.005;
+      body.rotation.x = 0; body.rotation.z = walkW * Math.sin(ph) * 0.05; body.rotation.y = walkW * Math.sin(ph) * 0.04;
+      walk.step(dt, sp);
       // neck: tucked at rest, stretches the full length of the shell to strike
       const ext = clamp(Math.max(wind * 0.6, atk), 0, 1) + Math.sin(t * 0.7) * 0.03;
       const gap = lerp(0.05, 0.3, ext);
@@ -1624,6 +1613,7 @@ export function buildTonguatjis(opts = {}) {
       tStrip.scale.z = L; tBall.position.z = L; tBall.visible = tStrip.visible = atk > 0.02;
     },
   };
+  a.animate(0, {}); return a;
 }
 
 /* ================================================================
@@ -1645,33 +1635,24 @@ export function buildMikoloMoko(opts = {}) {
   const spotM = bio.mat(glowC, c, 0.35, 0.12, 1.9);
   const root = noSolid(new THREE.Group());   // it moves, and sees to its own bumps
   const body = new THREE.Group(); body.position.y = 0.17; root.add(body);
-  // a long ferret body, deep haunches at the back
-  const torso = mesh(new THREE.CapsuleGeometry(0.06, 0.3, 4, 12), fur, body); torso.rotation.x = Math.PI / 2;
-  const tum = mesh(new THREE.CapsuleGeometry(0.05, 0.24, 4, 10), belly, body, 0, -0.018, 0.01); tum.rotation.x = Math.PI / 2;
-  { const L = []; for (let i = 0; i < 7; i++) { const z = lerp(0.15, -0.16, i / 6); L.push([0, 0.059, z, 0, 1, 0, 0.0085 - i * 0.0005, 0.5]); if (i % 2) for (const s of [-1, 1]) L.push([s * 0.042, 0.042, z, s, 1, 0, 0.006, 0.5]); } bioMesh(bioDots(L), spotM, body); }
-  // kangaroo hind legs: big haunch, long foot flat on the ground
-  const hinds = [];
+  // a long ferret body, deep in the haunches
+  const TR = [[0.2, 0.012, 0.034, 0.036, 0.036], [0.14, 0.004, 0.052, 0.052, 0.054], [0.04, 0.0, 0.054, 0.054, 0.052], [-0.07, 0.004, 0.057, 0.06, 0.054], [-0.16, 0.0, 0.062, 0.066, 0.06], [-0.22, 0.004, 0.036, 0.042, 0.04]];
+  mesh(hull(TR, { rings: 26, seg: 18 }), fur, body);
+  mesh(hull(TR.map(([z, y, w, u, d]) => [z * 0.94, y - 0.0065, w * 0.7, u * 0.3, d]), { rings: 18, seg: 14 }), belly, body);
+  { const L = []; for (let i = 0; i < 7; i++) { const z = lerp(0.15, -0.16, i / 6); L.push([...on(TR, z, 0, 0.0005), 0.0085 - i * 0.0005, 0.5]); if (i % 2) for (const s of [-1, 1]) L.push([...on(TR, z, s * 0.75, 0.0005), 0.006, 0.5]); } bioMesh(bioDots(L), spotM, body); }
+  // kangaroo hind legs: a big haunch, a long foot flat on the ground
+  const hinds = [], hu = limb(0.085, 0.052, 0.026, { swell: 0.012, at: 0.25, flat: 0.72 }), hl = limb(0.08, 0.027, 0.0155, { swell: 0.005, at: 0.25 }), hf = paw(0.02, 0.07, 0.026, 3);
+  for (const s of [-1, 1]) hinds.push(beastLeg(body, { at: [s * 0.045, 0.0, -0.15], a: 0.085, b: 0.08, up: hu, lo: hl, mat: fur, paw: hf, sole: 0.016, pawZ: 0.042, x: s * 0.062, z: -0.19, off: s > 0 ? 0 : 0.5, offRun: 0, bend: 1, yaw: s * 0.12 }));
+  // long squiggly front legs: each a wriggling rope from the shoulder to a small dark hand
+  const fronts = [], hand = paw(0.0135, 0.02, 0.014, 3);
   for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(s * 0.055, -0.01, -0.15); body.add(hip);
-    const haunch = mesh(new THREE.SphereGeometry(1, 12, 10), fur, hip, 0, 0.01, 0); haunch.scale.set(0.045, 0.065, 0.075);
-    const knee = new THREE.Group(); knee.position.set(0, -0.06, 0.04); hip.add(knee);
-    const shin = mesh(new THREE.CapsuleGeometry(0.018, 0.08, 3, 8), fur, knee, 0, -0.04, -0.03); shin.rotation.x = 0.7;
-    const ankle = new THREE.Group(); ankle.position.set(0, -0.085, -0.06); knee.add(ankle);
-    const foot = mesh(new THREE.CapsuleGeometry(0.016, 0.12, 3, 8), fur, ankle, 0, -0.012, 0.06); foot.rotation.x = Math.PI / 2;
-    hinds.push({ hip, knee, ankle, s });
+    const l = beastLeg(body, { at: [s * 0.036, -0.02, 0.145], a: 0.1, b: 0.1, paw: hand, matF: dark, sole: 0.008, x: s * 0.058, z: 0.175, off: s > 0 ? 0.25 : 0.75, offRun: 0.5, bend: -1 });
+    const rope = new Rope(root, 9, 0.0165, 0.0095, fur); rope.over = 0.011; fronts.push({ l, rope, s, base: new THREE.Vector3(s * 0.034, -0.012, 0.145) });
   }
-  // long squiggly front legs
-  const fronts = [];
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * 0.045, -0.035, 0.15); body.add(sh);
-    sh.rotation.x = Math.PI; // hang down
-    const ch = chain(sh, 5, 0.034, 0.014, 0.01, fur, { radial: 6 });
-    mesh(new THREE.SphereGeometry(0.016, 6, 5), dark, ch.end).scale.set(1, 0.6, 1.4);
-    fronts.push({ sh, joints: ch.joints, s });
-  }
+  const walk = new Walker(root, [...hinds, ...fronts.map(f => f.l)], { stride: 0.26, run: 3.2, duty: 0.6, runDuty: 0.3, lift: 0.05, most: 5, least: 0.12, body });
   // neck and an Arlo-like head: a big rounded bean with a broad, rounded snout
   const neckG = new THREE.Group(); neckG.position.set(0, 0.02, 0.19); body.add(neckG); neckG.rotation.x = 0.55;
-  const nch = chain(neckG, 3, 0.045, 0.04, 0.032, fur, { radial: 8 });
+  const nch = softChain(neckG, 3, 0.045, 0.042, 0.034, fur, 14);
   const head = new THREE.Group(); nch.end.add(head);
   const hG = new THREE.SphereGeometry(1, 18, 14); {
     // bean shape: wider snout end, smaller cranium
@@ -1679,8 +1660,9 @@ export function buildMikoloMoko(opts = {}) {
     for (let i = 0; i < p.count; i++) { const z = p.getZ(i); const k = 1 + z * 0.18; p.setXYZ(i, p.getX(i) * k, p.getY(i) * (1 + z * 0.08), z); }
     hG.computeVertexNormals();
   }
-  const skull = mesh(hG, fur, head, 0, 0.0, 0.05); skull.scale.set(0.05, 0.05, 0.085);
-  const chin = mesh(new THREE.SphereGeometry(1, 12, 8), belly, head, 0, -0.03, 0.08); chin.scale.set(0.045, 0.022, 0.06);
+  const skull = mesh(hG, fur, head, 0, 0.0, 0.05); skull.scale.set(0.047, 0.05, 0.085);
+  const chin = mesh(new THREE.SphereGeometry(1, 12, 8), belly, head, 0, -0.03, 0.08); chin.scale.set(0.043, 0.022, 0.062);
+  const jaw = noOut(mesh(new THREE.SphereGeometry(1, 12, 6), dark, head, 0, -0.02, 0.09)); jaw.scale.set(0.0445, 0.0016, 0.052); jaw.userData.noSkin = true;   // the line of its mouth
   for (const s of [-1, 1]) {
     mesh(new THREE.SphereGeometry(0.006, 5, 4), dark, head, s * 0.018, 0.012, 0.135);
     // three eyes on each side of the face
@@ -1689,39 +1671,42 @@ export function buildMikoloMoko(opts = {}) {
   bioMesh(bioDots([-1, 1].map(s => [s * 0.044, 0.04, 0.05, s * 0.6, 1, 0.2, 0.0055, 0.5])), spotM, head);
   // the fun hairdo: a swept mohawk with a curl
   const hd = [];
-  for (let i = 0; i < 6; i++) hd.push(placed(hornGeo(0.06 - i * 0.004, 0.012, -1.2, 5), 0, 0.045, 0.06 - i * 0.02, -0.3 - i * 0.12, 0, (i % 2 - 0.5) * 0.3));
+  for (let i = 0; i < 6; i++) for (const s of [-1, 0, 1]) hd.push(placed(hornGeo(0.062 - i * 0.004 - Math.abs(s) * 0.012, 0.0095, -1.2, 6), s * 0.011, 0.042, 0.07 - i * 0.022, -0.3 - i * 0.12, 0, -s * 0.38 + (i % 2 - 0.5) * 0.2));
   hd.push(placed(curlGeo(0.018, 0.006), 0, 0.07, 0.09, 0, Math.PI / 2, 0));
   mesh(merge(hd), hair, head);
   head.rotation.x = -0.55 - 0.1;
   // ferret tail
   const tail = new THREE.Group(); tail.position.set(0, 0.02, -0.2); body.add(tail); tail.rotation.x = -1.9;
-  const tc = chain(tail, 4, 0.05, 0.03, 0.012, fur, { radial: 7 });
+  const tc = softChain(tail, 6, 0.045, 0.034, 0.013, fur, 12);
   finish(root, 0.0045);
   bio.glow(0);
-  let ph = Math.random() * TAU, walkW = 0;
-  const flash = makeFlash([fur]);
-  return {
-    root, mats: [fur], flash, head, glow: bio.glow,
+  const flash = makeFlash([fur]), P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), P3 = new THREE.Vector3();
+  const a = {
+    root, mats: [fur], flash, head, glow: bio.glow, walk,
     animate(dt, st) {
       const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.3, 0, 1) - walkW) * Math.min(1, dt * 6);
-      ph += dt * (sp / 0.35) * TAU;
-      // hops: both hind legs push together, the body arcs up
-      const hop = Math.max(0, Math.sin(ph)) * walkW;
-      for (const h of hinds) { h.hip.rotation.x = -hop * 0.6 + wind * (1 - atk) * 0.4; h.knee.rotation.x = hop * 0.5 - wind * (1 - atk) * 0.3; h.ankle.rotation.x = hop * 0.4; }
-      body.position.y = 0.17 + hop * 0.07 + Math.sin(t * 2) * 0.002 - wind * (1 - atk) * 0.03;
-      body.rotation.x = -hop * 0.15 + atk * 0.15;
+      const walkW = walk.w, R = walk.runK || 0, ph = walk.ph * TAU;
+      // a walk, then hops: both hind legs push together and the body arcs up and over
+      body.position.y = 0.158 + R * (0.02 + Math.sin(ph + 0.4) * 0.03) + Math.sin(t * 2) * 0.002 - wind * (1 - atk) * 0.03;
+      body.rotation.x = -R * Math.cos(ph + 0.4) * 0.16 + atk * 0.15 - 0.05; body.rotation.z = walkW * (1 - R) * Math.sin(ph) * 0.05;
       body.position.z = atk * 0.08;
-      // squiggly front legs: a travelling wave down each leg
-      for (const f of fronts) f.joints.forEach((j, i) => {
-        j.rotation.x = (i ? 0.1 : -0.3) + Math.sin(t * (3 + walkW * 6) - i * 1.2 + (f.s > 0 ? 0 : 1.5)) * (0.25 + walkW * 0.2) - atk * (i ? 0.25 : 0.6);
-        j.rotation.z = Math.sin(t * 2.3 - i * 1.4 + f.s) * 0.25;
-      });
+      walk.step(dt, sp); body.updateMatrix();
+      // the front legs squiggle: a wave runs down each from the shoulder; on the strike they are flung forward
+      for (const f of fronts) {
+        P0.copy(f.base).applyMatrix4(body.matrix); P3.copy(f.l.now); P3.y += 0.012;
+        if (atk > 0) { P1.set(f.s * 0.03, 0.17, 0.42); P3.lerp(P1, atk); f.l.hip.updateMatrix(); }
+        const wv = t * (2.2 + walkW * 4) + (f.s > 0 ? 0 : 1.5), am = 0.03 + walkW * 0.008;
+        P1.lerpVectors(P0, P3, 0.33); P1.x += f.s * 0.022 + Math.sin(wv) * am; P1.z += 0.045 + Math.cos(wv) * am * 0.6;
+        P2.lerpVectors(P0, P3, 0.68); P2.x += f.s * 0.018 - Math.sin(wv) * am; P2.z -= 0.035 + Math.cos(wv) * am * 0.5; P2.y = Math.max(P2.y, P3.y + 0.018);
+        f.rope.set(P0, P1, P2, P3);
+        if (atk > 0) { f.l.foot.position.set(0, -0.1, 0); }
+      }
       nch.joints.forEach((j, i) => { j.rotation.x = Math.sin(t * 1.1 - i) * 0.05 - wind * 0.1 + atk * 0.2; });
       head.rotation.y = Math.sin(t * 0.9) * 0.25 * (1 - walkW);
-      tc.joints.forEach((j, i) => { j.rotation.x = i ? 0.15 : 0; j.rotation.z = Math.sin(t * 2 - i * 0.8) * 0.2; });
+      tc.joints.forEach((j, i) => { j.rotation.x = (i ? 0.13 : 0) + R * Math.sin(ph - i * 0.6) * 0.08; j.rotation.z = Math.sin(t * 2 - i * 0.8) * 0.16; });
     },
   };
+  a.animate(0, {}); return a;
 }
 
 /* ================================================================
@@ -1743,59 +1728,56 @@ export function buildUff(opts = {}) {
   // the thorny stalk (a gentle S-curve)
   const sg = new THREE.CylinderGeometry(0.009, 0.014, 0.17, 8, 8); sg.translate(0, 0.085, 0);
   { const p = sg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) + Math.sin(y * 30) * 0.006); } sg.computeVertexNormals(); }
-  const stalk = mesh(sg, stalkM, body, 0, 0.012, 0);
+  const stalk = mesh(sg, stalkM, body, 0, 0.03, 0);
   const th = [], thG = hornGeo(0.014, 0.004, 0.6, 4);
   for (let i = 0; i < 9; i++) { const y = 0.025 + i * 0.016, a = i * 2.4; th.push(along(thG, new THREE.Vector3(Math.cos(a) * 0.011, y, Math.sin(a) * 0.011 + Math.sin(y * 30) * 0.006), new THREE.Vector3(Math.cos(a), 0.5, Math.sin(a)))); }
   mesh(merge(th), thornM, stalk);
-  // two little leaf feet
-  const footLeaf = leafGeo(0.06, 0.05), feet = [];
-  for (const s of [-1, 1]) {
-    const f = new THREE.Group(); f.position.set(s * 0.012, 0.004, 0.0); body.add(f);
-    const l = mesh(footLeaf, leafM, f); l.rotation.set(-Math.PI / 2, 0, -s * 0.5);
-    feet.push(f);
-  }
-  // long thorny leaf arms
-  const armLeaf = merge([leafGeo(0.15, 0.055), ...[0.03, 0.06, 0.09].flatMap(y => [-1, 1].map(s => placed(thG, s * 0.012 * (1 - y * 4), y, 0, 0, 0, -s * 1.2, 0.8)))]);
+  // two little leaf feet on short green shanks
+  const footLeaf = join([bendGeo(leafGeo(0.05, 0.034), -9), placed(new THREE.CylinderGeometry(0.0009, 0.0018, 0.045, 5), 0, 0.0225, 0.001)]); footLeaf.rotateX(Math.PI / 2); footLeaf.translate(0, 0.003, -0.012);
+  const fu = limb(0.021, 0.0068, 0.0048, { seg: 8, rows: 3 }), fl = limb(0.021, 0.0048, 0.0036, { seg: 8, rows: 3 });
+  const feet = [-1, 1].map(s => beastLeg(body, { at: [s * 0.006, 0.03, 0], a: 0.021, b: 0.021, up: fu, lo: fl, mat: stalkM, paw: footLeaf, matF: leafM, sole: 0.004, x: s * 0.015, z: 0.002, off: s > 0 ? 0 : 0.5, bend: 1, yaw: s * 0.4 }));
+  const walk = new Walker(root, feet, { stride: 0.05, run: 0.7, duty: 0.62, runDuty: 0.4, lift: 0.018, most: 5, least: 0.1, body });
+  // long thorny leaf arms, arching out and over
+  const armG = bendGeo(new THREE.PlaneGeometry(0.05, 0.15, 4, 12).translate(0, 0.075, 0), 0);
+  { const p = armG.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), t = y / 0.15, w = Math.sin(Math.PI * Math.pow(clamp(t, 0, 1), 0.75)) * 0.95 + 0.05 * (1 - t), x = p.getX(i) * w; p.setX(i, x); p.setZ(i, Math.abs(x) * 0.45); } armG.computeVertexNormals(); bendGeo(armG, 7); }
+  const ribG = bendGeo(new THREE.CylinderGeometry(0.0008, 0.0026, 0.146, 6, 10).translate(0, 0.073, -0.001), 7);
+  const armTh = join([0.025, 0.05, 0.075, 0.1].flatMap(y => [-1, 1].map(s => { const q = new THREE.Vector3(s * 0.025 * Math.sin(Math.PI * Math.pow(y / 0.15, 0.75)) * 0.93, Math.sin(y * 7) / 7, (1 - Math.cos(y * 7)) / 7 + 0.006); return along(thG, q, new THREE.Vector3(s, 0.35, 0.1), 0.75); })));
   const arms = [];
   for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * 0.01, 0.12, 0.0); stalk.add(sh);
-    const a = mesh(armLeaf, leafM, sh); a.rotation.set(0, Math.PI / 2, 0);
+    const sh = new THREE.Group(); sh.position.set(s * 0.008, 0.115, 0.0); stalk.add(sh);
+    const a = new THREE.Group(); a.rotation.set(0, -s * Math.PI / 2, 0); sh.add(a); mesh(armG, leafM, a); mesh(ribG, stalkM, a); mesh(armTh, thornM, a);
     arms.push({ sh, s });
   }
   // the flower head: a rose bloom over green sepals; no eyes
-  const headG = new THREE.Group(); headG.position.set(0, 0.18, 0); stalk.add(headG);
-  const sepal = merge([0, 1, 2, 3, 4].map(i => placed(leafGeo(0.035, 0.022), 0, 0, 0, 0.9, i / 5 * TAU, 0)));
-  mesh(sepal, stalkM, headG, 0, 0.0, 0);
-  const pg = new THREE.SphereGeometry(1, 10, 8, 0, Math.PI, 0, Math.PI);
-  const ptl = [];
-  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 5; i++) {
-    const a = (i + ring * 0.5) / 5 * TAU, r = ring ? 0.018 : 0.026;
-    ptl.push(placed(pg, Math.cos(a) * r, 0.028 + ring * 0.008, Math.sin(a) * r, 0.25 + ring * 0.2, -a + Math.PI / 2, 0, 0.028 - ring * 0.006, 0.034 - ring * 0.004, 0.012));
-  }
-  mesh(merge(ptl), petal, headG);
-  { const L = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; L.push([Math.cos(a) * 0.03, 0.06, Math.sin(a) * 0.03, Math.cos(a), 0.6, Math.sin(a), 0.0055, 0.6]); } bioMesh(bioDots(L), edgeM, headG); }
-  const bud = mesh(new THREE.SphereGeometry(1, 10, 8), petalD, headG, 0, 0.04, 0); bud.scale.set(0.016, 0.024, 0.016);
+  const headG = new THREE.Group(); headG.position.set(0, 0.168, Math.sin(0.17 * 30) * 0.006); stalk.add(headG);
+  mesh(new THREE.SphereGeometry(0.0135, 12, 8), stalkM, headG, 0, 0.004, 0).scale.set(1, 0.9, 1);   // the hip the petals sit in
+  const sep = bendGeo(leafGeo(0.036, 0.018), -22), sepal = join([0, 1, 2, 3, 4].map(i => { const g = placed(sep, 0, 0, 0, 1.25); g.translate(0, 0.004, 0.009); g.rotateY(i / 5 * TAU); return g; }));
+  mesh(sepal, stalkM, headG);
+  // petals: cupped, each lapped over the next, opening outward ring by ring round a tight heart
+  const ptl = [], petalG = (w, h, cup, lean) => { const g = new THREE.PlaneGeometry(1, 1, 6, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) * 2, v = p.getY(i) + 0.5, ww = Math.sqrt(Math.max(0, Math.sin(Math.PI * (0.12 + 0.8 * v)))), a = u * w * ww, R0 = cup * (0.45 + 0.55 * Math.sin(v * 1.9)), out = Math.pow(v, 2.2) * lean; p.setXYZ(i, Math.sin(a) * (R0 + out), v * h * (1 - 0.1 * u * u) - out * 0.35, Math.cos(a) * (R0 + out)); } g.computeVertexNormals(); return g; };
+  for (const [n, w, h, cup, lean, y, tw] of [[5, 0.98, 0.04, 0.03, 0.02, 0.004, 0], [5, 0.95, 0.044, 0.0225, 0.01, 0.008, 0.6], [4, 1.05, 0.044, 0.0155, 0.0045, 0.013, 0.2], [3, 1.3, 0.042, 0.009, 0.0015, 0.018, 0.9]]) { const g = petalG(w, h, cup, lean); for (let i = 0; i < n; i++) { const q = g.clone(); q.rotateY(i / n * TAU + tw); q.translate(0, y, 0); ptl.push(q); } }
+  petal.side = THREE.DoubleSide; mesh(join(ptl), petal, headG);
+  { const L = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; L.push([Math.cos(a) * 0.043, 0.036, Math.sin(a) * 0.043, Math.cos(a), 0.6, Math.sin(a), 0.0036, 0.6]); } bioMesh(bioDots(L), edgeM, headG); }
+  const bud = mesh(new THREE.SphereGeometry(1, 10, 8), petalD, headG, 0, 0.034, 0); bud.scale.set(0.0085, 0.022, 0.0085);
   finish(root, 0.0028);
   bio.glow(0);
   root.scale.setScalar(opts.scale || 1);
-  let ph = Math.random() * TAU, walkW = 0;
   const flash = makeFlash([stalkM, petal]);
-  return {
-    root, mats: [stalkM, petal], flash, glow: bio.glow,
+  const a = {
+    root, mats: [stalkM, petal], flash, glow: bio.glow, walk,
     animate(dt, st) {
       const sp = st.speed || 0, wind = st.windup || 0, atk = st.attack || 0, t = st.t || 0;
-      walkW += (clamp(sp / 0.1, 0, 1) - walkW) * Math.min(1, dt * 5);
-      ph += dt * (sp / 0.06) * TAU;
-      // little shuffling steps on its leaf feet, a relaxed sway
-      feet.forEach((f, i) => { const p = ph + i * Math.PI; f.position.y = 0.004 + Math.max(0, Math.sin(p)) * 0.012 * walkW; f.position.z = Math.cos(p) * 0.012 * walkW; });
-      body.position.y = walkW * Math.abs(Math.sin(ph)) * 0.006;
+      const walkW = walk.w, ph = walk.ph * TAU;
+      // quick little steps on its leaf feet, a relaxed sway
+      body.position.y = walkW * Math.abs(Math.sin(ph)) * 0.004; body.rotation.x = body.rotation.z = 0; walk.step(dt, sp);
       stalk.rotation.z = Math.sin(t * 0.9) * 0.06 + walkW * Math.sin(ph) * 0.06;
-      stalk.rotation.x = Math.sin(t * 0.7) * 0.03 - wind * (1 - atk) * 0.15 + atk * 0.2;
+      stalk.rotation.x = Math.sin(t * 0.7) * 0.03 + walkW * 0.08 - wind * (1 - atk) * 0.15 + atk * 0.2;
       headG.rotation.y = Math.sin(t * 0.4) * 0.4;
       arms.forEach(a => {
-        a.sh.rotation.z = a.s * (1.95 + Math.sin(t * 1.2 + a.s) * 0.12);
+        a.sh.rotation.z = -a.s * (1.15 + Math.sin(t * 1.2 + a.s) * 0.1);
         a.sh.rotation.x = walkW * Math.sin(ph + (a.s > 0 ? Math.PI : 0)) * 0.3 - wind * (1 - atk) * 0.8 + atk * 1.4;
       });
     },
   };
+  a.animate(0, {}); return a;
 }

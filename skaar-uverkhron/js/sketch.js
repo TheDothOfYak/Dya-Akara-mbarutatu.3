@@ -83,35 +83,39 @@
 
   /* ======================= the drawing, in chunks (for the land you have not seen) ======================= */
   let chunks = {}, coastNoise = null, coastSeed = null;
-  SK.reset = function () { chunks = {}; worldTex = {}; bakedMap = {}; visCache = null; borderKey = null; coastNoise = null; };
+  SK.reset = function () { chunks = {}; worldTex = {}; bakedMap = {}; visCache = null; borderKey = null; borderPaths = null; edge = null; offKey = ''; coastC = {}; coastNoise = null; };
   function coastN(stt) { if (!coastNoise || coastSeed !== stt.seed) { coastNoise = SU.noise2((stt.seed || 1) + 77); coastSeed = stt.seed; } return coastNoise; }
   /* a wobbly point on a tile corner: the same for every chunk, so lines join up; rougher where the drawing is poor */
   function wob(stt, li, x, y, amp) { const n = coastN(stt); return [x + n(x * 0.71 + li * 13, y * 0.71) * amp, y + n(x * 0.71 + 50, y * 0.71 + li * 7) * amp]; }
+  /* the coast as one long rounded line, wobbling a little like a pen, worked out once for each world */
+  let coastC = {};
+  function coast(stt, li) {
+    if (coastC[li]) return coastC[li]; const L = stt.layers[li], W1 = L.w + 1, m = new Map(), dry = (x, y) => S.inside(L, x, y) && L.t[y * L.w + x] !== S.TC.water && L.t[y * L.w + x] !== S.TC.void, p = (x, y) => y * W1 + x, put = (a, b) => { if (!m.has(a)) m.set(a, []); m.get(a).push(b); };
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (dry(x, y)) { if (!dry(x, y - 1)) put(p(x, y), p(x + 1, y)); if (!dry(x + 1, y)) put(p(x + 1, y), p(x + 1, y + 1)); if (!dry(x, y + 1)) put(p(x + 1, y + 1), p(x, y + 1)); if (!dry(x - 1, y)) put(p(x, y + 1), p(x, y)); }
+    const path = new Path2D(); [...m.keys()].forEach(s0 => { while (m.get(s0).length) { const c = [s0]; let at = s0; do { at = m.get(at).pop(); c.push(at); } while (at !== s0 && m.get(at).length); c.pop();
+      let pts = c.map(v => wob(stt, li, v % W1, Math.floor(v / W1), 0.55)); for (let q = 0; q < 3; q++) { const np = []; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; np.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }); pts = np; }
+      pts.forEach((a, i) => i ? path.lineTo(a[0], a[1]) : path.moveTo(a[0], a[1])); path.closePath(); } });
+    return (coastC[li] = path);
+  }
   function drawSketchTiles(g, stt, li, x0, y0, x1, y1, ts, ox, oy, opts) {
     const L = stt.layers[li], det = detail(stt, li), P = opts && opts.P;
     const at = (x, y) => S.inside(L, x, y) ? S.TCODES[L.t[y * L.w + x]] : null;
     const wet = t => t === 'water' || t === 'void' || t == null;
     const known = (x, y) => P && P.explored[li][y * L.w + x];
-    /* the sea: a faint wash (one shape, so no seams) and a few ripples */
-    const wash = (kind, col) => { g.beginPath(); let any = false; for (let y = y0; y <= y1; y++) { let run = -1; for (let x = x0; x <= x1 + 1; x++) { const on = x <= x1 && at(x, y) === kind; if (on && run < 0) run = x; if (!on && run >= 0) { g.rect(ox + run * ts, oy + y * ts, (x - run) * ts, ts); run = -1; any = true; } } } if (any) { g.fillStyle = col; g.fill(); } };
-    wash('water', 'rgba(64,112,140,0.24)'); wash('void', 'rgba(28,22,40,0.55)');
+    /* the sea: a wash, darker by the shore, and lines of ink running out from the coast as the old mapmakers drew them */
+    { const cp = coast(stt, li), sky = L.t.indexOf(S.TC.void) >= 0; g.save(); g.beginPath(); g.rect(ox + Math.max(0, x0) * ts, oy + Math.max(0, y0) * ts, (Math.min(L.w - 1, x1) - Math.max(0, x0) + 1) * ts, (Math.min(L.h - 1, y1) - Math.max(0, y0) + 1) * ts); g.clip(); g.translate(ox, oy); g.scale(ts, ts); g.lineJoin = 'round';
+      const sea = new Path2D(); sea.rect(-9, -9, L.w + 18, L.h + 18); sea.addPath(cp); g.fillStyle = sky ? 'rgba(28,22,40,0.6)' : 'rgba(58,108,132,0.3)'; g.fill(sea, 'evenodd');
+      g.save(); g.clip(sea, 'evenodd'); (sky ? [[1.4, 0.1], [0.7, 0.16]] : [[2.6, 0.07], [1.6, 0.1], [0.8, 0.14]]).forEach(([w, a]) => { g.strokeStyle = sky ? 'rgba(200,180,220,' + a + ')' : 'rgba(30,72,98,' + a + ')'; g.lineWidth = w; g.stroke(cp); });
+      if (!sky) [[1.1, 0.03, 0.3], [0.56, 0.035, 0.42]].forEach(([w, l, a]) => { g.strokeStyle = 'rgba(59,42,23,' + a + ')'; g.lineWidth = w + l * 2; g.save(); const c2 = g; c2.setLineDash([1.9, 0.28, 0.7, 0.2]); c2.lineWidth = l; [[0, w / 2], [w / 2, 0], [0, -w / 2], [-w / 2, 0]].forEach(([dx, dy]) => { c2.save(); c2.translate(dx, dy); c2.stroke(cp); c2.restore(); }); g.restore(); });
+      g.restore(); g.save(); g.clip(cp, 'evenodd'); g.strokeStyle = 'rgba(120,80,34,0.2)'; g.lineWidth = 0.7; g.stroke(cp); g.restore();
+      g.strokeStyle = INK; g.lineWidth = Math.max(0.06, 1.1 / ts); g.stroke(cp); g.restore(); }
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const t = at(x, y); if (!t) continue; const px = ox + x * ts, py = oy + y * ts;
       if (t === 'water') {
         if (hash(x, y, 1) < 0.18) { g.strokeStyle = 'rgba(59,42,23,0.35)'; g.lineWidth = Math.max(0.6, ts * 0.025); g.beginPath(); g.moveTo(px + ts * 0.15, py + ts * 0.5); g.quadraticCurveTo(px + ts * 0.32, py + ts * 0.38, px + ts * 0.5, py + ts * 0.5); g.quadraticCurveTo(px + ts * 0.68, py + ts * 0.62, px + ts * 0.85, py + ts * 0.5); g.stroke(); } }
       else if (t === 'void') { if (hash(x, y, 2) < 0.12) { g.fillStyle = 'rgba(240,230,200,0.7)'; g.fillRect(px + hash(x, y, 3) * ts, py + hash(x, y, 4) * ts, Math.max(1, ts * 0.04), Math.max(1, ts * 0.04)); } }
     }
-    /* the coast, in ink */
-    g.strokeStyle = INK; g.lineWidth = Math.max(1, ts * 0.055); g.lineCap = 'round'; g.lineJoin = 'round';
-    g.beginPath();
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const t = at(x, y); if (!t || wet(t)) continue;
-      const amp = 0.08 + (1 - (known(x, y) ? 1 : det[y * L.w + x])) * 0.28;
-      const seg = (ax, ay, bx, by) => { const p = wob(stt, li, ax, ay, amp), q = wob(stt, li, bx, by, amp); g.moveTo(ox + p[0] * ts, oy + p[1] * ts); g.lineTo(ox + q[0] * ts, oy + q[1] * ts); };
-      if (wet(at(x, y - 1))) seg(x, y, x + 1, y); if (wet(at(x, y + 1))) seg(x, y + 1, x + 1, y + 1);
-      if (wet(at(x - 1, y))) seg(x, y, x, y + 1); if (wet(at(x + 1, y))) seg(x + 1, y, x + 1, y + 1);
-    }
-    g.stroke();
+    g.lineCap = 'round'; g.lineJoin = 'round';
     /* roads: dashes */
     g.strokeStyle = 'rgba(90,62,34,0.85)'; g.lineWidth = Math.max(0.8, ts * 0.045); g.setLineDash([ts * 0.16, ts * 0.13]); g.beginPath();
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!S.inside(L, x, y) || !L.road[y * L.w + x]) continue;
@@ -185,17 +189,42 @@
   SK.isVisible = (stt, pi, li, x, y) => { const v = SK.visible(stt, pi); const L = stt.layers[li]; return !!(v && S.inside(L, x, y) && v[li][y * L.w + x]); };
 
   /* ======================= the overlays on the land ======================= */
-  let off = null, maskC = null, maskImg = null, memC = null, memImg = null;
+  let off = null, offKey = '', offAny = false, memC = null, memImg = null;
+  /* where the drawing ends and the land begins: a torn, burnt edge, worked out finely and only again where you have seen more */
+  const FQ = 8; let edge = null;
+  function fogEdge(L, E, key) {
+    const n = (L.w + 2) * FQ, m = (L.h + 2) * FQ;
+    if (!edge || edge.key !== key || edge.n !== n || edge.m !== m) edge = { key, n, m, ver: 0, a: A.canvas(n, m), b: A.canvas(n, m), prev: null };
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; const pv = edge.prev;
+    if (!pv) { x0 = -1; y0 = -1; x1 = L.w; y1 = L.h; edge.prev = new Uint8Array(E.length); }
+    else for (let i = 0; i < E.length; i++) if (!!E[i] !== !!pv[i]) { const x = i % L.w, y = (i / L.w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < x0) return edge; edge.ver++;
+    for (let i = 0; i < E.length; i++) edge.prev[i] = E[i] ? 1 : 0;
+    x0 = Math.max(-1, x0 - 2); y0 = Math.max(-1, y0 - 2); x1 = Math.min(L.w, x1 + 2); y1 = Math.min(L.h, y1 + 2);
+    const w = (x1 - x0 + 1) * FQ, h = (y1 - y0 + 1) * FQ, ga = edge.a.getContext('2d'), gb = edge.b.getContext('2d'), ia = ga.createImageData(w, h), ib = gb.createImageData(w, h), P = SU.paint, N = P.noise('fbm2');
+    const un = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h) ? (x < 0 || y < 0 || x >= L.w || y >= L.h) && !E[SU.clamp(y, 0, L.h - 1) * L.w + SU.clamp(x, 0, L.w - 1)] ? 1 : 0 : E[y * L.w + x] ? 0 : 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const fx = x0 + (x + 0.5) / FQ - 0.5, fy = y0 + (y + 0.5) / FQ - 0.5, i0 = Math.floor(fx), j0 = Math.floor(fy); let sW = 0, sU = 0;
+      for (let dj = -1; dj <= 2; dj++) for (let di = -1; di <= 2; di++) { const ax = fx - i0 - di, ay = fy - j0 - dj, wt = Math.exp(-(ax * ax + ay * ay) * 1.5); sW += wt; sU += un(i0 + di, j0 + dj) * wt; }
+      const v = sU / sW, k = v + (v > 0.02 && v < 0.98 ? P.samp(N, fx * 74 + 9, fy * 74) * 0.34 + P.samp(N, fx * 190, fy * 190 + 50) * 0.12 : 0), q = (y * w + x) * 4;
+      ia.data[q + 3] = 255 * P.sst(0.38, 0.58, k);
+      ib.data[q] = 22; ib.data[q + 1] = 12; ib.data[q + 2] = 26; ib.data[q + 3] = 255 * (0.8 * P.sst(0.08, 0.5, k)); }
+    ga.putImageData(ia, (x0 + 1) * FQ, (y0 + 1) * FQ); gb.putImageData(ib, (x0 + 1) * FQ, (y0 + 1) * FQ);
+    return edge;
+  }
   /* the drawing over the land you have not seen, with a soft torn edge */
   SK.drawOverlay = function (ctx, ox, oy, ts, li) {
     const stt = st(), L = stt.layers[li], P = stt.players[viewer()], E = P.explored[li];
     const dpr = V.dpr, W = Math.round(V.w * dpr), H = Math.round(V.h * dpr);
-    if (!off || off.width !== W || off.height !== H) { off = A.canvas(W, H); }
+    const ed = fogEdge(L, E, stt.seed + ':' + viewer() + ':' + li), put = (c2, im) => c2.drawImage(im, ox - ts, oy - ts, (L.w + 2) * ts, (L.h + 2) * ts);
+    if (!off || off.width !== W || off.height !== H) { off = A.canvas(W, H); offKey = ''; }
+    /* standing still, the same sheet is used again */
+    const key = ox + ',' + oy + ',' + ts + ',' + li + ',' + ed.ver + ',' + ed.key, lay = () => { ctx.save(); ctx.imageSmoothingQuality = 'low'; put(ctx, ed.b); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore(); };
+    if (key === offKey) { if (offAny) lay(); return; } offKey = key;
     const g = off.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, V.w, V.h);
     const x0 = Math.floor(-ox / ts) - 1, y0 = Math.floor(-oy / ts) - 1, x1 = Math.ceil((V.w - ox) / ts) + 1, y1 = Math.ceil((V.h - oy) / ts) + 1;
     let any = false;
     for (let y = Math.max(0, y0); y <= Math.min(L.h - 1, y1); y++) { for (let x = Math.max(0, x0); x <= Math.min(L.w - 1, x1); x++) if (!E[y * L.w + x]) { any = true; break; } if (any) break; }
-    if (!any) return;
+    offAny = any; if (!any) return;
     for (let cy = Math.max(0, Math.floor(y0 / CH)); cy <= Math.min(Math.floor((L.h - 1) / CH), Math.floor(y1 / CH)); cy++)
       for (let cx = Math.max(0, Math.floor(x0 / CH)); cx <= Math.min(Math.floor((L.w - 1) / CH), Math.floor(x1 / CH)); cx++)
         g.drawImage(sketchChunk(stt, li, cx, cy, ts), Math.round(ox + cx * CH * ts), Math.round(oy + cy * CH * ts));
@@ -208,17 +237,10 @@
     /* territory names, in a clerk's hand */
     if (stt.regions && ts >= 28) { g.textAlign = 'center'; g.fillStyle = 'rgba(59,42,23,0.85)'; g.font = 'italic ' + Math.max(11, Math.round(ts * 0.36)) + 'px Georgia';
       stt.regions[li].forEach(r => { const p = SK.labelAt(stt, r); if (p[0] < x0 - 6 || p[0] > x1 + 6 || p[1] < y0 - 2 || p[1] > y1 + 2) return; g.fillText(r.name, ox + (p[0] + 0.5) * ts, oy + (p[1] + 0.2) * ts); }); }
-    /* cut it to the land you have not seen */
-    if (!maskC || maskC.width !== L.w + 2) { maskC = A.canvas(L.w + 2, L.h + 2); maskImg = maskC.getContext('2d').createImageData(L.w + 2, L.h + 2); }
-    const d = maskImg.data;
-    for (let y = -1; y <= L.h; y++) for (let x = -1; x <= L.w; x++) { const o4 = ((y + 1) * (L.w + 2) + x + 1) * 4; const seen = x >= 0 && y >= 0 && x < L.w && y < L.h && E[y * L.w + x]; d[o4] = 0; d[o4 + 1] = 0; d[o4 + 2] = 0; d[o4 + 3] = seen ? 0 : 255; }
-    maskC.getContext('2d').putImageData(maskImg, 0, 0);
-    g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(maskC, 0, 0, maskC.width, maskC.height, ox - ts, oy - ts, maskC.width * ts, maskC.height * ts);
-    g.globalCompositeOperation = 'source-over';
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.shadowColor = 'rgba(30,18,6,0.7)'; ctx.shadowBlur = 10 * dpr; ctx.drawImage(off, 0, 0);
-    ctx.restore();
+    /* cut it to the land you have not seen, scorched along the edge, with the land in its shadow */
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low';
+    g.globalCompositeOperation = 'destination-in'; put(g, ed.a); g.globalCompositeOperation = 'source-over';
+    lay();
   };
   /* land you have seen but cannot see now: as you remember it, a little faded */
   SK.drawMemory = function (ctx, ox, oy, ts, li) {
@@ -227,42 +249,47 @@
     if (!memC || memC.width !== L.w + 2) { memC = A.canvas(L.w + 2, L.h + 2); memImg = memC.getContext('2d').createImageData(L.w + 2, L.h + 2); }
     const d = memImg.data;
     for (let y = -1; y <= L.h; y++) for (let x = -1; x <= L.w; x++) { const o4 = ((y + 1) * (L.w + 2) + x + 1) * 4, inside = x >= 0 && y >= 0 && x < L.w && y < L.h;
-      d[o4] = 70; d[o4 + 1] = 52; d[o4 + 2] = 30; d[o4 + 3] = inside && E[y * L.w + x] && !VI[y * L.w + x] ? 95 : 0; }
+      d[o4] = 20; d[o4 + 1] = 22; d[o4 + 2] = 54; d[o4 + 3] = inside && E[y * L.w + x] && !VI[y * L.w + x] ? 66 : 0; }
     memC.getContext('2d').putImageData(memImg, 0, 0);
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(memC, 0, 0, memC.width, memC.height, ox - ts, oy - ts, memC.width * ts, memC.height * ts); ctx.restore();
   };
   /* territory borders on the land: in the holder's colour where someone holds it, a faint line between wild lands */
-  let borderKey = null;
+  let borderKey = null, borderPaths = null;
+  /* the edge of every patch of land held by the same hand, joined into long lines and rounded off */
+  function makeBorders(L, E, holder) {
+    const groups = new Map(), W1 = L.w + 1, own = (x, y) => S.inside(L, x, y) && E[y * L.w + x] ? holder(L.reg[y * L.w + x]) : null;
+    const put = (k, a, b) => { if (!groups.has(k)) groups.set(k, new Map()); const m = groups.get(k); if (!m.has(a)) m.set(a, []); m.get(a).push(b); };
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (!E[y * L.w + x]) continue; const k = own(x, y); if (k == null) continue;
+      const diff = (xx, yy) => { if (!S.inside(L, xx, yy) || !L.reg[yy * L.w + xx]) return false; const o = holder(L.reg[yy * L.w + xx]); return o !== k && (k[0] === '#' || (E[yy * L.w + xx] && o && o[0] !== '#' && (xx > x || yy > y))); };
+      const p = (a, b) => (y + b) * W1 + x + a;
+      if (diff(x, y - 1)) put(k, p(0, 0), p(1, 0)); if (diff(x + 1, y)) put(k, p(1, 0), p(1, 1)); if (diff(x, y + 1)) put(k, p(1, 1), p(0, 1)); if (diff(x - 1, y)) put(k, p(0, 1), p(0, 0)); }
+    const out = [];
+    groups.forEach((m, k) => { const path = new Path2D(), inn = new Path2D(), ends = new Set(); m.forEach(l => l.forEach(b => ends.add(b)));
+      const starts = [...m.keys()].filter(a => !ends.has(a)).concat([...m.keys()]);
+      starts.forEach(s0 => { while (m.get(s0) && m.get(s0).length) { const c = [s0]; let at = s0; while (m.get(at) && m.get(at).length) { const l = m.get(at); let i = 0; if (l.length > 1 && c.length > 1) { const d = at - c[c.length - 2]; const z = l.findIndex(b => b - at !== d && b - at !== -d); if (z >= 0) i = z; } at = l.splice(i, 1)[0]; c.push(at); if (at === s0) break; }
+        const loop = c[0] === c[c.length - 1]; let pts = c.map(v => [v % W1, Math.floor(v / W1)]); if (loop) pts.pop();
+        for (let q = 0; q < 3; q++) { const np = [], n = pts.length; if (!loop) np.push(pts[0]); for (let i = 0; i < (loop ? n : n - 1); i++) { const a = pts[i], b = pts[(i + 1) % n]; np.push([a[0] * 0.7 + b[0] * 0.3, a[1] * 0.7 + b[1] * 0.3], [a[0] * 0.3 + b[0] * 0.7, a[1] * 0.3 + b[1] * 0.7]); } if (!loop) np.push(pts[n - 1]); pts = np; }
+        const draw = (P2, ins) => { pts.forEach((p, i) => { const a = pts[i ? i - 1 : loop ? pts.length - 1 : 0], b = pts[i < pts.length - 1 ? i + 1 : loop ? 0 : i], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, X = p[0] - dy / l * ins, Y = p[1] + dx / l * ins; i ? P2.lineTo(X, Y) : P2.moveTo(X, Y); }); if (loop) P2.closePath(); };
+        draw(path, k[0] === '#' ? 0.07 : 0); if (k[0] === '#') draw(inn, 0.26); } });
+      out.push({ k, path, inn }); });
+    return out;
+  }
   SK.drawBorders = function (ctx, ox, oy, ts, li, x0, y0, x1, y1) {
     const stt = st(), L = stt.layers[li]; if (!L.reg || !stt.regions) return;
-    const P = stt.players[viewer()], E = P.explored[li], regs = stt.regions[li];
-    const col = r => r && r.owner >= 0 ? stt.players[r.owner].color : null;
-    const inset = Math.max(1.5, ts * 0.06);
-    ctx.save(); ctx.lineCap = 'round';
-    /* gather the edges by colour, then draw each colour in one stroke */
-    const owned = new Map(), wild = [];
-    for (let y = Math.max(0, y0); y <= Math.min(L.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(L.w - 1, x1); x++) {
-      const i = y * L.w + x, a = L.reg[i]; if (!a || !E[i]) continue;
-      const c = col(regs[a - 1]), px = ox + x * ts, py = oy + y * ts;
-      [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([dx, dy]) => {
-        const xx = x + dx, yy = y + dy; if (!S.inside(L, xx, yy)) return; const b = L.reg[yy * L.w + xx]; if (!b || b === a) return;
-        if (c) { let seg; if (dx === 1) seg = [px + ts - inset, py, px + ts - inset, py + ts]; else if (dx === -1) seg = [px + inset, py, px + inset, py + ts]; else if (dy === 1) seg = [px, py + ts - inset, px + ts, py + ts - inset]; else seg = [px, py + inset, px + ts, py + inset];
-          if (!owned.has(c)) owned.set(c, []); owned.get(c).push(seg); }
-        else if (dx > 0 || dy > 0) { if (col(regs[b - 1])) return; const sx = px + (dx ? ts : 0), sy = py + (dy ? ts : 0); wild.push([sx, sy, sx + (dy ? ts : 0), sy + (dx ? ts : 0)]); }
-      });
-    }
-    const stroke = list => { ctx.beginPath(); list.forEach(q => { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); }); ctx.stroke(); };
-    if (wild.length) { ctx.strokeStyle = 'rgba(255,240,200,0.28)'; ctx.lineWidth = Math.max(1, ts * 0.035); ctx.setLineDash([ts * 0.1, ts * 0.12]); stroke(wild); }
-    ctx.setLineDash([]); ctx.lineWidth = Math.max(2, ts * 0.07);
-    owned.forEach((list, c) => { ctx.strokeStyle = A.rgba(c, 0.85); stroke(list); });
-    ctx.setLineDash([]);
+    const E = stt.players[viewer()].explored[li], regs = stt.regions[li], col = r => r && r.owner >= 0 ? stt.players[r.owner].color : null;
+    let seen = 0; for (let i = 0; i < E.length; i++) seen += E[i] ? 1 : 0;
+    const key = stt.seed + ':' + li + ':' + viewer() + ':' + seen + ':' + regs.map(r => r.owner).join(',');
+    if (key !== borderKey) { borderKey = key; borderPaths = makeBorders(L, E, a => a ? col(regs[a - 1]) || 'w' + a : null); }
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(ts, ts); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    borderPaths.forEach(b => { if (b.k[0] !== '#') { ctx.strokeStyle = 'rgba(255,240,200,0.42)'; ctx.lineWidth = 0.045; ctx.setLineDash([0.02, 0.2]); ctx.stroke(b.path); ctx.setLineDash([]); return; }
+      ctx.strokeStyle = A.rgba(b.k, 0.2); ctx.lineWidth = 0.4; ctx.stroke(b.inn); ctx.strokeStyle = 'rgba(16,6,20,0.5)'; ctx.lineWidth = 0.12; ctx.stroke(b.path); ctx.strokeStyle = b.k; ctx.lineWidth = 0.065; ctx.stroke(b.path); ctx.strokeStyle = 'rgba(255,240,210,0.55)'; ctx.lineWidth = 0.018; ctx.stroke(b.path); });
+    ctx.restore();
     /* names, where you have seen the land */
-    if (ts >= 36) { ctx.textAlign = 'center'; ctx.font = 'italic ' + Math.round(ts * 0.3) + 'px Georgia';
+    if (ts >= 36) { ctx.save(); ctx.textAlign = 'center'; ctx.font = 'italic ' + Math.round(ts * 0.36) + 'px Georgia'; ctx.lineJoin = 'round';
       regs.forEach(r => { const lp = SK.labelAt(stt, r); if (lp[0] < x0 - 4 || lp[0] > x1 + 4 || lp[1] < y0 || lp[1] > y1 || !E[lp[1] * L.w + lp[0]]) return;
         const px = ox + (lp[0] + 0.5) * ts, py = oy + (lp[1] + 0.05) * ts, c = col(r);
-        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(r.name, px + 1, py + 1); ctx.fillStyle = c ? A.mix(c, '#ffffff', 0.55) : 'rgba(255,240,205,0.8)'; ctx.fillText(r.name, px, py); }); }
-    ctx.restore();
+        ctx.strokeStyle = 'rgba(16,10,24,0.6)'; ctx.lineWidth = Math.max(2.5, ts * 0.08); ctx.strokeText(r.name, px, py); ctx.fillStyle = c ? A.mix(c, '#ffffff', 0.68) : '#ffeec8'; ctx.fillText(r.name, px, py); }); ctx.restore(); }
   };
 
   /* ======================= the hero's map ======================= */
@@ -473,40 +500,42 @@
   /* ======================= the worlds view ======================= */
   let worldTex = {};
   const MINI = { water: '#2a5f86', grass: '#5d8a3a', dirt: '#8a6a44', rough: '#7c7766', sand: '#d1b77a', snow: '#e3ebf2', swamp: '#4f5e3a', ash: '#5a4740', dusk: '#4a3f66', moon: '#b9b6c8', void: '#05050a' };
-  /* a world as a ball: the land where you have been, the drawing where you have not */
-  function worldTexture(stt, li, pi) {
-    const L = stt.layers[li], key = li + ':' + stt.day + ':' + pi; if (worldTex[li] && worldTex[li].key === key) return worldTex[li].c;
-    const n = 160, c = A.canvas(n, n), g = c.getContext('2d'), E = stt.players[pi].explored[li], sx = L.w / n, sy = L.h / n;
-    const img = g.createImageData(n, n);
-    const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const tx = Math.floor(x * sx), ty = Math.floor(y * sy), i = ty * L.w + tx, t = S.TCODES[L.t[i]];
-      let rgb = E[i] ? hex(MINI[t] || '#000000') : t === 'water' ? [150, 160, 150] : [214, 198, 156];
-      if (E[i] && L.ob[i] === S.OB.mountain) rgb = [106, 101, 90]; else if (E[i] && L.ob[i]) rgb = rgb.map(v => v * 0.8);
-      const o = (y * n + x) * 4; img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255; }
-    g.putImageData(img, 0, 0);
-    worldTex[li] = { key, c }; return c;
+  /* a world as a ball, lit from the upper left: the land where you have been, the drawing where you have not */
+  const onDisc = (L, x, y) => { const lon = (x / L.w - 0.5) * 2.7, lat = (y / L.h - 0.5) * 2.5; return [Math.sin(lon) * Math.cos(lat), Math.sin(lat)]; };
+  function worldBall(stt, li, pi, R) {
+    const P = SU.paint, L = stt.layers[li], key = li + ':' + stt.day + ':' + pi + ':' + R + ':' + stt.seed; if (worldTex[li] && worldTex[li].key === key) return worldTex[li].c;
+    const E = stt.players[pi].explored[li], src = SU.ground.sketch(stt, li).getContext('2d').getImageData(0, 0, L.w, L.h).data, pad = Math.ceil(R * 0.14), n = Math.ceil(R + pad) * 2, c = A.canvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data, N = P.noise('fbm2'), F = P.noise('fine'), air = P.rgb(['#ffd0a0', '#b0dcff', '#c0f0d0'][li] || '#d8d0ff');
+    const at = (x, y, o) => { x = SU.clamp(x, 0, L.w - 1); y = SU.clamp(y, 0, L.h - 1); const i = y * L.w + x; if (E[i]) { o[0] = src[i * 4]; o[1] = src[i * 4 + 1]; o[2] = src[i * 4 + 2]; o[3] = 0; } else { const w = L.t[i] === S.TC.water; o[0] = w ? 128 : 214; o[1] = w ? 146 : 196; o[2] = w ? 144 : 150; o[3] = 1; } return o; }, o = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = (x + 0.5 - n / 2) / R, Y = (y + 0.5 - n / 2) / R, rr = X * X + Y * Y, q = (y * n + x) * 4;
+      if (rr > 1) { const e = Math.sqrt(rr) - 1, a = Math.exp(-e * 24) * SU.clamp(0.42 - X * 0.5 - Y * 0.42, 0, 1) * 0.75; if (a > 0.01) { d[q] = air[0]; d[q + 1] = air[1]; d[q + 2] = air[2]; d[q + 3] = a * 255; } continue; }
+      const Z = Math.sqrt(1 - rr), lat = Math.asin(Y), lon = Math.asin(SU.clamp(X / Math.max(0.001, Math.cos(lat)), -1, 1)), n1 = P.samp(N, lon * 130, lat * 130), fx = (lon / 2.7 + 0.5) * L.w - 0.5 + n1 * 3 + P.samp(N, lon * 420, lat * 420) * 2.6, fy = (lat / 2.5 + 0.5) * L.h - 0.5 + P.samp(N, lon * 130 + 77, lat * 130) * 3 + P.samp(N, lon * 420 + 90, lat * 420) * 2.6, i0 = Math.floor(fx), j0 = Math.floor(fy), u = fx - i0, v = fy - j0;
+      at(i0, j0, o[0]); at(i0 + 1, j0, o[1]); at(i0, j0 + 1, o[2]); at(i0 + 1, j0 + 1, o[3]); const m = k => (o[0][k] * (1 - u) + o[1][k] * u) * (1 - v) + (o[2][k] * (1 - u) + o[3][k] * u) * v;
+      const dr = m(3), cl = P.sst(0.12, 0.34, P.samp(N, lon * 70 + 200 + n1 * 26, lat * 130 + li * 90)) * 0.72 * (1 - dr * 0.75), bump = 1 + (n1 - P.samp(N, lon * 130 + 2.5, lat * 130 + 2)) * 1.8 + P.samp(F, lon * 300, lat * 300) * 0.25;
+      let li2 = -X * 0.62 - Y * 0.5 + Z * 0.6; li2 = 0.05 + P.sst(-0.22, 0.85, li2) * 1.16; const f = Math.pow(1 - Z, 2.2) * SU.clamp(0.4 - X * 0.6 - Y * 0.5, 0, 1), aa = SU.clamp((1 - Math.sqrt(rr)) * R, 0, 1);
+      for (let k = 0; k < 3; k++) { let w = m(k) * bump; w += ([255, 246, 232][k] - w) * cl; d[q + k] = Math.min(255, w * li2 * [1.08, 1, 0.94][k] + air[k] * f * 0.85); } d[q + 3] = 255 * aa; }
+    g.putImageData(im, 0, 0); c.R = R; worldTex[li] = { key, c }; return c;
   }
   function worldPlaces(stt, W, H, t) {
-    const m = Math.min(W, H), cx = W / 2, cy = H * 0.5, day = stt.day;
-    const out = [];
-    const r0 = m * 0.15;
+    const wide = W > H * 1.1, cx = W / 2, cy = H * 0.5, day = stt.day, out = [], r0 = wide ? Math.min(H * 0.2, W * 0.12) : Math.min(W * 0.2, H * 0.13);
+    /* two rings round Velki, drawn long the way the screen is long, so no world ever covers another */
+    const ring = k => wide ? [W * [0.25, 0.4][k], H * [0.3, 0.34][k]] : [W * [0.27, 0.33][k], H * [0.24, 0.37][k]], at = (ph, k) => { const [a, b] = ring(k); return [cx + Math.cos(ph) * a, cy + Math.sin(ph) * b]; };
     out.push({ li: 0, x: cx, y: cy, r: r0 });
-    const ph1 = S.phase(day, 'xikia') * Math.PI * 2 + t * 0.01, ph2 = S.phase(day, 'leotik') * Math.PI * 2 + t * 0.006;
-    out.push({ li: 1, x: cx + Math.cos(ph1) * m * 0.33, y: cy + Math.sin(ph1) * m * 0.33 * 0.5, r: r0 * 0.78, orbit: m * 0.33 });
-    out.push({ li: 2, x: cx + Math.cos(ph2) * m * 0.5, y: cy + Math.sin(ph2) * m * 0.5 * 0.5, r: r0 * 0.62, orbit: m * 0.5 });
-    (stt.moons || []).forEach((mo, k) => { const host = out[mo.tatu % 3]; const a = (day / 10 + k * 1.7) * Math.PI * 2 / 3 + t * 0.03; out.push({ moon: mo, li: 3, x: host.x + Math.cos(a) * host.r * 1.7, y: host.y + Math.sin(a) * host.r * 1.7 * 0.5, r: Math.max(7, r0 * 0.16), host }); });
+    const ph1 = S.phase(day, 'xikia') * Math.PI * 2 + t * 0.01; let ph2 = S.phase(day, 'leotik') * Math.PI * 2 + t * 0.006; const d0 = Math.atan2(Math.sin(ph2 - ph1), Math.cos(ph2 - ph1)); if (Math.abs(d0) < 1.45) ph2 = ph1 + (d0 < 0 ? -1.45 : 1.45);
+    const near = (ph, k, r) => { const p = at(ph, k), q = Math.hypot(p[0] - cx, p[1] - cy), lo = r0 + r + 46; const o = q < lo ? [cx + (p[0] - cx) / q * lo, cy + (p[1] - cy) / q * lo * (wide ? 0.9 : 1)] : p, i = wide ? 0 : 1, c0 = wide ? cx : cy, far = r0 + r + (wide ? 44 : 66); if (Math.abs(o[i] - c0) < far) o[i] = c0 + (o[i] < c0 ? -far : far); return o; };
+    { const p = near(ph1, 0, r0 * 0.76); out.push({ li: 1, x: p[0], y: SU.clamp(p[1], r0 * 0.8 + 36, H - r0 * 0.8 - 48), r: r0 * 0.76, orbit: ring(0) }); }
+    { const p = near(ph2, 1, r0 * 0.6); out.push({ li: 2, x: p[0], y: SU.clamp(p[1], r0 * 0.62 + 36, H - r0 * 0.62 - 48), r: r0 * 0.6, orbit: ring(1) }); }
+    (stt.moons || []).forEach((mo, k) => { const host = out[mo.tatu % 3]; const a = (day / 10 + k * 1.7) * Math.PI * 2 / 3 + t * 0.03; out.push({ moon: mo, li: 3, x: host.x + Math.cos(a) * host.r * 1.7, y: host.y + Math.sin(a) * host.r * 1.7 * 0.5, r: Math.max(8, r0 * 0.15), back: Math.sin(a) < 0, host }); });
     return out;
   }
   SK.drawWorlds = function (ctx, W, H, t) {
     const stt = st(), pi = viewer(), P = stt.players[pi];
-    ctx.fillStyle = A.radial(ctx, W / 2, H / 2, Math.max(W, H) * 0.7, '#14102a', '#020106'); ctx.fillRect(0, 0, W, H);
-    if (!SK._stars) { const R = SU.makeRng(11); SK._stars = []; for (let i = 0; i < 300; i++) SK._stars.push([R.next(), R.next(), R.range(0.3, 1.5), R.next() * 6]); }
-    SK._stars.forEach(([x, y, r, p]) => { ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + Math.sin(t + p) * 0.3) + ')'; ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, Math.PI * 2); ctx.fill(); });
+    const PT = SU.paint; if (!SK._sky || SK._sky.w !== W || SK._sky.h !== H) SK._sky = { w: W, h: H, c: PT.sky(Math.ceil(W * 0.8), Math.ceil(H * 0.8), { top: '#080618', mid: '#0e0a26', low: '#1a1034', sun: [0.08, 0.05], sunCol: '#8a6a80', glow: 0.55, stars: 700, seed: 11, river: [0.75, 0.55, 1] }), v: PT.vignette(W, H, 0.7, '#02010a') };
+    ctx.drawImage(SK._sky.c, 0, 0, W, H); for (let i = 0; i < 14; i++) PT.glow(ctx, (i * 0.618 % 1) * W, (i * 0.377 % 1) * H, 7, '#e8e4ff', 0.3 + Math.sin(t * 1.3 + i * 2) * 0.3);
     const pl = worldPlaces(stt, W, H, t);
     /* orbits */
-    ctx.strokeStyle = 'rgba(180,170,230,0.18)'; ctx.lineWidth = 1; pl.filter(p => p.orbit).forEach(p => { ctx.beginPath(); ctx.ellipse(W / 2, H * 0.5, p.orbit, p.orbit * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.save(); ctx.lineWidth = 1.2; ctx.setLineDash([2, 7]); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(220,206,255,0.4)'; pl.filter(p => p.orbit).forEach(p => { ctx.beginPath(); ctx.ellipse(W / 2, H * 0.5, p.orbit[0], p.orbit[1], 0, 0, Math.PI * 2); ctx.stroke(); }); ctx.restore();
     /* where on a world's ball a place on its land sits */
-    const onBall = (p, li, x, y) => { const L = stt.layers[li]; if (p.moon) return [p.x, p.y]; return [p.x + ((x / L.w) - 0.5) * p.r * 1.6, p.y + ((y / L.h) - 0.5) * p.r * 1.6]; };
+    const onBall = (p, li, x, y) => { const L = stt.layers[li]; if (p.moon) return [p.x, p.y]; const q = onDisc(L, x, y); return [p.x + q[0] * p.r, p.y + q[1] * p.r]; };
     const placeFor = (li, x, y) => { if (li < 3) return pl[li]; return pl.find(p => p.moon && Math.hypot(p.moon.x - x, p.moon.y - y) <= p.moon.r + 3) || null; };
     /* the Urverk: threads through the Duat */
     const done = new Set(); SK._threads = [];
@@ -516,32 +545,29 @@
       const [ax, ay] = onBall(pa, o.layer, o.x, o.y), [bx, by] = onBall(pb, d.layer, d.x, d.y);
       const open = SU.rules.urverkOpen(stt, o) && o.triggerKnown, known = (P.knownUrverk || []).includes(o.id) || P.explored[o.layer][o.y * stt.layers[o.layer].w + o.x];
       const mx = (ax + bx) / 2, my = Math.min(ay, by) - Math.hypot(ax - bx, ay - by) * 0.25;
-      ctx.save(); ctx.lineWidth = open ? 2.4 : 1.2; ctx.strokeStyle = open ? 'rgba(200,180,255,0.9)' : 'rgba(150,140,200,0.28)'; if (open) { ctx.shadowColor = '#a890ff'; ctx.shadowBlur = 10; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -t * 30; } else ctx.setLineDash([3, 6]);
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(mx, my, bx, by); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.lineWidth = open ? 2.4 : 1.2; ctx.strokeStyle = open ? 'rgba(200,180,255,0.9)' : 'rgba(150,140,200,0.28)'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(mx, my, bx, by); if (open) { ctx.globalAlpha = 0.22; ctx.lineWidth = 9; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 2.4; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -t * 30; } else ctx.setLineDash([3, 6]);
+      ctx.stroke(); ctx.restore();
       SK._threads.push({ ax, ay, bx, by, mx, my, o, d, open, known }); });
-    /* the worlds, back to front */
-    pl.slice().sort((a, b) => a.y - b.y).forEach(p => {
-      ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.clip();
-      if (p.moon) { ctx.fillStyle = A.radial(ctx, p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 1.4, '#e8e6f0', '#5a5870'); ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
-      else { ctx.drawImage(worldTexture(stt, p.li, pi), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
-        /* the storm, if it is here */
-        const s = stt.storm; if (s && s.layer === p.li) { const L = stt.layers[p.li], sx = p.x + (s.x / L.w - 0.5) * p.r * 2, sy = p.y + (s.y / L.h - 0.5) * p.r * 2, sr = s.r / L.w * p.r * 2;
-          ctx.fillStyle = 'rgba(40,50,90,0.55)'; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(210,225,255,0.8)'; ctx.lineWidth = 1.5; spiral(ctx, sx, sy, sr * 0.9, t * 2); }
-        /* your towns and armies */
-        const L = stt.layers[p.li];
-        Object.values(stt.objects).forEach(o => { if (o.layer !== p.li || o.type !== 'town' || o.owner < 0 || o.gone) return; if (o.owner !== pi && !P.explored[p.li][o.y * L.w + o.x]) return; ctx.fillStyle = stt.players[o.owner].color; ctx.fillRect(p.x + (o.x / L.w - 0.5) * p.r * 2 - 3, p.y + (o.y / L.h - 0.5) * p.r * 2 - 3, 6, 6); });
-        Object.values(stt.armies).forEach(a => { if (a.dead || a.layer !== p.li || a.owner !== pi || a.caravan) return; ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(p.x + (a.x / L.w - 0.5) * p.r * 2, p.y + (a.y / L.h - 0.5) * p.r * 2, 2.5, 0, Math.PI * 2); ctx.fill(); }); }
-      /* light from the side: a ball, not a disc */
-      const sh = ctx.createRadialGradient(p.x - p.r * 0.35, p.y - p.r * 0.4, p.r * 0.1, p.x, p.y, p.r * 1.05); sh.addColorStop(0, 'rgba(255,250,230,0.25)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,10,0.65)');
-      ctx.fillStyle = sh; ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); ctx.restore();
-      ctx.strokeStyle = SK._hoverWorld === p ? 'rgba(255,230,150,0.95)' : 'rgba(200,190,255,0.35)'; ctx.lineWidth = SK._hoverWorld === p ? 2.5 : 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
-      if (!p.moon) { const mine = RL() ? RL().regionsOf(stt, pi).filter(r => r.li === p.li).length : 0, towns = S.townsOf(stt, pi).filter(o => o.layer === p.li).length;
-        ctx.textAlign = 'center'; ctx.fillStyle = '#ffe3a3'; ctx.font = '16px Georgia'; ctx.fillText(D.LAYERS[p.li].name, p.x, p.y + p.r + 20);
-        ctx.fillStyle = '#b8a8ff'; ctx.font = '12px Georgia'; ctx.fillText((mine ? mine + (mine === 1 ? ' territory' : ' territories') : 'no land of yours') + (towns ? ' · ' + towns + (towns === 1 ? ' town' : ' towns') : ''), p.x, p.y + p.r + 36); }
-      else if (p.r > 9) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(220,215,240,0.7)'; ctx.font = '10px Georgia'; ctx.fillText(p.moon.name, p.x, p.y + p.r + 11); }
+    /* the worlds: moons behind first, then the worlds, then moons in front, then the words over all */
+    const words = [], say = (txt, x, y, font, col) => words.push([txt, x, y, font, col]), hot = SK._hoverWorld;
+    const rank = p => p.moon ? (p.back ? 0 : 2) : 1;
+    pl.slice().sort((a, b) => rank(a) - rank(b) || a.y - b.y).forEach(p => {
+      const lit = hot && hot.li === p.li && (!p.moon || (hot.moon && hot.moon.name === p.moon.name)); if (lit) PT.glow(ctx, p.x, p.y, p.r * 1.7, '#ffd890', 0.45);
+      if (p.moon) { const R = Math.max(8, Math.round(p.r)); SK._moon = SK._moon && SK._moon.R === R ? SK._moon : PT.world(R, Object.assign({}, PT.WORLDS.kalo, { lx: -0.7, ly: -0.55, lz: 0.4 })); const m = SK._moon; ctx.drawImage(m, p.x - m.width / 2, p.y - m.height / 2); if (lit) say(p.moon.name, p.x, p.y + p.r + 15, '13px Georgia', '#f0e8ff'); return; }
+      const R = Math.round(p.r * Math.min(1.5, V.dpr)), c = worldBall(stt, p.li, pi, R), k = p.r / R; ctx.drawImage(c, p.x - c.width / 2 * k, p.y - c.height / 2 * k, c.width * k, c.height * k);
+      const L = stt.layers[p.li];
+      /* the storm, if it is here */
+      const s = stt.storm; if (s && s.layer === p.li) { const q = onDisc(L, s.x, s.y), sx = p.x + q[0] * p.r, sy = p.y + q[1] * p.r, sr = Math.max(9, s.r / L.w * p.r * 2.2); ctx.save(); ctx.globalAlpha = 0.85; ctx.drawImage(PT.puff('#5a6088'), sx - sr * 1.3, sy - sr * 1.1, sr * 2.6, sr * 2.2); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(225,235,255,0.9)'; ctx.lineWidth = 1.5; spiral(ctx, sx, sy, sr * 0.8, t * 2); ctx.restore(); }
+      /* your towns and armies */
+      Object.values(stt.objects).forEach(o => { if (o.layer !== p.li || o.type !== 'town' || o.owner < 0 || o.gone) return; if (o.owner !== pi && !P.explored[p.li][o.y * L.w + o.x]) return; const q = onDisc(L, o.x, o.y), X = p.x + q[0] * p.r, Y = p.y + q[1] * p.r; PT.glow(ctx, X, Y, 14, stt.players[o.owner].color, 0.7); ctx.fillStyle = stt.players[o.owner].color; ctx.strokeStyle = '#fff2cc'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(X, Y - 5.5); ctx.lineTo(X + 4.5, Y); ctx.lineTo(X, Y + 5.5); ctx.lineTo(X - 4.5, Y); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+      Object.values(stt.armies).forEach(a => { if (a.dead || a.layer !== p.li || a.owner !== pi || a.caravan) return; const q = onDisc(L, a.x, a.y); PT.glow(ctx, p.x + q[0] * p.r, p.y + q[1] * p.r, 9, '#fff0b0', 0.95); });
+      const mine = RL() ? RL().regionsOf(stt, pi).filter(r => r.li === p.li).length : 0, towns = S.townsOf(stt, pi).filter(o => o.layer === p.li).length;
+      say(D.LAYERS[p.li].name, p.x, p.y + p.r + 23, 'bold 18px Georgia', lit ? '#fff4d0' : '#ffe3a3'); say((mine ? mine + (mine === 1 ? ' territory' : ' territories') : 'no land of yours') + (towns ? ' · ' + towns + (towns === 1 ? ' town' : ' towns') : ''), p.x, p.y + p.r + 41, '13px Georgia', '#cfc2ff');
     });
+    ctx.drawImage(SK._sky.v, 0, 0, W, H);
+    ctx.save(); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; words.forEach(([txt, x, y, f, c]) => { ctx.font = f; ctx.strokeStyle = 'rgba(6,3,18,0.85)'; ctx.lineWidth = 4; ctx.strokeText(txt, x, y); ctx.fillStyle = c; ctx.fillText(txt, x, y); }); ctx.restore();
     ctx.textAlign = 'center'; ctx.fillStyle = '#d8ccff'; ctx.font = 'italic 14px Georgia';
-    ctx.fillText('The Mbaru Tatu · click a world to go down to it · bright threads are Urverk open today, dim ones are closed', W / 2, 26);
+    (W > 640 ? ['The Mbaru Tatu. Pick a world to go down to it. Bright threads are Urverk open today, dim ones are closed.'] : ['The Mbaru Tatu. Pick a world to go down to it.', 'Bright threads are Urverk open today.']).forEach((l, i) => ctx.fillText(l, W / 2, 26 + i * 18));
     SK._worldPl = pl;
   };
   SK.worldsHit = function (mx, my) { const pl = SK._worldPl || []; return pl.slice().reverse().find(p => Math.hypot(p.x - mx, p.y - my) <= p.r) || null; };

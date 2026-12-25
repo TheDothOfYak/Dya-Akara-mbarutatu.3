@@ -22,9 +22,9 @@
       sctx.globalCompositeOperation = 'copy';
       sctx.drawImage(lctx.canvas, 0, 0, P, P, 0, 0, P, P);
       sctx.globalCompositeOperation = 'source-in';
-      sctx.fillStyle = 'rgba(26,16,8,0.82)';
+      sctx.fillStyle = 'rgba(20,10,16,0.72)';
       sctx.fillRect(0, 0, P, P);
-      const w = Math.max(1, Math.min(2.2, o.r * px * 0.07));
+      const w = Math.max(0.7, Math.min(1.7, o.r * px * 0.04));
       lctx.globalCompositeOperation = 'destination-over';
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) lctx.drawImage(sil, 0, 0, P, P, dx * w, dy * w, P, P);
     },

@@ -5,6 +5,7 @@
    burning puddles they leave behind.
    ============================================================ */
 import * as THREE from 'three';
+import { laidLift } from './gait.js';
 import { damp, dampAngle, clamp } from './util.js';
 import { glowSprite } from './gfx.js';
 import { dress } from './assets.js';
@@ -189,7 +190,8 @@ export function createEnemies(ctx) {
       if (R.t >= R.dur) e.rock = null;
     }
     const over = throwPose(e.knock);
-    if (over > 0) { const biped = a.arms && a.legs; if (biped) x = x * (1 - over) - over * 1.42; else z = z * (1 - over) + over * 1.38; }
+    if (over > 0) { const biped = a.arms && a.legs; if (biped) x = x * (1 - over) - over * 1.42; else z = z * (1 - over) + over * 1.38;
+      a.root.position.y += laidLift(a.root, biped ? 'x' : 'z', 1) * Math.sin(over * 1.4); }   // it lies on the ground, not half in it
     a.root.rotation.order = 'YXZ';
     a.root.rotation.x = x; a.root.rotation.z = z; a.root.rotation.y = e.yaw + y;
   }
@@ -346,7 +348,7 @@ export function createEnemies(ctx) {
       }
       if (k >= 1 && !e.aloft && !e.thud) { e.thud = true; ctx.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, 14, { color: 0xc8b89a, speed: 3, size: 0.55, life: 0.6, gravity: 4 }); }
       const lie = big ? 3.5 : 2.2, sink = Math.max(0, e.timer - lie);
-      a.root.position.set(e.pos.x, e.y0 - sink * (0.6 + T.rad * 0.5), e.pos.z);
+      a.root.position.set(e.pos.x, e.y0 - sink * (0.6 + T.rad * 0.5) + laidLift(a.root, e.fall === 'back' ? 'x' : 'z', e.fall === 'back' ? 1 : e.fall) * Math.sin(Math.min(ang, Math.PI / 2)), e.pos.z);
       if (sink > 1.4) { ctx.scene.remove(a.root); e.gone = true; }
       return;
     }

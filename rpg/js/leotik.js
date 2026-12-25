@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { mulberry32, fbm, smooth, lerp, clamp } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { noSolid, folkSolid } from './solid.js';
-import { Colliders, Kit, buildGrass, STEP } from './terrain.js';
+import { Colliders, Kit, buildGrass, STEP, drawnGround } from './terrain.js';
 import { REAL } from './foliage.js';
 import { toadstool } from './shapes.js';
 import { capMaps, stalk, growPalms } from './trove.js';
@@ -223,7 +223,9 @@ function riverAt(x, z) {
   return RQ.river !== null;
 }
 
-export function heightAt(x, z) {
+let DRAWN = null;   // once the land is laid: the ground exactly as it is drawn (terrain.js, drawnGround). What stands on the ground stands on that; which spots will do is still asked of the land's own formula (landAt), so nothing moves
+export function heightAt(x, z) { return DRAWN ? DRAWN(x, z) : landAt(x, z); }
+function landAt(x, z) {
   let h = stageC(x, z);
   // rivers cut their valleys (only out in the new country)
   if (riverAt(x, z) && RQ.L < RQ.w + 80) {
@@ -247,7 +249,7 @@ export function heightAt(x, z) {
 
 /* ---------- water ---------- */
 function waterDepth(x, z) {
-  const h = heightAt(x, z);
+  const h = landAt(x, z);
   let d = SEA - h;
   if (riverAt(x, z) && RQ.L < RQ.w + 1) d = Math.max(d, RQ.s - h);
   return d > 0 ? d : 0;
@@ -263,6 +265,7 @@ const MOSS = ['#3f6a34', '#4a7a3a', '#2f5a2e'];
 const LEAF = ['#2f6a3a', '#3a7a40', '#24583a', '#4a8a3a', '#2a5048'];
 
 export function buildLeotik(scene) {
+  DRAWN = null;
   const rng = mulberry32(4409);
   const pick = a => a[Math.floor(rng() * a.length)];
   const col = new Colliders(heightAt);
@@ -282,7 +285,7 @@ export function buildLeotik(scene) {
     if (r < oldEdge(x, z) - 1) return true;                       // the old heart is all walkable
     if (Math.hypot(x - PERCH.x, z - PERCH.z) < 10) return true;
     if (volcanoH(x, z) > 66) return false;
-    const e = 1.5, gx = heightAt(x + e, z) - heightAt(x - e, z), gz = heightAt(x, z + e) - heightAt(x, z - e);
+    const e = 1.5, gx = landAt(x + e, z) - landAt(x - e, z), gz = landAt(x, z + e) - landAt(x, z - e);
     return Math.hypot(gx, gz) / (2 * e) < 1.5;
   }
   /* deep water you can swim in: rivers, the lagoon, and the sea close in round the island */
@@ -357,6 +360,7 @@ export function buildLeotik(scene) {
   }
   tg.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
   tg.computeVertexNormals(); tg.computeBoundingSphere();
+  DRAWN = drawnGround(landAt, [tg]);
   const terrain = new THREE.Mesh(tg, paint(toon(0xffffff, { vertexColors: true }), 'land'));
   terrain.receiveShadow = true; scene.add(terrain);
 
@@ -365,7 +369,7 @@ export function buildLeotik(scene) {
   const dData = new Uint8Array(DT * DT * 4);
   for (let j = 0; j < DT; j++) for (let i = 0; i < DT; i++) {
     const x = DBOX.x0 + (i + 0.5) / DT * DBOX.sx, z = DBOX.z0 + (j + 0.5) / DT * DBOX.sz;
-    const d = SEA - heightAt(x, z), k = (j * DT + i) * 4;
+    const d = SEA - landAt(x, z), k = (j * DT + i) * 4;
     dData[k] = clamp(Math.round(d / 40 * 255), 0, 255); dData[k + 1] = 0; dData[k + 2] = 0; dData[k + 3] = 255;
   }
   const depthTex = new THREE.DataTexture(dData, DT, DT, THREE.RGBAFormat);
@@ -585,7 +589,7 @@ export function buildLeotik(scene) {
   for (let i = 0; i < 3000 && trunks.mesh.count < 1290; i++) {
     const a = r2() * Math.PI * 2;
     const R = coastR(a), rr = R - 4 - r2() * 26, px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
-    if (beachiness(px, pz, a) < 0.55 || coastD(px, pz) < 3 || heightAt(px, pz) > SEA + 6 || nearRiver(px, pz, 2)) continue;
+    if (beachiness(px, pz, a) < 0.55 || coastD(px, pz) < 3 || landAt(px, pz) > SEA + 6 || nearRiver(px, pz, 2)) continue;
     if (onPier(px, pz, dockZ0, pierEnd) || Math.abs(px) < 22 && pz > 150) continue;
     palm(px, pz, 0.8 + r2() * 0.5);
   }
@@ -888,7 +892,7 @@ export function buildLeotik(scene) {
   if (palms.length) growPalms(scene, palms, paint(toon(0x8a7458, { vertexColors: true }), 'bark', 0.4), toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }));
   blocks.done(); trunks.done(); crowns.done(); crownsLo.done(); fronds.done(); fronds2.done(); shrooms.done(); stems.done(); rocks.done(); lava.done();
   const grows = (x, z) => {
-    if (coastD(x, z) < 4 || roadDist(x, z) < 3 || heightAt(x, z) < SEA + 1) return false;
+    if (coastD(x, z) < 4 || roadDist(x, z) < 3 || landAt(x, z) < SEA + 1) return false;
     for (const b of BOGS) if (Math.hypot(x - b.x, z - b.z) < b.r + 1) return false;
     if (onSolid(x, z)) return false;
     return Math.hypot(x - KEEP.x, z - KEEP.z) > 29;

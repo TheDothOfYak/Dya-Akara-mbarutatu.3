@@ -46,6 +46,7 @@ import { sculpt } from './beasts.js';
 import * as THREE from 'three';
 import { toon, ramp, glowSprite, outlineAll, paint } from './gfx.js';
 import { noSolid } from './solid.js';
+import { fin, petal } from './forms.js';
 
 const TAU = Math.PI * 2;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -466,11 +467,11 @@ export function buildHarkal(opts = {}) {
     const m = noOut(add(head, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.014, 4), scarM)); scarG.push(m);
   }
   // fins: tall dorsal, pectorals, small 2nd dorsal + anal, heterocercal tail
-  const dors = slab([[0.25, 0], [-0.05, 0.28], [-0.22, 0.46], [-0.28, 0.44], [-0.24, 0.2], [-0.35, 0]], 0.05).rotateY(-Math.PI / 2);
+  const dors = fin([[-0.06, 0.29, -0.31, 0.045], [0.1, 0.18, -0.27, 0.034], [0.26, 0.03, -0.235, 0.024], [0.4, -0.12, -0.235, 0.015], [0.48, -0.21, -0.262, 0.007]]);
   add(head, dors, finM, 0, 0.32, 0.25);
   const mid = chain[1].g;
-  add(mid, slab([[0.08, 0], [-0.06, 0.1], [-0.1, 0.1], [-0.12, 0]], 0.03).rotateY(-Math.PI / 2), finM, 0, 0.1, -0.5 + 0.15);
-  add(mid, slab([[0.08, 0], [-0.06, -0.1], [-0.1, -0.1], [-0.12, 0]], 0.03).rotateY(-Math.PI / 2), finM, 0, -0.1, -0.45 + 0.15);
+  add(mid, fin([[-0.02, 0.09, -0.12, 0.018], [0.05, 0.02, -0.11, 0.011], [0.11, -0.06, -0.115, 0.005]]), finM, 0, 0.1, -0.5 + 0.15);
+  add(mid, fin([[-0.02, 0.09, -0.12, 0.018], [0.05, 0.02, -0.11, 0.011], [0.11, -0.06, -0.115, 0.005]]).rotateZ(Math.PI), finM, 0, -0.1, -0.45 + 0.15);
   const pecs = [];
   for (const s of [-1, 1]) {
     const mir = new THREE.Group(); mir.scale.x = s; head.add(mir);
@@ -480,7 +481,8 @@ export function buildHarkal(opts = {}) {
   }
   const tailSeg = chain[2].g;
   const tail = new THREE.Group(); tail.position.z = -1.0 - chain[2].pivot; tailSeg.add(tail);
-  add(tail, smoothSlab([[0.12, 0], [-0.2, 0.3], [-0.42, 0.62], [-0.36, 0.64], [-0.2, 0.25], [-0.2, 0], [-0.32, -0.32], [-0.24, -0.34], [0.05, -0.04]], 0.05).rotateY(-Math.PI / 2), finM);
+  add(tail, fin([[-0.05, 0.13, -0.18, 0.034], [0.12, 0.02, -0.2, 0.026], [0.34, -0.17, -0.31, 0.018], [0.56, -0.33, -0.41, 0.01], [0.66, -0.41, -0.445, 0.005]]), finM);
+  add(tail, fin([[-0.05, 0.13, -0.18, 0.034], [0.08, 0.04, -0.19, 0.024], [0.22, -0.11, -0.24, 0.014], [0.34, -0.235, -0.285, 0.006]]).rotateZ(Math.PI), finM);
 
   finish(root, 0.022);
   bio.glow(0);
@@ -883,15 +885,15 @@ export function buildGrothyn(opts = {}) {
   add(root, new THREE.CircleGeometry(0.29, 20).rotateX(-Math.PI / 2), innerM, 0, 1.0, 0);
   const hole = glowSprite(E.glow, 0.7, 0.35); hole.position.y = 1.05; root.add(hole);
   // four petals lying flush against the cone, hinged at the rim
-  const petalG = smoothSlab([[0, 0.02], [0.13, -0.12], [0.17, -0.42], [0.1, -0.68], [0, -0.8], [-0.1, -0.68], [-0.17, -0.42], [-0.13, -0.12]], 0.035);
-  const veinG = new THREE.BoxGeometry(0.025, 0.62, 0.02);
+  const petalG = petal([[-0.02, 0.055, 0], [0.12, 0.13, 0.012], [0.32, 0.178, 0.024], [0.5, 0.16, 0.05], [0.66, 0.1, 0.1], [0.78, 0.03, 0.165]], 0.013, 1.25);   // each one curves round the cone and turns out at its tip
+  const veinG = petal([[0.06, 0.01, 0.014], [0.32, 0.013, 0.032], [0.5, 0.012, 0.058], [0.7, 0.007, 0.125]], 0.009, 0);
   const petals = [];
   for (let i = 0; i < 4; i++) {
     const az = Math.PI / 4 + i * Math.PI / 2;
     const hinge = new THREE.Group(); hinge.position.set(Math.sin(az) * 0.42, 1.13, Math.cos(az) * 0.42); hinge.rotation.y = az; root.add(hinge);
     const leaf = new THREE.Group(); hinge.add(leaf);
     add(leaf, petalG, petalM, 0, 0, 0.03);
-    noOut(add(leaf, veinG, veinM, 0, -0.36, 0.055));
+    noOut(add(leaf, veinG, veinM, 0, 0, 0.034));
     petals.push(leaf);
   }
   // the vine: a chain of tapered segments that lengthen as it lashes

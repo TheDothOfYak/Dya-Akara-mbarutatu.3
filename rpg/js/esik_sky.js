@@ -40,6 +40,7 @@ import { sculpt } from './beasts.js';
 import * as THREE from 'three';
 import { toon, ramp, glowSprite, outlineAll } from './gfx.js';
 import { noSolid } from './solid.js';
+import { hull, on, limb, plumage } from './forms.js';
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -244,76 +245,87 @@ export function buildAlbaliByrd(opts = {}) {
   bio.reg(filmM, 1.0, toxic ? 3.5 : 3.0);
   const R = 0.38;                                   // the ball
   const body = new THREE.Group(); body.position.y = 0.48; root.add(body);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 16), plume); ball.scale.set(1, 0.97, 1); body.add(ball);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(R * 0.78, 16, 12), bellyM);
-  belly.scale.set(0.95, 0.9, 0.55); belly.position.set(0, -0.08, R * 0.6); body.add(belly);
-  // a few feather tufts give the ball texture: cheeks, crown curl and a tail puff
-  const tuftG = mergeGeos([
-    [new THREE.SphereGeometry(0.07, 8, 6), M4(-0.27, -0.02, 0.22, 0, 0, 0, 1, 0.8, 0.8)],
-    [new THREE.SphereGeometry(0.07, 8, 6), M4(0.27, -0.02, 0.22, 0, 0, 0, 1, 0.8, 0.8)],
-    [new THREE.ConeGeometry(0.05, 0.16, 6), M4(0, 0.38, -0.12, -0.9, 0, 0)],
-    [new THREE.ConeGeometry(0.04, 0.12, 6), M4(0.06, 0.36, -0.18, -1.1, 0, -0.4)],
-  ]);
-  body.add(new THREE.Mesh(tuftG, plume));
-  const tailG = mergeGeos([-0.5, 0, 0.5].map(a => [new THREE.SphereGeometry(0.12, 8, 6), M4(Math.sin(a) * 0.1, 0.08 + Math.cos(a) * 0.04, -R - 0.06, -0.5, a, 0, 0.55, 0.25, 1.1)]));
-  const tail = new THREE.Mesh(tailG, tipM); body.add(tail);
+  // a ball of a bird: round, a little fuller at the breast, drawn to a soft point at the tail, feathered all over
+  const BS = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 - (0.045 + 0.91 * i / 10)), c = Math.cos(a), w = Math.sin(a) * R; BS.push([c * R * (c < 0 ? 1.12 : 1), c < 0 ? 0.045 * c * c : 0, w, w * 0.96, w * 0.98]); }
+  const ball = new THREE.Mesh(hull(BS, { rings: 28, seg: 24 }), plume); body.add(ball);
+  const back = [], breast = [];
+  for (let r = 0; r < 8; r++) {
+    const z = 0.27 - r * 0.082, w = Math.sqrt(Math.max(0.05, 1 - (z / 0.44) ** 2)), n = Math.round(6 + 11 * w);
+    for (let i = 0; i < n; i++) { const a = (i + (r % 2) * 0.5) / n * TAU, up = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (z > 0.17 && up < 2.0) continue; (up > 1.95 && z > -0.12 ? breast : back).push([...on(BS, z, a, -0.014), 0.8 + 0.3 * w]); }
+  }
+  body.add(new THREE.Mesh(plumage(back, [0, -0.25, -1], 0.075, 0.056, 0.014, 0.16), plume));
+  body.add(new THREE.Mesh(plumage(breast, [0, -0.6, -0.75], 0.07, 0.055, 0.014, 0.16), bellyM));
+  // cheeks, a curl on the crown and a fan of a tail
+  const cheek = []; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) cheek.push([...on(BS, 0.27 - k * 0.012, s * (1.72 + k * 0.17), -0.012), 0.95 - k * 0.1]);
+  body.add(new THREE.Mesh(plumage(cheek, q => [q[0] * 2, -0.5, -0.6], 0.055, 0.036, 0.018, 0.45), bellyM));
+  { const c = []; for (let k = 0; k < 5; k++) { const q = on(BS, -0.02 - k * 0.012, (k - 2) * 0.13, -0.01); c.push([...q, 1.1 - Math.abs(k - 2) * 0.16]); } body.add(new THREE.Mesh(plumage(c, q => [q[0] * 1.6, 1, -1.1], 0.085, 0.022, 0.014, 1.0), plume)); }
+  const tail = new THREE.Group(); tail.position.set(0, 0.07, -0.42); body.add(tail);
+  { const f = []; for (let k = -2; k <= 2; k++) f.push([k * 0.022, -Math.abs(k) * 0.006, 0.02, Math.sin(k * 0.2) * 0.3, 1, 0, 1 - Math.abs(k) * 0.09]); tail.add(new THREE.Mesh(plumage(f, q => [q[0] * 14, 0.35, -1], 0.125, 0.04, 0.011, 0.1), tipM)); const g = []; for (let k = -1; k <= 1; k++) g.push([k * 0.03, 0.02, 0.05, 0, 1, 0, 0.75]); tail.add(new THREE.Mesh(plumage(g, q => [q[0] * 9, 0.3, -1], 0.11, 0.05, 0.016, 0.12), plume)); }
 
   // face: big dark eyes with a highlight, small beak
   const eyes = [];
   for (const s of [-1, 1]) {
-    const e = new THREE.Group(); e.position.set(s * 0.15, 0.09, R * 0.9); e.rotation.y = s * 0.35; body.add(e);
+    const e = new THREE.Group(); { const q = on(BS, 0.305, s * 1.02, -0.022); e.position.set(q[0], q[1], q[2]); } e.rotation.y = s * 0.45; e.rotation.x = -0.1; body.add(e);
     e.add(noOut(new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), eyeM)));
     const h = noOut(new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 4), hiM)); h.position.set(0.015 * s, 0.02, 0.045); e.add(h);
     eyes.push(e);
   }
   {
     const L = [];
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; L.push([Math.sin(a) * 0.35, 0.93, 0.35 + Math.cos(a) * 0.3, 0.032]); }
-    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) L.push([sd * (0.3 + k * 0.08), 0.05 - k * 0.05, 0.92 - k * 0.04, 0.02]);
-    bioMesh(bioDots(L, R, R, R), pearl, ball).scale.setScalar(R);   // ball geometry is in metres
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, q = on(BS, 0.2 + Math.cos(a) * 0.1, Math.sin(a) * 0.42, 0.002); L.push([...q, 0.011, 0.5]); }
+    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) L.push([...on(BS, 0.335 - k * 0.012, sd * (1.5 + k * 0.22), 0.002), 0.0075, 0.5]);
+    bioMesh(bioDots(L), pearl, body);
   }
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 7), beakM);
-  beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.03, R + 0.04); beak.scale.set(1, 1, 0.7); body.add(beak);
+  const beak = new THREE.Mesh(limb(0.12, 0.052, 0.012, { swell: 0.004, at: 0.2, seg: 12 }).rotateX(Math.PI).translate(0, -0.05, 0), beakM);
+  beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.02, R + 0.065); beak.scale.set(1, 1, 0.8); beak.userData.noSkin = true; body.add(beak);
 
   // THE horn — one bone-white spike in a glossy film; it slides out of a feather collar
   const hornG = new THREE.Group(); hornG.position.set(0, 0.29, 0.22); hornG.rotation.x = 0.55; body.add(hornG);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.028, 6, 14), plume); collar.rotation.x = Math.PI / 2; hornG.add(collar);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.028, 6, 14), plume); collar.rotation.x = Math.PI / 2; collar.position.y = 0.035; hornG.add(collar);
   const hornS = new THREE.Group(); hornG.add(hornS);
   const hornPts = [];
   for (let i = 0; i <= 8; i++) { const t = i / 8; hornPts.push(new THREE.Vector2(0.058 * Math.pow(1 - t, 0.9) + 0.002, t * 0.44)); }
   const hornGeo = new THREE.LatheGeometry(hornPts, 10);
   { const p = hornGeo.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / 0.44; p.setZ(i, p.getZ(i) + 0.06 * t * t); } hornGeo.computeVertexNormals(); }
-  hornS.add(new THREE.Mesh(hornGeo, boneM));
+  { const h = new THREE.Mesh(hornGeo, boneM); h.userData.noSkin = true; hornS.add(h); }
   const film = noOut(new THREE.Mesh(hornGeo, filmM)); film.scale.set(1.28, 1.04, 1.28); film.position.y = -0.005; hornS.add(film);
   const hornGlow = glowSprite(toxic ? 0x8aff4a : 0xfff0c8, 0.22, 0); hornGlow.position.set(0, 0.44, 0.06); hornG.add(hornGlow);
 
   // wide wings: inner arm panel + outer hand that folds back over it
-  const innerSh = new THREE.Shape();
-  innerSh.moveTo(0, 0.13); innerSh.lineTo(0.42, 0.15); innerSh.lineTo(0.42, -0.2); scallop(innerSh, 0.42, -0.2, 0, -0.18, 5, 0.025); innerSh.lineTo(0, 0.13);
-  const outerSh = new THREE.Shape();
-  outerSh.moveTo(0, 0.15); outerSh.quadraticCurveTo(0.38, 0.17, 0.6, 0.02);
-  [[0.48, -0.06], [0.44, -0.16], [0.33, -0.15], [0.3, -0.25], [0.18, -0.2], [0.14, -0.27], [0.0, -0.2]].forEach(([x, z], i) => {
-    if (i % 2 === 0) outerSh.quadraticCurveTo(x + 0.06, z - 0.03, x, z); else outerSh.lineTo(x, z);
-  });
-  outerSh.lineTo(0, 0.15);
-  const innerGeo = slabGeo(innerSh, 0.025), outerGeo = slabGeo(outerSh, 0.025);
+  const flat = (x, z, k, c) => [x, 0, z, 0, 1, 0, k, c], along = q => q[7];
+  const lo = [], hi = [], pr = [];
+  for (let k = 0; k < 6; k++) lo.push(flat(0.02 + k * 0.076, 0.02, 0.92 + k * 0.03, [0.12 + k * 0.03, 0, -1]));
+  for (let k = 0; k < 5; k++) hi.push(flat(0.03 + k * 0.09, 0.115, 0.95, [0.1 + k * 0.03, 0, -1]));
+  for (let k = 0; k < 7; k++) { const a = 0.12 + k * 0.235; pr.push(flat(0.02 + (6 - k) * 0.012, 0.09 - k * 0.016, 1.24 - Math.abs(k - 1.5) * 0.07, [Math.cos(a), 0, -Math.sin(a)])); }
+  const cover = plumage(hi, along, 0.085, 0.058, 0.016, 0.06, 8).translate(0, 0.012, 0), bone = limb(0.42, 0.036, 0.022, { swell: 0.004 }).rotateZ(Math.PI / 2).translate(0, 0.004, 0.12);
+  const innerGeo = mergeGeos([[plumage(lo, along, 0.13, 0.048, 0.011, 0.02, 8), null]]), innerTop = mergeGeos([[cover, null], [bone, null]]);
+  const outerGeo = plumage(pr, along, 0.24, 0.044, 0.011, 0.02, 8), outerTop = plumage([0, 1, 2, 3, 4].map(k => { const a = 0.1 + k * 0.33; return flat(0.0, 0.1 - k * 0.022, 1, [Math.cos(a), 0, -Math.sin(a)]); }), along, 0.11, 0.045, 0.015, 0.05, 8).translate(0, 0.011, 0);
   const wings = [];
   const wingDots = bioDots([[0.5, -0.03], [0.42, -0.12], [0.32, -0.17], [0.22, -0.18], [0.12, -0.19]].flatMap(([x, z]) => [[x, 0.014, z, 0, 1, 0, 0.022, 0.4], [x, -0.014, z, 0, -1, 0, 0.022, 0.4]]));
   for (const s of [-1, 1]) {
     const shoulder = new THREE.Group(); shoulder.position.set(s * 0.355, 0.1, 0.0); shoulder.scale.x = s; body.add(shoulder);
     const arm = new THREE.Group(); arm.rotation.order = 'YXZ'; shoulder.add(arm);
-    arm.add(new THREE.Mesh(innerGeo, wingM));
+    arm.add(new THREE.Mesh(innerGeo, wingM), new THREE.Mesh(innerTop, plume));
     const hand = new THREE.Group(); hand.position.set(0.4, -0.016, 0); arm.add(hand);
-    hand.add(new THREE.Mesh(outerGeo, tipM));
+    hand.add(new THREE.Mesh(outerGeo, tipM), new THREE.Mesh(outerTop, wingM));
     bioMesh(wingDots, pearl, hand);
     wings.push({ arm, hand });
+  }
+
+  // the same wings folded: long feathers lying back along its sides, shorter ones over them
+  const folds = [];
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group(); body.add(g); const lo = [], hi = [];
+    for (let k = 0; k < 5; k++) lo.push([...on(BS, -0.02 - k * 0.028, s * (1.22 + k * 0.13), 0.012 + k * 0.002), 1.12 - k * 0.07]);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4 - r; k++) hi.push([...on(BS, 0.13 - r * 0.075 - k * 0.012, s * (1.2 + r * 0.08 + k * 0.15), 0.02), 1.05 - k * 0.08]);
+    g.add(new THREE.Mesh(plumage(lo, [0, -0.22, -1], 0.155, 0.042, 0.012, 0.03, 8), tipM), new THREE.Mesh(plumage(hi, [0, -0.25, -1], 0.085, 0.05, 0.018, 0.1, 8), wingM)); folds.push(g);
   }
 
   // tiny legs
   const legs = [];
   for (const s of [-1, 1]) {
     const l = new THREE.Group(); l.position.set(s * 0.12, -R + 0.04, 0.04); body.add(l);
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.12, 6), legM); shin.position.y = -0.05; l.add(shin);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.12, 6), legM); shin.position.y = -0.05; l.add(shin); l.add(new THREE.Mesh(limb(0.05, 0.055, 0.03, { swell: 0.01 }), bellyM));
     const f = footGroup(0.07, 0.014, legM, clawM); f.position.y = -0.1; l.add(f);
     legs.push(l);
   }
@@ -350,10 +362,11 @@ export function buildAlbaliByrd(opts = {}) {
         w.arm.rotation.x = lerp(-1.3, 0, open);
         w.arm.rotation.y = lerp(1.78, st.diving ? 0.6 : 0.05, open);   // folded: laid back and in against the ball
         w.arm.rotation.z = lerp(-0.35, flap, open);
-        w.arm.scale.setScalar(lerp(0.72, 1, open));
+        w.arm.visible = open > 0.12; w.arm.scale.setScalar(lerp(0.4, 1, open));
         w.hand.rotation.y = lerp(2.85, st.diving ? 0.5 : -Math.sin(ph - 0.8) * 0.15 * fly, open);
         w.hand.rotation.z = flying ? Math.sin(ph - 0.6) * 0.35 : 0;
       });
+      folds.forEach(g => { g.visible = open < 0.5; g.scale.setScalar(1 - open * 0.25); });
       legs.forEach((l, i) => { l.rotation.x = fly * 1.1 + (1 - fly) * Math.sin(hop + i * 0.3) * 0.2 * Math.min(1, sp); });
       tail.rotation.x = Math.sin(st.t * 3) * 0.08 - fly * 0.2;
       // blink every few seconds

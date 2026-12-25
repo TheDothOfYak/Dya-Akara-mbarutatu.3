@@ -101,6 +101,50 @@ function slab(o, a, b) {
   return t0;
 }
 
+/* The ground exactly as it is drawn. The land's own formula has curves in it finer than the squares the land is drawn
+   with, so on a slope or under a crag what you stood on (and what a rock, a wall or a post was set on) was not quite the
+   ground you saw: feet sank in it here and hung over it there. Hand this the grids the land was drawn from (their rows of
+   x, their columns of z, their heights: triangles split from (x0, z1) to (x1, z0), as three's planes are), the finest
+   first, and it says how high the drawn ground is. Where fine grids overlap, the upper one is what shows. */
+export function drawnGround(raw, fine, wide = []) {
+  const grid = g => {
+    if (g.isBufferGeometry) {   // a plane laid flat, after its heights are set
+      const P = g.attributes.position, p = g.parameters, nx = p.widthSegments + 1, nz = p.heightSegments + 1;
+      const xs = new Float64Array(nx), zs = new Float64Array(nz), ys = new Float32Array(nx * nz);
+      for (let i = 0; i < nx; i++) xs[i] = P.getX(i);
+      for (let j = 0; j < nz; j++) zs[j] = P.getZ(j * nx);
+      for (let i = 0; i < nx * nz; i++) ys[i] = P.getY(i);
+      return { xs, zs, ys };
+    }
+    return { ...g, ys: Float32Array.from(g.ys) };
+  };
+  const find = (a, v) => { let lo = 0, hi = a.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= v) lo = m; else hi = m; } return lo; };
+  const at = ({ xs, zs, ys }, x, z) => {
+    const nx = xs.length, i = find(xs, x), j = find(zs, z), k = j * nx + i, u = (x - xs[i]) / (xs[i + 1] - xs[i]), v = (z - zs[j]) / (zs[j + 1] - zs[j]);
+    const b = ys[k + 1], c = ys[k + nx];
+    if (u + v <= 1) { const a = ys[k]; return a + (b - a) * u + (c - a) * v; }
+    const d = ys[k + nx + 1]; return d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  };
+  const has = (g, x, z) => x >= g.xs[0] && x <= g.xs[g.xs.length - 1] && z >= g.zs[0] && z <= g.zs[g.zs.length - 1];
+  const F = fine.map(grid), W = wide.map(grid);
+  return (x, z) => {
+    let h = -Infinity;
+    for (const g of F) if (has(g, x, z)) h = Math.max(h, at(g, x, z));
+    if (h > -Infinity) return h;
+    for (const g of W) if (has(g, x, z)) return at(g, x, z);
+    return raw(x, z);
+  };
+}
+
+/* where two grids of land meet, each worked out its own slope from its own triangles, and the light broke along the seam.
+   Here the points on(x, z) take their slope from the land itself, the same on both sides. Call after computeVertexNormals. */
+export function seamNormals(g, raw, on, e = 3) {
+  const P = g.attributes.position, N = g.attributes.normal, n = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), z = P.getZ(i); if (!on(x, z)) continue;
+    n.set(raw(x - e, z) - raw(x + e, z), 2 * e, raw(x, z - e) - raw(x, z + e)).normalize(); N.setXYZ(i, n.x, n.y, n.z);
+  }
+}
 export class Kit {
   constructor(scene, geo, mat, max, shadow = true) {
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
