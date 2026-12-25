@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved.">
+<title>The Eye of the Sunear’Zikhron · a pitch you can fly</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#04070d">
+<link rel="stylesheet" href="eye.css">
+<script type="importmap">{ "imports": { "three": "../../rpg/vendor/three.module.min.js", "three/addons/": "../../rpg/vendor/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="rim"></div>
+<div id="hud" class="off">
+  <div class="bars"><label>Feathers<i><b id="b-life"></b></i></label><label>Breath<i><b id="b-air"></b></i></label></div>
+  <div id="mem"><b id="n-mem">0</b> memories</div>
+  <svg id="ring" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="44" class="w"/><circle r="30" class="s"/><path id="me" d="M0-7 L5 6 L0 3 L-5 6Z"/><circle id="heart" r="3"/></svg>
+  <div id="say" role="status"></div>
+</div>
+<button id="flap" class="touch" type="button">Flap</button>
+<main id="menu">
+  <div class="box">
+    <h1>The Eye of the Sunear’Zikhron</h1>
+    <p id="lead">The storm has always existed and has never been weak. Fly inside its eye, keep pace with it, and what dwells there will tell you something true.</p>
+    <div id="told" hidden></div>
+    <button id="go" class="primary" type="button" data-pad="first" disabled>Waking the storm…</button>
+    <p class="how kb-hint">Steer with the arrow keys or WASD, or drag the mouse. Space beats your wings. Shift folds them to dive.</p>
+    <p class="how ps-hint">Left stick steers. ✕ beats your wings. R2 folds them to dive.</p>
+    <p class="how tc">Drag anywhere to steer. The button beats your wings.</p>
+    <p class="links"><a href="../index.html">All pitches</a> <a href="../../index.html">Flake Games</a></p>
+    <p class="copyright">© 2026 Isaac Flake. All Rights Reserved.</p>
+  </div>
+</main>
+<script src="../../js/flake/pad.js"></script>
+<script type="module" src="eye.js"></script>
+</body>
+</html>

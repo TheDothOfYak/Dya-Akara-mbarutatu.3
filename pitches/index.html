@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved.">
+<title>Pitches · Flake Games</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07070d">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { background: #07070d; color: #efe6d0; font: 18px/1.6 Georgia, 'Times New Roman', serif; scroll-behavior: smooth; }
+a { color: #ffd694; }
+.top { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: max(20px, env(safe-area-inset-top)) clamp(18px, 5vw, 80px); display: flex; gap: 24px; font-size: 16px; } .top a { text-decoration: none; text-shadow: 0 1px 6px #000; }
+.pitch { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; overflow: hidden; }
+.pitch img { position: absolute; inset: 0; width: 100%; height: 76%; object-fit: cover; object-position: 62% 30%; }
+.pitch::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #07070d 0, #07070d 24%, rgba(7, 7, 13, .72) 44%, rgba(7, 7, 13, 0) 70%); }
+.words { position: relative; z-index: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 0 clamp(18px, 5vw, 80px) clamp(36px, 7vh, 84px); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px 64px; align-items: end; }
+h1, h2 { font-size: clamp(38px, 5.4vw, 78px); line-height: 1.03; color: #ffe2ab; text-shadow: 0 2px 30px rgba(0, 0, 0, .8); } .words p + p { margin-top: 12px; } .hook { font-size: clamp(18px, 1.6vw, 22px); margin-top: 16px; max-width: 30em; }
+.play { display: inline-block; margin-top: 24px; font-weight: bold; font-size: 20px; color: #2a1604; background: linear-gradient(180deg, #ffe8bd, #f2a94e); border-radius: 10px; padding: 12px 42px; text-decoration: none; transition: transform .16s; } .play:hover, .play:focus-visible { transform: translateY(-2px); outline: none; box-shadow: 0 0 0 3px rgba(255, 226, 171, .4); }
+.more { font-size: 16.5px; color: #d9cfb8; } .more b { color: #ffe2ab; font-weight: normal; }
+.ideas { max-width: 1320px; margin: 0 auto; padding: clamp(50px, 9vh, 110px) clamp(18px, 5vw, 80px); } .ideas h2 { font-size: clamp(32px, 3.8vw, 54px); } .ideas > p { max-width: 38em; margin: 12px 0 34px; color: #cfc4aa; }
+.idea { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 6px 48px; padding: 22px 0; border-top: 1px solid rgba(255, 226, 171, .16); } .idea h3 { font-size: 23px; font-weight: normal; color: #ffe2ab; line-height: 1.25; } .idea p { max-width: 42em; color: #ddd3bc; font-size: 17px; }
+footer { text-align: center; opacity: .5; font-size: 12px; padding: 0 0 40px; }
+@media (max-width: 860px) { .words, .idea { grid-template-columns: 1fr; } .pitch::after { background: linear-gradient(0deg, #07070d 0, rgba(7, 7, 13, .86) 58%, rgba(7, 7, 13, 0) 90%); } .pitch img { height: 62%; } }
+</style>
+</head>
+<body>
+<nav class="top"><a href="../index.html">‹ Flake Games</a><a href="#ideas">More ideas</a></nav>
+<main>
+<section class="pitch"><img src="img/eye.jpg" alt="A rider on a Kuni Byrd flying over a dark forest inside a storm of teal and violet light"><div class="words">
+  <div><h1>The Eye of the Sunear’Zikhron</h1><p class="hook">Fly a Kuni Byrd inside the storm that has never been weak. Keep pace with its eye, and what dwells there tells you something true about your next flight.</p><a class="play" href="eye/index.html" data-pad="first">Fly it</a></div>
+  <div class="more"><p><b>What works now:</b> one storm after another, each with its own path, land and sea; lift along the walls; memories to gather; RubberMcFly that draw you on. Every prophecy is read off the storm you’ll meet next, so it’s never wrong.</p><p><b>The whole game:</b> follow the storm from Velki to Xikia to Leotik and through the Duat between them. Land where it uncovers old places and walk among the memories of folk who once lived there. Prophecies stack up into a mystery that only the storm knows the end of.</p></div>
+</div></section>
+<section class="pitch"><img src="img/truth.jpg" alt="A brass relic on a workshop table with a creature of light standing above it"><div class="words">
+  <div><h2>Singing a Truth</h2><p class="hook">A piece of the creature. A little liquid stygian. And its song. Sing it well, with your finger or your real voice, and the creature stands up out of the light.</p><a class="play" href="truth/index.html">Sing it</a></div>
+  <div class="more"><p><b>What works now:</b> eleven creatures, each singing a new song every time, because a token is one creature and not the kind. Sing with a mouse, a finger, a controller or a microphone. What you sing badly stays torn.</p><p><b>The whole game:</b> you’re a singer for hire in an Eikar town. Folk bring you teeth, feathers and stories. You go out to hear the living creature first, learn its song, then sing its truth at the bench. The tokens you make could be played in Dya’Akara, with how well you sang deciding how true they fight.</p></div>
+</div></section>
+<section class="ideas" id="ideas"><h2>More ideas</h2><p>Proposals only. Nothing here is part of the world until Isaac says so.</p>
+  <article class="idea"><h3>One storm over every game</h3><p>The Sunear’Zikhron moves by the real clock. The home page shows which Tatu it’s over tonight. Whatever game is set there feels it: waves of light in Torcain’s Run, restless beasts in Dya’Akara, a rougher ride in Lútut Rider. Friends playing at the same hour meet the same storm.</p></article>
+  <article class="idea"><h3>A Rokarvac that fills itself in</h3><p>Every creature you meet in any game writes its page in your own Rokarvac. A Kofi fed in one game, a Harkal outrun in another. Pages you haven’t earned stay as pencil outlines.</p></article>
+  <article class="idea"><h3>The Vel’s Errand</h3><p>A quiet puzzle game about the Duskareth’s lowest rank, who move objects through the Duat. You can put a thing into the Duat here and take it out over there, but the Duat doesn’t like things it doesn’t know, and it starts moving them back.</p></article>
+  <article class="idea"><h3>Hoard Night</h3><p>A couch game for four controllers. Everyone is a Mikolo Moko in one dark camp with one Relic. You can’t fight, only hide, zigzag and lie about where you’re going. Two minutes a round.</p></article>
+  <article class="idea"><h3>The Builder’s Hammer</h3><p>A Keilia building game. Raise bridges and halls with a hammer the Kalo made, piece by overlapping piece, then watch the storm test them. Use the hammer to hurt someone and the game ends for good, because that’s the law.</p></article>
+  <article class="idea"><h3>Albali: Five Lives</h3><p>Play one Albali Byrd through all five stages: tree, bud, fruit and on to the great bird. Each stage plays differently. As a tree you can only choose where your roots go. At the end you guard the tree that will be the next you.</p></article>
+  <article class="idea"><h3>A creature of the day</h3><p>One small challenge a day on the home page, the same for everyone. Sing today’s creature, race today’s Punk, or beat today’s token hand, then see how your friends did.</p></article>
+</section>
+</main>
+<footer>© 2026 Isaac Flake. All Rights Reserved.</footer>
+<script src="../js/flake/pad.js"></script><script>if (window.FlakePad) FlakePad.init({ menus: ['body'], back: () => { location.href = '../index.html'; } });</script>
+</body>
+</html>

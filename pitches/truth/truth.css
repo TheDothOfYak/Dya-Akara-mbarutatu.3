@@ -1,0 +1,26 @@
+/* © 2026 Isaac Flake. All Rights Reserved. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #0a0705; color: #f6ead2; font: 17px/1.55 Georgia, 'Times New Roman', serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; } #o { pointer-events: none; }
+#menu { position: fixed; inset: 0; display: flex; padding: clamp(18px, 5vw, 90px); background: linear-gradient(90deg, rgba(8, 5, 3, .86), rgba(8, 5, 3, .4) 46%, transparent 68%); transition: opacity .7s; overflow-y: auto; touch-action: pan-y; }
+#menu.off { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .7s, visibility 0s .7s; }
+.box { max-width: 590px; margin-block: auto; }
+h1 { font-size: clamp(38px, 5.4vw, 78px); line-height: 1.04; color: #ffe3b0; text-shadow: 0 0 60px rgba(255, 180, 90, .45); margin-bottom: 18px; }
+#lead { font-size: clamp(16px, 1.4vw, 20px); color: #e6d6b8; max-width: 31em; margin-bottom: 22px; }
+#lead b { color: #ffe3b0; }
+#picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 9px; margin-bottom: 24px; }
+#picks button { text-align: left; font: 16px/1.25 Georgia, serif; color: #f0e2c6; background: rgba(30, 20, 12, .66); border: 0; box-shadow: inset 0 0 0 1px rgba(255, 220, 160, .16); border-radius: 9px; padding: 10px 12px; cursor: pointer; }
+#picks button small { display: block; font-size: 13px; color: #b7a384; margin-top: 2px; }
+#picks button:hover, #picks button:focus-visible { box-shadow: inset 0 0 0 1px #ffc978; outline: none; } #picks button[aria-pressed=true] { background: rgba(96, 60, 24, .8); box-shadow: inset 0 0 0 2px #ffc978; }
+.row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.primary { font: bold 20px Georgia, serif; color: #2a1604; background: linear-gradient(180deg, #ffe8bd, #f2a94e); border: 0; border-radius: 10px; padding: 14px 44px; cursor: pointer; box-shadow: 0 10px 40px -8px rgba(255, 170, 80, .7); transition: transform .16s, box-shadow .2s; }
+.primary:hover, .primary:focus-visible { transform: translateY(-2px); outline: none; box-shadow: 0 14px 54px -6px rgba(255, 180, 90, .95); } .primary:disabled { opacity: .55; }
+.ghost { font: 16px Georgia, serif; color: #f0e2c6; background: rgba(20, 14, 9, .5); border: 1px solid rgba(255, 220, 160, .35); border-radius: 10px; padding: 12px 18px; cursor: pointer; } .ghost[aria-pressed=true] { background: #1f4a4d; border-color: #7fe8e4; } .ghost:focus-visible { outline: 2px solid #ffc978; }
+.how { color: #b7a384; font-size: 15px; margin-top: 18px; } .tc { display: none; }
+.links { margin-top: 18px; } .links a { color: #ffc978; margin-right: 18px; font-size: 15px; }
+.copyright { opacity: .5; font-size: 11px; margin-top: 14px; }
+#hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s; } #hud.off { opacity: 0; } #hud.off button { pointer-events: none; }
+#quit { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255, 220, 160, .35); background: rgba(12, 8, 5, .5); color: #ffe3b0; font-size: 24px; pointer-events: auto; cursor: pointer; }
+#say { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); width: min(620px, 78vw); text-align: center; font-size: clamp(18px, 2vw, 26px); opacity: 0; transition: opacity .7s; text-shadow: 0 1px 8px #000; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) { #menu { background: linear-gradient(0deg, rgba(8, 5, 3, .95) 56%, transparent 92%); } .box { margin-block: auto 0; } }
+@media (pointer: coarse) { .kb-hint { display: none; } .tc { display: block; } }

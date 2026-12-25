@@ -1,0 +1,26 @@
+/* © 2026 Isaac Flake. All Rights Reserved. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #04070d; color: #e9f6f6; font: 17px/1.55 Georgia, 'Times New Roman', serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#rim { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 90, 60, .5)); }
+#menu { position: fixed; inset: 0; display: flex; align-items: center; padding: clamp(18px, 6vw, 110px); background: linear-gradient(90deg, rgba(3, 7, 13, .82), rgba(3, 7, 13, .25) 58%, transparent); transition: opacity .8s; overflow-y: auto; }
+#menu.off { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .8s, visibility 0s .8s; }
+.box { max-width: 600px; margin-block: auto; }
+h1 { font-size: clamp(36px, 5.6vw, 76px); line-height: 1.04; color: #d5fbff; text-shadow: 0 0 60px rgba(90, 230, 255, .5); margin-bottom: 20px; }
+#lead { font-size: clamp(17px, 1.5vw, 21px); color: #cfe3e6; max-width: 30em; margin-bottom: 26px; }
+#told { font-size: clamp(19px, 1.8vw, 25px); line-height: 1.45; color: #ffe9b8; border-left: 3px solid #ffd27a; padding: 4px 0 4px 18px; margin-bottom: 26px; font-style: italic; }
+#told small { display: block; font-style: normal; font-size: 15px; color: #a9c4c8; margin-top: 8px; }
+.primary { font: bold 20px Georgia, serif; color: #04222a; background: linear-gradient(180deg, #d9fdff, #6fe3ee); border: 0; border-radius: 10px; padding: 14px 44px; cursor: pointer; box-shadow: 0 10px 40px -8px rgba(90, 230, 255, .7); transition: transform .16s, box-shadow .2s; }
+.primary:hover, .primary:focus-visible { transform: translateY(-2px) scale(1.02); outline: none; box-shadow: 0 14px 54px -6px rgba(90, 230, 255, .95); }
+.primary:disabled { opacity: .55; cursor: default; transform: none; }
+.how { color: #9fb9be; font-size: 15px; margin-top: 18px; } .tc { display: none; }
+.links { margin-top: 22px; } .links a { color: #8fdfe6; margin-right: 18px; font-size: 15px; }
+.copyright { opacity: .5; font-size: 11px; margin-top: 16px; }
+#hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s; text-shadow: 0 1px 6px #000; } #hud.off { opacity: 0; }
+.bars { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); width: min(230px, 40vw); font-size: 14px; color: #cfe3e6; }
+.bars i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .16); margin: 3px 0 10px; overflow: hidden; } .bars b { display: block; height: 100%; width: 100%; border-radius: 3px; background: #ffd27a; transform-origin: left; } #b-air { background: #6fe3ee; }
+#mem { position: absolute; left: 0; right: 0; top: max(18px, env(safe-area-inset-top)); text-align: center; font-size: 16px; color: #cfe3e6; } #mem b { font-size: 26px; color: #ffe9b8; }
+#ring { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(18px, env(safe-area-inset-top)); width: 104px; } #ring .w { fill: rgba(4, 12, 20, .45); stroke: #6fe3ee; stroke-width: 2; stroke-dasharray: 5 3; } #ring .s { fill: none; stroke: rgba(255, 255, 255, .13); } #me { fill: #fff; } #heart { fill: #ffd27a; opacity: 0; }
+#say { position: absolute; left: 50%; top: 23%; transform: translateX(-50%); width: min(620px, 88vw); text-align: center; font-size: clamp(18px, 2vw, 26px); color: #eafcff; opacity: 0; transition: opacity .7s; }
+.touch { display: none; position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(30px, env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; border: 1px solid rgba(160, 240, 255, .6); background: rgba(10, 40, 52, .45); color: #d5fbff; font: 18px Georgia, serif; }
+@media (pointer: coarse) { .kb-hint { display: none; } .tc { display: block; } body.play .touch { display: block; } }

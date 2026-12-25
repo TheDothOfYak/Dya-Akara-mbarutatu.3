@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- © 2026 Isaac Flake. All Rights Reserved. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="copyright" content="© 2026 Isaac Flake. All Rights Reserved.">
+<title>Singing a Truth · a pitch you can sing</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a0705">
+<link rel="stylesheet" href="truth.css">
+<script type="importmap">{ "imports": { "three": "../../rpg/vendor/three.module.min.js", "three/addons/": "../../rpg/vendor/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<div id="hud" class="off"><button id="quit" type="button" aria-label="Stop singing">‹</button><div id="say" role="status"></div></div>
+<main id="menu">
+  <div class="box">
+    <h1>Singing a Truth</h1>
+    <p id="lead">A piece of the creature. A little liquid stygian. And its song, sung while the stygian goes in. Sing it well and the creature stands up out of the light.</p>
+    <div id="picks" role="group" aria-label="Choose a piece to sing for"></div>
+    <div class="row"><button id="go" class="primary" type="button" data-pad="first" disabled>Lighting the lamps…</button><button id="mic" class="ghost" type="button" aria-pressed="false">Use my own voice</button></div>
+    <p class="how kb-hint">Hold the mouse button and move up and down to follow the light. Or hold Space and use the up and down arrows.</p>
+    <p class="how ps-hint">Hold ✕ to sing. Left stick moves your voice up and down.</p>
+    <p class="how tc">Hold a finger down and slide it up and down to follow the light.</p>
+    <p class="links"><a href="../index.html">All pitches</a> <a href="../../index.html">Flake Games</a></p>
+    <p class="copyright">© 2026 Isaac Flake. All Rights Reserved.</p>
+  </div>
+</main>
+<script src="../../js/flake/pad.js"></script>
+<script type="module" src="truth.js"></script>
+</body>
+</html>
