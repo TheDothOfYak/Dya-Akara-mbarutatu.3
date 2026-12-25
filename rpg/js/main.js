@@ -233,7 +233,7 @@ const sky = buildSky(scene, buildEldiShip, REGION === 'leotik' ? 'storm' : 'gold
 /* and behind the ridge you can see, the higher ranges you can't get to, one behind another into the blue (the full game) */
 if (FULL && REAL.on && (REGION === 'xilia' || REGION === 'aakalay')) {
   const R = mulberry32(4711), list = [];
-  for (let i = 0; i < 17; i++) { const a = (i + 0.2 + 0.6 * R()) / 17 * Math.PI * 2, d = 1500 + R() * 1100; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: (430 + R() * 420) * d / 1700, r: 520 + R() * 420, sz: 0.7 + R() * 0.7, turn: R() * 6.28, snow: 1 }); }
+  for (let i = 0; i < 26; i++) { const a = (i + 0.2 + 0.6 * R()) / 26 * Math.PI * 2, d = 1900 + R() * 1000; list.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, h: (330 + R() * 210) * d / 1700, r: 900 + R() * 420, sz: 0.8 + R() * 0.5, turn: R() * 6.28, snow: 1 }); }
   farPeaks(scene, list, -20);
 }
 /* day and night: the sun crosses the sky; at night the Esik glow */

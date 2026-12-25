@@ -6,6 +6,7 @@
    daynight.js, dawn, golden day, dusk and a blue-violet night with
    Pia'don's outer cloud as a pale band across the stars.
    ============================================================ */
+import { FULL } from './tier.js';
 import * as THREE from 'three';
 import { REAL, cloudPicture } from './foliage.js';
 import { fbm, mulberry32 } from './util.js';
@@ -36,7 +37,7 @@ if (REAL.on) {
   K.fog_pars_vertex = K.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogUp;');
   K.fog_vertex = K.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogUp = dot( viewMatrix[ 1 ].xyz, mvPosition.xyz ) / max( length( mvPosition.xyz ), 0.001 );');
   K.fog_pars_fragment = K.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogUp;');
-  K.fog_fragment = K.fog_fragment.replace(/mix\( gl_FragColor\.rgb, fogColor, fogFactor \)/, 'mix( gl_FragColor.rgb, fogColor * mix( vec3( 1.0 ), vec3( 0.30, 0.44, 0.86 ), smoothstep( 0.015, 0.34, vFogUp ) ), fogFactor * ( 1.0 - 0.25 * smoothstep( 0.05, 0.4, vFogUp ) ) )');
+  K.fog_fragment = K.fog_fragment.replace(/mix\( gl_FragColor\.rgb, fogColor, fogFactor \)/, 'mix( gl_FragColor.rgb, fogColor * mix( vec3( 1.0 ), ' + (FULL ? 'vec3( 0.30, 0.44, 0.86 )' : 'vec3( 0.62, 0.72, 0.94 )') + ', smoothstep( 0.015, 0.34, vFogUp ) ), fogFactor * ( 1.0 - 0.25 * smoothstep( 0.05, 0.4, vFogUp ) ) )');
 }
 /* the sky as it really is (heavens.js holds what is beyond it): the colours of the hour, the sun's own glare in the haze,
    and behind them, by day only just and by night in full, Pia'don's outer cloud */
@@ -321,7 +322,8 @@ export function buildSky(scene, buildShip, palName = 'golden') {
       if (stars) { const w = stars.material.uniforms; w.uK.value = st.stars * (0.35 + 0.65 * st.night) * (pal.storm ? 0.5 : 1); w.uUp.value = st.night; }
       if (vapour) { const L = vapour.light, p = v => Math.pow(v, 2.2), a = st.zen, m = st.mid, h = st.hor;
         L.dir.copy(SUN_DIR); if (st.light) L.sun.copy(st.light).multiplyScalar(st.lightI * (1 - 0.45 * st.night));
-        L.top.setRGB(p(a[0] * 0.45 + m[0] * 0.55), p(a[1] * 0.45 + m[1] * 0.55), p(a[2] * 0.45 + m[2] * 0.55)).multiplyScalar(1.5); L.low.setRGB(p(h[0]), p(h[1]), p(h[2])).multiplyScalar(0.8); }
+        L.top.setRGB(p(a[0] * 0.45 + m[0] * 0.55), p(a[1] * 0.45 + m[1] * 0.55), p(a[2] * 0.45 + m[2] * 0.55)).multiplyScalar(1.5); L.low.setRGB(p(h[0]), p(h[1]), p(h[2])).multiplyScalar(0.8);
+        const q = Math.min(0.8, Math.max(0, 1 - (st.lightI || 1) / 2.4) * 1.3), y = L.low.r * 0.3 + L.low.g * 0.59 + L.low.b * 0.11; L.low.setRGB(L.low.r + (y * 1.0 - L.low.r) * q, L.low.g + (y * 0.92 - L.low.g) * q, L.low.b + (y * 1.3 - L.low.b) * q); }   // once the sun is off them their undersides go slate and violet, not brown
     },
     update(t, dt, camPos) {
       dome.material.uniforms.uTime.value = t;

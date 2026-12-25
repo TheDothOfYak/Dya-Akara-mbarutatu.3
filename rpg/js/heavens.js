@@ -47,16 +47,42 @@ function aside(renderer, fn) {
   renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false; renderer.info.autoReset = false;
   fn(); renderer.setRenderTarget(rt, face, mip); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = sh; renderer.xr.enabled = xr; renderer.info.autoReset = info;
 }
-/* a picture on the inside of a box, one direction to a point: frag gives `vec4 look(vec3 d)` */
-function bakeCube(renderer, n, frag, uniforms, { half = false } = {}) {
-  const rt = new THREE.WebGLCubeRenderTarget(n, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-  rt.texture.anisotropy = 4;
+/* The big pictures are painted a small square at a time, and only as many squares as the card has shown it can keep up with
+   (it says when each lot is done): one long job would freeze the game, and a weak card gives up on those altogether. */
+const RUSH = !!q && !/[?&]slow\b/.test(location.search), TILE = 128, jobs = [];   // (with ?bake= everything at once, for test pictures; &slow: a bit at a time all the same)
+let fence = null, sent = 0, many = 3;
+export const baking = () => jobs.length;   // how many pictures are still being painted
+let wanted = -1e9;
+/* has the card finished the last lot? */
+function free(gl, now) {
+  if (!fence) return true; const wait = now - sent; if (wait < 20000 && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+  gl.deleteSync(fence); fence = null; many = wait < 26 ? Math.min(48, many + 3) : wait > 45 ? Math.max(3, many >> 1) : many; return true;
+}
+function mark(gl, now) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sent = now; }
+/* something that has to be there before a thing can be seen at all: these take turns, one to a frame, ahead of the rest. False: not yet, ask again */
+function turn(renderer, fn) {
+  if (RUSH) { fn(); return true; } const gl = renderer.getContext(), now = performance.now(); wanted = now; if (!free(gl, now)) return false;
+  fn(); mark(gl, now); return true;
+}
+function tend(renderer) {
+  if (!jobs.length) return; const gl = renderer.getContext(), now = performance.now(); if (now - wanted < 400 || !free(gl, now)) return;
+  aside(renderer, () => { for (let k = 0; k < many && jobs.length; k++) if (jobs[0].piece(renderer)) { const j = jobs.shift(); j.m.dispose(); j.done(j.rt.texture); } });
+  mark(gl, now);
+}
+/* a picture on the inside of a box, one direction to a point: frag gives `vec4 look(vec3 d)`. A small one is there at once;
+   give(texture) is called with that, and again when the sharp one is ready. Returns a way to call it off */
+function bakeCube(renderer, n, frag, uniforms, give, { half = false } = {}) {
   const m = new THREE.ShaderMaterial({ uniforms: { ...uniforms, uF: { value: 0 } }, vertexShader: VQ, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
     fragmentShader: `varying vec2 vUv; uniform float uF; ${frag}
       void main(){ vec2 a = vUv * 2.0 - 1.0; vec3 d = uF < 0.5 ? vec3(1.0, -a.y, -a.x) : uF < 1.5 ? vec3(-1.0, -a.y, a.x) : uF < 2.5 ? vec3(a.x, 1.0, a.y) : uF < 3.5 ? vec3(a.x, -1.0, -a.y) : uF < 4.5 ? vec3(a.x, -a.y, 1.0) : vec3(-a.x, -a.y, -1.0);
         gl_FragColor = look(normalize(d)); }` });
-  aside(renderer, () => { quad.material = m; for (let f = 0; f < 6; f++) { rt.texture.generateMipmaps = f === 5; m.uniforms.uF.value = f; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, f); renderer.render(qscene, qcam); } });
-  m.dispose(); rt.texture.renderTarget = rt; return rt.texture;
+  const box = n => { const rt = new THREE.WebGLCubeRenderTarget(n, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }); rt.texture.anisotropy = 4; rt.texture.renderTarget = rt; return rt; };
+  const paint = (rt, f, last) => { quad.material = m; rt.texture.generateMipmaps = last; m.uniforms.uF.value = f; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, f); renderer.render(qscene, qcam); };
+  const first = box(RUSH ? n : Math.min(n, 128)); aside(renderer, () => { for (let f = 0; f < 6; f++) paint(first, f, f === 5); }); give(first.texture);
+  if (first.width === n) { m.dispose(); return () => {}; }
+  const rt = box(n), side = Math.ceil(n / TILE), all = side * side * 6; let i = 0; rt.scissorTest = true;
+  const job = { m, rt, done: t => { give(t); first.dispose(); }, piece() { const k = i % (side * side); rt.scissor.set((k % side) * TILE, Math.floor(k / side) * TILE, TILE, TILE); paint(rt, Math.floor(i / (side * side)), i === all - 1); return ++i === all; } };
+  job.all = all; jobs.push(job); jobs.sort((a, b) => a.all - b.all); return () => { const k = jobs.indexOf(job); if (k >= 0) { jobs.splice(k, 1); m.dispose(); rt.dispose(); } };
 }
 
 /* ---------------- Pia'don's outer cloud ---------------- */
@@ -96,7 +122,7 @@ const GALAXY = `${NOISE}
   }`;
 let _gal = null;
 const GAL = { value: null };
-export function galaxy(renderer) { if (!_gal) _gal = GAL.value = bakeCube(renderer, size(1536, 640), GALAXY, {}, { half: true }); return _gal; }
+export function galaxy(renderer) { if (!_gal) turn(renderer, () => { _gal = true; bakeCube(renderer, size(1280, 640), GALAXY, {}, t => { GAL.value = t; }, { half: true }); }); tend(renderer); return GAL.value; }
 export const GALAXY_SAMPLER = GAL;   // hand it to a sky's own uniforms; call galaxy(renderer) before it is drawn
 /* for skies of their own (the story's lands): the river and the stars, as one layer to fade in */
 export function nightLayer() {
@@ -221,7 +247,7 @@ export function heavenlyBody(radius, spec, atmo, pos, sun, px = null) {
         c = min(c, vec3(1.6)); float day = 1.0 - uLift, seen = mix(0.62, 1.15, uLift), solid = mix(0.10, 1.0, uLift);   // by day our own bright air stands in front: only the light of it comes through
         float edge = smoothstep(0.0, 0.05, ndv); gl_FragColor = vec4(c * seen * edge, solid * edge); }` }));
   ball.renderOrder = -9.6; grp.add(ball);
-  bakeWhenSeen(ball, u, bake, kind, px || (radius > 350 ? size(1280, 512) : radius > 150 ? size(896, 384) : size(512, 256)));
+  bakeWhenSeen(ball, u, bake, kind, px || (radius > 350 ? size(768, 384) : radius > 150 ? size(512, 256) : size(256, 192)));
   // the glow of its air, standing off the edge on the sunlit side
   const halo = new THREE.Mesh(new THREE.SphereGeometry(radius * (air ? 1.42 : 1.3), 48, 24), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; ${FARZ} }`,
@@ -246,9 +272,12 @@ export function heavenlyBody(radius, spec, atmo, pos, sun, px = null) {
   return grp;
 }
 function bakeWhenSeen(ball, u, bake, kind, n) {
-  ball.material.addEventListener('dispose', () => { for (const k of ['tA', 'tB']) if (u[k].value) { u[k].value.renderTarget && u[k].value.renderTarget.dispose(); u[k].value = null; } });
+  const off = [];
+  ball.material.addEventListener('dispose', () => { for (const f of off.splice(0)) f(); for (const k of ['tA', 'tB']) if (u[k].value) { u[k].value.renderTarget && u[k].value.renderTarget.dispose(); u[k].value = null; } });
   ball.onBeforeRender = r => {
-    if (!u.tA.value) { u.tA.value = bakeCube(r, n, kind === 'living' ? LIVING_A : kind === 'dead' ? DEAD_A : GIANT_A, bake); if (kind !== 'giant') u.tB.value = bakeCube(r, n, kind === 'living' ? LIVING_B : DEAD_B, bake); }
+    if (!u.tA.value) turn(r, () => { off.push(bakeCube(r, n, kind === 'living' ? LIVING_A : kind === 'dead' ? DEAD_A : GIANT_A, bake, t => { u.tA.value = t; })); if (kind !== 'giant') off.push(bakeCube(r, n, kind === 'living' ? LIVING_B : DEAD_B, bake, t => { u.tB.value = t; })); });
+    ball.geometry.setDrawRange(0, u.tA.value ? Infinity : 0);   // (not there until it has a face)
+    tend(r);
     u.uC.value.setFromMatrixPosition(ball.matrixWorld); u.uInv.value.setFromMatrix4(ball.matrixWorld).transpose(); ball.material.uniformsNeedUpdate = true;
   };
 }
@@ -258,9 +287,9 @@ function bakeWhenSeen(ball, u, bake, kind, n) {
    point of the sky, and from each step toward the sun, to see how much light gets that far in. That is far too much to do
    for every picture, so it is done a piece at a time into a map of the whole sky (folded like an eight-sided paper dome), and
    two of those are always being faded one into the next. The wind, and your own walking, slide the map along as they should. */
-let _block = null;
+let _block = null, _next = null;
 function vapourBlock(renderer) {
-  if (_block) return _block; const n = BAKE < 0.5 ? 64 : 128;
+  if (_block) return _block; if (_next) { _next(); return _block; } const n = BAKE < 0.5 ? 64 : 128; let z = 0;
   const rt = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = rt.texture; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
   const m = new THREE.ShaderMaterial({ uniforms: { uZ: { value: 0 } }, vertexShader: VQ, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
     fragmentShader: `varying vec2 vUv; uniform float uZ;
@@ -272,8 +301,11 @@ function vapourBlock(renderer) {
       void main(){ vec3 p = vec3(vUv, uZ); float pf = 0.0, a = 0.5, k = 4.0; for (int i = 0; i < 5; i++) { pf += gn(p, k) * a; a *= 0.55; k *= 2.0; } pf = clamp(pf * 1.1 + 0.5, 0.0, 1.0);
         float w1 = wo(p, 4.0) * 0.625 + wo(p, 8.0) * 0.25 + wo(p, 16.0) * 0.125, w2 = wo(p, 8.0) * 0.625 + wo(p, 16.0) * 0.25 + wo(p, 32.0) * 0.125, pw = clamp((w1 + pf * (1.0 - w1) - 0.42) / 0.58, 0.0, 1.0);
         gl_FragColor = vec4(pw, w1, w2, pf); }` });
-  aside(renderer, () => { quad.material = m; for (let z = 0; z < n; z++) { m.uniforms.uZ.value = (z + 0.5) / n; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, z); renderer.render(qscene, qcam); } });
-  m.dispose(); return _block = t;
+  _next = () => turn(renderer, () => {   // a few leaves of it to a turn
+    aside(renderer, () => { quad.material = m; for (const to = RUSH ? n : z + 8; z < to; z++) { m.uniforms.uZ.value = (z + 0.5) / n; m.uniformsNeedUpdate = true; renderer.setRenderTarget(rt, z); renderer.render(qscene, qcam); } });
+    if (z === n) { m.dispose(); _block = t; _next = null; }
+  });
+  _next(); return _block;
 }
 export const LAYER = 'const float RG = 420.0, Y0 = 1.25, Y1 = 3.5;';   // km: how round the world is, and where the clouds' feet and heads are
 export const FOLD = `vec2 fold(vec3 d) { vec2 p = d.xz / (abs(d.x) + abs(d.y) + abs(d.z)); return vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5; }
@@ -282,7 +314,7 @@ export const FOLD = `vec2 fold(vec3 d) { vec2 p = d.xz / (abs(d.x) + abs(d.y) + 
 export const VAPOUR = FULL && BAKE > 0;
 export class Vapour {
   constructor({ cover = 0.5, seed = 0, storm = 0, wind = [0.011, 0.004] } = {}) {
-    const n = size(1536, 1024); this.n = n; this.wind = new THREE.Vector2(...wind); this.go = new THREE.Vector2(seed * 7.3, seed * 3.1); this.maps = [0, 1, 2].map(() => { const t = new THREE.WebGLRenderTarget(n, n, { type: THREE.HalfFloatType, depthBuffer: false }); t.at = new THREE.Vector2(); t.ready = false; return t; });
+    const n = size(1536, 1024); this.n = n; this.wind = new THREE.Vector2(...wind); this.go = new THREE.Vector2(seed * 7.3, seed * 3.1); this.maps = [n, n, n, RUSH ? n : n / 4].map(n => { const t = new THREE.WebGLRenderTarget(n, n, { type: THREE.HalfFloatType, depthBuffer: false }); t.at = new THREE.Vector2(); return t; });
     this.tile = 0; this.tiles = 256; this.a = 0; this.b = 0; this.w = 2; this.mix = 1; this.first = true; this.hold = 0;
     this.light = { dir: new THREE.Vector3(0, 1, 0), sun: new THREE.Color(1, 1, 1), top: new THREE.Color(0.3, 0.4, 0.6), low: new THREE.Color(0.5, 0.5, 0.5) };
     const L = this.light;
@@ -325,15 +357,15 @@ export class Vapour {
     this.cam = new THREE.Vector2();
     this.mesh.material.addEventListener('dispose', () => { for (const t of this.maps) t.dispose(); this.mat.dispose(); this.first = true; });   // (when a scene is taken down)
   }
-  /* a piece of the next map; the first time, all of one */
+  /* a piece of the next map; the first time, all of a small one (the last of the four), and the first big one is faded in over it */
   step(r) {
-    if (this.busy) return; this.busy = true; if (!this.u.tV.value) this.u.tV.value = vapourBlock(r);
+    if (this.busy) return; if (!this.u.tV.value && !(this.u.tV.value = vapourBlock(r))) return; this.busy = true;
     const U = this.u, L = this.light, side = Math.sqrt(this.tiles), s = this.n / side;
     const start = () => { const t = this.maps[this.w]; t.at.copy(this.go).add(this.cam); U.uGo.value.copy(t.at); U.uDir.value.copy(L.dir).normalize(); U.uSunC.value.copy(L.sun); U.uTop.value.copy(L.top); U.uLowC.value.copy(L.low); U.uJ.value = (U.uJ.value + 1) % 64; this.tile = 0; };
     const piece = () => aside(r, () => { const t = this.maps[this.w]; quad.material = this.mat; t.scissorTest = true; t.scissor.set((this.tile % side) * s, Math.floor(this.tile / side) * s, s, s); this.mat.uniformsNeedUpdate = true; r.setRenderTarget(t); r.render(qscene, qcam); this.tile++; });
-    if (this.first) { start(); while (this.tile < this.tiles) piece(); this.a = this.b = this.w; this.w = (this.w + 1) % 3; this.first = false; this.mix = 1; this.tile = -1; this.hold = 0; }
+    if (this.first) turn(r, () => { this.w = 3; start(); aside(r, () => { quad.material = this.mat; this.mat.uniformsNeedUpdate = true; r.setRenderTarget(this.maps[3]); r.render(qscene, qcam); }); this.a = this.b = 3; this.w = 0; this.first = false; this.seen = true; this.mix = 1; this.tile = -1; this.hold = 0; });
     else if (this.mix >= 1) { if (this.tile < 0) { if (this.hold <= 0) start(); } else if (this.tile < this.tiles) piece(); else { this.a = this.b; this.b = this.w; this.w = [0, 1, 2].find(i => i !== this.a && i !== this.b); this.mix = 0; this.tile = -1; } }
-    const D = this.du, A = this.maps[this.a], B = this.maps[this.b]; D.tA.value = A.texture; D.tB.value = B.texture; D.uM.value = this.mix; D.oA.value.copy(this.go).add(this.cam).sub(A.at); D.oB.value.copy(this.go).add(this.cam).sub(B.at); this.mesh.material.uniformsNeedUpdate = true; this.busy = false;
+    if (!this.seen) { this.busy = false; return; } const D = this.du, A = this.maps[this.a], B = this.maps[this.b]; D.tA.value = A.texture; D.tB.value = B.texture; D.uM.value = this.mix; D.oA.value.copy(this.go).add(this.cam).sub(A.at); D.oB.value.copy(this.go).add(this.cam).sub(B.at); this.mesh.material.uniformsNeedUpdate = true; this.busy = false;
   }
   again() { this.first = true; }   // the light has jumped (a new scene): work the whole sky out afresh
   update(dt, cam) { this.go.addScaledVector(this.wind, -dt); if (cam) this.cam.set(cam.x / 1000, cam.z / 1000); if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / 5); else if (this.hold > 0) this.hold -= dt; }

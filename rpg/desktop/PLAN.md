@@ -26,6 +26,16 @@ If no free Mac turns up for a build, run its failed jobs again on GitHub.
 
 Waiting on Isaac: putting the light version on the live site (main), and the VR code from his Mac.
 
+## 1.4.0 (2026-12-24): the heavens and the air
+
+Isaac: "Make it look even better. Like those clips I sent you. The night sky and the planets in the sky and just everything".
+
+- `js/heavens.js`: the galaxy, the stars, the planets (their pictures are worked out once, the first time each is seen) and, in the full game, clouds with an inside, redrawn a tile at a time and faded over.
+- `js/lens.js`: haze that glows toward the sun, ground mist, cloud shadows; colours fade by night (`uDark`).
+- `js/sky.js`: haze takes the colour of the sky behind it, so far mountains go blue with height (every material's fog).
+- `js/storysky.js`: `storyNight`, `storyClouds` and `storyAir` give the story's lands the same.
+- `js/main.js`: higher ranges behind the ridge in Xilia and Aakalay (full game). `js/property.js`: glowing pods and drops where there were flat hexagons.
+
 ## 1.3.0 (2026-12-24): the rooms filled
 
 Isaac: "look even better with as many free assets as you can find", and "a lot of the rooms look pretty empty".
