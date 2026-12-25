@@ -279,6 +279,41 @@ export class Ripples {
   }
 }
 
+/* a front of light running out over the ground from a heavy blow */
+class Waves {
+  constructor(scene, n = 5) {
+    const geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.k = 0;
+    this.list = Array.from({ length: n }, () => {
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        uniforms: { uU: { value: 0 }, uCol: { value: new THREE.Color() }, uSeed: { value: 0 } },
+        vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 vP; uniform float uU, uSeed; uniform vec3 uCol;
+          void main(){
+            float r = length(vP), a = atan(vP.y, vP.x), wob = sin(a * 9.0 + uSeed) * 0.5 + sin(a * 23.0 - uSeed * 2.0) * 0.3 + sin(a * 41.0 + uSeed * 5.0) * 0.2;
+            float R = 0.94 - 0.03 * wob, front = smoothstep(R - 0.34, R, r) * (1.0 - smoothstep(R, R + 0.045, r));
+            float g = front * front * (0.75 + 0.25 * wob) * (1.0 - uU) * (1.0 - uU);
+            gl_FragColor = vec4(uCol * g * 0.9 + vec3(pow(front, 9.0) * 0.35 * (1.0 - uU)), 1.0);
+          }`,
+      }));
+      m.visible = false; m.frustumCulled = false; m.renderOrder = 8; m.userData.noOutline = m.userData.noSolid = true; scene.add(m);
+      return { m, t: 0, life: 1, r: 1 };
+    });
+  }
+  spawn(x, y, z, r, life, color) {
+    const w = this.list[this.k++ % this.list.length]; w.t = 0; w.life = life; w.r = r;
+    w.m.position.set(x, y, z); w.m.material.uniforms.uCol.value.set(color); w.m.material.uniforms.uSeed.value = Math.random() * 40; w.m.scale.setScalar(0.01); w.m.visible = true;
+  }
+  update(dt) {
+    for (const w of this.list) {
+      if (!w.m.visible) continue;
+      w.t += dt; const u = w.t / w.life; if (u >= 1) { w.m.visible = false; continue; }
+      w.m.scale.setScalar(w.r * (1 - Math.pow(1 - u, 3))); w.m.material.uniforms.uU.value = u;
+    }
+  }
+}
+
 export class Particles {
   constructor(scene, max = 2500, matte = false) {
     this.max = max; this.matte = matte;
@@ -298,26 +333,51 @@ export class Particles {
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    if (!matte) geo.setAttribute('vel', new THREE.BufferAttribute(this.vel, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo = geo;
     const mat = new THREE.ShaderMaterial({
       uniforms: { uMap: { value: glowTexture() }, uScale: { value: 400 } },
+      /* a spark that's moving is a thin streak along its way, hot in the middle; one at rest is a soft mote.
+         None of them grows past a small part of the screen, however close it flies to the eye. */
       vertexShader: `
         attribute float size; attribute float alpha; attribute vec3 color;
-        varying vec3 vCol; varying float vA;
+        varying vec3 vCol; varying float vA; varying vec4 vS;
         uniform float uScale;
+        #if MATTE == 0
+        attribute vec3 vel;
+        #endif
         void main() {
-          vCol = color; vA = alpha;
+          vCol = color; vA = alpha; vS = vec4(1.0, 0.0, 1.0, 0.0);
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = size * uScale / max(0.1, -mv.z);
+          float z = max(0.1, -mv.z), s = size * uScale / z;
+          #if MATTE == 0
+          s = min(s * 0.82, uScale * 0.075);
+          vec3 v = (modelViewMatrix * vec4(vel, 0.0)).xyz;
+          vec2 d = (v.xy + mv.xy * v.z / z) * uScale / z * 0.034;
+          float L = min(length(d), uScale * 0.16), k = smoothstep(0.25, 1.4, L / max(s, 0.5)), full = s * mix(1.0, 0.62, k) + L * k;
+          vS = vec4(L > 0.01 ? d / length(d) : vec2(1.0, 0.0), full / max(s * mix(1.0, 0.3, k), 1.5), k);
+          s = full;
+          #endif
+          gl_PointSize = s;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
-        uniform sampler2D uMap; varying vec3 vCol; varying float vA;
+        uniform sampler2D uMap; varying vec3 vCol; varying float vA; varying vec4 vS;
         void main() {
+          #if MATTE == 1
           vec4 t = texture2D(uMap, gl_PointCoord);
-          gl_FragColor = MATTE ? vec4(vCol, t.a * vA * 0.7) : vec4(vCol * t.rgb, t.a * vA);
+          gl_FragColor = vec4(vCol, t.a * vA * 0.7);
+          #else
+          vec2 p = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
+          vec2 q = vec2(dot(p, vS.xy), dot(p, vec2(-vS.y, vS.x)) * vS.z);
+          if (abs(q.y) > 0.5) discard;
+          float head = mix(1.0, smoothstep(-0.5, 0.42, q.x), vS.w);   // brightest at the front, fading off behind
+          vec4 t = texture2D(uMap, q + 0.5);
+          float core = t.a * t.a * t.a;
+          gl_FragColor = vec4(vCol * t.rgb * (0.8 + vS.w * 0.7) + vec3(core * 0.5), t.a * vA * head);
+          #endif
         }`,
-      defines: { MATTE: matte ? 'true' : 'false' },
+      defines: { MATTE: matte ? 1 : 0 },
       transparent: true, depthWrite: false, blending: matte ? THREE.NormalBlending : THREE.AdditiveBlending,
     });
     this.points = new THREE.Points(geo, mat);
@@ -326,6 +386,7 @@ export class Particles {
     scene.add(this.points);
     this.tmpC = new THREE.Color();
     /* dust, smoke, splinters and earth don't shine: they go to a second system drawn as matte puffs */
+    this.waves = matte ? null : new Waves(scene);
     this.dust = matte ? null : new Particles(scene, Math.min(1500, Math.ceil(max / 2)), true);
   }
 
@@ -352,13 +413,16 @@ export class Particles {
   ring(x, y, z, n, speed, o = {}) {
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
-      this.emit(x, y, z, Object.assign({}, o, { vx: Math.cos(a) * speed, vy: o.vy ?? 0.4, vz: Math.sin(a) * speed }));
+      const j = 0.55 + Math.random() * 0.6, b = a + (Math.random() - 0.5) * 0.3;   // not a neat circle of beads: sparks thrown out
+      this.emit(x, y, z, Object.assign({}, o, { vx: Math.cos(b) * speed * j, vy: (o.vy ?? 0.4) + (Math.random() - 0.3) * Math.abs(speed) * 0.12, vz: Math.sin(b) * speed * j, size: (o.size ?? 0.4) * (0.5 + Math.random() * 0.5) }));
     }
+    if (this.waves && speed >= 6 && !this.dull(o.color ?? 0xffa040)) this.waves.spawn(x, y, z, Math.min(9, speed * (o.life ?? 1) * 0.55), Math.min(0.7, o.life ?? 0.5), o.color ?? 0xffa040);
   }
 
   dull(c) { if (typeof c !== 'number') return false; const r = (c >> 16 & 255) / 255, g = (c >> 8 & 255) / 255, b = (c & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); return (mx - mn) / Math.max(mx, 1e-3) < 0.33 && 0.3 * r + 0.59 * g + 0.11 * b < 0.8; }
   update(dt) {
     if (this.dust) this.dust.update(dt);
+    if (this.waves) this.waves.update(dt);
     const n = this.max;
     for (let i = 0; i < n; i++) {
       if (this.life[i] <= 0) { this.alpha[i] = 0; this.size[i] = 0; continue; }
@@ -372,7 +436,7 @@ export class Particles {
       this.size[i] = this.baseSize[i] * (0.35 + 0.65 * t);
     }
     const a = this.geo.attributes;
-    a.position.needsUpdate = a.color.needsUpdate = a.size.needsUpdate = a.alpha.needsUpdate = true;
+    a.position.needsUpdate = a.color.needsUpdate = a.size.needsUpdate = a.alpha.needsUpdate = true; if (a.vel) a.vel.needsUpdate = true;
   }
 
   setScale(px) { this.points.material.uniforms.uScale.value = px; if (this.dust) this.dust.setScale(px); }

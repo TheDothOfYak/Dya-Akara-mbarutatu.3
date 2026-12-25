@@ -6,6 +6,8 @@
    and through an Urverk to the wilds of Leotik.
    ============================================================ */
 import * as THREE from 'three';
+import { createFightFx } from './fightfx.js';
+import { ATK, createBuffer, closeIn, standOff, REACH, GUARD, guardResult, CHAIN_T, chainHeat } from './combat.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -74,7 +76,7 @@ const $ = id => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /* ---------------- settings ---------------- */
-const OPT = { sens: 1, invert: false, vol: 0.7, bloom: true, shadows: true, ao: TIER.ao, auto: true, scale: 1, real: true };
+const OPT = { sens: 1, invert: false, vol: 0.7, bloom: true, shadows: true, ao: TIER.ao, auto: true, scale: 1, real: true, fast: false };
 const QA = { scale: 1, step: 0, avg: 16.7, cool: 8 };
 const WIN_DAY = new THREE.Color(0x3c4650);   // window glass by day (the night lights them: frame loop)   // the automatic quality steps (autoQuality, by the frame loop)
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('torcain-opts') || '{}')); } catch (e) { /* private mode */ }
@@ -319,7 +321,7 @@ const P = {
   stam: 100, stamMax: 100, stamDelay: 0, exhausted: false,
   atk: null, queued: false, comboIdx: 0, comboReset: 0, duatCd: 0, senseCd: 0, iframes: 0, lastHurt: -99,
   lastSafe: world.pier.start.clone(), safeTimer: 0, coyote: 0, jumpBuf: 0, stepPh: 0, flareT: 0, dead: false,
-  roll: null, drink: 0, flasks: 3, flasksMax: 3, poison: 0, para: 0,
+  roll: null, guard: null, guardCd: 0, want: createBuffer(), chain: 0, chainT: 0, drink: 0, flasks: 3, flasksMax: 3, poison: 0, para: 0,
 };
 function rank(id) { return SAVE.ups[id] || 0; }
 const perk = id => !!SAVE.skills.perks[id];
@@ -337,7 +339,13 @@ const axeMul = () => (1 + 0.12 * rank('edge')) * FX.dmg * (perk('heavy') ? 1.15 
 const cdMul = () => FX.cd * (perk('seam') ? 0.8 : 1);
 const duatCdMax = () => Math.max(1.5, (5 - 0.6 * rank('duat') - FX.duatCd) * cdMul());
 const heatMul = () => D.heatGain * (1 + 0.2 * rank('tukang')) * FX.heat;
-const addHeat = n => { P.heat = Math.min(100, P.heat + n * heatMul()); };
+const addHeat = n => { P.heat = Math.min(100, P.heat + n * heatMul() * chainHeat(P.chain)); };
+/* a run of blows landed without being hurt: heat builds quicker the longer it goes, and each one brings his other gifts back sooner */
+function landed(n = 1, sooner = 0.22) {
+  P.chain += n; P.chainT = CHAIN_T;
+  P.duatCd = Math.max(0, P.duatCd - sooner);
+  for (const id in P.slotCd || {}) if (P.slotCd[id] > 0) P.slotCd[id] = Math.max(0, P.slotCd[id] - sooner);
+}
 
 /* ---------------- Phorus ---------------- */
 const phorus = buildPhorus();
@@ -345,7 +353,7 @@ scene.add(phorus.root);
 const F = { pos: P.pos.clone().add(V3(-2, 0, -3)), vel: V3(), yaw: Math.PI, cd: 1, cast: 0, onGround: true, target: null };
 
 /* ---------------- camera rig ---------------- */
-const CAM = { yaw: 0, pitch: 0.28, dist: 6.5, wantDist: 6.5, pos: V3(), target: V3() };
+const CAM = { yaw: 0, pitch: 0.26, dist: 5.4, wantDist: 5.4, pos: V3(), target: V3() };
 
 /* where to stand when the run (re)starts */
 function spawnPoint() {
@@ -445,7 +453,7 @@ function stickLook(dt) {
   const v = ctl.look(); if (!v.x && !v.y) return;
   if (SCOPE) { const k = 1.6 * dt * SCOPE.fov / 40; SCOPE.yaw -= v.x * k; SCOPE.pitch = clamp(SCOPE.pitch - v.y * k, -0.1, 1.55); return; }
   if (G.paused || (G.mode !== 'play' && G.mode !== 'dialog' && G.mode !== 'memory')) return;
-  CAM.yaw -= v.x * 3.2 * dt * (G.lock ? 0.25 : 1);
+  CAM.yaw -= v.x * 3.4 * dt * (G.lock ? 0.25 : 1);
   CAM.pitch = clamp(CAM.pitch + v.y * 2.2 * dt * (OPT.invert ? -1 : 1), PITCH_MIN, PITCH_MAX);
 }
 /* which panel a controller is steering, and what its Back button does there */
@@ -537,13 +545,14 @@ function onKey(code) {
   if (code === 'Tab' && G.mode === 'play') { toggleJournal(); return; }
   if (G.mode !== 'play' || G.paused) return;
   if (PLACE && (code === 'KeyE' || code === 'Escape')) { if (code === 'KeyE') confirmStall(); else cancelStall(); return; }
-  if (young() && !['Space', 'KeyE', 'KeyC', 'KeyI', 'KeyM', 'KeyK', 'KeyJ', 'KeyG', 'KeyR', 'KeyT', 'KeyH', 'CapsLock', 'KeyZ', ...SLOT_KEYS].includes(code)) return;   // a boy of thirteen, with a hatchet, and whatever Relics he's learned to wake
+  if (young() && !['Space', 'KeyE', 'KeyC', 'Guard', 'KeyI', 'KeyM', 'KeyK', 'KeyJ', 'KeyG', 'KeyR', 'KeyT', 'KeyH', 'CapsLock', 'KeyZ', ...SLOT_KEYS].includes(code)) return;   // a boy of thirteen, with a hatchet, and whatever Relics he's learned to wake
   if (dyaMatch) {
     if (code === 'KeyV') { dyaOverview = !dyaOverview; return; }
     if (dyaMatch.key(code)) return;
     if (code === 'KeyQ' || code === 'KeyF' || code === 'KeyG' || code === 'KeyT' || code === 'KeyH' || /^Digit/.test(code)) return;
   }
   if (code === 'Space') P.jumpBuf = 0.15;
+  if (code === 'Guard') pressGuard();
   if (code === 'KeyE') interact();
   if (code === 'KeyF') nurSense();
   if (code === 'KeyC') dodge();
@@ -825,7 +834,7 @@ function updateBoss(dt) {
     }
     return;
   }
-  b.flash = Math.max(0, b.flash - dt * 5); a.flash(b.flash * 0.7);
+  b.flash = Math.max(0, b.flash - dt * 5); a.flash(b.flash * b.flash * 0.16);
   if (G.mode !== 'play' || P.dead) { a.animate(dt, { t: G.t }); return; }
   b.sweep = Math.max(0, b.sweep - dt * 2); b.slam = Math.max(0, b.slam - dt * 2);
   const fast = (b.phase === 2 ? 0.72 : 1) * D.windup;
@@ -847,7 +856,7 @@ function updateBoss(dt) {
       a.root.scale.setScalar(Math.max(0.01, b.baseScale * (1 - b.blink.t * 3)));
       if (b.blink.t >= b.blink.dur) {
         b.pos.set(b.blink.x, 0, b.blink.z); a.root.position.set(b.pos.x, pz.y, b.pos.z); a.root.scale.setScalar(b.baseScale);
-        if (Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z) < 5.5) hurtPlayer(30 * D.enemyDmg, b.pos, 18);
+        if (Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z) < 5.5) hurtPlayer(30 * D.enemyDmg, b.pos, 18, { red: true });
         particles.ring(b.pos.x, pz.y + 0.5, b.pos.z, 60, 16, { color: 0xc890ff, size: 0.9, life: 0.6 });
         sfx.slam(); G.shake = 0.7; b.blink = null;
       }
@@ -913,10 +922,10 @@ function updateTelegraphs(dt) {
       const d = Math.hypot(P.pos.x - tg.x, P.pos.z - tg.z);
       const air = P.pos.y - world.col.ground(P.pos.x, P.pos.z, P.pos.y);
       if (tg.kind === 'root') {
-        if (d < tg.r && air < 1.2) hurtPlayer(tg.dmg * D.enemyDmg, V3(tg.x, 0, tg.z), 10);
+        if (d < tg.r && air < 1.2) hurtPlayer(tg.dmg * D.enemyDmg, V3(tg.x, 0, tg.z), 10, { red: true });
         rootSpikes(tg.x, tg.mesh.position.y, tg.z); sfx.slam(); G.shake = Math.max(G.shake, 0.35);
       } else if (tg.kind === 'sweep') {
-        if (d < tg.r && air < 0.8) hurtPlayer(tg.dmg * D.enemyDmg, V3(tg.x, 0, tg.z), 16);
+        if (d < tg.r && air < 0.8) hurtPlayer(tg.dmg * D.enemyDmg, V3(tg.x, 0, tg.z), 16, { red: true });
         particles.ring(tg.x, tg.mesh.position.y + 1, tg.z, 60, 16, { color: 0xd0a0ff, size: 0.8, life: 0.6 });
         sfx.heavy(); G.shake = Math.max(G.shake, 0.5);
       } else if (tg.kind === 'oath') {
@@ -982,7 +991,10 @@ function updateProjectiles(dt) {
       const d = to.length();
       to.normalize().multiplyScalar(p.speed);
       p.vel.lerp(to, 1 - Math.exp(-p.homing * dt));
-      if (d < 1.1) { hurtPlayer(p.dmg * D.enemyDmg, p.pos, 5); p.life = 0; }
+      if (d < 1.1) {
+        const turned = P.guard && P.guard.t <= GUARD.perfect; hurtPlayer(p.dmg * D.enemyDmg, p.pos, 5); p.life = 0;
+        if (turned && boss && !boss.dead) damageBoss(26, { big: true });   // his own light, given back to him
+      }
       if (P.atk && P.atk.p > 0.2 && P.atk.p < 0.7 && d < 2.6) {
         p.life = 0; particles.burst(p.pos.x, p.pos.y, p.pos.z, 12, { color: 0xd0a0ff, speed: 6, size: 0.4, life: 0.4 });
         addHeat(4);
@@ -1012,7 +1024,7 @@ function updateProjectiles(dt) {
         const to = tp.clone().sub(p.pos); const d = to.length();
         p.vel.lerp(to.normalize().multiplyScalar(30), 1 - Math.exp(-8 * dt));
         if (d < (tgt.isBoss ? 3 : 1.1)) {
-          if (tgt.isBoss) damageBoss(p.dmg, { raw: true }); else enemies.damage(tgt, p.dmg, F.pos, 2.5, { stun: 0.2, raw: true });
+          if (tgt.isBoss) damageBoss(p.dmg, { raw: true }); else enemies.damage(tgt, p.dmg, F.pos, 2.5, { stun: 0.2, raw: true, friend: true });
           particles.burst(p.pos.x, p.pos.y, p.pos.z, 16, { color: 0x7ad8ff, speed: 6, size: 0.4, life: 0.5 });
           p.life = 0;
         }
@@ -1033,8 +1045,22 @@ function arenaClamp(pos, R) {
 /* ================================================================
    PLAYER ACTIONS
    ================================================================ */
-const ATK = { 1: { dur: 0.42, dmg: 16, kb: 5, range: 3.0 }, 2: { dur: 0.42, dmg: 18, kb: 5, range: 3.0 }, 3: { dur: 0.62, dmg: 34, kb: 10, range: 3.5 }, 4: { dur: 0.5, dmg: 26, kb: 9, range: 3.7 } };   // 4: the running blow, out of a sprint
+/* the numbers of a fight (each blow's timing, the guard, closing in) are in combat.js */
 const canAct = () => G.mode === 'play' && !P.dead && P.para <= 0 && !P.roll;
+/* may this press be answered now? If not, it waits a moment (P.want) and is answered the first instant it can be */
+const mayNow = act => {
+  if (G.mode !== 'play' || P.dead || P.para > 0) return false;
+  if (P.roll) return act === 'attack' ? P.roll.t > P.roll.dur * 0.55 : act === 'dodge' ? P.roll.t > P.roll.dur * 0.78 : P.roll.t > P.roll.dur * 0.7;
+  if (act === 'attack') return !P.atk && P.drink <= 0;
+  if (act === 'guard') return P.guardCd <= 0 && (!P.atk || P.atk.p < ATK[P.atk.kind].from || P.atk.p > ATK[P.atk.kind].next);
+  if (act === 'duat' || act === 'slot') return !P.atk || P.atk.p > ATK[P.atk.kind].next;
+  return true;
+};
+function answer(act, arg) {
+  if (act !== 'guard' && P.guard) dropGuard();
+  if (act === 'attack') pressAttack(); else if (act === 'dodge') dodge(); else if (act === 'guard') raiseGuard();
+  else if (act === 'duat') duatStrike(); else if (act === 'slot') useSlot(arg);
+}
 
 function camForward() { return V3(-Math.sin(CAM.yaw), 0, -Math.cos(CAM.yaw)); }
 function spend(cost) {
@@ -1047,9 +1073,12 @@ function spend(cost) {
 
 function pressAttack() {
   if (VK) { if (VK.attack && G.mode === 'play') VK.attack(); return; }
-  if (!canAct() || P.drink > 0) return;
+  if (P.atk) { P.queued = true; return; }   // any time in a blow: the next one follows on
+  if (!mayNow('attack')) { P.want.put('attack'); return; }
+  if (P.guard) dropGuard();
+  const rolled = !!P.roll; if (rolled) { P.roll = null; startAttack(4); return; }   // up out of a roll straight into a running blow
+  if (P.riposte > 0 && P.turned) { P.turned = false; startAttack(3); return; }      // a blow perfectly turned: the answer is the heavy one
   if (!P.atk) startAttack(P.onGround && !P.riding && Math.hypot(P.vel.x, P.vel.z) > 9 && (keys.ShiftLeft || keys.ShiftRight) ? 4 : P.comboReset > 0 ? (P.comboIdx % 3) + 1 : 1);   // flat out: a running blow that carries him through
-  else if (P.atk.p > 0.35) P.queued = true;
 }
 
 function startAttack(kind) {
@@ -1057,10 +1086,10 @@ function startAttack(kind) {
   const arm = armOf(SAVE.inv.axe);
   // how it looks: lunges for the spears (heavy too, for the lance), the bow always draws
   const pose = kind === 4 ? (arm.thrust ? 4 : 1) : arm.thrust && (kind < 3 || arm.charge) ? 4 : kind;
-  P.atk = { kind, pose, t: 0, p: 0, hit: new Set(), dur: ATK[kind].dur / (arm.spd || 1), arm, riposte: P.riposte > 0 };
+  P.atk = { kind, pose, t: 0, p: 0, hit: new Set(), dur: ATK[kind].dur / (arm.spd || 1), arm, riposte: P.riposte > 0, wait: 0, go: 0 };
   P.riposte = 0;
-  P.comboIdx = kind; P.queued = false;
-  let f = lockDir();
+  P.comboIdx = kind === 4 ? 1 : kind; P.queued = false;
+  let f = lockDir(), mark = G.lock && G.lock !== 'boss' && G.lock.pos ? G.lock : G.lock;
   if (!f) {   // no lock: toward the nearest foe ahead of where he's pushing (or looking), if one is in reach
     const cf = camForward(), w = V3();
     if (keys.KeyW || keys.ArrowUp) w.add(cf); if (keys.KeyS || keys.ArrowDown) w.sub(cf);
@@ -1070,11 +1099,11 @@ function startAttack(kind) {
     const want = w.lengthSq() > 0.01 ? w.normalize() : cf;
     let best = null, bs = 0.35;
     if (!arm.ranged) for (const e of enemies.list) {
-      if (e.dead || e.hidden) continue;
+      if (e.dead || e.hidden || e.stray || e.pet || e.pup || (e.T.disp && !e.hostile && e.T.disp !== 'training' && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > ATK[kind].range + e.T.rad)) continue;
       const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.2 || d > ATK[kind].range * arm.rng + e.T.rad + 3.2 || Math.abs(e.pos.y - P.pos.y) > 2.5) continue;
-      const sc = (dx * want.x + dz * want.z) / d - d * 0.06;
-      if (sc > bs) { bs = sc; best = V3(dx / d, 0, dz / d); }
+      if (d < 0.2 || d > ATK[kind].range * arm.rng + e.T.rad + REACH || Math.abs(e.pos.y - P.pos.y) > 2.5) continue;
+      const sc = (dx * want.x + dz * want.z) / d - d * 0.07 + (e === P.lastFoe ? 0.12 : 0) + (e.hostile ? 0.1 : 0);   // stays with the one he's fighting, unless pushed toward another
+      if (sc > bs) { bs = sc; best = V3(dx / d, 0, dz / d); mark = e; }
     }
     f = best || want;
   }
@@ -1085,8 +1114,19 @@ function startAttack(kind) {
     P.atk.aim = hip.add(v);
     const h = Math.hypot(v.x, v.z); if (h > 0.3) f = V3(v.x / h, 0, v.z / h);
   }
-  P.yaw = Math.atan2(f.x, f.z);
-  if (!arm.ranged) { const push = kind === 3 ? 6 : kind === 4 ? 3 : 4; P.vel.x += f.x * push; P.vel.z += f.z * push; }
+  P.atk.yaw = Math.atan2(f.x, f.z); P.atk.dir = f.clone();
+  if (!arm.ranged) {   // he goes to his mark: the blow carries him there, and stops him the right distance from it
+    let mp = null, rad = 0.6;
+    if (mark && mark.pos && !mark.reach) { mp = mark.pos; rad = mark.T.rad; P.atk.mark = mark; P.lastFoe = mark; }
+    else if (boss && !boss.dead && boss.rising >= 1 && (mark === 'boss' || (!mark && (boss.pos.x - P.pos.x) * f.x + (boss.pos.z - P.pos.z) * f.z > 0))) { mp = boss.pos; rad = bossReach() - 0.6; }
+    const d = mp ? Math.hypot(mp.x - P.pos.x, mp.z - P.pos.z) : 0;
+    if (mp && d < ATK[kind].range * arm.rng + rad + REACH && !P.swimming) {
+      const c = closeIn(d, standOff(rad, arm.rng), ATK[kind], P.atk.dur), mx = (mp.x + P.pos.x) / 2, mz = (mp.z + P.pos.z) / 2;
+      const safe = world.col.ground(mx, mz, P.pos.y + 1) > P.pos.y - 1.6;   // never off an edge after it
+      if (safe) { P.atk.wait = c.wait; P.atk.go = c.speed; }
+    } else P.atk.go = kind === 3 ? 5 : kind === 4 ? 0 : 3.4;   // nothing there: a step into it
+    if (kind === 4 && !P.atk.go) P.atk.go = Math.max(7, Math.hypot(P.vel.x, P.vel.z) * 0.9);
+  }
   kind === 3 ? sfx.heavy() : sfx.swing();
 }
 
@@ -1098,10 +1138,20 @@ function lockDir() {
 
 /* the swing's trail: a ribbon of light swept behind the weapon's head while a blow is in the air, fading off its tail */
 const TRAIL = (() => {
-  const N = 14, pos = new Float32Array(N * 2 * 3), col = new Float32Array(N * 2 * 3), idx = [];
+  const N = 48, pos = new Float32Array(N * 2 * 3), col = new Float32Array(N * 2 * 3), idx = [];
   for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  // (along the sweep, across the blade, how fresh): a bright line at the edge, thinning to torn streaks behind it
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color() } },
+    vertexShader: 'attribute vec3 color; varying vec3 vK; void main(){ vK = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vK; uniform vec3 uCol;
+      void main(){
+        float y = clamp(vK.y, 0.0, 1.0), f = clamp(vK.z, 0.0, 1.0);
+        float s = 0.5 + 0.5 * sin(y * 31.0 + sin(vK.x * 5.0 + y * 9.0) * 0.8), t = 0.5 + 0.5 * sin(y * 77.0 + vK.x * 3.0);
+        float torn = mix(1.0, smoothstep(0.25, 0.95, s * 0.7 + t * 0.3), clamp(1.25 - f, 0.0, 1.0));
+        float body = pow(y, 2.2) * (1.0 - smoothstep(0.95, 1.0, y)), edge = smoothstep(0.86, 0.95, y) * (1.0 - smoothstep(0.955, 1.0, y));
+        gl_FragColor = vec4(uCol * (body * torn * 0.34 * f * f + edge * 0.6 * f) + vec3(edge * f * f * f * 0.5), 1.0);
+      }` }));
   m.frustumCulled = false; m.userData.noOutline = true; m.renderOrder = 9; m.visible = false; scene.add(m);
   return { m, N, pos, col, pts: [], lo: V3(), hi: V3(), w: null, c: new THREE.Color() };
 })();
@@ -1111,7 +1161,13 @@ function updateTrail(dt) {
   const live = A && !A.arm.ranged && A.p > 0.12 && A.p < 0.78 && w && w.visible;
   if (live) {
     w.updateWorldMatrix(true, false);
-    T.pts.unshift([T.lo.clone().applyMatrix4(w.matrixWorld), T.hi.clone().applyMatrix4(w.matrixWorld), 1]);
+    const lo = T.lo.clone().applyMatrix4(w.matrixWorld), hi = T.hi.clone().applyMatrix4(w.matrixWorld), q = T.pts[0], o = V3(P.pos.x, P.pos.y + 1.25, P.pos.z);
+    if (q && q[2] > 0.5) {   // a fast swing covers a lot between two frames: fill the arc in between, round his shoulders, so the ribbon is a curve
+      const ar = (a, b, k) => { const u = a.clone().sub(o), v = b.clone().sub(o), lu = u.length(), lv = v.length(); u.divideScalar(lu); v.divideScalar(lv); const th = Math.acos(clamp(u.dot(v), -1, 1)); if (th < 0.02) return a.clone().lerp(b, k); const s = Math.sin(th); return u.multiplyScalar(Math.sin((1 - k) * th) / s).addScaledVector(v, Math.sin(k * th) / s).multiplyScalar(lu + (lv - lu) * k).add(o); };
+      const n = Math.min(14, Math.floor(q[1].distanceTo(hi) / 0.16));
+      for (let i = 1; i < n; i++) T.pts.unshift([ar(q[0], lo, i / n), ar(q[1], hi, i / n), q[2] + (1 - q[2]) * i / n]);
+    }
+    T.pts.unshift([lo, hi, 1]);
     T.c.set(FX.burn ? 0xff8a3a : A.kind === 3 ? 0xffc070 : 0xd8c8ff);
   }
   for (const q of T.pts) q[2] -= dt * 5.5;
@@ -1119,22 +1175,36 @@ function updateTrail(dt) {
   T.m.visible = T.pts.length > 1;
   if (!T.m.visible) return;
   for (let i = 0; i < T.N; i++) {
-    const q = T.pts[Math.min(i, T.pts.length - 1)], a = Math.max(0, q[2]) * (1 - i / T.N) * 0.55, o = i * 6;
+    const q = T.pts[Math.min(i, T.pts.length - 1)], a = Math.max(0, q[2]) * (1 - i / T.N), o = i * 6;
     T.pos.set([q[0].x, q[0].y, q[0].z, q[1].x, q[1].y, q[1].z], o);
-    T.col.set([T.c.r * a * 0.3, T.c.g * a * 0.3, T.c.b * a * 0.3, T.c.r * a, T.c.g * a, T.c.b * a], o);
+    T.col.set([i / 12, 0, a, i / 12, 1, a], o);
   }
+  T.m.material.uniforms.uCol.value.copy(T.c);
   T.m.geometry.attributes.position.needsUpdate = true; T.m.geometry.attributes.color.needsUpdate = true;
+}
+/* what a fight shows: the guard, the warnings round his head, and the burst where a blow lands (fightfx.js) */
+const fightFx = createFightFx({ scene, camera, P, torcain, enemies, sfx, chain: $('chain'), playing: () => G.mode === 'play' && !P.dead && !P.riding });
+function struck(x, y, z, A, fx, fz) {
+  const big = A.kind === 3, s = A.kind === 1 ? 1 : A.kind === 2 ? -1 : 0, rx = fz, rz = -fx;
+  fightFx.hit(x, y, z, big, FX.burn ? 0xffa050 : big ? 0xffd890 : 0xe8dcff);
+  for (let i = 0; i < (big ? 16 : 8); i++) {   // sparks go the way the blow was going
+    const v = 3 + Math.random() * 7, sp = (Math.random() - 0.5) * 4;
+    particles.emit(x, y, z, { vx: rx * s * v + fx * v * 0.5 + sp, vy: (big ? 3 : 1) + Math.random() * 3, vz: rz * s * v + fz * v * 0.5 + sp, color: FX.burn ? 0xff9a3a : 0xffe8b8, size: 0.2, life: 0.3, drag: 2 });
+  }
+  big ? sfx.thump() : 0;
 }
 function updateAttack(dt) {
   updateTrail(dt);
   if (torcain.weapon) torcain.weapon.userData.aim = P.atk && P.atk.aim ? P.atk.aim : null;   // the whip's lash goes out at the X
   if (!P.atk) { P.comboReset = Math.max(0, P.comboReset - dt); return; }
   const A = P.atk, def = ATK[A.kind], arm = A.arm || ARMS.axe;
-  A.t += dt; A.p = A.t / A.dur;
+  if (A.wait > 0 && A.t / A.dur >= 0.17) A.wait -= dt;   // still running in: the weapon stays drawn back
+  else A.t += dt;
+  A.p = A.t / A.dur;
   if (arm.ranged) {   // a bow or a brace of hatchets: no blow, a shot
     if (A.p > 0.45 && !A.shot) { A.shot = true; fireArms(arm, A.kind); }
-  } else if (A.p > 0.28 && A.p < 0.7) {
-    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+  } else if (A.p > def.from && A.p < def.to) {
+    const fx = Math.sin(A.yaw ?? P.yaw), fz = Math.cos(A.yaw ?? P.yaw);
     const range = def.range * arm.rng;
     // a lance hits hardest at a run (or from a Punk's back); everything else as the weapon's weight says
     const charge = arm.charge ? 1 + clamp(Math.hypot(P.vel.x, P.vel.z) / 9, 0, 0.9) + (P.riding ? 0.5 : 0) : 1;
@@ -1155,16 +1225,19 @@ function updateAttack(dt) {
       else if (!whirl && d > 0.8 + e.T.rad && (dx * fx + dz * fz) / d < arm.arc) continue;
       A.hit.add(e);
       const exec = perk('exec') && e.stun > 0 ? 1.5 : 1;
-      enemies.damage(e, dmg * exec * (0.9 + Math.random() * 0.2), P.pos, def.kb, { big: A.kind === 3, stun: (A.kind === 3 ? 0.6 : 0.32) * FX.stagger * (arm.crack ? 1.8 : 1), burn: FX.burn });
-      addHeat(7);
-      G.hitstop = A.kind === 3 ? 0.07 : 0.04;
-      G.shake = Math.max(G.shake, A.kind === 3 ? 0.35 : 0.15);
+      enemies.damage(e, dmg * exec * (0.9 + Math.random() * 0.2), P.pos, def.kb, { big: A.kind === 3, stun: (A.kind === 3 ? 0.75 : 0.42) * FX.stagger * (arm.crack ? 1.8 : 1), burn: FX.burn,
+        side: A.kind === 1 ? 1 : A.kind === 2 ? -1 : 0, launch: A.kind === 3 ? 7.4 : 0 });
+      landed(); addHeat(7);
+      { const k = Math.max(0.4, Math.min(1.1, d * 0.6)) / Math.max(d, 0.1); struck(P.pos.x + dx * k, e.pos.y + Math.min(1.3, 0.55 + e.T.rad * 0.6), P.pos.z + dz * k, A, fx, fz); }
+      G.hitstop = Math.max(G.hitstop, def.hold);
+      G.shake = Math.max(G.shake, A.kind === 3 ? 0.42 : 0.2); CAM.kick = A.kind === 3 ? 1 : 0.4;
     }
     if (boss && !boss.dead && !A.hit.has('boss')) {
       const d = Math.hypot(P.pos.x - boss.pos.x, P.pos.z - boss.pos.z);
       if (d < range + bossReach()) {
         A.hit.add('boss'); damageBoss(dmg * (A.kind === 3 ? 1.2 : 1), { big: A.kind === 3 });
-        addHeat(7); G.hitstop = 0.05; G.shake = Math.max(G.shake, 0.2);
+        landed(); addHeat(7); G.hitstop = def.hold; G.shake = Math.max(G.shake, 0.24); CAM.kick = A.kind === 3 ? 0.9 : 0.35;
+        struck(P.pos.x + fx * 1.4, P.pos.y + 1.2, P.pos.z + fz * 1.4, A, fx, fz);
       }
     }
     if (!A.hit.has('trial')) { if (trialSwing(range)) A.hit.add('trial'); }
@@ -1176,10 +1249,11 @@ function updateAttack(dt) {
     const x = P.pos.x + Math.sin(P.yaw) * 2, z = P.pos.z + Math.cos(P.yaw) * 2;
     particles.ring(x, P.pos.y + 0.2, z, 24, 7, { color: 0xffb060, size: 0.5, life: 0.4 });
   }
-  if (A.t >= A.dur) {
-    const next = P.queued && A.kind < 3 ? A.kind + 1 : 0;
-    P.atk = null; P.comboReset = 0.35;
-    if (next) startAttack(next); else if (A.kind === 3) P.comboIdx = 0;
+  const more = P.queued || mouseL, walkOff = A.p >= def.free && P.wishing && !more;   // done with it and pushing on: he goes, without standing out the rest
+  if (A.t >= A.dur || (A.p >= def.next && more) || walkOff) {
+    P.atk = null; P.comboReset = 0.55;
+    if (A.kind === 3) P.comboIdx = 0;
+    if (more && !P.riding && !P.swimming) startAttack(A.kind === 3 ? 1 : A.kind === 4 ? 2 : A.kind + 1);
   }
 }
 
@@ -1205,7 +1279,9 @@ function bestTarget(maxD, minDot) {
 
 function duatStrike() {
   if (young()) { toast('Tanoc can’t reach the Duat. Not yet.', 2); return; }
-  if (!canAct() || P.duatCd > 0) return;
+  if (P.duatCd > 0) { if (P.duatCd < 0.3) P.want.put('duat'); return; }
+  if (!mayNow('duat')) { P.want.put('duat'); return; }
+  P.roll = null; P.atk = null;
   let best = null;
   if (G.lock) { const p = lockPoint(); if (p && p.distanceTo(P.pos) < 30) best = { e: G.lock, p }; }
   if (!best) best = bestTarget(28, 0.8);
@@ -1231,7 +1307,7 @@ function duatStrike() {
       }
     }
     particles.burst(tp.x, tp.y + 0.5, tp.z, 30, { color: 0xe0c0ff, speed: 9, size: 0.5, life: 0.6, gravity: -8 });
-    G.shake = Math.max(G.shake, 0.4); G.hitstop = 0.06;
+    G.shake = Math.max(G.shake, 0.4); G.hitstop = 0.06; landed(2, 0); CAM.kick = 0.8;
     addHeat(10);
   }, 180);
 }
@@ -1257,8 +1333,10 @@ function tukangFlare() {
 function dodge() {
   if (P.flying || P.swimming) return;
   if (P.riding) { if (!vineOn()) toggleRide(); return; }   // on a vine, C lets it out instead
-  if (!canAct() || P.drink > 0) return;
+  if (!mayNow('dodge')) { P.want.put('dodge'); return; }
   if (!spend(D.stamina.dodge)) return;
+  if (P.drink > 0) { P.drink = 0; P.flasks = Math.min(P.flasksMax, P.flasks + 1); }   // out of the way first; the film keeps
+  if (P.guard) dropGuard();
   const f = camForward(), r = V3(Math.cos(CAM.yaw), 0, -Math.sin(CAM.yaw));
   let ix = 0, iz = 0;
   if (keys.KeyW) iz += 1; if (keys.KeyS) iz -= 1; if (keys.KeyA) ix -= 1; if (keys.KeyD) ix += 1;
@@ -1268,14 +1346,73 @@ function dodge() {
   dir.normalize();
   P.atk = null;
   P.roll = { t: 0, dur: 0.5, dir };
-  P.iframes = Math.max(P.iframes, 0.38);
+  P.iframes = Math.max(P.iframes, 0.38); P.queued = false;
   P.yaw = Math.atan2(dir.x, dir.z);
   sfx.jump();
+}
+
+/* ---------------- the guard ----------------
+   Up on a press, for as long as it's held. A gold blow breaks on it; put up just before the blow lands it turns it
+   right back, and the foe is left wide open. A red blow goes through it: roll out of the way of those. */
+function pressGuard() {
+  if (VK || dyaMatch || P.flying || P.swimming || P.riding || P.climb || G.mode !== 'play' || G.paused) return;
+  if (!foeNear(16) && nearestPrompt()) return;   // the same button talks and takes, when nobody means him harm
+  if (!mayNow('guard')) { P.want.put('guard'); return; }
+  raiseGuard();
+}
+function raiseGuard() {
+  P.roll = null; P.atk = null; P.queued = false; P.drink = 0;
+  P.guard = { t: 0, flash: 0 }; sfx.guard();
+  let e = null, bt = 1e9;   // he turns to meet whoever is nearest to striking
+  for (const o of enemies.list) if (!o.dead && o.warn && o.pos.distanceTo(P.pos) < 9 && o.warn.t < bt) { bt = o.warn.t; e = o; }
+  if (e) P.guard.yaw = Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z);
+}
+function dropGuard() { if (P.guard) { P.guard = null; P.guardCd = GUARD.again; } }
+function tickGuard(dt) {
+  P.guardCd = Math.max(0, P.guardCd - dt);
+  const g = P.guard; if (!g) return;
+  g.t += dt;
+  if (g.yaw != null) P.yaw = dampAngle(P.yaw, g.yaw, 22, dt);
+  if (P.dead || P.para > 0 || P.swimming || P.riding || (!keys.Guard && g.t > GUARD.tap)) dropGuard();
+}
+const foeNear = R => (boss && !boss.dead && G.bossActive) || enemies.list.some(e => !e.dead && e.hostile && e.T.ai !== 'static' && e.state !== 'idle' && e.state !== 'return' && e.state !== 'flee' && Math.abs(e.pos.x - P.pos.x) < R && Math.abs(e.pos.z - P.pos.z) < R);
+const foeStriking = () => enemies.list.some(e => !e.dead && e.warn && e.warn.t > -0.05 && Math.abs(e.pos.x - P.pos.x) < 8 && Math.abs(e.pos.z - P.pos.z) < 8);
+/* a blow meets the guard: true if that's the end of it */
+function meetGuard(dmg, from, opts) {
+  const g = P.guard, res = guardResult(g, opts, true); if (res === 'none') { dropGuard(); return false; }
+  const a = Math.atan2(from.x - P.pos.x, from.z - P.pos.z), hx = P.pos.x + Math.sin(a) * 0.8, hz = P.pos.z + Math.cos(a) * 0.8;
+  P.yaw = a;
+  if (res === 'perfect') {
+    g.flash = 1; g.t = 0; P.iframes = Math.max(P.iframes, 0.45); P.riposte = 2.4; P.turned = true;
+    G.slow = Math.max(G.slow || 0, 0.38); G.shake = Math.max(G.shake, 0.32); CAM.kick = 1;
+    P.stam = Math.min(P.stamMax, P.stam + 14); landed(2, 0.9); addHeat(12);
+    particles.burst(hx, P.pos.y + 1.2, hz, 26, { color: 0xffe6a8, speed: 8, size: 0.35, life: 0.4 });
+    particles.ring(P.pos.x, P.pos.y + 1.1, P.pos.z, 34, 11, { color: 0xffd070, size: 0.45, life: 0.35 });
+    dmgNumber(P.pos.x, P.pos.y + 2.5, P.pos.z, 'TURNED', 'heal'); sfx.turned();
+    if (opts.e) enemies.stagger(opts.e, 1.7);
+    else if (opts.shot) {   // a thing thrown at him goes back the way it came
+      const b = enemies.list.filter(e => !e.dead && e.hostile && e.T.ai !== 'static').map(e => ({ e, s: e.pos.distanceTo(P.pos) + Math.abs(Math.atan2(Math.sin(a - Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z)), Math.cos(a - Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z)))) * 8 })).sort((x, y) => x.s - y.s)[0];
+      if (b && b.s < 34) sendBack(b.e);
+    }
+    return true;
+  }
+  if (!spend(D.stamina.dodge * 0.6)) {   // nothing left to hold it with
+    dropGuard(); P.guardCd = 1; sfx.clang(); return false;
+  }
+  g.flash = 0.5; P.iframes = Math.max(P.iframes, 0.12);
+  P.vel.x -= Math.sin(a) * 5; P.vel.z -= Math.cos(a) * 5;
+  particles.burst(hx, P.pos.y + 1.2, hz, 10, { color: 0xffd890, speed: 5, size: 0.28, life: 0.3 }); sfx.clang(); G.shake = Math.max(G.shake, 0.16);
+  return true;
+}
+function sendBack(e) {
+  const from = V3(P.pos.x, P.pos.y + 1.3, P.pos.z), vel = V3(e.pos.x, e.pos.y + 0.8, e.pos.z).sub(from).normalize().multiplyScalar(34);
+  const g = glowSprite(0xffd890, 1.4, 1); g.position.copy(from); scene.add(g); bolts.push({ g, vel, life: 1.6 });
 }
 
 function drinkFilm() {
   if (!canAct() || P.drink > 0) return;
   if (P.flasks <= 0) { toast('No Albali film left — rest at a Nur Lantern.'); return; }
+  if (P.guard) dropGuard();
   P.flasks--; P.drink = 0.85; P.atk = null;
 }
 
@@ -1378,6 +1515,8 @@ function hurtPlayer(dmg, from, kb = 7, opts = {}) {
     }
     return false;
   }
+  if (P.guard && from && meetGuard(dmg, from, opts)) return false;
+  P.chain = 0; P.want.clear();
   dmg *= FX.armor * (perk('shell') ? 0.9 : 1);
   const guard = armOf(SAVE.inv.axe).block;
   if (guard && !P.atk && from) {   // a shield up turns part of a blow from the front
@@ -2385,6 +2524,7 @@ $('btn-sail').onclick = () => { $('endcard').classList.add('hidden'); G.mode = '
 
 function interact() {
   if (VK) { VK.interact(); return; }
+  if (ctl.device === 'pad' && (P.guard || foeStriking())) return;   // on a controller it's the same button as the guard: with a blow on its way, it's the guard
   let best = null, bd = 1e9;
   for (const it of interactables()) {
     if (P.riding && it.far === 99) continue;
@@ -2753,6 +2893,7 @@ bindOpt('opt-invert', 'invert', null, true);
 bindOpt('opt-vol', 'vol', () => setVolume(OPT.vol));
 bindOpt('opt-bloom', 'bloom', () => { bloom.enabled = OPT.bloom; }, true);
 bindOpt('opt-ao', 'ao', () => { lens.shade.enabled = OPT.ao; }, true);
+bindOpt('opt-fast', 'fast', null, true);
 bindOpt('opt-auto', 'auto', () => { if (!OPT.auto && QA.step) { QA.step = 0; QA.scale = 1; lens.shade.enabled = OPT.ao; MIRROR.on = true; MEADOW.on = true; for (const c of LEAF_CARDS) c.visible = true; resize(); } }, true);
 bindOpt('opt-real', 'real', () => { $('real-note').classList.remove('hidden'); }, true);   // read as the game loads (foliage.js)
 bindOpt('opt-shadows', 'shadows', () => { renderer.shadowMap.enabled = OPT.shadows; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }, true);
@@ -4030,7 +4171,9 @@ function useSlot(code) {
   if (!id) { toast(`Nothing on ${slotLabel(code)} — set your quick slots in the book (I → Gear).`, 2.2); return; }
   const a = SLOT_ACTIONS[id];
   if (!a || !a.ok()) { toast(a && a.kind === 'Relic' ? `You don’t have the ${a.name}’s trigger.` : 'That isn’t ready.', 2); return; }
-  if (a.cd && (P.slotCd[id] || 0) > 0) return;
+  if (a.cd && (P.slotCd[id] || 0) > 0) { if (P.slotCd[id] < 0.3) P.want.put('slot', code); return; }
+  if (G.mode === 'play' && !P.dead && (P.roll || P.atk) && !mayNow('slot')) { P.want.put('slot', code); return; }   // mid-roll or mid-blow: the moment it's over
+  if (P.roll) P.roll = null; if (P.atk) P.atk = null;
   if (a.use() === false) return;
   if (a.cd) P.slotCd[id] = a.cd * (a.kind === 'Relic' ? 1 : cdMul());
 }
@@ -4743,7 +4886,14 @@ function updatePlayer(dt) {
   P.jumpBuf = Math.max(0, P.jumpBuf - dt);
   P.flareT = Math.max(0, P.flareT - dt);
   P.para = Math.max(0, P.para - dt);
-  P.riposte = Math.max(0, (P.riposte || 0) - dt);
+  P.riposte = Math.max(0, (P.riposte || 0) - dt); if (P.riposte <= 0) P.turned = false;
+  if (P.chain && (P.chainT -= dt) <= 0) P.chain = 0;
+  P.want.tick(dt, mayNow, answer);
+  tickGuard(dt);
+  if (!F_.guardTold && foeStriking()) {   // the first time something winds up at him
+    F_.guardTold = true; persist();
+    toast(`Gold round his head: a blow you can guard. Hold ${ctl.label('guard')}, or press it just as it lands to turn it back. Red: roll clear with ${ctl.label('dodge')}.`, 7);
+  }
   torcain.flash(Math.max(0, P.iframes - 0.25) * 2 * (P.roll ? 0 : 1) + P.flareT * 0.8 + (P.para > 0 ? 0.35 : 0));
 
   const act = canAct();
@@ -4758,7 +4908,8 @@ function updatePlayer(dt) {
   }
   const f = camForward(), r = V3(Math.cos(CAM.yaw), 0, -Math.sin(CAM.yaw));
   const wish = V3().addScaledVector(f, iz).addScaledVector(r, ix);
-  const moving = wish.lengthSq() > 0.01;
+  const tilt = clamp(Math.hypot(ix, iz), 0, 1);   // half a stick is a walk
+  const moving = wish.lengthSq() > 0.01; P.wishing = moving;
   if (moving) wish.normalize();
   if (P.flying) { flyKuni(dt, wish, moving, act); return; }
   if (P.climb) { climbTick(dt, act); return; }
@@ -4788,10 +4939,14 @@ function updatePlayer(dt) {
   if (P.exhausted && P.stam > 25) P.exhausted = false;
   let speed = sprint ? 11.5 : G.lock && !P.riding ? 5.6 : 7;
   if (P.riding) { speed = rideGait(dt, moving, keys.ShiftLeft || keys.ShiftRight); sprint = false; }
-  if (P.atk) speed *= P.riding ? 0.7 : P.atk.kind === 4 ? 0.85 : 0.25;   // a running blow keeps his feet going
+  if (!sprint && !P.riding) speed *= 0.28 + 0.72 * tilt * tilt;
+  if (P.atk) speed *= P.riding ? 0.7 : 0.25;
+  if (P.guard) speed = Math.min(speed, 7) * GUARD.slow;
   if (P.drink > 0) speed *= 0.35;
   if (P.swimming) speed *= 0.6;
-  const accel = P.onGround ? 14 : 4;
+  // weight: he gathers speed, stops sooner than he starts, and digs in to turn back on himself
+  const hv0 = Math.hypot(P.vel.x, P.vel.z), back = moving && hv0 > 2 ? 1 - (P.vel.x * wish.x + P.vel.z * wish.z) / hv0 : 0;
+  const accel = P.onGround ? (moving ? 9.5 + 5 * Math.min(1, back) : 12.5) : 4;
 
   if (P.roll) {
     P.roll.t += dt;
@@ -4805,12 +4960,22 @@ function updatePlayer(dt) {
     const hv = Math.hypot(P.vel.x, P.vel.z);
     if (hv > 44) { P.vel.x *= 44 / hv; P.vel.z *= 44 / hv; }
     if (hv > 1.5) P.yaw = dampAngle(P.yaw, Math.atan2(P.vel.x, P.vel.z), 8, dt);
+  } else if (P.atk && !P.riding && P.onGround && P.atk.dir && P.atk.go > 0 && P.atk.p < ATK[P.atk.kind].from + 0.06) {
+    // carried to his mark, turning onto it as he goes
+    const A = P.atk, m = A.mark && !A.mark.dead ? A.mark : null;
+    if (m) {
+      const dx = m.pos.x - P.pos.x, dz = m.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; A.dir.set(dx / d, 0, dz / d); A.yaw = Math.atan2(dx, dz);
+      if (d < standOff(m.T.rad, A.arm.rng)) A.go = 0.01;
+    }
+    P.vel.x = damp(P.vel.x, A.dir.x * A.go, 30, dt); P.vel.z = damp(P.vel.z, A.dir.z * A.go, 30, dt);
+    P.yaw = dampAngle(P.yaw, A.yaw, 26, dt);
   } else {
+    if (P.atk && P.atk.yaw != null && !P.riding) P.yaw = dampAngle(P.yaw, P.atk.yaw, 26, dt);
     P.vel.x = damp(P.vel.x, wish.x * speed, accel, dt);
     P.vel.z = damp(P.vel.z, wish.z * speed, accel, dt);
     const ld = G.lock && !P.atk && !sprint && !P.riding && !P.swimming ? lockDir() : null;
     if (ld) P.yaw = dampAngle(P.yaw, Math.atan2(ld.x, ld.z), 12, dt);
-    else if (moving && !P.atk) P.yaw = dampAngle(P.yaw, Math.atan2(wish.x, wish.z), 14, dt);
+    else if (moving && !P.atk && !P.guard) P.yaw = dampAngle(P.yaw, Math.atan2(wish.x, wish.z), sprint ? 9 : 12, dt);
   }
   if (P.para > 0) { P.vel.x *= 0.8; P.vel.z *= 0.8; if (Math.random() < 0.4) particles.emit(P.pos.x, P.pos.y + 1.6, P.pos.z, { color: 0xffe0a0, size: 0.3, life: 0.5, speed: 2 }); }
 
@@ -4987,9 +5152,9 @@ function updatePlayer(dt) {
   torcain.root.rotation.set(0, P.yaw, 0);
   torcain.animate(dt, { speed: P.roll || P.riding ? 0 : hs, onGround: P.onGround || P.riding, t: G.t, swing: P.atk ? { kind: P.atk.pose || P.atk.kind, p: clamp(P.atk.p, 0, 1) } : null, heat: P.heat / 100, drink: P.drink > 0,
     ride: !!P.riding, rideSpeed: hs, rideBob: mount ? mount.gait || 0 : 0, rideRoll: P.riding ? clamp(-turnRate * 0.06, -0.22, 0.22) : 0,
-    armed: !!G.lock || G.bossActive || G.t - P.lastHurt < 5 || P.comboReset > 0,   // in a fight the axe stays in his hand; otherwise it rides on his back
+    armed: !!G.lock || G.bossActive || G.t - P.lastHurt < 5 || P.comboReset > 0 || !!P.guard || (P.armedT = foeNear(13) ? 2.5 : Math.max(0, (P.armedT || 0) - dt)) > 0,   // in a fight the axe stays in his hand; otherwise it rides on his back
     lie: P.dead ? 1 : 0,   // beaten: down on his back where he fell
-    swim: !!P.swimming,
+    swim: !!P.swimming, guard: P.guard ? 1 : 0,
     roll: P.roll ? { p: P.roll.t / P.roll.dur } : null, hurt: clamp(1 - (G.t - P.lastHurt) / 0.28, 0, 1) });
 }
 
@@ -5100,10 +5265,10 @@ function updatePhorus(dt) {
 
 function updateCamera(dt) {
   const swingK = P.riding && !P.onGround ? clamp((P.vel.length() - 8) / 22, 0, 1) : 0;   // swinging: pull back and widen with the speed
-  CAM.dist = damp(CAM.dist, P.flying ? Math.max(CAM.wantDist, 14) : CAM.wantDist + swingK * 5, P.riding ? 4 : 8, dt);
+  CAM.dist = damp(CAM.dist, P.flying ? Math.max(CAM.wantDist, 14) : CAM.wantDist + swingK * 5 + (P.armedT > 0 && !P.riding ? 0.8 : 0), P.riding ? 4 : P.armedT > 0 ? 3 : 8, dt);
   // the view opens a little at a sprint, and draws in for the held breath of a perfect dodge
   const sprintK = P.riding || P.flying ? 0 : clamp((Math.hypot(P.vel.x, P.vel.z) - 8) / 3.5, 0, 1);
-  if (!mainCine.active) { const fv = 60 + swingK * 12 + sprintK * 6 - (G.slow > 0 ? 5 : 0); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = damp(camera.fov, fv, G.slow > 0 ? 9 : 3, dt); camera.updateProjectionMatrix(); } }
+  if (!mainCine.active) { const fv = 60 + swingK * 12 + sprintK * 6 - (G.slow > 0 ? 5 : 0) - (CAM.kick = Math.max(0, (CAM.kick || 0) - dt * 5)) * 3.5; if (Math.abs(camera.fov - fv) > 0.05) { camera.fov = damp(camera.fov, fv, CAM.kick > 0 ? 22 : G.slow > 0 ? 9 : 4, dt); camera.updateProjectionMatrix(); } }
   // lock-on steers the camera toward the target
   const lp = lockPoint();
   if (G.lock && !lp) G.lock = null;
@@ -5273,7 +5438,7 @@ function frame(now) {
   const gap = now - lastTick; lastTick = now;
   autoQuality(gap);
   if (gap > 3 && gap < 40) refreshMs += (gap - refreshMs) * 0.05;   // learn the screen's refresh rate (ignoring hitches)
-  const every = Math.max(1, Math.floor(1000 / refreshMs / 60 + 0.25));
+  const every = Math.max(1, Math.floor(1000 / refreshMs / (OPT.fast ? 120 : 60) + 0.25));
   if (++tickN < every) return;
   tickN = 0;
   // steady the clock: the browser's frames arrive a little unevenly, and stepping the world by each raw gap
@@ -5309,6 +5474,7 @@ function frame(now) {
       updateSpikes(dt);
       updateProjectiles(dt);
       updateBolts(dt);
+      fightFx.update(dt);
       updateWorldBits(dt);
       updateNpcs(dt);
       updateMount(dt);
@@ -6839,6 +7005,8 @@ $('t-kicker').textContent = IN_CH1 ? STORY.YOUNG.kicker : REGION === 'leotik' ? 
 $('t-title').textContent = IN_CH1 ? STORY.YOUNG.title : REGION === 'leotik' ? 'The Isle of the Urverk' : FROM_TOP ? STORY.PROLOGUE.title : REGION === 'xilia' ? STORY.XILIA.title : STORY.TITLE.title;
 $('t-sub').textContent = STORY.TITLE.sub;
 $('t-riddle').innerHTML = (REGION === 'leotik' ? STORY.NEXT_RIDDLE : STORY.RIDDLE).join('<br>');
+/* everything's paint mixed before it's wanted: a glow, a guard or a creature seen for the first time no longer holds up a frame */
+setTimeout(() => { try { const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(rt); } catch (e) { /* it will be mixed as it's needed, then */ } }, 400);
 $('loading').textContent = 'THE HIGHLAND IS READY';
 $('btn-begin').disabled = false; downloadButton();
 $('d-easy-p').textContent = DIFFICULTY.easy.blurb;
@@ -6906,6 +7074,6 @@ window.__torcain = {
   sunear, startStorm, get shurgr() { return G.shurgr; }, prophecy, alch, finishFound,
   detailCull: setDetailCull, get solids() { return solids; },
   G, P, F, CAM, camera, scene, renderer, composer, lens, bloom, QA, interiors, ship, THREE, enemies, world, cores, SAVE: () => SAVE, persist,
-  advance: () => advanceDialog(), closeMemory, pressAttack, duatStrike, tukangFlare, nurSense, interact, dodge, drinkFilm, damageBoss,
+  advance: () => advanceDialog(), closeMemory, pressAttack, pressGuard, fightFx, keys, hurtPlayer, duatStrike, tukangFlare, nurSense, interact, dodge, drinkFilm, damageBoss,
   get dya() { return dyaMatch; }, useSlot, assignSlot, learnTrigger, fireStone, dn, wilds, callKuni, throwSprengju, get kuni() { return kuni; }, scars, get skor() { return skor; }, readScar, sitWithSkor, phorusQuest, startDya, dyaChallenge, singToken, buhkonTokens, glider, board, crates, pages, boardTalk, talkPhorus, amulets, nurHlyst, takeAmulet, gate, storehouse, interactables, get boss() { return boss; }, startBoss, npcs, feats, book, openBook, castSpell, learnSpell, xp, get TOK() { return TOK; }, enterRoom, get mount() { return mount; }, setObjective, SONG, tokKey, firstTokenLesson, makeMount, toggleRide, lookAim, vineTarget, vineShoot, vineLet, rideSpace, get vines() { return P.vines; }, startTrial, npcTalk, pickChoice, takeCore, wakePillar, playerDown, openLantern: () => openLantern(lanterns[0]), closeLantern,
 };

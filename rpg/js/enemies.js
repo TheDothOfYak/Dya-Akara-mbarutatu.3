@@ -15,6 +15,7 @@ import { buildApiButa, buildCyitor, buildXiwKatkan } from './creatures2.js';
 import { buildWildPunk, buildDomesticPunk, buildMalstiPunk, buildKipsu, buildRodak, buildKofi, buildSruVorn, buildBigMommaKofi, buildUlarNaga, buildGynge, buildStryx, buildTonguatjis, buildMikoloMoko, buildUff } from './esik_land.js';
 import { buildAlbaliByrd, buildTyndael, buildKuniByrd, buildLutut, buildRubberMcFly, buildMakariSwarm } from './esik_sky.js';
 import { buildHvaleia, buildSuNaga, buildHarkal, buildRafKrabbi, buildGrothyn } from './esik_sea.js';
+import { createTurns, rockDir, rock, throwPose, canThrow, DOWN, RISE } from './combat.js';
 import { buildLututActor, updateLututFoe, lututDead } from './lutut3d.js';
 
 const seed = () => (Math.random() * 1e9) >>> 0;
@@ -81,6 +82,7 @@ export function createEnemies(ctx) {
   const globs = [];     // { mesh, pos, vel, dmg, life }
   const puddles = [];   // { mesh, x, z, r, t, dps, poison }
   const D = () => ctx.D;
+  const turns = createTurns();
 
   function spawn(kind, x, z, group, extra = {}) {
     const T = TYPES[kind];
@@ -116,6 +118,7 @@ export function createEnemies(ctx) {
     knives.forEach(k => ctx.scene.remove(k.mesh)); knives.length = 0;
     globs.forEach(k => ctx.scene.remove(k.mesh)); globs.length = 0;
     puddles.forEach(k => ctx.scene.remove(k.mesh)); puddles.length = 0;
+    turns.clear();
   }
 
   function aggroGroup(e) {
@@ -133,9 +136,15 @@ export function createEnemies(ctx) {
     const st = e.T.stagger ?? 1;
     const dir = V3(e.pos.x - from.x, 0, e.pos.z - from.z).normalize();
     e.vel.addScaledVector(dir, kb * st * (e.kind === 'malsti' || e.kind === 'kipsu' ? 1.4 : 1));
-    if (st > 0.5) e.vel.y = Math.max(e.vel.y, kb * 0.35);
+    // it rocks the way the blow went, and turns with the side it came from
+    e.rock = { t: 0, dur: opts.big ? 0.5 : 0.36, ...rockDir(e.yaw, dir.x, dir.z), side: opts.side || 0, k: opts.big ? 1.35 : 1 };
+    if (opts.launch && canThrow(e.T)) toss(e, opts.launch);
+    else if (e.knock && e.knock.phase === 'air') e.vel.y = Math.max(e.vel.y, 4.6);   // struck out of the air: it stays up a little longer
+    else if (st > 0.5 && !e.knock) e.vel.y = Math.max(e.vel.y, Math.min(2.2, kb * 0.35));
     const stun = (opts.stun ?? 0.32) * st;
-    if (stun > 0.15) { e.stun = Math.max(e.stun, stun); e.windup = 0; if (e.state === 'windup') e.state = 'chase'; }
+    if (stun > 0.15 && !(opts.friend && e.warn && e.hp > 0)) {   // (a friend's shot doesn't break a blow that's already on its way: you've seen it coming, and it comes)
+      e.stun = Math.max(e.stun, stun); e.windup = 0; e.warn = null; if (e.state === 'windup' || e.state === 'spitwind') e.state = 'chase';
+    }
     if (e.T.ai === 'flyer' && opts.stun >= 0.3) { e.state = 'recover'; e.timer = 1.4; }
     if (e.T.disp === 'critter') { if (e.hp <= 0) kill(e); return; }
     if (T_isPassive(e) && !e.hostile && e.T.disp !== 'training') ctx.onProvoke && ctx.onProvoke(e);
@@ -151,15 +160,57 @@ export function createEnemies(ctx) {
   }
 
   function T_isPassive(e) { return !!e.T.disp; }
-  /* a blow lands: it rocks back from it and comes forward again (a quarter-second, more for light things) */
-  function flinch(e, a) {
-    const k = e.lastHit != null ? Math.max(0, 1 - (ctx.G.t - e.lastHit) / 0.32) : 0, st = Math.min(1.2, e.T.stagger ?? 1);
-    a.root.rotation.order = 'YXZ';
-    a.root.rotation.x = -Math.sin(k * Math.PI) * 0.26 * st;
+  /* thrown off its feet by a heavy blow or a turned one */
+  function toss(e, up) {
+    endSwing(e);
+    e.vel.y = Math.max(e.vel.y, up); e.knock = { t: 0, phase: 'air' }; e.stun = Math.max(e.stun, 1.2); e.warn = null; e.windup = 0; e.attackA = 0;
+    if (e.state === 'windup' || e.state === 'attack' || e.state === 'spitwind') e.state = 'chase';
   }
+  /* its own blow turned aside: it reels, wide open */
+  function stagger(e, t = 1.5) {
+    if (!e || e.dead) return;
+    const st = Math.min(1, 0.45 + (e.T.stagger ?? 1) * 0.55);
+    endSwing(e);
+    e.stun = Math.max(e.stun, t * st); e.windup = 0; e.attackA = 0; e.warn = null; e.flash = 1;
+    if (e.T.ai === 'flyer') { e.state = 'recover'; e.timer = 1.6; }
+    else if (e.T.ai === 'vel' || e.T.ai === 'swim' || e.T.ai === 'airswim') { if (e.state !== 'idle') e.state = 'chase'; e.cd = Math.max(e.cd, 1.2); }
+    else if (e.state !== 'flee') { e.state = 'recover'; e.timer = 0.2; }
+    const P = ctx.P, dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1;
+    if (!e.T.rooted) { e.vel.x += dx / d * 8 * st; e.vel.z += dz / d * 8 * st; }
+    e.rock = { t: 0, dur: 0.8, ...rockDir(e.yaw, dx, dz), side: 0, k: 1.6 };
+  }
+  /* a blow lands: it rocks the way it was struck, fast, and comes back slower. Thrown, it goes right over */
+  function flinch(e, a, dt = 0) {
+    const R = e.rock, st = Math.min(1.2, e.T.stagger ?? 1);
+    let x = 0, z = 0, y = 0;
+    if (R) {
+      R.t += dt; const k = rock(R.t / R.dur) * (0.25 + 0.75 * st) * R.k;
+      x = R.z * 0.36 * k; z = -R.x * 0.32 * k; y = R.side * 0.38 * k;
+      if (R.t >= R.dur) e.rock = null;
+    }
+    const over = throwPose(e.knock);
+    if (over > 0) { const biped = a.arms && a.legs; if (biped) x = x * (1 - over) - over * 1.42; else z = z * (1 - over) + over * 1.38; }
+    a.root.rotation.order = 'YXZ';
+    a.root.rotation.x = x; a.root.rotation.z = z; a.root.rotation.y = e.yaw + y;
+  }
+  /* the throw's own clock: over the top, down, a moment lying there, and up */
+  function knockTick(e, dt, grounded) {
+    const K = e.knock; if (!K) return;
+    K.t += dt;
+    if (K.phase === 'air' && grounded && K.t > 0.12) {
+      K.phase = 'down'; K.t = 0; e.vel.x *= 0.35; e.vel.z *= 0.35;
+      ctx.particles.burst(e.pos.x, e.pos.y + 0.15, e.pos.z, 10, { color: 0xc8b89a, speed: 3, size: 0.45, life: 0.5, gravity: 4 }); ctx.sfx.land();
+      ctx.G.shake = Math.max(ctx.G.shake || 0, 0.14);
+    } else if (K.phase === 'down' && K.t > DOWN) { K.phase = 'up'; K.t = 0; }
+    else if (K.phase === 'up' && K.t > RISE) { e.knock = null; return; }
+    e.stun = Math.max(e.stun, 0.12);
+  }
+  /* it means to strike: in `t` seconds, and whether a guard will hold it. main.js shows it round Torcain's head */
+  function warn(e, t, red = false) { e.warn = { t, dur: t, red }; }
+  const heavyHand = e => !!(e.T.elite || e.T.miniboss || (e.T.rad || 0) > 1.5);
 
   function kill(e) {
-    endSwing(e);
+    endSwing(e); turns.drop(e); e.warn = null;
     e.dead = true; e.state = 'dead'; e.timer = 0;
     ctx.sfx.die();
     ctx.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, 30, { color: e.T.color, speed: 9, size: 0.5, life: 0.9, gravity: -6 });
@@ -234,12 +285,12 @@ export function createEnemies(ctx) {
       if (!playing || d > aggroR * 2.2) e.state = 'idle';
       wantYaw = toP; wantV = T.speed;
       e.cd -= dt;
-      if (d < T.range + T.rad * 0.6 && e.cd <= 0) { e.state = 'wind'; e.timer = (T.windup || 0.6) * wf; }
+      if (d < T.range + T.rad * 0.6 && e.cd <= 0) { e.state = 'wind'; e.timer = (T.windup || 0.6) * wf; e.red = heavyHand(e) && Math.random() < 0.4; if (T.dmg > 0) warn(e, e.timer, e.red); }
     } else if (e.state === 'wind') {
       wantYaw = toP; e.windup = 1; e.timer -= dt;
       if (e.timer <= 0) {
         e.attackA = 1; e.state = 'chase'; e.cd = (T.recover || 1) + 0.6;
-        if (d < T.range + T.rad * 0.7 && T.dmg > 0) ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 6, T.status === 'paralyze' ? { paralyze: 0.6 } : {});
+        if (d < T.range + T.rad * 0.7 && T.dmg > 0) ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 6, T.status === 'paralyze' ? { e, red: e.red, paralyze: 0.6 } : { e, red: e.red });
       }
     } else {
       e.timer -= dt;
@@ -262,17 +313,17 @@ export function createEnemies(ctx) {
     if (T.ai === 'airswim') e.pos.y = W.level + T.fly + Math.sin(G.t * 0.7 + e.home.x) * 0.5;
     else if (T.shallow) e.pos.y = Math.max(ground, W.level - 2.5);
     else e.pos.y = Math.max(ground, W.level - (T.sink || 0.4) + Math.sin(G.t * 0.5 + e.home.x) * 0.25);   // in the water, not on it: the body under, a fin or a back breaking the surface
-    a.root.position.copy(e.pos); a.root.rotation.y = e.yaw; flinch(e, a);
+    a.root.position.copy(e.pos); flinch(e, a, dt);
     if (a.root.visible) a.animate(dt, { speed: Math.hypot(e.vel.x, e.vel.z), t: G.t, windup: e.windup, attack: e.attackA, onGround: true, armed: e.state !== 'idle' && e.state !== 'wander' });
   }
 
   /* --------- per-frame --------- */
-  function moveTo(e, wantYaw, wantV, dt) {
+  function moveTo(e, wantYaw, wantV, dt, face = null) {   // face: looking one way while it steps another
     e.wantYaw = wantYaw;
-    e.yaw = dampAngle(e.yaw, wantYaw, 10, dt);
-    const k = e.stun > 0 ? 2 : 10;
-    e.vel.x = damp(e.vel.x, e.stun > 0 ? 0 : Math.sin(e.yaw) * wantV, k, dt);
-    e.vel.z = damp(e.vel.z, e.stun > 0 ? 0 : Math.cos(e.yaw) * wantV, k, dt);
+    if (!e.knock && e.stun <= 0) e.yaw = dampAngle(e.yaw, face ?? wantYaw, e.state === 'attack' ? 3 : 10, dt);
+    const k = e.knock ? (e.knock.phase === 'air' ? 0.4 : 7) : e.stun > 0 ? 5 : e.state === 'attack' ? 4 : 10, go = face == null ? e.yaw : wantYaw;
+    e.vel.x = damp(e.vel.x, e.stun > 0 ? 0 : Math.sin(go) * wantV, k, dt);
+    e.vel.z = damp(e.vel.z, e.stun > 0 ? 0 : Math.cos(go) * wantV, k, dt);
   }
 
   function updateOne(e, dt) {
@@ -282,12 +333,18 @@ export function createEnemies(ctx) {
       /* it goes down: knocked off its feet the way the blow sent it (folk over backwards, beasts onto their side),
          a bounce as it hits the ground, a while lying there, and then it settles into the earth and is gone */
       e.timer += dt;
-      if (e.fall == null) { e.fall = a.arms && a.legs ? 'back' : (Math.random() < 0.5 ? -1 : 1); a.root.rotation.order = 'YXZ'; e.y0 = a.root.position.y; }
+      if (e.fall == null) { e.fall = a.arms && a.legs ? 'back' : (Math.random() < 0.5 ? -1 : 1); a.root.rotation.order = 'YXZ'; e.y0 = a.root.position.y; e.over = Math.max(Math.abs(a.root.rotation.x), Math.abs(a.root.rotation.z)); if (e.fall !== 'back' && a.root.rotation.z) e.fall = Math.sign(a.root.rotation.z); }
       const big = T.miniboss || T.elite, Tf = big ? 0.9 : 0.42, k = Math.min(1, e.timer / Tf);
-      const ang = (Math.PI / 2) * 0.94 * (k * k) + (k >= 1 ? Math.sin(Math.min(1, (e.timer - Tf) / 0.3) * Math.PI) * 0.07 * Math.exp(-(e.timer - Tf) * 6) : 0);
-      if (e.fall === 'back') a.root.rotation.x = -ang; else a.root.rotation.z = e.fall * ang;
-      if (e.timer < Tf) { e.pos.addScaledVector(e.vel, dt); e.vel.multiplyScalar(Math.exp(-5 * dt)); }   // carried on a little by the blow
-      if (k >= 1 && !e.thud) { e.thud = true; ctx.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, 14, { color: 0xc8b89a, speed: 3, size: 0.55, life: 0.6, gravity: 4 }); }
+      const ang = Math.max(e.over, (Math.PI / 2) * 0.94 * (k * k)) + (k >= 1 ? Math.sin(Math.min(1, (e.timer - Tf) / 0.3) * Math.PI) * 0.07 * Math.exp(-(e.timer - Tf) * 6) : 0);
+      if (e.fall === 'back') { a.root.rotation.x = -ang; a.root.rotation.z *= 1 - k; } else { a.root.rotation.z = e.fall * ang; a.root.rotation.x *= 1 - k; }
+      if (e.timer < Tf || e.aloft) {   // carried on a little by the blow; felled in the air, it comes down in an arc
+        const gy = T.ai === 'swim' || T.ai === 'airswim' ? e.pos.y : ctx.world.col.ground(e.pos.x, e.pos.z, e.pos.y + 0.3, true);
+        const v = Math.exp(-(e.aloft ? 1 : 5) * dt); e.vel.x *= v; e.vel.z *= v;
+        if (e.pos.y > gy + 0.02 || e.vel.y > 0.5) { e.aloft = true; e.vel.y -= 28 * dt; } else { e.aloft = false; e.vel.y = 0; }
+        e.pos.addScaledVector(e.vel, dt); if (e.pos.y < gy) { e.pos.y = gy; e.aloft = false; } e.y0 = e.pos.y;
+        ctx.world.col.resolve(e.pos, T.rad, 1.6, true);
+      }
+      if (k >= 1 && !e.aloft && !e.thud) { e.thud = true; ctx.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, 14, { color: 0xc8b89a, speed: 3, size: 0.55, life: 0.6, gravity: 4 }); }
       const lie = big ? 3.5 : 2.2, sink = Math.max(0, e.timer - lie);
       a.root.position.set(e.pos.x, e.y0 - sink * (0.6 + T.rad * 0.5), e.pos.z);
       if (sink > 1.4) { ctx.scene.remove(a.root); e.gone = true; }
@@ -295,8 +352,8 @@ export function createEnemies(ctx) {
     }
     const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz);
     const toP = Math.atan2(dx, dz);
-    let wantV = 0, wantYaw = e.yaw;
-    e.flash = Math.max(0, e.flash - dt * 5); a.flash(e.flash * 0.9);
+    let wantV = 0, wantYaw = e.yaw, face = null;
+    e.flash = Math.max(0, e.flash - dt * 7); a.flash(e.flash * e.flash * 0.045);   // a glint, not a whiteout
     if (ctx.G.inMemory) { a.root.visible = false; e.vel.set(0, 0, 0); return; }
     /* far-off creatures aren't drawn or animated — small ones vanish sooner than big ones */
     a.root.visible = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 90 + T.rad * 40;
@@ -324,7 +381,7 @@ export function createEnemies(ctx) {
     /* dummies stand still on their posts */
     if (T.ai === 'static') {
       e.pos.set(e.home.x, ctx.world.heightAt(e.home.x, e.home.z) + (T.perch || 0), e.home.z); e.vel.set(0, 0, 0);
-      a.root.position.copy(e.pos); a.root.rotation.y = e.yaw; flinch(e, a);
+      a.root.position.copy(e.pos); flinch(e, a, dt);
       a.animate(dt, { t: ctx.G.t });
       return;
     }
@@ -392,12 +449,22 @@ export function createEnemies(ctx) {
           else if (d < 15) wantV = 0;
           if (e.cd <= 0 && d < 20 && d > 3) { e.state = 'spitwind'; e.timer = 0.7 * wf; }
         }
-        if (T.ai === 'scavenger' && d < 7 && d > T.range) {
+        const mine = T.dmg <= 0 || T.ai === 'spitter' || d > T.range + 4 || turns.may(e, D().packs || 2, 0.42);   // its turn to strike?
+        if (!mine && d < T.range + 3.4 && T.ai !== 'spitter') {
+          // not yet: it circles, watching him, a little out of reach
+          e.side = e.side || (Math.random() < 0.5 ? -1 : 1);
+          const out = T.range + 1.5 + ((e.home.x * 7.3) % 1 + 1) % 1 * 1.2;
+          face = toP; wantYaw = toP + e.side * clamp(1.57 + (out - d) * 0.6, 0.7, 2.6); wantV = T.speed * 0.42;
+          if (Math.random() < dt * 0.35) e.side *= -1;
+        } else if (T.ai === 'scavenger' && d < 7 && d > T.range) {
           // circle before darting in
           wantYaw = toP + (e.home.x > 0 ? 1.2 : -1.2); wantV = T.speed * 0.7;
-          e.cd -= dt; if (e.cd > 0) wantV = T.speed * 0.7; else { e.cd = 1.2 + Math.random() * 1.5; e.state = 'windup'; e.timer = T.windup * wf; }
+          e.cd -= dt; if (e.cd > 0) wantV = T.speed * 0.7; else { e.cd = 1.2 + Math.random() * 1.5; e.state = 'windup'; e.timer = T.windup * wf; e.red = false; warn(e, e.timer); }
         }
-        if (d < T.range && (T.ai !== 'spitter' || d < 2.5)) { e.state = 'windup'; e.timer = T.windup * wf; }
+        if (mine && d < T.range && (T.ai !== 'spitter' || d < 2.5)) {
+          e.state = 'windup'; e.red = heavyHand(e) && Math.random() < 0.4; e.timer = T.windup * wf * (e.red ? 1.25 : 1);
+          if (T.dmg > 0) warn(e, e.timer, e.red);
+        }
         const homeD = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z);
         if ((homeD > 60 || d > 45) && !e.boss) e.state = 'return';
         if (T.blink) {
@@ -424,9 +491,10 @@ export function createEnemies(ctx) {
         }
       } else if (e.state === 'attack') {
         e.timer -= dt; e.attackA = 1;
-        if (!e.hitDone && d < T.range + 0.7 && Math.abs(P.pos.y - e.pos.y) < 2) {
+        const ahead = d < 0.6 + T.rad || (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / d > 0.25;   // step round it and it strikes the air
+        if (!e.hitDone && ahead && d < T.range + 0.7 && Math.abs(P.pos.y - e.pos.y) < 2) {
           e.hitDone = true;
-          const landed = ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 7, {});
+          const landed = ctx.hurtPlayer(T.dmg * D().enemyDmg * (e.red ? 1.35 : 1), e.pos, 7, { e, red: e.red });
           if (landed && T.ai === 'thief' && ctx.G.shards > 0) {
             const n = Math.min(ctx.G.shards, 6 + Math.floor(Math.random() * 10));
             e.stolen += n; ctx.stealShards(n, e);
@@ -438,7 +506,7 @@ export function createEnemies(ctx) {
         e.timer -= dt; if (e.timer <= 0) e.state = 'chase';
       }
     }
-    moveTo(e, wantYaw, wantV, dt);
+    moveTo(e, wantYaw, wantV, dt, face);
     finishMove(e, dt, d, dx, dz);
   }
 
@@ -471,7 +539,7 @@ export function createEnemies(ctx) {
     // moving along the circle: the tangent
     const tx = -Math.sin(S.a) * S.dir, tz = Math.cos(S.a) * S.dir;
     e.vel.set(tx * S.v, 0, tz * S.v); e.yaw = Math.atan2(tx, tz);
-    a.root.position.copy(e.pos); a.root.rotation.y = e.yaw; flinch(e, a);
+    a.root.position.copy(e.pos); flinch(e, a, dt);
     a.root.rotation.z = -S.dir * 0.4 * Math.sin(k * Math.PI);                    // leaning in toward the trunk
     // the swing is one of its own leg-vines, shot out and wrapped round the trunk (or post, or rock)
     if (a.root.visible) { a.root.updateMatrixWorld(true); a.animate(dt, { speed: 0, t: ctx.G.t, grab: { p: a.root.worldToLocal(S.anchor.clone()), k: Math.min(1, S.done * 5) }, air: Math.sin(k * Math.PI) }); }
@@ -485,7 +553,7 @@ export function createEnemies(ctx) {
 
   function finishMove(e, dt, d, dx, dz) {
     const P = ctx.P, a = e.actor, T = e.T;
-    if (SWINGERS[e.kind] && !e.dead) {
+    if (SWINGERS[e.kind] && !e.dead && !e.knock) {
       if (e.swing) { updateSwing(e, dt); return; }
       e.swingCd = (e.swingCd || 0) - dt;
       const v = Math.hypot(e.vel.x, e.vel.z);
@@ -519,10 +587,11 @@ export function createEnemies(ctx) {
       if (ctx.G.arena) ctx.arenaClamp(e.pos, ctx.G.arena - 1);
       const g = ctx.world.col.ground(e.pos.x, e.pos.z, e.pos.y, true);
       if (e.pos.y <= g) { e.pos.y = g; e.vel.y = 0; }
+      if (e.knock) knockTick(e, dt, e.pos.y <= g + 0.01);
     }
     if (e.pos.y < -60) { e.hp = 0; kill(e); }
     a.root.position.copy(e.pos);
-    a.root.rotation.y = e.yaw; flinch(e, a);
+    flinch(e, a, dt);
     let grab = null; if (e.haul && a.root.visible) { a.root.updateMatrixWorld(true); grab = { p: a.root.worldToLocal(e.haul.A.clone()), k: Math.min(1, e.haul.t / 0.25) }; }
     if (a.root.visible) a.animate(dt, { grab, speed: Math.hypot(e.vel.x, e.vel.z), t: ctx.G.t, windup: e.windup, attack: e.attackA, diving: e.state === 'dive', airborne: T.ai === 'flyer' && e.alt > 0.6, tail: e.tailT || 0, tailUp: e.windup && e.act === 'tail' ? 1 : 0, thrown: e.state === 'cast' });
   }
@@ -539,7 +608,7 @@ export function createEnemies(ctx) {
       wantPos = V3(P.pos.x + Math.cos(e.orbit) * 8, 0, P.pos.z + Math.sin(e.orbit) * 8);
       wantAlt = 6.5 * Math.max(1, AM * 0.5);
       e.cd -= dt;
-      if (e.cd <= 0) { e.state = 'rise'; e.timer = 0.65 * D().windup; }
+      if (e.cd <= 0 && turns.may(e, D().packs || 2, 0.42)) { e.state = 'rise'; e.timer = 0.65 * D().windup; warn(e, e.timer + 0.3); }
       if (d > 50) e.state = 'return';
     } else if (e.state === 'rise') {
       e.timer -= dt; e.windup = 1; wantAlt = 8.5; wantPos = e.pos.clone();
@@ -556,7 +625,7 @@ export function createEnemies(ctx) {
       const dd = e.pos.distanceTo(V3(P.pos.x, P.pos.y + 1, P.pos.z));
       if (!e.hitDone && dd < 1.7) {
         e.hitDone = true;
-        ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 6, T.status === 'poison' ? { poison: 6 } : { paralyze: 0.8 });
+        ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 6, T.status === 'poison' ? { e, poison: 6 } : { e, paralyze: 0.8 });
       }
       if (e.timer <= 0 || e.pos.y < ground + 1.0) { e.state = 'recover'; e.timer = 1.3; e.pos.y = Math.max(e.pos.y, ground + 1.0); }
       e.alt = e.pos.y - ground;
@@ -587,7 +656,7 @@ export function createEnemies(ctx) {
   function finishFlyer(e, dt) {
     const a = e.actor;
     a.root.position.copy(e.pos);
-    a.root.rotation.y = e.yaw; flinch(e, a);
+    flinch(e, a, dt);
     if (a.root.visible) a.animate(dt, { speed: Math.hypot(e.vel.x, e.vel.z), t: ctx.G.t, diving: e.state === 'dive', airborne: e.alt > 0.6, windup: e.windup });
   }
 
@@ -601,7 +670,7 @@ export function createEnemies(ctx) {
       else { wantYaw = toP + 1.4; wantV = T.speed * 0.5; }
       if (d < 3.2 && e.cd < 1.5) {
         if (Math.random() < 0.45) blinkAway(e, 11);
-        else { e.state = 'windup'; e.timer = 0.5 * wf; e.act = 'thrust'; }
+        else { e.state = 'windup'; e.timer = 0.5 * wf; e.act = 'thrust'; warn(e, e.timer); }
       } else if (e.cd <= 0 && d < 30) { e.state = 'cast'; e.timer = 0.8 * wf; }
       if (d > 50) e.state = 'return';
     } else if (e.state === 'cast') {
@@ -612,7 +681,7 @@ export function createEnemies(ctx) {
       if (e.timer <= 0) { e.state = 'attack'; e.timer = 0.25; e.hitDone = false; e.vel.x += Math.sin(e.yaw) * 12; e.vel.z += Math.cos(e.yaw) * 12; }
     } else if (e.state === 'attack') {
       e.timer -= dt; e.attackA = 1;
-      if (!e.hitDone && d < T.range + 0.8) { e.hitDone = true; ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 9, {}); }
+      if (!e.hitDone && d < T.range + 0.8) { e.hitDone = true; ctx.hurtPlayer(T.dmg * D().enemyDmg, e.pos, 9, { e }); }
       if (e.timer <= 0) { e.state = 'chase'; e.cd = Math.max(e.cd, 1.2); }
     }
     return { wantV, wantYaw };
@@ -642,7 +711,7 @@ export function createEnemies(ctx) {
         else if (d < 6) { e.act = 'gore'; e.timer = 0.65 * wf; }
         else if (d < 18 && r < 0.5) { e.act = 'acid'; e.timer = 0.8 * wf; }
         else { e.act = 'charge'; e.timer = 1.0 * wf; e.chargeYaw = toP; }
-        e.state = 'windup';
+        e.state = 'windup'; if (e.act !== 'acid') warn(e, e.timer, e.act !== 'gore');
       }
       if (d > 60) e.state = 'return';
     } else if (e.state === 'windup') {
@@ -655,12 +724,12 @@ export function createEnemies(ctx) {
         else if (e.act === 'gore') {
           e.state = 'recover'; e.timer = 0.9 * wf; e.attackA = 1;
           const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), dot = d > 0 ? ((P.pos.x - e.pos.x) * fx + (P.pos.z - e.pos.z) * fz) / d : 1;
-          if (d < 6.2 && dot > 0.3) ctx.hurtPlayer(dmg, e.pos, 14, {});
+          if (d < 6.2 && dot > 0.3) ctx.hurtPlayer(dmg, e.pos, 14, { e });
           ctx.sfx.heavy();
         } else if (e.act === 'tail') {
           e.state = 'recover'; e.timer = 1.0 * wf; e.tailT = 1;
           const air = P.pos.y - ctx.world.col.ground(P.pos.x, P.pos.z, P.pos.y);
-          if (d < 7.5 && air < 0.8) ctx.hurtPlayer(dmg * 0.85, e.pos, 16, {});
+          if (d < 7.5 && air < 0.8) ctx.hurtPlayer(dmg * 0.85, e.pos, 16, { e, red: true });
           ctx.particles.ring(e.pos.x, e.pos.y + 0.5, e.pos.z, 50, 14, { color: 0xc0b080, size: 0.8, life: 0.5 });
           ctx.sfx.heavy(); ctx.G.shake = Math.max(ctx.G.shake, 0.4);
         } else if (e.act === 'acid') {
@@ -671,7 +740,7 @@ export function createEnemies(ctx) {
       e.timer -= dt; wantYaw = e.chargeYaw;
       e.yaw = e.chargeYaw;
       e.vel.x = Math.sin(e.yaw) * 17; e.vel.z = Math.cos(e.yaw) * 17;
-      if (!e.hitDone && d < 3.6) { e.hitDone = true; ctx.hurtPlayer(dmg * 1.2, e.pos, 20, {}); }
+      if (!e.hitDone && d < 3.6) { e.hitDone = true; ctx.hurtPlayer(dmg * 1.2, e.pos, 20, { e, red: true }); }
       if (Math.random() < 0.6) ctx.particles.emit(e.pos.x, e.pos.y + 0.3, e.pos.z, { color: 0x8a7a5a, size: 1.4, life: 0.8, speed: 3 });
       if (e.timer <= 0) { e.state = 'recover'; e.timer = 1.1 * wf; e.vel.multiplyScalar(0.2); }
       return { wantV: 17, wantYaw: e.chargeYaw };
@@ -696,7 +765,7 @@ export function createEnemies(ctx) {
       } else {
         k.pos.addScaledVector(k.vel, dt);
         k.mesh.position.copy(k.pos);
-        if (k.pos.distanceTo(V3(P.pos.x, P.pos.y + 1.1, P.pos.z)) < 0.9) { ctx.hurtPlayer(k.dmg * D().enemyDmg, k.pos, 4, {}); k.life = 0; }
+        if (k.pos.distanceTo(V3(P.pos.x, P.pos.y + 1.1, P.pos.z)) < 0.9) { ctx.hurtPlayer(k.dmg * D().enemyDmg, k.pos, 4, { shot: true }); k.life = 0; }
         if (P.atk && P.atk.p > 0.2 && P.atk.p < 0.7 && k.pos.distanceTo(P.pos) < 2.6) { k.life = 0; ctx.particles.burst(k.pos.x, k.pos.y, k.pos.z, 10, { color: 0xd0b0ff, speed: 5, size: 0.3, life: 0.3 }); }
       }
       if (k.life <= 0) { ctx.scene.remove(k.mesh); knives.splice(i, 1); }
@@ -707,7 +776,7 @@ export function createEnemies(ctx) {
       g.pos.addScaledVector(g.vel, dt); g.mesh.position.copy(g.pos);
       if (Math.random() < 0.7) ctx.particles.emit(g.pos.x, g.pos.y, g.pos.z, { color: g.acid ? 0x9aff3a : 0xff8a2a, size: 0.4, life: 0.3, speed: 0.3 });
       const ground = ctx.world.col.ground(g.pos.x, g.pos.z, g.pos.y + 0.5);
-      if (g.pos.distanceTo(V3(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.0) { ctx.hurtPlayer(g.dmg * D().enemyDmg, g.pos, 3, { poison: 4 }); g.life = 0; }
+      if (g.pos.distanceTo(V3(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.0) { ctx.hurtPlayer(g.dmg * D().enemyDmg, g.pos, 3, { poison: 4, shot: true }); g.life = 0; }
       if (g.pos.y <= ground || g.life <= 0) { puddle(g.pos.x, g.pos.z, g.acid ? 2.6 : 2.0, g.acid); g.life = 0; }
       if (g.life <= 0) { ctx.scene.remove(g.mesh); globs.splice(i, 1); }
     }
@@ -720,8 +789,10 @@ export function createEnemies(ctx) {
   }
 
   return {
-    list, puddles, spawn, spawnAll, clear, damage, kill,
+    list, puddles, spawn, spawnAll, clear, damage, kill, stagger, warn, turns,
     update(dt) {
+      turns.tick(dt, e => !e.dead && !e.gone && e.hostile && (e.stun <= 0) && (e.state === 'windup' || e.state === 'attack' || e.state === 'rise' || e.state === 'dive' || (e.state === 'chase' && Math.hypot(ctx.P.pos.x - e.pos.x, ctx.P.pos.z - e.pos.z) < e.T.range + 5)));
+      for (const e of list) if (e.warn && (e.dead || (e.warn.t -= dt) <= -0.1)) e.warn = null;
       for (const e of list) updateOne(e, dt);
       for (let i = list.length - 1; i >= 0; i--) if (list[i].gone) list.splice(i, 1);
       updateMissiles(dt);

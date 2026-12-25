@@ -15,6 +15,7 @@ const BTN = [
   ['jump', '⤒', 'Space', true, 'main'],
   ['dodge', '⤿', 'KeyC', true, 'main'],
   ['duat', '🜂', 'duat', false, 'main'],
+  ['guard', '⛨', 'Guard', true, 'main'],
   ['use', 'E', 'KeyE', false, 'main'],
   ['flare', 'Q', 'KeyQ', false, 'kit'],              // the Q quick slot (whatever's on it)
   ['sense', '✧', 'KeyF', false, 'kit'],

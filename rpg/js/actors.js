@@ -1002,10 +1002,10 @@ export function buildEikar(o = {}) {
   let phase = 0, swingBlend = 0, glide = 0, twist = 0, lean = 0, glowA = 0, rideK = 0, kS = 0, airK = 0;
   // the walk: where in the stride (0..1), which way the ground is going by, how fast he's turning and speeding up
   let lieK = 0, swimK = 0, swimPh = 0;
-  let gestT = 4 + Math.random() * 8, gest = null, gestK = 0;   // the little things folk do standing about: scratch, stretch, rub the neck, hands on hips   // lying flat; swimming   // flat on his back (st.lie)
+  let gestT = 4 + Math.random() * 8, gest = null, gestK = 0, goS = 0;   // the little things folk do standing about: scratch, stretch, rub the neck, hands on hips   // lying flat; swimming   // flat on his back (st.lie)
   let slung = false, idleT = 9;   // the weapon rides on his back until it's wanted
   const backMount = new THREE.Group(); backMount.position.set(-0.05, 0.02, -0.105 * (kalo ? 1.08 : 1) - 0.035); backMount.rotation.set(0.06, 0, -0.42); torso.add(backMount);
-  let cyc = Math.random(), mvA = 0, yawRate = 0, accS = 0, lastSpd = 0, lastX = null, lastZ = 0, lastYaw = 0, stK = 0, rollK = 0, rollP = 0, hurtK = 0, hipTurn = 0, lungeZ = 0, crouchS = 0, moveT = 0;
+  let cyc = Math.random(), mvA = 0, yawRate = 0, accS = 0, lastSpd = 0, lastX = null, lastZ = 0, lastYaw = 0, stK = 0, rollK = 0, rollP = 0, hurtK = 0, guardK = 0, hipTurn = 0, lungeZ = 0, crouchS = 0, moveT = 0;
   const footI = legs.map(L => new THREE.Vector3(L.hip.x * 1.25, legOpts.ah, 0)), footT = new THREE.Vector3(), footB = new THREE.Vector3(), bodyInv = new THREE.Matrix4();
   const FP = { z: 0, y: 0, pitch: 0 }, LEG = legOpts.Lt + legOpts.Ls;
   // the hand-drawn acting: squash & stretch, follow-through, blinks, glances, brows, talk
@@ -1142,7 +1142,8 @@ export function buildEikar(o = {}) {
       airK = lerp(airK, air ? 1 : 0, 1 - Math.exp(-14 * dt));
       const k = kS, moving = k > 0.035, walkK = clamp(k / 0.15, 0, 1);   // walkK: 0 standing .. 1 properly under way
       // the stride: so many a second for the speed, each foot down for its share of it, and the ground it covers meanwhile
-      const vS = Math.max(k * 7, moving ? Math.min(spd, 14) * 0.5 : 0), fq = cadence(vS), duty = dutyOf(vS), runK = clamp((vS - 3) / 3.6, 0, 1), sprK = clamp((vS - 8) / 3.5, 0, 1);
+      goS = lerp(goS, onGround ? Math.min(spd, 15) : 0, 1 - Math.exp(-14 * dt));   // the pace his legs keep: his real one, right up to a flat sprint
+      const vS = Math.max(goS, moving ? Math.min(spd, 14) * 0.5 : 0), duty = dutyOf(vS), fq = Math.max(cadence(vS), vS * duty / (LEG * 1.28)), runK = clamp((vS - 3) / 3.6, 0, 1), sprK = clamp((vS - 8) / 3.5, 0, 1);
       cyc = (cyc + dt * fq * walkK) % 1; phase = cyc * TAU;
       moveT = moving ? moveT + dt : 0;
       // which way he is really going (in his own frame), how fast he turns, how hard he speeds up or slows
@@ -1181,7 +1182,7 @@ export function buildEikar(o = {}) {
       const b = swingBlend;
 
       // ---- the weapon: in the hand for a fight, slung across the back the rest of the time ----
-      const wanted = (!!sw || wind > 0.02 || atk > 0.02 || st.armed === true || kit.shield || kind === 'none' || kind === 'flask' || kind === 'whip') && !st.carry;
+      const wanted = (!!sw || !!st.guard || wind > 0.02 || atk > 0.02 || st.armed === true || kit.shield || kind === 'none' || kind === 'flask' || kind === 'whip') && !st.carry;
       idleT = wanted ? 0 : idleT + dt;
       const sling = !!st.carry || !!st.swim || (idleT > 1.6 && st.armed !== true);
       if (sling !== slung) { slung = sling; (slung ? backMount : wHold).add(weapon); }
@@ -1202,7 +1203,7 @@ export function buildEikar(o = {}) {
       if (sw) {
         const p = clamp(sw.p, 0, 1);
         // drawn back first (anticipation), then through fast, then carried on and settled
-        const q = clamp((p - 0.18) / 0.44, 0, 1), e = p < 0.18 ? -0.17 * Math.sin(p / 0.18 * Math.PI / 2) : -0.17 + 1.17 * (q * q * (3 - 2 * q)) + (p > 0.62 ? 0.04 * Math.sin((p - 0.62) / 0.38 * Math.PI) : 0);
+        const q = clamp((p - 0.18) / 0.34, 0, 1), e = p < 0.18 ? -0.2 * Math.sin(p / 0.18 * Math.PI / 2) : -0.2 + 1.2 * (1 - Math.pow(1 - q, 2.4)) * Math.min(1, q * 3) + (p > 0.52 ? 0.07 * Math.sin((p - 0.52) / 0.48 * Math.PI) : 0);
         const e01 = clamp(e, 0, 1);
         stance = 1;
         if (kind === 'bow') {
@@ -1211,13 +1212,13 @@ export function buildEikar(o = {}) {
           const th = sw.kind === 1 ? lerp(-2.0, 1.9, e) : lerp(1.9, -2.0, e);
           sT.set(-0.06 + Math.sin(th) * 0.46, 0.14, Math.cos(th) * 0.46); sD.set(Math.sin(th), 0.08, Math.cos(th));
           if (sw.kind === 1) sB.set(Math.cos(th), 0, -Math.sin(th)); else sB.set(-Math.cos(th), 0, Math.sin(th));
-          tw = th * 0.36; ln = 0.1 + 0.08 * e01; crouch = 0.05 + 0.03 * Math.sin(e01 * Math.PI); hipT = th * 0.3; lunge = 0.03 + 0.07 * e01;
+          tw = th * 0.4; ln = 0.12 + 0.16 * Math.sin(e01 * Math.PI) + 0.06 * e01; crouch = 0.05 + 0.07 * Math.sin(e01 * Math.PI); hipT = th * 0.36; lunge = -0.02 + 0.15 * e01;
         } else if (sw.kind === 3) {
           const ph = lerp(-2.4, 0.75, e);
           sD.set(0, -Math.sin(ph), Math.cos(ph));
           sT.set(-0.03, 0.42, 0.02).addScaledVector(sD, 0.34);
           sB.set(0, -Math.cos(ph), -Math.sin(ph));
-          ln = lerp(-0.2, 0.46, e01) - 0.1 * Math.min(0, e) * 4; crouch = 0.03 + 0.12 * e01 * e01; lunge = -0.03 + 0.12 * e01;
+          ln = lerp(-0.26, 0.6, e01) - 0.1 * Math.min(0, e) * 4; crouch = -0.03 + 0.2 * e01 * e01; lunge = -0.06 + 0.22 * e01;
         } else {
           const th = Math.sin(p * Math.PI);
           sT.set(s * 0.1, 0.24, lerp(0.02, 0.5, th)); sD.set(0, 0.03, 1); sB.set(-s, 0, 0);
@@ -1227,6 +1228,13 @@ export function buildEikar(o = {}) {
         wT.lerpVectors(iT, sT, b); wD.lerpVectors(iD, sD, b); wB.lerpVectors(iB, sB, b);
       } else { wT.copy(iT); wD.copy(iD); wB.copy(iB); }
       if (glide > 0.01) { sT.set(s * (SX + 0.5), SH + 0.01, -0.03); wT.lerp(sT, glide); sD.set(s, 0, 0); wD.lerp(sD, glide); }   // arms flung straight out
+
+      // ---- the guard: the weapon up across him, knees bent, behind it ----
+      guardK = lerp(guardK, st.guard && !sw ? 1 : 0, 1 - Math.exp(-(st.guard ? 30 : 12) * dt));
+      if (guardK > 0.01) {
+        sT.set(s * 0.1, 0.36, 0.4); wT.lerp(sT, guardK); sD.set(-s * 0.85, 0.5, 0.12); wD.lerp(sD, guardK); sB.set(0, 0, 1); wB.lerp(sB, guardK);
+        ln = lerp(ln, 0.1, guardK); crouch = Math.max(crouch, 0.09 * guardK); stance = Math.max(stance, st.guard ? 0.9 : 0); tw = lerp(tw, s * 0.22, guardK); hipT = lerp(hipT, s * 0.25, guardK);
+      }
 
       // ---- the free hand ----
       drinkFlask.visible = !!st.drink; twoHands = !!sw && !st.drink && ((sw.kind === 3 && kind !== 'none' && kind !== 'flask' && kind !== 'whip' && !kit.dual && !kit.shield) || !!kit.two);
@@ -1250,6 +1258,7 @@ export function buildEikar(o = {}) {
         }
       }
       if (glide > 0.01) { sT.set(-s * (SX + 0.5), SH + 0.01, -0.03); fT.lerp(sT, glide); fD.lerp(sD.set(-s, 0, 0), glide); }
+      if (guardK > 0.01 && !kit.shield) { sT.set(-s * 0.2, 0.42, 0.36); fT.lerp(sT, guardK); fD.lerp(sD.set(0, 1, 0.25), guardK); fB.lerp(sB.set(-s, 0, 0), guardK); }
       if ((st.ride || st.reins) && !sw && !st.drink) { sT.set(-s * 0.12, -0.02, 0.3); fT.lerp(sT, 0.85); fD.set(0, 0.4, 1); fB.set(s, 0, 0); }
       if (!gliding && !sw && airK > 0.01) { const fall = clamp(-vyS / 9, 0, 1); fT.x += -s * (0.1 + 0.14 * fall) * airK; fT.y += (0.1 + 0.26 * fall) * airK; fT.z += 0.06 * airK; }   // arms out for balance, up as he drops
 
@@ -1258,11 +1267,11 @@ export function buildEikar(o = {}) {
       rollK = lerp(rollK, roll ? 1 : 0, 1 - Math.exp(-(roll ? 26 : 12) * dt)); if (roll) rollP = clamp(roll.p, 0, 1);
       hurtK = lerp(hurtK, st.hurt || 0, 1 - Math.exp(-(st.hurt > hurtK ? 40 : 9) * dt));
       stK = lerp(stK, stance, 1 - Math.exp(-(stance ? 22 : 7) * dt));
-      twist = lerp(twist, tw * b, 1 - Math.exp(-20 * dt));
-      hipTurn = lerp(hipTurn, hipT * b, 1 - Math.exp(-18 * dt));
-      lungeZ = lerp(lungeZ, lunge * b, 1 - Math.exp(-18 * dt));
-      crouchS = lerp(crouchS, crouch * b + (sw ? 0.02 * b : 0), 1 - Math.exp(-20 * dt));
-      lean = lerp(lean, ln * (sw ? Math.max(b, walkK) : 1) * (1 - glide), 1 - Math.exp(-9 * dt));
+      twist = lerp(twist, tw * Math.max(b, guardK), 1 - Math.exp(-28 * dt));
+      hipTurn = lerp(hipTurn, hipT * Math.max(b, guardK), 1 - Math.exp(-26 * dt));
+      lungeZ = lerp(lungeZ, lunge * b, 1 - Math.exp(-24 * dt));
+      crouchS = lerp(crouchS, crouch * Math.max(b, guardK) + (sw ? 0.02 * b : 0), 1 - Math.exp(-20 * dt));
+      lean = lerp(lean, ln * (sw ? Math.max(b, walkK) : 1) * (1 - glide), 1 - Math.exp(-(sw ? 20 : 9) * dt));
       const bank = clamp(-yawRate * 0.045 * Math.min(1, vS / 6), -0.3, 0.3) * walkK * (1 - glide);   // into the turn
       const cm = Math.cos(mvA), sm = Math.sin(mvA);
       // a real walk: the hip of the leg that's reaching goes forward with it, the shoulders turn against the hips,

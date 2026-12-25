@@ -44,6 +44,7 @@ const DEFS = [
 
   ['attack', 'Attack (hold for the combo) · left vine · left hand', 'Fight', 'Mouse0', ['M:0', 'P:b5']],
   ['duat', 'Duat Strike · right vine · right hand', 'Fight', 'Mouse2', ['M:2', 'P:b7']],
+  ['guard', 'Guard (hold) · just in time turns the blow', 'Fight', 'Guard', ['K:KeyV', 'P:b3']],
   ['flask', 'Drink Albali film (heal)', 'Fight', 'KeyR', ['K:KeyR', 'P:b2']],
   ['throw', 'Throw Sprengju · hold a vine’s length', 'Fight', 'KeyX', ['K:KeyX', 'P:b6']],
   ['punk', 'Punk shove (on her back)', 'Fight', 'CapsLock', ['K:CapsLock', 'K:KeyZ']],
@@ -310,7 +311,7 @@ export function createControls(api) {
     for (const id in LOOK) if (active.has(id)) { v.x += LOOK[id][0]; v.y += LOOK[id][1]; }   // keys on a look action
     // a curve: fine aim near the middle, quick turns at the edge
     const m = Math.hypot(v.x, v.y); if (m > 1) { v.x /= m; v.y /= m; }
-    const k = Math.min(1, m) ** 0.8 / (m || 1);
+    const k = Math.min(1, m) ** 1.7 / (m || 1);
     return { x: v.x * k * opt.look, y: v.y * k * opt.look * (opt.invert ? -1 : 1) };
   }
 

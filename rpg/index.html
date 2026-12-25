@@ -173,6 +173,7 @@
   #location .rule{width:240px;height:1px;margin:10px auto;background:linear-gradient(90deg,transparent,var(--brass),transparent)}
 
   #dmg{position:absolute;inset:0}
+  #chain{position:absolute;left:calc(50% + 120px);top:46%;font-family:var(--display);font-weight:700;font-size:26px;color:#ffe9c0;text-shadow:0 2px 0 #000,0 0 10px rgba(255,160,60,.5);opacity:0;transition:opacity .25s;pointer-events:none}
   .num{position:absolute;font-family:var(--display);font-weight:700;font-size:20px;color:#fff3d0;text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.8);transform:translate(-50%,-50%);white-space:nowrap}
   .num.big{font-size:28px;color:#e6c8ff}
   .num.heal{color:#9affc0}
@@ -372,6 +373,7 @@
   #tb-jump{width:62px;height:62px;right:104px;bottom:6px}
   #tb-dodge{width:62px;height:62px;right:8px;bottom:104px}
   #tb-duat{width:56px;height:56px;right:96px;bottom:86px}
+  #tb-guard{width:56px;height:56px;right:78px;bottom:150px}
   #tb-use{width:54px;height:54px;right:150px;bottom:132px;font-size:18px}
   .tkit{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(240px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
   .tkit .tb,.ttop .tb{width:44px;height:44px;font-size:17px}
@@ -379,7 +381,7 @@
   .tdya{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:70vw}
   .tdya .tb{width:auto;min-width:44px;height:40px;border-radius:20px;padding:0 10px;font-size:14px}
   #touch.dya .tdya{display:flex}
-  #touch.dya #tb-duat,#touch.dya #tb-dodge,#touch.dya #tb-use,#touch.dya .tkit{display:none}
+  #touch.dya #tb-duat,#touch.dya #tb-dodge,#touch.dya #tb-guard,#touch.dya #tb-use,#touch.dya .tkit{display:none}
   .trot{display:none;position:absolute;left:50%;top:40%;transform:translateX(-50%);padding:8px 14px;border-radius:14px;background:rgba(20,14,28,.75);color:#f4e6c6;font:15px var(--serif,Georgia,serif);border:1px solid rgba(243,207,122,.5)}
   #touch.portrait .trot{display:block}
   .tstick{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(243,207,122,.45);background:rgba(20,14,28,.25);display:none}
@@ -449,6 +451,7 @@
     <div class="bar"><div class="lag" id="boss-lag"></div><div class="fill" id="boss-fill"></div></div>
   </div>
   <div id="crosshair"></div>
+  <div id="chain" aria-hidden="true"></div>
   <div id="vinepips" class="hidden"></div>
   <div id="gait" class="hidden"></div>
   <div id="auto-swing" class="hidden"></div>
@@ -503,7 +506,7 @@
     </div>
     <div class="essentials">
       <b>WASD</b><span>Move · <b>MOUSE</b> look · <b>SPACE</b> jump · <b>SHIFT</b> sprint</span>
-      <b>LMB</b><span>Axe combo · <b>C</b> dodge roll</span>
+      <b>LMB</b><span>Axe combo · <b>C</b> dodge roll · <b>V</b> guard</span>
       <b>E</b><span>Talk · take · use</span>
       <b>TAB</b><span>Rokarvac (journal) · <b>ESC</b> pause</span>
     </div>
@@ -513,6 +516,7 @@
       <b>WASD</b><span>Move · <b>SHIFT</b> sprint · <b>SPACE</b> jump</span>
       <b>MOUSE</b><span>Look · wheel to zoom</span>
       <b>LMB</b><span>Axe combo (three strikes) · <b>C</b> dodge roll</span>
+      <b>V</b><span>Guard (hold). A <b>gold</b> warning can be guarded — just in time, and you turn it back. A <b>red</b> one can’t: roll</span>
       <b>RMB</b><span>Duat Strike — your axe goes through the Duat to the foe you aim at</span>
       <b>Q</b><span>Tukang Flare — release built-up heat</span>
       <b>F</b><span>Nur Sense — Phorus feels for singing stygian · <b>G</b> Nur’Hlyst — reveal hidden things</span>
@@ -522,7 +526,7 @@
       <b>1–4</b><span>Spells, once learned · <b>H</b> whistle for your Punk · hold <b>SPACE</b> in the air to glide</span>
       <b>ON A PUNK</b><span><b>LMB</b> / <b>RMB</b> throw a vine at the X, hold to swing · <b>SPACE</b> pump · <b>SHIFT</b> / <b>C</b> reel in / let out · <b>X</b> hold the length · <b>CAPS</b> shove</span>
       <b>TAB</b><span>Rokarvac (journal) · <b>P</b> pause</span>
-      <b>CONTROLLER</b><span>PS4 / PS5 (or any) controller: left stick move · right stick look · <b>✕</b> jump · <b>○</b> dodge · <b>R1</b> attack · <b>R2</b> Duat Strike · <b>△</b> talk / use · <b>□</b> heal · <b>L1</b> quick slot (hold <b>L1</b> + D-pad for 1–4) · <b>Options</b> pause</span>
+      <b>CONTROLLER</b><span>PS4 / PS5 (or any) controller: left stick move · right stick look · <b>✕</b> jump · <b>○</b> dodge · <b>R1</b> attack · <b>R2</b> Duat Strike · <b>△</b> talk / use, guard in a fight · <b>□</b> heal · <b>L1</b> quick slot (hold <b>L1</b> + D-pad for 1–4) · <b>Options</b> pause</span>
       <b>ON A PUNK (PAD)</b><span><b>L1</b> / <b>L2</b> left vine · <b>R1</b> / <b>R2</b> right vine · <b>□</b> shove · <b>R3</b> hold the length · hold D-pad <b>↑</b> auto-swing</span>
       <b>CONTROLS</b><span>Every button can be changed — <b>Controls</b> here or in the pause menu</span>
     </div>
@@ -543,6 +547,7 @@
     <div class="row"><span>Shadows</span><input type="checkbox" id="opt-shadows" checked></div>
     <div class="row"><span>Contact shade (depth)</span><input type="checkbox" id="opt-ao" checked></div>
     <div class="row"><span>Realistic look <small id="real-note" class="hidden">(changes next time you load the game)</small></span><input type="checkbox" id="opt-real" checked></div>
+    <div class="row"><span>Up to 120 frames a second (fast screens)</span><input type="checkbox" id="opt-fast"></div>
     <div class="row"><span>Ease off detail when it runs slow</span><input type="checkbox" id="opt-auto" checked></div>
     <div class="row"><span>Full screen</span><input type="checkbox" id="opt-full"></div>
     <div class="row"><span>Render scale</span><input type="range" id="opt-scale" min="0.5" max="1" step="0.05" value="1"></div>
