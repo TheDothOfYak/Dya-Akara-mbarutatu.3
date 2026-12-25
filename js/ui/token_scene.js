@@ -82,9 +82,10 @@
   /* a round token: the place inside a struck metal rim in the rarity's colour */
   function coin(el, s, rar) {
     return keep(coins, [el, s, rar].join(), () => {
-      const c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), m = s / 2, R = s * 0.475, b = Math.max(1.6, s * 0.032), col = rar == null ? '#c39a58' : RAR[rar] || RAR[0];
+      const c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), m = s / 2, R = s * 0.462, b = Math.max(1.6, s * 0.032), col = rar == null ? '#c39a58' : RAR[rar] || RAR[0];
+      let q = x.createRadialGradient(m, m + s * 0.03, R * 0.9, m, m + s * 0.03, m); q.addColorStop(0, '#000000b0'); q.addColorStop(1, '#00000000'); x.fillStyle = q; x.fillRect(0, 0, s, s);   // its shadow on the card
       x.save(); x.beginPath(); x.arc(m, m, R - b * 0.5, 0, TAU); x.clip(); x.drawImage(paint(el, s, s, 0.7), 0, 0);
-      let q = x.createRadialGradient(m, m, R * 0.72, m, m, R); q.addColorStop(0, '#00000000'); q.addColorStop(1, '#000000a0'); x.fillStyle = q; x.fillRect(0, 0, s, s); x.restore();
+      q = x.createRadialGradient(m, m, R * 0.72, m, m, R); q.addColorStop(0, '#00000000'); q.addColorStop(1, '#000000a0'); x.fillStyle = q; x.fillRect(0, 0, s, s); x.restore();
       const metal = x.createLinearGradient(s * 0.15, s * 0.05, s * 0.85, s * 0.95);
       metal.addColorStop(0, '#fff6dc'); metal.addColorStop(0.18, col); metal.addColorStop(0.5, '#33271a'); metal.addColorStop(0.72, col); metal.addColorStop(1, '#1b130b');
       x.lineWidth = b * 1.7; x.strokeStyle = '#0c0704'; x.beginPath(); x.arc(m, m, R - b * 0.2, 0, TAU); x.stroke();

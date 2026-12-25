@@ -54,6 +54,8 @@
     const G = BS.geo(w, h, B); G.B = B; BV.paths = null; return (BV.G = G);
   }
   function center(c, r, G) { const q = BS.cell(c, r); return BS.at(G || geo(), q[0], q[1]); }
+  BV.at = (c, r) => center(c, r);
+  const keyed = (t, kb, ps) => [t + ' ', el('span', { cls: 'kb-hint', text: '(' + kb + ')' }), el('span', { cls: 'ps-hint', text: ps })];
   function pick(mx, my) {
     const G = geo(), B = BV.B; let best = null, bd = 1e9;
     for (let r = 0; r < B.rows; r++) for (let c = 0; c < B.cols; c++) { const p = center(c, r, G); const d = Math.hypot(mx - p.x, (my - p.y) / G.ys) / p.R; if (d < bd) { bd = d; best = { c, r }; } }
@@ -114,7 +116,7 @@
         /* draw back, spring, land, and step home */
         const m = k < 0.24 ? -0.24 * Math.sin(k / 0.24 * Math.PI / 2) : k < 0.44 ? SU.lerp(-0.24, 0.95, Math.pow((k - 0.24) / 0.2, 2)) : 0.95 * Math.pow(1 - (k - 0.44) / 0.56, 1.7);
         BV.off[u.uid] = { x: dx * R * m, y: dy * R * m, z: k > 0.24 && k < 0.6 ? Math.sin((k - 0.24) / 0.36 * Math.PI) * R * 0.3 : 0 };
-        if (k >= 0.43 && !a._struck) { a._struck = true; tu._flash = 1; tu._reel = 1; tu._reelDir = [dx, dy]; const c = unitCenter(tu, G), x = c.x - dx * R * 0.3, y = c.y - R * 0.75; BS.slash(x - dx * R * 0.35, y, R * 0.95, Math.atan2(dy, dx)); BS.sparks(x, y, R * 0.8, hue(u), 14, Math.atan2(dy, dx)); BS.puff(c.x, c.y, R * 0.6, dustCol(), 5); BS.shake(R * 0.11); buzz(70, 0.5); if (!SU.ui.fast) a.t0 += 45; }
+        if (k >= 0.43 && !a._struck) { a._struck = true; if (SU.controls) SU.controls.rumble(110, 0.5); tu._flash = 1; tu._reel = 1; tu._reelDir = [dx, dy]; const c = unitCenter(tu, G), x = c.x - dx * R * 0.3, y = c.y - R * 0.75; BS.slash(x - dx * R * 0.35, y, R * 0.95, Math.atan2(dy, dx)); BS.sparks(x, y, R * 0.8, hue(u), 14, Math.atan2(dy, dx)); BS.puff(c.x, c.y, R * 0.6, dustCol(), 5); BS.shake(R * 0.11); buzz(70, 0.5); if (!SU.ui.fast) a.t0 += 45; }
         if (k >= 1) { delete BV.off[u.uid]; u._face = null; } } }
     if (a.kind === 'shoot' && !a._struck) { const tu = unitOf(a.target); if (u && tu) { const dx = center(tu.c, tu.r, G).x - center(u.c, u.r, G).x; if (Math.abs(dx) > 2) u._face = dx > 0 ? 1 : -1; }
       if (k >= 0.96) { a._struck = true; if (u) u._face = null; if (tu) { tu._flash = 1; tu._reel = 0.6; const p = u ? center(u.c, u.r, G) : center(tu.c, tu.r, G), q = unitCenter(tu, G), L = Math.max(1, Math.hypot(q.x - p.x, q.y - p.y)); tu._reelDir = [(q.x - p.x) / L, (q.y - p.y) / L]; BS.sparks(q.x, q.y - q.R * 0.7, q.R * 0.7, hue(u), 12); BS.shake(q.R * 0.07); buzz(50, 0.35); } } }
@@ -375,10 +377,10 @@
     if (!mine) return;
     if (u.abil && u.abil.includes('heal')) BV.bar.appendChild(el('span', { cls: 'small muted', text: 'Click a hurt ally beside it to restore it.' }));
     if (u.skirmished) BV.bar.appendChild(el('span', { cls: 'small muted', text: 'They have ridden: shoot, or defend.' }));
-    BV.bar.appendChild(btn('Wait (W)', () => act({ type: 'wait' }), '', 'Act later this round'));
-    BV.bar.appendChild(btn('Defend (D)', () => act({ type: 'defend' }), '', '+30% defense until its next turn'));
+    BV.bar.appendChild(btn(keyed('Wait', 'W', 'R1'), () => act({ type: 'wait' }), '', 'Act later this round'));
+    BV.bar.appendChild(btn(keyed('Defend', 'D', 'L1'), () => act({ type: 'defend' }), '', '+30% defense until its next turn'));
     const sd = B.sides[u.side], h = sd.heroId && st.heroes[sd.heroId];
-    if (h && h.songs.some(s => D.SONGS[s].where === 'battle')) BV.bar.appendChild(btn('Sing (S)', songMenu, 'duat'));
+    if (h && h.songs.some(s => D.SONGS[s].where === 'battle')) BV.bar.appendChild(btn(keyed('Sing', 'S', '△'), songMenu, 'duat'));
     if (BT.canShift(B, u)) BV.bar.appendChild(btn('Shift an ally', () => { BV.mode = { kind: 'shift' }; U.toast('Click one of your single-hex stacks.'); }, 'duat', 'Kalo’Eik with a Naelst Velki: move an ally through the Duat'));
     if (B.siege && u.side === 0 && u.abil && u.abil.includes('boulder')) BV.bar.appendChild(btn('Hurl a boulder', () => { BV.mode = { kind: 'boulder' }; U.toast('Click a piece of wall.'); }));
     if (BV.mode) BV.bar.appendChild(btn('Cancel', () => { BV.mode = null; renderBar(); }));

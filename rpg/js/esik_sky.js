@@ -247,10 +247,10 @@ export function buildAlbaliByrd(opts = {}) {
   const body = new THREE.Group(); body.position.y = 0.48; root.add(body);
   // a ball of a bird: round, a little fuller at the breast, drawn to a soft point at the tail, feathered all over
   const BS = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 - (0.045 + 0.91 * i / 10)), c = Math.cos(a), w = Math.sin(a) * R; BS.push([c * R * (c < 0 ? 1.12 : 1), c < 0 ? 0.045 * c * c : 0, w, w * 0.96, w * 0.98]); }
-  const ball = new THREE.Mesh(hull(BS, { rings: 28, seg: 24 }), plume); body.add(ball);
+  const ball = new THREE.Mesh(hull(BS, { rings: 28, seg: 24, cap: 0.12 }), plume); body.add(ball);
   const back = [], breast = [];
-  for (let r = 0; r < 8; r++) {
-    const z = 0.27 - r * 0.082, w = Math.sqrt(Math.max(0.05, 1 - (z / 0.44) ** 2)), n = Math.round(6 + 11 * w);
+  for (let r = 0; r < 9; r++) {
+    const z = 0.27 - r * 0.082, w = Math.sqrt(Math.max(0.05, 1 - (z / 0.44) ** 2)), n = Math.round(5 + 12 * w);
     for (let i = 0; i < n; i++) { const a = (i + (r % 2) * 0.5) / n * TAU, up = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (z > 0.17 && up < 2.0) continue; (up > 1.95 && z > -0.12 ? breast : back).push([...on(BS, z, a, -0.014), 0.8 + 0.3 * w]); }
   }
   body.add(new THREE.Mesh(plumage(back, [0, -0.25, -1], 0.075, 0.056, 0.014, 0.16), plume));
@@ -281,7 +281,7 @@ export function buildAlbaliByrd(opts = {}) {
 
   // THE horn — one bone-white spike in a glossy film; it slides out of a feather collar
   const hornG = new THREE.Group(); hornG.position.set(0, 0.29, 0.22); hornG.rotation.x = 0.55; body.add(hornG);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.028, 6, 14), plume); collar.rotation.x = Math.PI / 2; collar.position.y = 0.035; hornG.add(collar);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.028, 6, 14), plume); collar.rotation.x = Math.PI / 2; collar.position.y = -0.012; collar.userData.noSkin = true; hornG.add(collar);
   const hornS = new THREE.Group(); hornG.add(hornS);
   const hornPts = [];
   for (let i = 0; i <= 8; i++) { const t = i / 8; hornPts.push(new THREE.Vector2(0.058 * Math.pow(1 - t, 0.9) + 0.002, t * 0.44)); }
@@ -309,6 +309,7 @@ export function buildAlbaliByrd(opts = {}) {
     const hand = new THREE.Group(); hand.position.set(0.4, -0.016, 0); arm.add(hand);
     hand.add(new THREE.Mesh(outerGeo, tipM), new THREE.Mesh(outerTop, wingM));
     bioMesh(wingDots, pearl, hand);
+    arm.traverse(m => { m.userData.noSkin = true; });   // (they fold away: no skin over them)
     wings.push({ arm, hand });
   }
 
@@ -320,6 +321,8 @@ export function buildAlbaliByrd(opts = {}) {
     for (let r = 0; r < 2; r++) for (let k = 0; k < 4 - r; k++) hi.push([...on(BS, 0.13 - r * 0.075 - k * 0.012, s * (1.2 + r * 0.08 + k * 0.15), 0.02), 1.05 - k * 0.08]);
     g.add(new THREE.Mesh(plumage(lo, [0, -0.22, -1], 0.155, 0.042, 0.012, 0.03, 8), tipM), new THREE.Mesh(plumage(hi, [0, -0.25, -1], 0.085, 0.05, 0.018, 0.1, 8), wingM)); folds.push(g);
   }
+
+  body.traverse(m => { if (m.isMesh && m.geometry.userData.loose) m.userData.noSkin = true; });   // every feather stays its own
 
   // tiny legs
   const legs = [];

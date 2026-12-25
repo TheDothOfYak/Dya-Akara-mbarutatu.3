@@ -58,7 +58,7 @@
   let layer = null, lctx = null, depth = 0;
   const kept = new WeakMap();      // creature → its last finished picture
   /* body shapes that reach further than ~2.3 radii from their centre */
-  const WIDE = { lutut: 3.4, hvaleia: 3.2, tree: 3, quad: 2.9, bird: 2.8, mcfly: 2.6, flame: 2.8, biped: 2.8, punk: 2.7, composed: 2.6, mikolo: 2.6, kipsu: 2.6, crab: 2.5 };
+  const WIDE = { lutut: 3.4, hvaleia: 3.2, tree: 3, quad: 2.9, bird: 2.8, mcfly: 2.6, flame: 2.8, biped: 2.8, punk: 2.7, composed: 2.6, mikolo: 2.6, kipsu: 2.6, crab: 3.3 };
   const MAX_PX = 900;
 
   function safe(def, fn) {

@@ -189,11 +189,25 @@
     return c;
   }
 
+  /* a slow machine gets a lighter picture by itself: creatures repaint less often, then the mist goes, then the
+     light shafts. It never swings back and forth: once lightened, it only comes back after a long smooth spell. */
+  const HEAVY = [[], [], ['ambientMotes'], ['ambientMotes', 'lighting']];
+  Renderer.prototype.pace = function (dt) {
+    if (dt <= 0 || dt > 0.2) return;
+    this.ema = (this.ema || 1 / 60) + (dt - (this.ema || 1 / 60)) * 0.03; const l = this.load || 0; this.paceT = (this.paceT || 0) + dt;
+    if (this.t < 2) return;
+    if (this.ema > 1 / 38 && l < 3 && this.paceT > 2.5) { this.load = l + 1; this.paceT = 0; }
+    else if (this.ema < 1 / 56 && l > 0 && this.paceT > 25) { this.load = l - 1; this.paceT = 0; }
+    else return;
+    this.lite = HEAVY[this.load];
+  };
+
   Renderer.prototype.draw = function (dt) {
     const R = this, M = R.match, ctx = R.ctx; dt = dt > 0 ? Math.min(dt, 0.25) : 0;
     if (R.hold > 0) { R.hold -= dt; R.owed = Math.min(0.12, (R.owed || 0) + dt); return; }     // a heavy blow: the picture holds for an instant
     if (R.owed) { dt = Math.min(0.12, dt + R.owed); R.owed = 0; }
     R.t += dt; R.frames++;
+    R.pace(dt);
     R.follow(dt); R.resize();
     const dpr = R.dpr, cw = R.canvas.clientWidth, ch = R.canvas.clientHeight;
     if (cw < 2 || ch < 2) return;
@@ -475,7 +489,7 @@
       heads: c.headsLeft, hasRider: !!c.hasRider && !c.riderUnit,
       charged: c.mem && c.mem.charge >= 1, hasRelic: !!c.carryingRelic,
       creature: c,   // read-only, for character looks (e.g. hit flash)
-      anim: a, glowIn: grow < 1 ? 1 - grow : 0, cast: true, frame: R.frames, every: M.creatures.length > 26 ? 3 : 2,
+      anim: a, glowIn: grow < 1 ? 1 - grow : 0, cast: true, frame: R.frames, every: (a.sp > 26 || a.wind > 0.05 || a.strike < 0.5 || a.hurt < 0.4 ? 2 : 4) + (R.load || 0) + (M.creatures.length > 26 ? 1 : 0),
     });
     ctx.restore();
     /* dust from running feet */

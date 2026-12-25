@@ -43,7 +43,7 @@ const CHEST_LOOT = {
 let chestStuff = null;
 function chestMesh() {
   const g = new THREE.Group();
-  if (REAL.on) {   // planks bound in gold (trove.js); the plain box is still what you bump into
+  {   // planks bound in gold (trove.js); the plain box is still what you bump into
     const S = chestShapes(), M = chestStuff || (chestStuff = { wood: paint(toon(0x7a4c2a, { vertexColors: true }), 'wood', 2.5), gold: metal(toon(0xd9a441, { vertexColors: true, emissive: 0x4a3008, emissiveIntensity: 0.25 })) });
     const put = (geo, mat, to) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; to.add(m); return m; };
     put(S.wood, M.wood, g).userData.smFrom = S.solid; put(S.gold, M.gold, g).userData.smFrom = S.solid;
@@ -51,17 +51,6 @@ function chestMesh() {
     const glow = glowSprite(0xffd27a, 2.4, 0.22); glow.position.y = 1.0; g.add(glow);
     g.userData = { lid, glow }; return g;
   }
-  const wood = toon(0x7a4a26), band = toon(0xd9a441);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 0.85), wood); base.position.y = 0.35; g.add(base);
-  const lid = new THREE.Group(); lid.position.set(0, 0.7, -0.42); g.add(lid);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 1.3, 10, 1, false, 0, Math.PI), wood); top.rotation.z = Math.PI / 2; top.position.z = 0.42; lid.add(top);
-  for (const x of [-0.45, 0.45]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.74, 0.9), band); b.position.set(x, 0.36, 0); g.add(b); }
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.08), band); lock.position.set(0, 0.6, 0.45); g.add(lock);
-  const glow = glowSprite(0xffd27a, 2.4, 0.5); glow.position.y = 1.0; g.add(glow);
-  const meshes = []; g.traverse(m => { if (m.isMesh) meshes.push(m); });
-  meshes.forEach(m => { m.castShadow = true; addOutline(m, 0.025); });
-  g.userData = { lid, glow };
-  return g;
 }
 
 export function buildFeatures(scene, world, region, save) {

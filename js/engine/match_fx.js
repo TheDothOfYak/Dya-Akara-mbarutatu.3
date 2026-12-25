@@ -96,7 +96,7 @@
     const broken = R._fxBroken || (R._fxBroken = {});
     for (const def of FX.list) {
       const fn = def[stage];
-      if (!fn || broken[def.id] || !FX.enabled(def, env.dset)) continue;
+      if (!fn || broken[def.id] || (R.lite && R.lite.includes(def.id)) || !FX.enabled(def, env.dset)) continue;
       /* 'begin' may move the whole view (camera shake), so it is not isolated */
       const iso = stage !== 'begin';
       if (iso) ctx.save();

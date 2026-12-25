@@ -68,8 +68,8 @@
       const ca = Math.cos(b.r || 0), sa = Math.sin(b.r || 0), dx = b.t ? b.x2 - b.x : 0, dy = b.t ? b.y2 - b.y : 0, LL = dx * dx + dy * dy || 1, rag = /fur|feather/.test(part.m[b.m].tex) ? part.rag || 0 : 0, id = (b.ch || ++chain) & 65535;
       for (let py = ay; py <= by; py++) for (let px = ax; px <= bx; px++) {
         const X = px / q + x0, Y = py / q + y0; let d, hh, R;
-        if (b.t) { const t = clamp(((X - b.x) * dx + (Y - b.y) * dy) / LL, 0, 1); R = lerp(b.r1, b.r2, t); d = Math.hypot(X - b.x - dx * t, Y - b.y - dy * t) / R; hh = lerp(b.z, b.z2, t); if (rag) d += (nz(X * 0.06, Y * 0.02) - 0.42) * rag / R * 9; if (d > 1 + 1 / R) continue; hh += R * b.f * Math.sqrt(Math.max(0, 1 - d * d)); }
-        else { const U = X - b.x, V = Y - b.y, u = (U * ca + V * sa) / b.rx, v = (-U * sa + V * ca) / b.ry; d = Math.sqrt(u * u + v * v); R = Math.min(b.rx, b.ry); if (rag) d += (nz(X * 0.06, Y * 0.02) - 0.42) * rag / R * 9; if (d > 1 + 1 / R) continue; hh = b.z + b.d * Math.sqrt(Math.max(0, 1 - d * d)); }
+        if (b.t) { const t = clamp(((X - b.x) * dx + (Y - b.y) * dy) / LL, 0, 1); R = lerp(b.r1, b.r2, t); d = Math.hypot(X - b.x - dx * t, Y - b.y - dy * t) / R; hh = lerp(b.z, b.z2, t); if (rag) d += (nz(X * 0.034, Y * 0.007) - 0.42) * rag / R * 9; if (d > 1 + 1 / R) continue; hh += R * b.f * Math.sqrt(Math.max(0, 1 - d * d)); }
+        else { const U = X - b.x, V = Y - b.y, u = (U * ca + V * sa) / b.rx, v = (-U * sa + V * ca) / b.ry; d = Math.sqrt(u * u + v * v); R = Math.min(b.rx, b.ry); if (rag) d += (nz(X * 0.034, Y * 0.007) - 0.42) * rag / R * 9; if (d > 1 + 1 / R) continue; hh = b.z + b.d * Math.sqrt(Math.max(0, 1 - d * d)); }
         const i = py * w + px, cov = clamp((1 - d) * R * q + 0.6, 0, 1); if (cov <= 0) continue;
         if (H[i] < -900) { H[i] = hh; M[i] = b.m; A[i] = cov; OW[i] = id; continue; }
         if (OW[i] === id) { if (hh > H[i]) H[i] = hh; if (cov > A[i]) A[i] = cov; continue; }

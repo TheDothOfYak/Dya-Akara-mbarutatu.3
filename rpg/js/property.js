@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { FULL } from './tier.js';
 import { flowerHead, toadstool } from './shapes.js';
 import { REAL, NO_PUT, forest, emberCrown } from './foliage.js';
+import { crop, cropMat } from './built.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { buildCampfire, seatLog, toon, ramp, glowSprite, mistSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { Batch } from './interiors.js';
@@ -355,7 +356,7 @@ export function buildProperty(scene) {
   const crowns = new Kit(scene, new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), 13200, false); noSolid(crowns.mesh);   // leaves: you brush through them (the trunks and boughs are solid)
   if (FULL) crowns.mesh.castShadow = cones.mesh.castShadow = true;
   const tufts = new Kit(scene, new THREE.IcosahedronGeometry(1, 0), toon(0xffffff), 4000, false);   // small leafy and flowery bits: boxes, ivy, moss, the garden noSolid(tufts.mesh);
-  const crops = new Kit(scene, new THREE.ConeGeometry(0.25, 1, 5), toon(0xffffff), 4200, false); noSolid(crops.mesh);   // you wade through it, like grass
+  const crops = new Kit(scene, REAL.on ? crop() : new THREE.ConeGeometry(0.25, 1, 5), REAL.on ? cropMat() : toon(0xffffff), 4200, false); noSolid(crops.mesh);   // you wade through it, like grass
   const rocks = new Kit(scene, new THREE.DodecahedronGeometry(1, 0), toon(0xffffff), 1400, false); folkSolid(rocks.mesh);
   const pick = a => a[Math.floor(rng() * a.length)];
 

@@ -354,7 +354,7 @@
     if (own && own.owner === U.viewer && sel && own.id !== sel.id && U.myTurn() && !t.shift && own.layer === sel.layer && !S.townAtArmy(st, own)) {
       if (V.path && V.path.tx === t.x && V.path.ty === t.y && V.path.army === sel.id) { U.move(sel, V.path.steps); return; }
       U.preview(sel, t.x, t.y);
-      if (V.path) { V.path.target = 'meet'; $('status').textContent = 'Click again to go and meet ' + who(own) + ' and trade. (Shift-click to pick it instead.)'; }
+      if (V.path) { V.path.target = 'meet'; $('status').textContent = U.again() + ' to go and meet ' + who(own) + ' and trade. (Shift-click to pick it instead.)'; }
       return;
     }
     if (own && own.caravan && own.owner === U.viewer) { SU.talk.caravan(own); return; }
@@ -374,6 +374,8 @@
     if (V.path && V.path.tx === tx && V.path.ty === ty && V.path.army === sel.id) { U.move(sel, V.path.steps); return; }
     U.preview(sel, tx, ty);
   });
+  /* the words for picking something a second time, whatever you are playing with */
+  U.again = () => document.body.classList.contains('fpad-on') ? 'Press ✕ again' : window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'Tap again' : 'Click again';
   U.preview = function (a, tx, ty) {
     const st = U.st, p = RU.path(st, a, tx, ty);
     if (!p || !p.length) { V.path = null; const why = RU.whyNot(st, a, tx, ty); V.blockMark = Object.assign({ until: performance.now() + 4000 }, RU.blockerOnWay(st, a, tx, ty) || { x: tx, y: ty });
@@ -387,7 +389,7 @@
     if (gi >= 0) { steps.length = gi + 1; target = 'battle'; }
     V.path = { army: a.id, layer: a.layer, tx, ty, steps, mp: a.mp, mpMax: a.mpMax, target };
     const days = (() => { let mp = a.mp, d = 0; steps.forEach(s => { if (mp < s.cost) { d++; mp = a.mpMax; } mp -= s.cost; }); return d; })();
-    $('status').textContent = days ? 'That is ' + SU.plural(days + 1, 'day') + ' away. Click again to go.' : 'Click again to go.';
+    $('status').textContent = days ? 'That is ' + SU.plural(days + 1, 'day') + ' away. ' + U.again() + ' to go.' : U.again() + ' to go.';
   };
   U.move = function (a, steps) {
     const st = U.st; let i = 0, pending = null;

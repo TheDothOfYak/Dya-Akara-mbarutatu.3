@@ -47,7 +47,7 @@ function coneScale(w = 0.075, h = 0.15) {
 
 export function dressOtlid(k, stygian) {
   const u = { uT: { value: 0 }, uHeat: { value: 0 } }, col = stygian ? 0xa050ff : 0xffb840, torso = k.body.children[0];
-  if (stygian) k.root.traverse(o => { if (o.isMesh && o.name !== 'outline' && o.material && o.material.isMeshToonMaterial && !o.userData.noOutline) { const m = o.material; if (!m.userData.vein) { m.userData.vein = 1; veined(m, col, u, 7, 0.035); } } });
+  if (stygian) k.root.traverse(o => { if (o.isMesh && o.name !== 'outline' && o.material && o.material.isMeshToonMaterial && !o.userData.noOutline) { const m = o.material; if (!m.userData.vein) { m.userData.vein = 1; veined(m, col, u, 4.2, 0.022); } } });
 
   /* the mantle: rows of scales over both shoulders and round the back of the neck, open at the throat */
   const pal = stygian ? [0x1c1626, 0x261c36, 0x151020, 0x30234a] : [0x6b4526, 0x845a30, 0x55371f, 0x9a7238], sm = toon(0xffffff, { side: THREE.DoubleSide }), N = [], rows = [[0.19, 0.525, 0.155, 0.5], [0.245, 0.49, 0.2, 0.75], [0.29, 0.435, 0.235, 1.0]];

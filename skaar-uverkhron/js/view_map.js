@@ -159,8 +159,8 @@
   /* ======================= drawing ======================= */
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!V.st || V.hidden) return;
-    const t = (now - V.t0) / 1000; V.t = t;
+    if (!V.st || V.hidden || V.w < 2 || V.h < 2) return;    /* nothing to draw on while another screen is up */
+    const t =(now - V.t0) / 1000; V.t = t;
     stepAnim(now); GR.tick(9); budget = 5;
     const ctx = V.ctx, st = V.st, L = st.layers[V.layer], ts = V.ts;
     ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
@@ -239,7 +239,11 @@
     if (V.hover && S.inside(L, V.hover.x, V.hover.y)) {
       const kind = hm && hm.kind, col = { ok: '120,230,110', later: '240,200,90', fight: '255,150,60', no: '235,80,70' }[kind] || '255,236,190';
       const hx = hm && kind ? hm.x : V.hover.x, hy = hm && kind ? hm.y : V.hover.y;
-      ctx.strokeStyle = 'rgba(' + col + ',0.9)'; ctx.lineWidth = 2; ctx.strokeRect(ox + hx * ts + 2, oy + hy * ts + 2, ts - 4, ts - 4);
+      /* a soft patch of light on the ground and a rounded frame */
+      { const X = ox + hx * ts, Y = oy + hy * ts, b = P.calm() ? 0 : Math.sin(t * 4), glow = { ok: '#78e66e', later: '#f0c85a', fight: '#ff963c', no: '#eb5046' }[kind] || '#ffecbe';
+        P.glow(ctx, X + ts / 2, Y + ts / 2, ts * 0.8, glow, 0.3);
+        const frame = () => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(X + 2 - b, Y + 2 - b, ts - 4 + b * 2, ts - 4 + b * 2, ts * 0.16); else ctx.rect(X + 2, Y + 2, ts - 4, ts - 4); ctx.stroke(); };
+        ctx.strokeStyle = 'rgba(12,8,4,0.55)'; ctx.lineWidth = 4.5; frame(); ctx.strokeStyle = 'rgba(' + col + ',0.95)'; ctx.lineWidth = 2.2; frame(); }
       if (kind === 'no' && hm.why !== 'unexplored') { ctx.lineWidth = Math.max(2, ts * 0.06); ctx.lineCap = 'round'; const k = ts * 0.22, cx = ox + hx * ts + ts / 2, cy = oy + hy * ts + ts / 2;
         ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth += 2; ctx.beginPath(); ctx.moveTo(cx - k, cy - k); ctx.lineTo(cx + k, cy + k); ctx.moveTo(cx + k, cy - k); ctx.lineTo(cx - k, cy + k); ctx.stroke();
         ctx.strokeStyle = 'rgba(' + col + ',1)'; ctx.lineWidth -= 2; ctx.stroke(); ctx.lineCap = 'butt'; }
@@ -319,16 +323,21 @@
     let mp = p.mp, day = 0; const dayOf = [];
     p.steps.forEach(s => { if (mp < s.cost && mp < p.mpMax) { day++; mp = p.mpMax; } mp -= s.cost; dayOf.push(day); });
     const nights = [];
-    p.steps.forEach((s, i) => {
-      const ok = dayOf[i] === 0;
-      const cx = ox + s.x * ts + ts / 2, cy = oy + s.y * ts + ts / 2;
-      const last = i === p.steps.length - 1;
-      if (!last && dayOf[i + 1] !== dayOf[i]) nights.push({ cx, cy, n: dayOf[i] + 1 });
-      ctx.fillStyle = ok ? 'rgba(120,230,110,0.85)' : 'rgba(240,200,90,0.9)';
-      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1;
-      if (last) { ctx.beginPath(); ctx.arc(cx, cy, ts * 0.17, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); if (p.target) { ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(ts * 0.26) + 'px Georgia'; ctx.textAlign = 'center'; ctx.fillText(p.target === 'battle' ? '⚔' : p.target === 'talk' ? '❝' : p.target === 'visit' ? '✦' : p.target === 'meet' ? '⇄' : '', cx, cy + ts * 0.09); } }
-      else { const n = p.steps[i + 1]; const a = Math.atan2(n.y - s.y, n.x - s.x); ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(ts * 0.14, 0); ctx.lineTo(-ts * 0.08, -ts * 0.09); ctx.lineTo(-ts * 0.08, ts * 0.09); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
-    });
+    /* the way itself: a lit trail over the land, with arrowheads running along it towards the end */
+    const C = q => [ox + q.x * ts + ts / 2, oy + q.y * ts + ts / 2], a0 = V.st.armies[p.army], pts = [C(a0 || p.steps[0])].concat(p.steps.map(C)), GREEN = '#80ec70', GOLD = '#f6ce60', end0 = pts.length - 1;
+    p.steps.forEach((s, i) => { if (i < p.steps.length - 1 && dayOf[i + 1] !== dayOf[i]) nights.push({ cx: pts[i + 1][0], cy: pts[i + 1][1], n: dayOf[i] + 1 }); });
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const trail = (from, to) => { ctx.beginPath(); ctx.moveTo(pts[from][0], pts[from][1]); for (let i = from + 1; i <= to; i++) { const q = pts[i], n = pts[i + 1]; if (i < to) ctx.quadraticCurveTo(q[0], q[1], (q[0] + n[0]) / 2, (q[1] + n[1]) / 2); else ctx.lineTo(q[0], q[1]); } };
+    const today = dayOf.filter(d => d === 0).length, line = (c, a, w) => { ctx.strokeStyle = A.rgba(c, a); ctx.lineWidth = w; ctx.stroke(); };
+    [[0, today, GREEN], [today, end0, GOLD]].filter(q => q[1] > q[0]).forEach(([f, l, c]) => { trail(f, l); line('#0e0804', 0.42, ts * 0.26); line(c, 0.34, ts * 0.18); line(c, 0.9, Math.max(1.5, ts * 0.05)); });
+    const run = P.calm() ? 0.5 : (t * 1.5) % 1;
+    for (let i = 0; i < end0; i++) { const u = pts[i], v = pts[i + 1]; ctx.save(); ctx.translate(u[0] + (v[0] - u[0]) * run, u[1] + (v[1] - u[1]) * run); ctx.rotate(Math.atan2(v[1] - u[1], v[0] - u[0]));
+      ctx.beginPath(); ctx.moveTo(-ts * 0.09, -ts * 0.13); ctx.lineTo(ts * 0.07, 0); ctx.lineTo(-ts * 0.09, ts * 0.13); line('#0e0804', 0.6, ts * 0.13); line(dayOf[i] === 0 ? GREEN : GOLD, 1, ts * 0.065); ctx.restore(); }
+    /* the place it leads to, with a sign for what waits there */
+    if (end0 > 0) { const e = pts[end0], c = p.target === 'battle' ? '#ff7846' : dayOf[dayOf.length - 1] === 0 ? GREEN : GOLD, r = ts * 0.25, sign = { battle: '⚔', talk: '❝', visit: '✦', meet: '⇄' }[p.target];
+      P.glow(ctx, e[0], e[1], ts * 0.8, c, 0.55); ctx.beginPath(); ctx.arc(e[0], e[1], r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(24,14,8,0.86)'; ctx.fill(); line(c, 1, Math.max(2, ts * 0.06)); ctx.fillStyle = c;
+      if (sign) { ctx.font = 'bold ' + Math.round(ts * 0.3) + 'px Georgia'; ctx.textAlign = 'center'; ctx.fillText(sign, e[0], e[1] + ts * 0.1); } else { ctx.beginPath(); ctx.arc(e[0], e[1], r * 0.4, 0, Math.PI * 2); ctx.fill(); } }
+    ctx.restore();
     /* the end of each day's march: a numbered camp */
     const tag = (cx, cy, txt, col) => { ctx.font = 'bold ' + Math.round(ts * 0.24) + 'px Georgia'; const w = Math.max(ts * 0.34, ctx.measureText(txt).width + ts * 0.14);
       ctx.fillStyle = 'rgba(20,14,8,0.85)'; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, cy - ts * 0.62, w, ts * 0.3, ts * 0.08) : ctx.rect(cx - w / 2, cy - ts * 0.62, w, ts * 0.3); ctx.fill(); ctx.stroke();
@@ -481,9 +490,10 @@
     cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); V.zoom(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     /* touch: one finger pans or taps, long press for info */
     let tch = null;
-    cv.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; const t0 = e.touches[0]; tch = { x: t0.clientX, y: t0.clientY, cx: V.cam.x, cy: V.cam.y, moved: false, at: Date.now() }; }, { passive: true });
-    cv.addEventListener('touchmove', e => { if (!tch || e.touches.length !== 1) return; const t0 = e.touches[0]; const dx = t0.clientX - tch.x, dy = t0.clientY - tch.y; if (Math.abs(dx) + Math.abs(dy) > 10) tch.moved = true; if (tch.moved) { V.cam.x = tch.cx - dx / V.ts; V.cam.y = tch.cy - dy / V.ts; } e.preventDefault(); }, { passive: false });
-    cv.addEventListener('touchend', e => { if (!tch) return; const t = tch; tch = null; if (t.moved) return; const r = cv.getBoundingClientRect();
+    let pinch = 0; const span = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    cv.addEventListener('touchstart', e => { if (e.touches.length === 2) { pinch = span(e); tch = null; } if (e.touches.length !== 1) return; const t0 = e.touches[0]; tch = { x: t0.clientX, y: t0.clientY, cx: V.cam.x, cy: V.cam.y, moved: false, at: Date.now() }; }, { passive: true });
+    cv.addEventListener('touchmove', e => { if (pinch && e.touches.length === 2) { const s = span(e), r = cv.getBoundingClientRect(); if (s > pinch * 1.28 || s < pinch / 1.28) { V.zoom(s > pinch ? 1 : -1, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top); pinch = s; } e.preventDefault(); return; } if (!tch || e.touches.length !== 1) return; const t0 = e.touches[0]; const dx = t0.clientX - tch.x, dy = t0.clientY - tch.y; if (Math.abs(dx) + Math.abs(dy) > 10) tch.moved = true; if (tch.moved) { V.cam.x = tch.cx - dx / V.ts; V.cam.y = tch.cy - dy / V.ts; } e.preventDefault(); }, { passive: false });
+    cv.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = 0; if (!tch) return; const t = tch; tch = null; if (t.moved) return; const r = cv.getBoundingClientRect();
       if (V.worlds) { const p = SU.sketch.worldsHit(t.x - r.left, t.y - r.top); if (p) V.enterWorld(p); return; }
       const tt = V.screenToTile(t.x - r.left, t.y - r.top);
       if (Date.now() - t.at > 550) SU.emit('mapinfo', { x: tt.x, y: tt.y, sx: t.x, sy: t.y }); else SU.emit('mapclick', tt); });
@@ -492,9 +502,9 @@
     window.addEventListener('keydown', e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (V.hidden) { SU.emit('key', e); return; }
-      const k = e.key; const sp = 1.2;
-      if (k === 'ArrowLeft') V.cam.x -= sp; else if (k === 'ArrowRight') V.cam.x += sp; else if (k === 'ArrowUp') V.cam.y -= sp; else if (k === 'ArrowDown') V.cam.y += sp;
-      else if (k === '+' || k === '=') V.zoom(1); else if (k === '-') V.zoom(-1);
+      const k = e.key;
+      if (/^Arrow/.test(k)) return;    /* gliding over the map is in controls.js */
+      if (k === '+' || k === '=') V.zoom(1); else if (k === '-') V.zoom(-1);
       else SU.emit('key', e);
     });
   }

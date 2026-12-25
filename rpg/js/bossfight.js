@@ -33,7 +33,7 @@ export function pickMove(d, phase, last = [], r = Math.random) {
 }
 
 /* ---------- the stance ---------- */
-export const STANCE = { full: 100, turned: 36, heavy: 9, light: 3.5, wait: 3.2, back: 11, open: 3.4, openMul: 1.5 };
+export const STANCE = { full: 100, turned: 36, heavy: 9, light: 3.5, wait: 6, back: 7, open: 3.4, openMul: 1.5 };
 export function createStance() {
   const s = { v: STANCE.full, idle: 9, open: 0, broke: 0,
     /* returns true the moment it breaks */
@@ -92,10 +92,11 @@ export function createCracks(scene) {
       const { g, y0 } = disc(x, z, r, ground, 6, 44), u = { uT: { value: 0 }, uS: { value: Math.random() * 40 }, uC: { value: new THREE.Color(color) } };
       const m = new THREE.Mesh(g, decal(`uniform float uT, uS; uniform vec3 uC;
         void main(){ float r = length(vU), a = atan(vU.y, vU.x); float grow = smoothstep(0.0, 0.12, uT); vec2 q = vU * 3.2 + uS; vec2 w = vec2(f1(q * 1.3), f1(q * 1.3 + 9.0)) - 0.5; q += w * 0.9;
-          vec2 i = floor(q), f = q - i; float d1 = 9.0, d2 = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 c = o + vec2(h1(i + o), h1(i + o + 5.0)) - f; float d = length(c); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
-          float ragged = 1.0 - smoothstep(0.35, 0.98, r / grow + (f1(vec2(a * 2.5, uS)) - 0.5) * 0.7); float wid = 0.10 * ragged; float cr = smoothstep(wid, wid * 0.25, d2 - d1) * step(0.01, ragged);
-          float hot = exp(-uT * 2.1) , scar = 1.0 - smoothstep(2.6, 4.6, uT); float dust = ragged * 0.28 * f1(vU * 7.0 + uS);
-          vec3 c = mix(vec3(0.018, 0.014, 0.016), uC * 2.2, hot * smoothstep(0.35, 1.0, cr)); gl_FragColor = vec4(c, clamp(cr * 0.92 + dust, 0.0, 1.0) * scar);
+          vec2 i = floor(q), f = q - i, mg = vec2(0.0), mr = vec2(0.0); float md = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 c = o + vec2(h1(i + o), h1(i + o + 5.0)) - f; float d = dot(c, c); if (d < md) { md = d; mg = o; mr = c; } }
+          float be = 9.0; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 o = mg + vec2(float(x), float(y)); vec2 c = o + vec2(h1(i + o), h1(i + o + 5.0)) - f; if (dot(mr - c, mr - c) > 0.0001) be = min(be, dot(0.5 * (mr + c), normalize(c - mr))); }
+          float ragged = 1.0 - smoothstep(0.30, 0.98, r / grow + (f1(vec2(a * 2.5, uS)) - 0.5) * 0.7); float wid = 0.055 * ragged * (0.5 + n1(q * 3.0)); float cr = smoothstep(wid, wid * 0.3, be) * step(0.01, ragged);
+          float hot = exp(-uT * 2.1) , scar = 1.0 - smoothstep(2.6, 4.6, uT); float dust = ragged * 0.20 * f1(vU * 7.0 + uS);
+          vec3 c = mix(vec3(0.018, 0.014, 0.016), uC * 2.2, hot * smoothstep(0.35, 1.0, cr)); gl_FragColor = vec4(c, clamp(cr * 0.85 + dust, 0.0, 1.0) * scar);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`, u)); m.position.set(x, y0 + 0.045, z); m.renderOrder = 2; m.userData.noOutline = true; scene.add(m); live.push({ m, u }); if (live.length > 14) this.drop(0);

@@ -14,6 +14,7 @@
    deep water all round — and other islands and a far coast sit
    on the horizon. A few loose islets drift high overhead.
    ============================================================ */
+import { urverkArch, plinth } from './things.js';
 import * as THREE from 'three';
 import { mulberry32, fbm, smooth, lerp, clamp } from './util.js';
 import { toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
@@ -732,11 +733,7 @@ export function buildLeotik(scene) {
   // the Urverk: a ring of stygian standing on its edge
   const urverk = new THREE.Group();
   const ringMat = new THREE.MeshToonMaterial({ color: 0x2a2236, emissive: 0x6a2cff, emissiveIntensity: 0.2, gradientMap: ramp() });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(6, 0.9, 10, 40), ringMat); ring.position.y = 7; addOutline(ring, 0.1); urverk.add(ring);
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * Math.PI * 2;
-    const knob = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), ringMat); knob.position.set(Math.cos(a) * 6, 7 + Math.sin(a) * 6, 0); urverk.add(knob);
-  }
+  const ring = urverkArch(6, 1.05, { n: 24 }); ring.position.y = 7; urverk.add(ring); ring.userData.lit(0.2);
   const portalMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uOn: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -749,8 +746,8 @@ export function buildLeotik(scene) {
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
-  const portal = new THREE.Mesh(new THREE.CircleGeometry(5.3, 40), portalMat); portal.position.y = 7; urverk.add(portal);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(14, 1.2, 4), paint(toon(0x5a5650), 'stone')); base.position.y = 0.3; addOutline(base, 0.06); urverk.add(base);
+  const portal = new THREE.Mesh(new THREE.CircleGeometry(5.4, 48), portalMat); portal.position.y = 7; urverk.add(portal);
+  const base = plinth(14, 1.3, 4.6, 3, 0x5a5650); base.position.y = -0.25; urverk.add(base);
   urverk.position.set(KEEP.x, kg, KEEP.z - 18);
   scene.add(folkSolid(urverk));
 
@@ -974,7 +971,7 @@ export function buildLeotik(scene) {
 
   return {
     board: { x: CAMP.x + 9, z: CAMP.z + 9 },
-    name: 'leotik', camp: CAMP, heightAt, col, SITES, trees, PLAZA: { x: KEEP.x, z: KEEP.z, y: kg }, urverk: { group: urverk, ringMat, portalMat },
+    name: 'leotik', camp: CAMP, heightAt, col, SITES, trees, PLAZA: { x: KEEP.x, z: KEEP.z, y: kg }, urverk: { group: urverk, ringMat, lit: ring.userData.lit, portalMat },
     pier: { y: pierY, start: new THREE.Vector3(0, pierY, pierEnd - 6), end: pierEnd, z0: dockZ0 },
     edgeRadius, flowers, spawnGroups, hazards, pillars, lanterns, stones, falls: [],
     inBounds, barrierLine, swimOk,

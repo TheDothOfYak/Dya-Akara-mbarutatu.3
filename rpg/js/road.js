@@ -38,6 +38,7 @@ import { Colliders, buildMeadow, MEADOW, drawnGround } from './terrain.js';
 import { FULL } from './tier.js';
 import { storyPlanet, storyNight, storyClouds, storyAir, farPeaks } from './storysky.js';
 import { REAL, cloudPicture } from './foliage.js';
+import { rootPlate } from './built.js';
 import { createSolids, inColliders, noSolid } from './solid.js';
 import { buildLututActor, lututSfx } from './lutut3d.js';
 
@@ -678,10 +679,10 @@ export function createRoad(ctx) {
     const lx = roadX(LOG_Z), lz = LOG_Z, lg = heightAt(lx, lz);
     const logs = [];
     for (const [ox, len, r] of [[-12, 16, 1.25], [0, 8, 0.95], [12, 16, 1.25]]) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, len, 10), toon(0x5a3a22)); m.rotation.z = Math.PI / 2; m.position.set(lx + ox, heightAt(lx + ox, lz) + r * 0.9, lz);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, len, 18), paint(toon(0x5a3a22), 'bark', 0.4)); m.rotation.z = Math.PI / 2; m.position.set(lx + ox, heightAt(lx + ox, lz) + r * 0.9, lz);
       addOutline(m, 0.04); m.castShadow = true; scene.add(m); logs.push({ m, s: box(lx + ox, lz, len / 2, r, heightAt(lx + ox, lz) - 1, heightAt(lx + ox, lz) + r * 2.2) });
     }
-    const roots = new THREE.Mesh(new THREE.DodecahedronGeometry(3.4, 0), toon(0x6a4a2e)); roots.position.set(lx - 21, lg + 2.4, lz); roots.scale.set(0.6, 1, 1); addOutline(roots, 0.05); scene.add(roots); cyl(lx - 21, lz, 3.4, lg - 1, lg + 6);
+    const roots = REAL.on ? rootPlate() : new THREE.Mesh(new THREE.DodecahedronGeometry(3.4, 0), toon(0x6a4a2e)); if (REAL.on) roots.position.set(lx - 20.4, heightAt(lx - 20.4, lz) + 1.7, lz); else { roots.position.set(lx - 21, lg + 2.4, lz); roots.scale.set(0.6, 1, 1); addOutline(roots, 0.05); } scene.add(roots); cyl(lx - 21, lz, 3.4, lg - 1, lg + 6);
     const crown = new THREE.Mesh(new THREE.ConeGeometry(4.2, 9, 7), toon(0x2f6a3a)); crown.rotation.z = -Math.PI / 2; crown.position.set(lx + 24, lg + 2.5, lz); addOutline(crown, 0.05); scene.add(crown); cyl(lx + 24, lz, 4.2, lg - 1, lg + 5);
     for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) {   // brambles the rest of the way across
       const bx = lx + sd * (26 + k * 3), bz = lz + (Math.random() - 0.5) * 2, bg = heightAt(bx, bz);

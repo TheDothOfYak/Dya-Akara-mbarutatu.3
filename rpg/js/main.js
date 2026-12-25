@@ -21,7 +21,9 @@ import { loadModels, placeProps } from './assets.js';
 import { loadPeople } from './people.js';
 import { loadProps } from './props.js';
 import { loadBeasts } from './beasts.js';
-import { REAL } from './foliage.js';
+import { REAL, emberCrown } from './foliage.js';
+import { runeStone, pole } from './built.js';
+import { urverkArch, plinth, nurCage, amulet, fireball, boulder, stoneMat, cairn } from './things.js';
 import { loadLutut } from './lutut3d.js';
 import { createLututViewer, LUTUT_NOTE } from './lutut_viewer.js';
 import { clamp, lerp, damp, dampAngle, angleDiff, PITCH_MIN, PITCH_MAX, orbitPitch, tiltUp, mulberry32 } from './util.js';
@@ -261,16 +263,9 @@ if (REGION === 'xilia') {
    on Leotik the one you came through has closed behind you. */
 function urverkRing(open) {
   const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.42, 14, 48), paint(toon(0x3e3a48, { emissive: 0x6a3aff, emissiveIntensity: open ? 0.7 : 0.03 }), 'rock', 0.6));
-  ring.position.y = 3.6; addOutline(ring, 0.05); g.add(ring);
-  // stygian teeth set into the ring, and a worn stone plinth with steps
-  const knobMat = paint(toon(0x4a4060), 'rock', 0.5);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const k = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), knobMat); k.scale.set(0.9, 1.3, 0.8); k.position.set(Math.cos(a) * 3.2, 3.6 + Math.sin(a) * 3.2, 0); k.rotation.z = a; g.add(k); }
-  const stone = paint(toon(0x6a6470), 'stone', 0.8);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.5, 9), stone); base.scale.z = 0.42; base.position.y = 0.2; addOutline(base, 0.04); g.add(base);
-  const step = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.3, 9), stone); step.scale.z = 0.55; step.position.y = -0.05; g.add(step);
-  for (const sx of [-1, 1]) { const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.1, 7), stone); foot.position.set(sx * 1.6, 0.8, 0); g.add(foot); }
-  const film = new THREE.Mesh(new THREE.CircleGeometry(2.9, 32), new THREE.MeshBasicMaterial({ color: 0xb48aff, transparent: true, opacity: open ? 0.55 : 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ring = urverkArch(3.2, 0.62, { n: 18 }); ring.position.y = 3.6; g.add(ring); ring.userData.lit(open ? 0.7 : 0.03);
+  const base = plinth(6.4, 0.75, 2.6, 2, 0x6a6470); base.position.y = -0.15; g.add(base);
+  const film = new THREE.Mesh(new THREE.CircleGeometry(2.84, 48), new THREE.MeshBasicMaterial({ color: 0xb48aff, transparent: true, opacity: open ? 0.55 : 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   film.position.y = 3.6; film.visible = !!open; g.add(film);
   g.userData.film = film; g.userData.ring = ring;
   return g;
@@ -287,8 +282,8 @@ const lanterns = world.lanterns.map(l => {
   const y = world.col.ground(l.x, l.z, world.heightAt(l.x, l.z) + 0.5);
   const grp = new THREE.Group();
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.6, 6), toon(0x2a2236)); post.position.y = 1.3; addOutline(post, 0.03); grp.add(post);
-  const cage = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshToonMaterial({ color: 0x3a3048, wireframe: true })); cage.position.y = 2.9; grp.add(cage);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, 0.3, 8), toon(0x5a5060)); base.position.y = 0.1; addOutline(base, 0.03); grp.add(base);
+  const cage = nurCage(); cage.position.y = 2.95; grp.add(cage);
+  const base = plinth(1.5, 0.42, 1.5, 2, 0x5a5060, 4); base.position.y = -0.06; grp.add(base);
   const flame = glowSprite(0xbfeaff, 2.6, 0.12); flame.position.y = 2.9; grp.add(flame);
   const halo = glowSprite(0x7ad8ff, 9, 0); halo.position.y = 2.9; grp.add(halo);
   grp.position.set(l.x, y, l.z); scene.add(grp);
@@ -300,8 +295,8 @@ function lanternLit(l) { return !!SAVE.lit[l.id]; }
 /* ---------------- lore stones ---------------- */
 const stones = (world.stones || []).map(s => {
   const y = world.heightAt(s.x, s.z);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.5), toon(0x8a8070));
-  m.position.set(s.x, y + 0.9, s.z); m.rotation.y = Math.atan2(-s.x, -s.z); m.rotation.z = 0.05; m.castShadow = true; addOutline(m, 0.04);
+  const m = REAL.on ? runeStone(1.6, 2.2, 0.5, { seed: Math.abs(Math.round(s.x * 3 + s.z)) }) : new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.5), toon(0x8a8070));
+  m.position.set(s.x, y + 0.9, s.z); m.rotation.y = Math.atan2(-s.x, -s.z); m.rotation.z = 0.05; m.castShadow = true; if (!REAL.on) addOutline(m, 0.04);
   const rune = glowSprite(0xffd27a, 1.2, 0.5); rune.position.set(0, 0.4, 0.3); m.add(rune);
   scene.add(folkSolid(m));   // (solid as drawn: solid.js)
   return Object.assign({}, s, { y, mesh: m, rune });
@@ -681,7 +676,7 @@ function buildOtlid(stygian) {
   const s = stygian ? 2.1 : 1.35;
   k.root.scale.multiplyScalar(s);
   const dark = new Map(), flesh = [];   // one dark copy of each of his materials
-  if (stygian) k.root.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || !o.material || !o.material.emissive || o.name === 'outline') return; let m = dark.get(o.material); if (!m) { m = o.material.clone(); m.emissive.setHex(0x0c0416); m.emissiveIntensity = 1; dark.set(o.material, m); flesh.push(m); } o.material = m; });
+  if (stygian) k.root.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || !o.material || !o.material.emissive || o.name === 'outline') return; let m = dark.get(o.material); if (!m) { m = o.material.clone(); m.color.lerp(new THREE.Color(0x140e1e), 0.86); if (m.vertexColors) m.color.setHex(0x3a3048); m.emissive.setHex(0x05020a); m.emissiveIntensity = 1; dark.set(o.material, m); flesh.push(m); } o.material = m; });
   const dress = dressOtlid(k, stygian);   // the mantle, the Stone's splinters, the relic that circles him like a small dark moon
   return {
     root: k.root, tgtH: 1.4 * s, mats: k.mats, k,
@@ -689,7 +684,7 @@ function buildOtlid(stygian) {
       k.animate(dt, { speed: st.moving ? 1.4 : 0, t: st.t || 0, onGround: true, swing: st.slam || st.sweep || 0, attack: st.slam || 0, blow: st.blow, kneel: st.kneel });
       dress.animate(dt, st);
     },
-    flash(v) { if (stygian) flesh.forEach(m => m.emissive.setRGB(0.047 + v * 0.8, 0.016 + v * 0.6, 0.086 + v)); else if (k.flash) k.flash(v); },
+    flash(v) { if (stygian) flesh.forEach(m => m.emissive.setRGB(0.012 + v * 0.8, 0.004 + v * 0.6, 0.024 + v)); else if (k.flash) k.flash(v); },
   };
 }
 /* the Kahizecvar: while the duel lasts, Torcain is Kiet, in golden memory */
@@ -878,7 +873,7 @@ function updateBoss(dt) {
       const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z;
       b.moving = dP > want && !busy;
       if (b.moving) { const sp = b.kind === 'duel' ? (b.phase === 2 ? 4.2 : 3.4) : 2.6; b.pos.x += dx / dP * sp * dt; b.pos.z += dz / dP * sp * dt; }
-      arenaClamp(b.pos, b.def.arena - 5);
+      arenaClamp(b.pos, b.def.arena - 1.8);   // (he can follow you right to the edge: no safe ring round the rim)
       a.root.position.set(b.pos.x, pz.y, b.pos.z);
       if (!busy) a.root.rotation.y = dampAngle(a.root.rotation.y, Math.atan2(dx, dz), 3.4, dt);
     } else {
@@ -1394,6 +1389,7 @@ function raiseGuard() {
   P.guard = { t: 0, flash: 0 }; sfx.guard();
   let e = null, bt = 1e9;   // he turns to meet whoever is nearest to striking
   for (const o of enemies.list) if (!o.dead && o.warn && o.pos.distanceTo(P.pos) < 9 && o.warn.t < bt) { bt = o.warn.t; e = o; }
+  if (boss && !boss.dead && boss.warn && boss.warn.t < bt && Math.hypot(boss.pos.x - P.pos.x, boss.pos.z - P.pos.z) < 14) e = boss;
   if (e) P.guard.yaw = Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z);
 }
 function dropGuard() { if (P.guard) { P.guard = null; P.guardCd = GUARD.again; } }
@@ -1405,7 +1401,7 @@ function tickGuard(dt) {
   if (P.dead || P.para > 0 || P.swimming || P.riding || (!keys.Guard && g.t > GUARD.tap)) dropGuard();
 }
 const foeNear = R => (boss && !boss.dead && G.bossActive) || enemies.list.some(e => !e.dead && e.hostile && e.T.ai !== 'static' && e.state !== 'idle' && e.state !== 'return' && e.state !== 'flee' && Math.abs(e.pos.x - P.pos.x) < R && Math.abs(e.pos.z - P.pos.z) < R);
-const foeStriking = () => enemies.list.some(e => !e.dead && e.warn && e.warn.t > -0.05 && Math.abs(e.pos.x - P.pos.x) < 8 && Math.abs(e.pos.z - P.pos.z) < 8);
+const foeStriking = () => (!!boss && !boss.dead && !!boss.warn && !boss.warn.red) || enemies.list.some(e => !e.dead && e.warn && e.warn.t > -0.05 && Math.abs(e.pos.x - P.pos.x) < 8 && Math.abs(e.pos.z - P.pos.z) < 8);
 /* a blow meets the guard: true if that's the end of it */
 function meetGuard(dmg, from, opts) {
   const g = P.guard, res = guardResult(g, opts, true); if (res === 'none') { dropGuard(); return false; }
@@ -1645,7 +1641,7 @@ if (REGION === 'aakalay' && F_.bossDead) { world.oath.group.position.y = world.P
 
 if (REGION === 'leotik') {
   world.pillars.forEach(p => { if (SAVE.flags['pillar_' + p.key]) wakePillarVisual(p); });
-  if (pillarCount() >= 3) world.urverk.ringMat.emissiveIntensity = 0.8;
+  if (pillarCount() >= 3) world.urverk.lit(0.8);
   if (F_.lordDead) world.urverk.portalMat.uniforms.uOn.value = 1;
 }
 function pillarCount() { return REGION === 'leotik' ? world.pillars.filter(p => p.woken).length : 0; }
@@ -2128,7 +2124,8 @@ function scarTree() {
     const gash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.08), rub);
     gash.position.set(-0.18 + i * 0.18, 1.6 + i * 0.12, 0.6 - Math.abs(i - 1) * 0.04); gash.rotation.z = 0.25; g.add(gash);
   }
-  const crown = noSolid(new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 0), toon(0x3d5a2a))); crown.position.y = 5.6; g.add(crown);
+  for (const [ax, az, len, y] of [[1, 0.3, 1.9, 3.6], [-0.8, 0.5, 1.7, 4.1], [0.1, -1, 1.8, 3.9], [-0.3, 0.9, 1.3, 4.6]]) { const l = Math.hypot(ax, az), b = noSolid(pole(V3(0, y, 0), V3(ax / l * len, y + 1.5, az / l * len), 0.2, 0.07, bark, 7)); g.add(b); }
+  const crown = noSolid(emberCrown([[0, 6.3, 0, 1.9, 0x3d5a2a], [1.5, 5.4, 0.5, 1.3, 0x46632e], [-1.4, 5.7, 0.8, 1.25, 0x35502a], [0.2, 5.5, -1.5, 1.3, 0x3d5a2a], [-0.5, 6.0, 1.3, 1.1, 0x4a6a30]], 9, 0x000000)); g.add(crown);
   outlineAll(g);
   return g;
 }
@@ -2274,9 +2271,7 @@ function amuletSpots() {
 }
 function amuletMesh() {
   const g = noSolid(new THREE.Group());   // a thing to pick up, not to bump into
-  const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), toon(0x6af0e0, { emissive: 0x2aa0a0, emissiveIntensity: 0.8 })); addOutline(gem, 0.03); g.add(gem);
-  for (const s of [-1, 1]) { const horn = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 5, 10, Math.PI * 0.8), toon(0x9aa8b0)); horn.position.x = s * 0.3; horn.rotation.z = s > 0 ? -0.6 : Math.PI + 0.6; g.add(horn); }
-  const glow = glowSprite(0x6af0e0, 1.3, 0.3); g.add(glow);
+  g.add(amulet());
   return g;
 }
 const amulets = amuletSpots().map(a => {
@@ -2501,7 +2496,7 @@ function wakePillar(p) {
     const e = enemies.spawn(i % 3 === 2 ? 'tyndael' : 'rodak', p.x + Math.cos(a) * 7, p.z + Math.sin(a) * 7, null, { state: 'chase', hostile: true, boss: true });
     particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, 16, { color: 0x9a4aff, speed: 4, size: 0.4, life: 0.5 });
   }
-  if (n >= 3) { world.urverk.ringMat.emissiveIntensity = 0.8; dialog(STORY.DIALOG2.allPillars, () => setObjective()); }
+  if (n >= 3) { world.urverk.lit(0.8); dialog(STORY.DIALOG2.allPillars, () => setObjective()); }
   else bark('phorus', STORY.DIALOG2.pillarWoken[0][1] + ` (${n}/3)`, 3.5);
   setObjective();
 }
@@ -2530,7 +2525,7 @@ function afterLord() {
   });
 }
 
-function revealGate() { if (gate) { gate.visible = true; gate.userData.film.material.opacity = 0.55; gate.userData.film.visible = true; gate.userData.ring.material.emissiveIntensity = 0.7; } }
+function revealGate() { if (gate) { gate.visible = true; gate.userData.film.material.opacity = 0.55; gate.userData.film.visible = true; gate.userData.ring.userData.lit(0.7); } }
 
 function showEnd(n) {
   G.mode = 'end';
@@ -4217,7 +4212,7 @@ function fireStone() {
   const vel = tgt.clone().sub(from).normalize().multiplyScalar(34);
   P.yaw = Math.atan2(vel.x, vel.z);
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), toon(0xffd060, { emissive: 0xff7a20, emissiveIntensity: 1 })));
+  g.add(fireball(0.15));
   g.add(glowSprite(0xff8a2a, 1.8, 0.9)); g.position.copy(from); scene.add(g);
   bolts.push({ g, vel, life: 2 });
   sfx.flare();
@@ -4610,16 +4605,13 @@ function signTexture(lines) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const passes = (world.passes || []).map(ps => {
-  const open = passOpen(ps), grp = new THREE.Group(), stone = toon(0x8a8478), stoneD = toon(0x6e6a62);
+  const open = passOpen(ps), grp = new THREE.Group(), stone = stoneMat(0x8a8478), stoneD = stoneMat(0x6e6a62);
   const at = (s, l) => { const q = ps.point(s, l); return V3(q.x, world.heightAt(q.x, q.z), q.z); };
   // cairns with a Nur-lamp on top either side of where the road leaves the land
   for (const side of [-1, 1]) {
     const b = at(ps.r0 + 8, side * (ps.w + 1.2));
-    for (let k = 0; k < 4; k++) {
-      const r = 0.9 - k * 0.17, m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), k % 2 ? stoneD : stone);
-      m.position.set(b.x + (Math.random() - 0.5) * 0.2, b.y + 0.5 + k * r * 1.3, b.z + (Math.random() - 0.5) * 0.2); m.rotation.set(k, k * 2, 0); grp.add(m);
-    }
-    const lamp = glowSprite(0xffc870, 2.2, 0.85); lamp.position.set(b.x, b.y + 4.4, b.z); grp.add(lamp);
+    const ca = cairn(Math.abs(Math.round(b.x * 3 + b.z)) + 1, stone, stoneD); ca.position.set(b.x, b.y - 0.1, b.z); grp.add(ca);
+    const lamp = glowSprite(0xffc870, 2.2, 0.85); lamp.position.set(b.x, b.y + ca.userData.top + 0.25, b.z); grp.add(lamp);
   }
   // a signpost: where the road goes
   {
@@ -4637,7 +4629,7 @@ const passes = (world.passes || []).map(ps => {
   // a closed road is blocked by an old rockfall
   if (!open) for (let k = 0; k < 9; k++) {
     const q = at(ps.gate + 3 + Math.random() * 4, (k / 8 - 0.5) * ps.w * 2), r = 1.4 + Math.random() * 1.6;
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), k % 2 ? stone : stoneD); m.position.set(q.x, q.y + r * 0.6, q.z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); grp.add(m);
+    const m = new THREE.Mesh(boulder(k, 0.05), k % 2 ? stone : stoneD); m.scale.setScalar(r); m.userData.keepFacets = m.userData.noOutline = true; m.castShadow = true; m.position.set(q.x, q.y + r * 0.45, q.z); m.rotation.set((Math.random() - 0.5) * 0.6, Math.random() * 6, (Math.random() - 0.5) * 0.6); grp.add(m);
   }
   outlineAll(grp, 0.05); scene.add(grp);
   return ps;
@@ -5913,7 +5905,7 @@ function firstTokenLesson(n) {
     const g = new THREE.Group(); g.position.copy(at); scene.add(g);
     const okid = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.16, 12), toon(0x6a5a8a, { emissive: 0x3a2a6a, emissiveIntensity: 0.4 })); addOutline(okid, 0.02); g.add(okid);
     const cradle = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 16), toon(0xc8a060)); cradle.rotation.x = Math.PI / 2; cradle.position.y = 0.1; g.add(cradle);
-    const chip = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), toon(0x8a7a62)); chip.position.set(0.5, 0.05, 0); g.add(chip);
+    const chip = new THREE.Mesh(boulder(5, 0.05), stoneMat(0x8a7a62)); chip.scale.setScalar(0.1); chip.position.set(0.5, 0.05, 0); g.add(chip);
     const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), new THREE.MeshBasicMaterial({ color: 0xb48aff, transparent: true, opacity: 0 })); pour.position.set(0, 0.6, 0); g.add(pour);
     const glow = glowSprite(0xb48aff, 0.9, 0); glow.position.y = 0.18; g.add(glow);
     TOK = { g, okid, chip, pour, glow, step: 'chip', poured: 0, at, cam: P.pos.clone().addScaledVector(f, -0.9).add(V3(Math.cos(P.yaw) * 0.9, 1.9, -Math.sin(P.yaw) * 0.9)) };

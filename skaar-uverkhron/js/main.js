@@ -57,7 +57,8 @@
       '<p><b>Memory cores:</b> a fallen hero is gone for good, but leaves a core. Whoever takes it chooses two of five of its skills to use while they carry it — three cores fit in the pouch. At a <b>Kalo Shrine</b> on the moons, the <b>Kahizecvar</b> makes three of a core’s skills yours for ever.</p>',
       '<p><b>Food</b> feeds your armies and towns. Hungry armies lose heart, then desert. <b>Morale</b> (per stack) and <b>luck</b> matter in battle.</p>',
       '<p><b>The Sunear’Zikhron</b> storm wanders the Tatu. In it, everything is slower and production halves. Win a battle in its <b>eye</b> to unlock the <b>Nekh’Vorran</b>: one to each castle.</p>',
-      '<p><b>Weeks</b> are six days; day four is market day. Keys: E end turn, N next army, H hero, K kingdom, M map, B watch post, W worlds, Q map songs, Z sleep, G show the way.</p>'].join('') }),
+      '<p><b>Weeks</b> are six days; day four is market day. Keys: E end turn, N next army, H hero, K kingdom, M map, B watch post, W worlds, Q map songs, Z sleep, G show the way. The arrow keys glide over the map; Shift and the arrows move a gold square, and Enter picks what is under it.</p>',
+      '<p><b>With a controller:</b> the D-pad or left stick moves the gold square and the right stick looks around. ✕ picks (press it again to go), □ tells you about a place, △ goes to the next army, R1 opens the hero, L1 moves into the buttons at the bottom, L2 and R2 zoom, the touch pad ends your turn, Options opens the menu. In battle: ✕ move or attack, □ look, △ sing, L1 defend, R1 wait, L2 the buttons.</p>'].join('') }),
       el('div', { cls: 'acts' }, [btn('Close', function () { this.closest('.overlay').remove(); }, 'primary')])], { wide: true });
   };
 
@@ -109,6 +110,7 @@
     }
     /* a person: on a shared device, hide the map until they are ready */
     const proceed = () => {
+      if (SU.skin) SU.skin.turn(st);
       U.viewer = st.current; V.fog = null; V.invalidate();
       const a = Object.values(st.armies).find(x => !x.dead && x.owner === st.current && x.heroId) || Object.values(st.armies).find(x => !x.dead && x.owner === st.current);
       const town = S.townsOf(st, st.current)[0];
@@ -148,10 +150,11 @@
   G.aiTurn = async function () {
     const st = G.st, P = S.cur(st);
     U.busy = true; U.refresh();
-    $('status').textContent = P.name + ' is thinking…';
+    $('status').textContent = P.name + ' is thinking…'; if (SU.skin) SU.skin.waiting(P);
     /* a person watching (on this device) sees the computer's armies move where they have seen the land */
     const watcher = st.players.findIndex((Q, i) => Q.kind === 'human' && Q.alive && G.localHuman(i));
     const watch = watcher < 0 ? null : async (a, x, y) => {
+      if (U.skipWatch) return;
       const L = st.layers[a.layer], E = st.players[watcher].explored[a.layer];
       if (!E[a.y * L.w + a.x] && !E[y * L.w + x]) return;
       if (V.layer !== a.layer) { V.setLayer(a.layer); U.refresh(); }
@@ -161,7 +164,7 @@
     };
     try { await SU.ai.takeTurn(st, { battle: spec => G.runBattle(spec), watch }); }
     catch (e) { console.error('AI turn failed', e); }
-    U.busy = false;
+    U.busy = false; if (SU.skin) SU.skin.waiting(null);
     if (st.over) return G.gameOver();
     RU.endTurn(st);
     if (st.online) await SU.online.pushTurn(st);

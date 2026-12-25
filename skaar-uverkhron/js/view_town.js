@@ -354,7 +354,7 @@
     if (RU.has(town, 'oathtree')) tabs.push(['oath', 'Oath Tree']);
     if (RU.has(town, 'shipyard')) tabs.push(['ship', 'Shipyard']);
     T.ui.innerHTML = '';
-    T.ui.appendChild(el('div', { cls: 'town-buttons' }, tabs.map(([id, n]) => btn(n, () => { if (id === 'tavern') return DL.tavern(town); if (id === 'market') { if (!RU.has(town, 'market')) { U.toast('Build a ' + D.bname('market', town.faction) + ' first.'); return; } return DL.market(town); }
+    T.ui.appendChild(el('div', { cls: 'town-buttons' }, tabs.map(([id, n]) => btn([SU.skin.icon(id), n], () => { if (id === 'tavern') return DL.tavern(town); if (id === 'market') { if (!RU.has(town, 'market')) { U.toast('Build a ' + D.bname('market', town.faction) + ' first.'); return; } return DL.market(town); }
       T.page(id); }))));
     /* the page: one thing, over everything */
     const pg = T.pageEl; pg.innerHTML = '';
@@ -407,14 +407,24 @@
   const PIC_CACHE = {};
   function buildingPicture(kind, lvl) {
     const key = kind + lvl; if (PIC_CACHE[key]) return PIC_CACHE[key];
-    const SW = 1000, SH = 900, OX = 500, OY = 650, cv = A.canvas(SW, SH), g = cv.getContext('2d');
-    g.save(); g.translate(OX, OY); drawBuilding(g, kind, lvl, 0.6, false); g.restore();
+    const SW = 1000, SH = 900, OX = 500, OY = 650, raw = A.canvas(SW, SH), rg = TS.pen(raw), cv = A.canvas(SW, SH), g = cv.getContext('2d');
+    rg.save(); rg.translate(OX, OY); drawBuilding(rg, kind, lvl, 0.6); rg.restore();
+    SU.paint.light(g, raw, SW, SH, { warm: 'rgba(255,206,150,0.6)', cool: 'rgba(24,12,54,0.5)', edge: 2, rough: 0.12 });
     const d = g.getImageData(0, 0, SW, SH).data; let x0 = SW, y0 = SH, x1 = 0, y1 = 0;
     for (let y = 0; y < SH; y += 2) for (let x = 0; x < SW; x += 2) if (d[(y * SW + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const box = x1 > x0 ? { x: Math.max(0, x0 - 6), y: Math.max(0, y0 - 6), w: Math.min(SW, x1 - x0 + 12), h: Math.min(SH, y1 - y0 + 12) } : { x: 0, y: 0, w: SW, h: SH };
     return (PIC_CACHE[key] = { cv, box });
   }
 
+  /* a small picture of a building for its card, drawn a few at a time so the page opens at once */
+  const THUMB = {}; let queue = [], going = false;
+  function thumb(kind, lvl) {
+    const c = el('canvas', { width: 264, height: 132, cls: 'bp' }), key = kind + lvl + (elsh() ? 'e' : ''), g = c.getContext('2d'), e = elsh();
+    const paint = () => { let s = THUMB[key]; if (!s) { s = THUMB[key] = A.canvas(264, 132); const q = s.getContext('2d'), W = 264, H = 132; q.fillStyle = lin(q, 0, 0, 0, H, e ? [[0, '#16382c'], [0.55, '#7a9a54'], [0.72, '#3c5426'], [1, '#1a2812']] : [[0, '#2a1c52'], [0.5, '#94587c'], [0.7, '#e09a70'], [0.72, '#5a4048'], [1, '#2a1c26']]); q.fillRect(0, 0, W, H);
+        const p = buildingPicture(kind, lvl), b = p.box, wide = /wall/.test(kind), k = wide ? 0.42 : Math.min((W - 24) / b.w, (H - 14) / b.h, 0.9); if (wide) q.drawImage(p.cv, b.x, b.y, b.w, b.h, W / 2 - (500 - b.x) * k, H - 6 - b.h * k, b.w * k, b.h * k); else { q.fillStyle = 'rgba(10,4,20,0.4)'; ell(q, W / 2 + 6, H - 9, b.w * k * 0.5, 7); q.fill(); q.drawImage(p.cv, b.x, b.y, b.w, b.h, W / 2 - b.w * k / 2, H - 6 - b.h * k, b.w * k, b.h * k); } } g.drawImage(s, 0, 0); };
+    if (THUMB[key]) paint(); else { queue.push([c, paint]); if (!going) { going = true; const run = () => { const n = queue.shift(); if (!n) { going = false; return; } if (n[0].isConnected) n[1](); setTimeout(run, 12); }; setTimeout(run, 30); } }
+    return c;
+  }
   function buildTab(body, town, st, P) {
     const grid = el('div', { cls: 'bgrid' });
     const seen = new Set();
@@ -429,7 +439,7 @@
       const built = town.built.includes(bid);
       const chk = built ? { ok: false } : RU.canBuild(st, town, bid);
       grid.appendChild(el('div', { cls: 'bcard' + (built ? ' done' : chk.ok ? ' ok' : ''), onclick: () => T.buildingCard(town, bid), oncontextmenu: e => { e.preventDefault(); T.buildingCard(town, bid); }, 'data-tip': '<b>' + D.bname(bid, town.faction) + '</b><br>' + D.bdesc(bid, town.faction) + (B.req ? '<br><span class="muted">Needs: ' + B.req.map(r => D.bname(r, town.faction)).join(', ') + '</span>' : '') + (B.pop ? '<br><span class="muted">Needs ' + B.pop + ' people.</span>' : '') + (B.small ? '<br><span class="muted">Small: a second one may go up the same day.</span>' : '') },
-        [el('div', { text: D.bname(bid, town.faction) }), built ? el('div', { cls: 'c good', text: 'Built' }) : el('div', { cls: 'c' }, [U.costView(RU.buildCost(town, bid), P), !chk.ok && !chk.poor ? el('div', { cls: 'warn', text: chk.why }) : null])]));
+        [thumb(...((s => [s[2], s[3] || 1])(spotOf(bid) || [0, 0, 'houses', 1]))), el('div', { text: D.bname(bid, town.faction) }), built ? el('div', { cls: 'c good', text: 'Built' }) : el('div', { cls: 'c' }, [U.costView(RU.buildCost(town, bid), P), !chk.ok && !chk.poor ? el('div', { cls: 'warn', text: chk.why }) : null])]));
     });
     body.appendChild(grid);
   }

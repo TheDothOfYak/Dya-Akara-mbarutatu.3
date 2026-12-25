@@ -71,7 +71,6 @@
 .play-card { position: relative; }
 .play-card:hover { border-color: #e6c88a !important; box-shadow: 0 1px 0 #ffe9b844 inset, 0 20px 40px #000c, 0 0 30px #d9b87a2e; }
 .tok-card[class*=" tel-"] canvas { border-radius: 0; background: none; }
-.tok-card canvas, .play-card canvas, .wheel-card canvas, .readied-slot canvas { filter: drop-shadow(0 5px 5px #0009); }
 .tok-card .tc-name { font-size: 13.5px; color: #f7ecd2; text-shadow: 0 1px 2px #000; }
 .tok-card .tc-cost { background: linear-gradient(180deg, #171009, #2d2214); border: 1px solid #6b5430; z-index: 2; }
 
@@ -82,6 +81,11 @@
 .detail-right { background: var(--grain), linear-gradient(170deg, #33271a, #1b130b 60%); border-left: 1px solid #6b5430; box-shadow: -18px 0 40px #000a; }
 
 /* ---- battle furniture ---- */
+/* (no blur behind these: the picture under them changes every frame, and blurring it is what slows phones down) */
+#matchScreen .pulse-box, #matchScreen .res-box, #matchScreen .hud-readied, #matchScreen .readied-slot, .match-overlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#matchScreen .pulse-box, #matchScreen .res-box { background: linear-gradient(180deg, #2a2014e6, #120d08e6); }
+#matchScreen .hud-readied { background: linear-gradient(180deg, #2a2014d0, #120d08d0); }
+#matchScreen .pulse-bar > div { animation: none; background: linear-gradient(90deg, #8a6f42, #d9b87a 60%, #fff0c8); }
 #matchScreen .pulse-box, #matchScreen .res-box, #matchScreen .hud-readied { border-radius: 12px; box-shadow: 0 8px 24px #000a, 0 1px 0 #ffe9b82e inset; }
 #matchScreen .hud-wheel { background: radial-gradient(56% 100% at 50% 100%, #0a0704d8 30%, transparent 100%); border-top: 0; height: 132px; gap: 5px; padding-bottom: 8px; }
 #matchScreen .wheel-card { background: var(--grain), linear-gradient(170deg, #4a3a22, #1f160d 70%); border-color: #6b5430; border-radius: 10px; box-shadow: 0 6px 16px #000b, 0 1px 0 #ffe9b826 inset; }
@@ -93,9 +97,8 @@
 #matchScreen .wheel-card:active { transform: translateY(2px) scale(.95); }
 #matchScreen .readied-slot { background: linear-gradient(170deg, #4a3a22d0, #1f160dd0); transition: transform .15s, box-shadow .15s; }
 #matchScreen .readied-slot canvas { margin: 0 auto; }
-#matchScreen .readied-slot:not(.cooldown) { animation: slotReady 1.8s ease-in-out infinite; }
+#matchScreen .readied-slot:not(.cooldown) { border-color: #e6c88a; box-shadow: 0 0 14px #ffcf7850; }
 #matchScreen .readied-slot:hover, #matchScreen .readied-slot.pad-pick { transform: scale(1.05); border-color: #ffe1a0; box-shadow: 0 0 0 2px #ffd87a, 0 0 22px #ffcf7888; }
-@keyframes slotReady { 0%, 100% { box-shadow: 0 0 6px #ffcf7822 } 50% { box-shadow: 0 0 16px #ffcf7870 } }
 .match-overlay { background: radial-gradient(90% 80% at 50% 45%, #1a120ad0, #050302f0) !important; }
 .match-overlay h1 { animation: bigWord .7s cubic-bezier(.2,1.3,.4,1); }
 @keyframes bigWord { from { opacity: 0; transform: scale(1.7); letter-spacing: .5em } to { opacity: 1; transform: none } }
@@ -157,6 +160,6 @@ body.fpad-on #matchScreen .hud-minimap { bottom: 170px; }
   .detail-left { min-height: 46vh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen, .screen:not(#matchScreen), .modal, .match-overlay h1, #matchScreen .readied-slot:not(.cooldown), .aim-ring i { animation: none; }
+  .screen, .screen:not(#matchScreen), .modal, .match-overlay h1, .aim-ring i { animation: none; }
   .tok-card, .play-card, .btn { transition: none; }
 }

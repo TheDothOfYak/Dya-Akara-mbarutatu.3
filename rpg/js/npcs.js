@@ -72,7 +72,7 @@ function makeHammer() {
   const g = new THREE.Group();
   const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.62, 7), toon(0x6a4a2a)); haft.position.y = 0.22; g.add(haft);
   const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 7), toon(0x3a2a1a)); wrap.position.y = -0.01; g.add(wrap);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.24), toon(0x6a6a78)); head.position.y = 0.52; g.add(head);
+  const head = new THREE.Mesh(hull([[-0.12, 0, 0.05, 0.05], [-0.1, 0, 0.056, 0.056], [-0.05, 0, 0.05, 0.05], [0.05, 0, 0.05, 0.05], [0.1, 0, 0.056, 0.056], [0.12, 0, 0.05, 0.05]], { rings: 14, seg: 12 }), toon(0x6a6a78)); head.position.y = 0.52; g.add(head);
   for (const s of [-1, 1]) {
     const face = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.03, 8), toon(0x8a8a98)); face.rotation.x = Math.PI / 2; face.position.set(0, 0.52, s * 0.13); g.add(face);
   }
@@ -182,7 +182,7 @@ export function buildKeilia(o = {}) {
   if (peopleOn()) {
     const K = 1.32, hex = '#' + skin.color.clone().multiply(new THREE.Color('#5a3a24')).multiplyScalar(1.5).getHexString();
     const E = buildEikar({ body: 'keilia', seed: o.seed || 11, skin: hex, marking: kGlow, tunic: o.cloth || 0x4a5a34, leg: o.trousers || 0x4a3a28, foot: 0x3a2414, beltColor: 0x3a2414, trim: 0x8a7a5a, build: 1.15, flasks: false, eye: o.eye, weapon: 'none', model: 'keilia_real' });
-    if (o.hammer !== false) { const hm = makeHammer(); hm.scale.setScalar(0.72); hm.position.set(-0.19, -0.27, 0.05); hm.rotation.set(0.12, 0, 0.1); E.body.add(hm); realize(hm); }   // the Kalo-made hammer, hung on his belt
+    if (o.hammer !== false) { const hm = makeHammer(); hm.scale.setScalar(0.64); hm.position.set(-0.172, -0.37, -0.1); hm.rotation.set(0.22, 0, 0.05); E.body.add(hm); realize(hm); }   // the Kalo-made hammer, hung on his belt
     paint(scaleMat, 'wood');
     crest.scale.set(0.6, 0.7, 0.76); crest.position.set(0, 0.016, 0.008); E.head.add(crest); cape.scale.set(0.92 / K, 1 / K, 0.92 / K); cape.position.set(0, 0.6 / K - 0.035, -0.02); E.torso.add(cape);
     for (const m of [crest, capeMesh]) { m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; }

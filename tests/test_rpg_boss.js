@@ -26,7 +26,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
 
   // three turned blows break him; left alone he steadies; while he's down nothing more wears him
   const a = createStance(); assert(!a.wear(STANCE.turned)); assert(!a.wear(STANCE.turned)); assert(a.wear(STANCE.turned)); assert(a.open > 3 && a.frac === 0); assert(!a.wear(500)); for (let i = 0; i < 400; i++) a.tick(0.01); assert.equal(a.open, 0); assert.equal(a.frac, 1);
-  const c = createStance(); c.wear(50); for (let i = 0; i < 300; i++) c.tick(0.01); assert(Math.abs(c.v - 50) < 1e-9, 'he waits before he steadies'); for (let i = 0; i < 800; i++) c.tick(0.01); assert.equal(c.frac, 1);
+  const c = createStance(); c.wear(50); for (let i = 0; i < 590; i++) c.tick(0.01); assert(Math.abs(c.v - 50) < 1e-9, 'he waits before he steadies'); for (let i = 0; i < 800; i++) c.tick(0.01); assert.equal(c.frac, 1);
   console.log('  ok  the stance breaks, opens and comes back');
 
   for (const g of shardShapes()) { const p = g.attributes.position; let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) { assert(isFinite(p.getX(i) + p.getY(i) + p.getZ(i))); lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } assert.equal(lo, 0); assert(Math.abs(hi - 3.4) < 1e-6); }

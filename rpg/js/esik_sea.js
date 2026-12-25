@@ -441,6 +441,7 @@ export function buildHarkal(opts = {}) {
     const a = 0.4 + i * 0.28, t = add(jaw, new THREE.ConeGeometry(0.018, 0.06, 4), toothM, s * Math.sin(a) * 0.21, 0.15, 0.42 + Math.cos(a) * 0.36);
     t.rotation.x = 0.2;
   }
+  jaw.traverse(m => { m.userData.noSkin = true; });   // (or the one skin of the full game closes the mouth)
   // upper teeth & dark mouth interior
   add(head, new THREE.SphereGeometry(1, 12, 8).scale(0.26, 0.1, 0.35), darkM, 0, -0.14, 0.86);
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {

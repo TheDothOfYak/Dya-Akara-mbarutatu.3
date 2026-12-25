@@ -30,7 +30,8 @@ import { createSkyWar } from './skyfolk.js';
 import { Colliders, buildMeadow, MEADOW, drawnGround } from './terrain.js';
 import { storyPlanet, storyNight, storyClouds, storyAir } from './storysky.js';
 import { REAL } from './foliage.js';
-import { createSolids, inColliders } from './solid.js';
+import { crop, cropMat, haystack } from './built.js';
+import { createSolids, inColliders, noSolid } from './solid.js';
 
 /* young Tanoc, thirteen, in his own first hat, with nothing in his hands */
 export function buildYoungTanoc() {
@@ -312,8 +313,8 @@ export function createVelki(ctx) {
     }
     const inst = (geo, mat, arr, put) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, arr.length)); m.count = arr.length; const o = new THREE.Object3D(); arr.forEach((v, i) => { put(o, v, m, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
     const cc = new THREE.Color();
-    inst(new THREE.BoxGeometry(1, 0.7, 0.8), toon(0xffffff), rows, (o, [x, y, z, w, ry, c, tilt], m, i) => { o.position.set(x, y, z); o.rotation.set(0, ry, tilt); o.scale.set(w, 1, 1); m.setColorAt(i, cc.set(c)); });
-    inst(new THREE.CylinderGeometry(1.1, 1.4, 1.8, 8), toon(0xd8b860), stacks, (o, [x, y, z]) => { o.position.set(x, y + 0.9, z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
+    noSolid(inst(REAL.on ? crop({ blades: 14, ears: 5, y0: -0.36, tall: 0.95, row: 0.4, wide: 0.3 }) : new THREE.BoxGeometry(1, 0.7, 0.8), REAL.on ? cropMat() : toon(0xffffff), rows, (o, [x, y, z, w, ry, c, tilt], m, i) => { o.position.set(x, y, z); o.rotation.set(0, ry, tilt); o.scale.set(w, 1, 1); m.setColorAt(i, cc.set(c)); }));   // you wade through it, like grass
+    inst(REAL.on ? haystack() : new THREE.CylinderGeometry(1.1, 1.4, 1.8, 8), toon(REAL.on ? 0xffffff : 0xd8b860, { vertexColors: REAL.on }), stacks, (o, [x, y, z]) => { o.position.set(x, y + 0.9, z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
     inst(new THREE.DodecahedronGeometry(1, 0), toon(0x9a8a7a), rocks, (o, [x, y, z, sc]) => { o.position.set(x, y + sc * 0.25, z); o.rotation.set(crng() * 3, crng() * 3, 0); o.scale.set(sc * 1.3, sc * 0.7, sc); });
     buildForest(scene, scatter, { rng: crng, heightAt });
     for (const [x, z, sc] of scatter) if (Math.hypot(x, z) < 330) cyl(x, z, 0.5 * sc, heightAt(x, z) - 1, heightAt(x, z) + 8 * sc);

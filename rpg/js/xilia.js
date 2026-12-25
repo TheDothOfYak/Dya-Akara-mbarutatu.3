@@ -17,7 +17,7 @@ import { prop, propsOn, wares, awning } from './props.js';
 import { mulberry32, fbm, smooth, lerp, clamp, railing } from './util.js';
 import { buildCampfire, toon, ramp, glowSprite, outlineAll, addOutline, paint, waterMaterial } from './gfx.js';
 import { still } from './fuse.js';
-import { hideTent, millSails, eaves, pole } from './built.js';
+import { hideTent, millSails, eaves, pole, crop, cropMat } from './built.js';
 import { noSolid, folkSolid } from './solid.js';
 import { Colliders, Kit, buildGrass, STEP, makePass, drawnGround, seamNormals } from './terrain.js';
 export { STEP };
@@ -349,7 +349,7 @@ export function buildXilia(scene) {
   // round a drawn thing by hand: those never matched it, and stood out past it into thin air)
   const trunks = new Kit(scene, new THREE.CylinderGeometry(0.7, 1, 1, 7), paint(toon(0xffffff), 'bark', 0.12), 320); folkSolid(trunks.mesh);
   const crowns = new Kit(scene, new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), 1600); noSolid(crowns.mesh);   // leaves: you brush through them (whatever their colour)
-  const crops = new Kit(scene, new THREE.ConeGeometry(0.25, 1, 5), toon(0xffffff), 1600, false); noSolid(crops.mesh);   // you wade through a field, like grass
+  const crops = new Kit(scene, REAL.on ? crop() : new THREE.ConeGeometry(0.25, 1, 5), REAL.on ? cropMat() : toon(0xffffff), 1600, false); noSolid(crops.mesh);   // you wade through a field, like grass
   const rocks = new Kit(scene, new THREE.DodecahedronGeometry(1, 0), toon(0xffffff), 300); folkSolid(rocks.mesh);
   const keepOut = (x, z, extra = 0) => CLEAR.some(c => Math.hypot(x - c.x, z - c.z) < c.r + extra) || roadDist(x, z) < 5 + extra || Math.hypot(x, z) > oldEdge(x, z) - 14 || !!inField(x, z);
 

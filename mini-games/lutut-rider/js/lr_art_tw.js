@@ -888,6 +888,12 @@
     return true;
   }
 
+  /* the small things, for the other look (js/lr_art_air.js) */
+  A.parts = {
+    PAL, MF, PER_M, axis, frameFor, ready, TCOL, SKY2, SKY4, STAR, tooth, prey, markers, thermals, pools, stone, aagac, smackFx, fall: modelEikarFall,
+    img: (grp, n) => MIMG[grp + ':' + n], highSky,
+  };
+
   /* ================= one frame ================= */
   /* timing, for tuning (A.prof = {} turns it on): how long each part of a frame takes */
   let _mt = 0;

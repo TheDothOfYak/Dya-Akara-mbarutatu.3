@@ -105,5 +105,5 @@ export function petal(rows, thick = 0.012, cup = 1) {
 export function plumage(spots, comb, long, wide, thick, lift = 0.2, seg = 7) {
   const base = new THREE.SphereGeometry(1, seg, 5), parts = [], d = new THREE.Vector3(), n = new THREE.Vector3(), x = new THREE.Vector3(), m = new THREE.Matrix4(), c = new THREE.Vector3();
   for (const q of spots) { const k = q[6] || 1; n.set(q[3], q[4], q[5]); c.set(...(typeof comb === 'function' ? comb(q) : comb)); d.copy(c).addScaledVector(n, -c.dot(n)); if (d.lengthSq() < 1e-6) d.set(0, -1, 0); d.normalize().addScaledVector(n, lift).normalize(); x.crossVectors(d, n).normalize(); n.crossVectors(x, d); m.makeBasis(x.multiplyScalar(wide * k), d.clone().multiplyScalar(long * k), n.multiplyScalar(thick * k)); m.setPosition(q[0] + d.x * long * k * 0.6, q[1] + d.y * long * k * 0.6, q[2] + d.z * long * k * 0.6); parts.push(base.clone().applyMatrix4(m)); }
-  return join(parts);
+  const g = join(parts); g.userData.loose = true; return g;
 }

@@ -886,9 +886,10 @@ export function buildEikar(o = {}) {
       const f = makeFlask(flaskCol); f.userData.gear = true; f.scale.setScalar(0.8); f.position.set(0.1 * bw + i * 0.035, -0.03 - i * 0.012, 0.07 - i * 0.05); f.rotation.z = 0.15; torso.add(f);
     }
   }
+  const satchel = [];
   if (o.satchel) {
     const bag = new THREE.Mesh(bagGeo(0.03, 0.062, 0.078), toon(o.satchel === true ? 0x7a5a3a : o.satchel)); bag.position.set(-0.158 * bw, -0.075, -0.07); bag.rotation.y = 0.5; bag.rotation.z = -0.06; bag.userData.gear = true; torso.add(bag);
-    const flap = new THREE.Mesh(bagGeo(0.0335, 0.032, 0.082), beltMat); flap.position.set(-0.159 * bw, -0.04, -0.07); flap.rotation.y = 0.5; flap.rotation.z = -0.06; flap.userData.gear = true; torso.add(flap);
+    const flap = new THREE.Mesh(bagGeo(0.0335, 0.032, 0.082), beltMat); flap.position.set(-0.159 * bw, -0.04, -0.07); flap.rotation.y = 0.5; flap.rotation.z = -0.06; flap.userData.gear = true; torso.add(flap); satchel.push(bag, flap);
   }
 
   // a cape from the shoulders, for the swagger (it can be put on and taken off: setCape below)
@@ -1549,7 +1550,7 @@ export function buildEikar(o = {}) {
   // the full game: a real body on these same bones (people.js). What is carried or worn over it stays.
   for (const g of [weapon, drinkFlask, arrow, capeG, backMount, relic, relic && relic.userData.glow, nur, ...carried]) if (g) g.userData.gear = true;
   const held = arm => (arm === W ? !slung && weapon.visible && (kind !== 'none' || fists) : (!!off && off.visible) || drinkFlask.visible || (!!arrow && arrow.visible) || twoHands);
-  body3 = flesh(A, o, { kalo, FS, tunic: tunicMat.color.getHex(), held });
+  body3 = flesh(A, o, { kalo, FS, tunic: tunicMat.color.getHex(), held }); if (body3) for (const m of satchel) { m.position.x -= 0.034; m.position.z -= 0.012; }   // a real body is wider at the hip
   if (body3) { for (const g of [weapon, drinkFlask, arrow, capeG, ...torso.children]) if (g && g.userData.gear) realize(g); A.body3 = body3; const step = A.animate; A.animate = (dt, st) => { step(dt, st); body3.after(dt, st); }; }
   return dress(A, o.model || 'eikar', o.model ? 'eikar' : null);   // played by a model of your own, if rpg/assets/models.json has one for them (assets.js)
 }

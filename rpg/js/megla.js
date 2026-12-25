@@ -45,6 +45,7 @@ import * as STORY from './story.js';
 import { Colliders, buildMeadow, MEADOW, drawnGround } from './terrain.js';
 import { storyPlanet, storyNight, storyClouds, storyAir } from './storysky.js';
 import { REAL } from './foliage.js';
+import { runeStone, fern, cropMat, lodge, brazier } from './built.js';
 import { createSolids, inColliders, noSolid } from './solid.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -240,7 +241,7 @@ export function createMegla(ctx) {
   const cones = noSolid(kit(new THREE.ConeGeometry(1, 1, 7, 1, true), toon(0xffffff), 2600));   // leaves and needles: you brush through them
   const blobs = noSolid(kit(new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), 1600));   // leaves and needles: you brush through them
   const rocks = kit(new THREE.DodecahedronGeometry(1, 0), toon(0xffffff), 900);
-  const ferns = kit(new THREE.ConeGeometry(1, 1, 5), toon(0xffffff), 4000);
+  const ferns = noSolid(kit(REAL.on ? fern() : new THREE.ConeGeometry(1, 1, 5), REAL.on ? cropMat() : toon(0xffffff), 4000));
   const stones = kit(new THREE.BoxGeometry(1, 1, 1), paint(toon(0xffffff), 'stone'), 1400, true);
   const glowK = kit(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }), 3000);
   const pick = a => a[Math.floor(rng() * a.length)];
@@ -328,7 +329,7 @@ export function createMegla(ctx) {
   }
 
   /* ---------------- the Duskareth keep ---------------- */
-  const keepMats = { wall: toon(0x5a5260), trim: toon(0x3a2a5a, { emissive: 0x7a3aff, emissiveIntensity: 0.6 }), leaf: toon(0x3a3a4a), roof: toon(0x2a2236) };
+  const keepMats = { wall: paint(toon(0x5a5260), 'stone'), trim: toon(0x3a2a5a, { emissive: 0x7a3aff, emissiveIntensity: 0.6 }), leaf: toon(0x3a3a4a), roof: paint(toon(0x2a2236), 'shingle'), timber: paint(toon(0x3a2c2a), 'wood'), glow: new THREE.MeshBasicMaterial({ color: 0x8a5ad0 }) };
   const keepGlows = [];
   const towers = [];
   {
@@ -355,13 +356,20 @@ export function createMegla(ctx) {
     // the little church, built into the north wall
     const cg = heightAt(CHURCH.x, CHURCH.z);
     mk(new THREE.BoxGeometry(10, 6, 9), keepMats.wall, CHURCH.x, cg + 3, CHURCH.z);
-    const roof = mk(new THREE.ConeGeometry(7.6, 5, 4), keepMats.roof, CHURCH.x, cg + 8.4, CHURCH.z); roof.rotation.y = Math.PI / 4;
+    if (REAL.on) {   // a steep roof with its ridge front to back, buttresses down the sides, a frame to the door, a little belfry over the front
+      const up = lodge({ w: 9.4, h: 6, d: 10.4, pitch: 1.05, wall: keepMats.wall, roof: keepMats.roof, timber: keepMats.timber, glow: keepMats.glow, door: null, windows: 2, over: 0.7 }); up.rotation.y = Math.PI / 2; up.position.set(CHURCH.x, cg, CHURCH.z); scene.add(up);
+      for (const q of [-1, 1]) { for (let k = 0; k < 3; k++) mk(new THREE.BoxGeometry(1, 4.4, 0.8), keepMats.wall, CHURCH.x + q * 5.5, cg + 1.8, CHURCH.z - 3.6 + k * 3.6); mk(new THREE.BoxGeometry(0.5, 4.6, 0.7), keepMats.timber, CHURCH.x + q * 1.75, cg + 2.1, CHURCH.z + 4.75); }
+      mk(new THREE.BoxGeometry(4.4, 0.5, 0.9), keepMats.timber, CHURCH.x, cg + 4.4, CHURCH.z + 4.8);
+      const by = cg + 10.4, bz = CHURCH.z + 3; for (const [q, e] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mk(new THREE.BoxGeometry(0.28, 3.4, 0.28), keepMats.timber, CHURCH.x + q * 0.8, by + 1.7, bz + e * 0.8);
+      const cap = mk(new THREE.ConeGeometry(1.75, 2.4, 4), keepMats.roof, CHURCH.x, by + 4.5, bz); cap.rotation.y = Math.PI / 4;
+      const bell = mk(new THREE.LatheGeometry([[0.06, 0.8], [0.26, 0.74], [0.34, 0.4], [0.42, 0.14], [0.56, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 18), toon(0x8a6a3a, { side: THREE.DoubleSide }), CHURCH.x, by + 2.1, bz); bell.userData.noOutline = true;
+    } else { const roof = mk(new THREE.ConeGeometry(7.6, 5, 4), keepMats.roof, CHURCH.x, cg + 8.4, CHURCH.z); roof.rotation.y = Math.PI / 4; }
     mk(new THREE.BoxGeometry(3, 4, 0.4), toon(0x0e0a14), CHURCH.x, cg + 2, CHURCH.z + 4.55);
     const cbell = glowSprite(0xb070ff, 3, 0.5); cbell.position.set(CHURCH.x, cg + 5, CHURCH.z + 4.7); scene.add(cbell); keepGlows.push(cbell);
     box(CHURCH.x - 3.6, CHURCH.z, 1.4, 4.5, cg - 1, cg + 6); box(CHURCH.x + 3.6, CHURCH.z, 1.4, 4.5, cg - 1, cg + 6); box(CHURCH.x, CHURCH.z - 3.2, 5, 1.2, cg - 1, cg + 6);
     // barracks lean-tos and braziers round the courtyard
     for (const [bx, bz] of [[x - 18, z - 12], [x + 18, z - 12], [x - 18, z + 14], [x + 18, z + 14]]) {
-      const bgy = heightAt(bx, bz); mk(new THREE.BoxGeometry(8, 3.2, 5), keepMats.wall, bx, bgy + 1.6, bz); box(bx, bz, 4, 2.5, bgy - 1, bgy + 3.2);
+      const bgy = heightAt(bx, bz); if (REAL.on) { const hut = lodge({ w: 8, h: 3.2, d: 5, wall: keepMats.wall, roof: keepMats.roof, timber: keepMats.timber, glow: keepMats.glow }); hut.position.set(bx, bgy, bz); scene.add(hut); const fb = brazier(1.3, 0x9a5aff); fb.position.set(bx + (bx < x ? 6 : -6), heightAt(bx + (bx < x ? 6 : -6), bz), bz); scene.add(fb); } else mk(new THREE.BoxGeometry(8, 3.2, 5), keepMats.wall, bx, bgy + 1.6, bz); box(bx, bz, 4, 2.5, bgy - 1, bgy + 3.2);
       const br = glowSprite(0x9a5aff, 3.2, 0.7); br.position.set(bx + (bx < x ? 6 : -6), bgy + 1.6, bz); scene.add(br); keepGlows.push(br);
     }
   }
@@ -407,8 +415,8 @@ export function createMegla(ctx) {
   /* the ruin's three carved stones, standing in the gaps of the ring */
   const sealStones = [[1.65, 25], [3.15, 24], [6.05, 25]].map(([a, r], i) => {
     const x = RUINS.x + Math.cos(a) * r, z = RUINS.z + Math.sin(a) * r, g = heightAt(x, z);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.4, 0.5), toon(0x9a9284)); m.position.set(x, g + 1.1, z); m.rotation.y = Math.atan2(RUINS.x - x, RUINS.z - z); m.rotation.z = (i - 1) * 0.08;
-    m.castShadow = true; addOutline(m, 0.04); scene.add(m);
+    const m = REAL.on ? runeStone(1.5, 2.4, 0.5, { seed: i + 2, color: 0x9a9284 }) : new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.4, 0.5), toon(0x9a9284)); m.position.set(x, g + 1.1, z); m.rotation.y = Math.atan2(RUINS.x - x, RUINS.z - z); m.rotation.z = (i - 1) * 0.08;
+    m.castShadow = true; if (!REAL.on) addOutline(m, 0.04); scene.add(m);
     const rune = glowSprite(0xc890ff, 1.3, 0.35); rune.position.set(x, g + 1.6, z); scene.add(rune);
     box(x, z, 0.8, 0.4, g - 1, g + 2.3);
     return { x, z, g, m, rune, read: false };

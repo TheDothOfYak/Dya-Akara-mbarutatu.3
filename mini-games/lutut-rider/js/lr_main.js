@@ -11,9 +11,12 @@
   /* the look of the ride: 'storybook' (Four Brothers: Tuftwood's painting) or 'pixel' (the 4 Brothers Worlds) */
   let A = LR.art = LR.art || (LR.looks && LR.looks.storybook);
   function setLook(k) {
+    /* the painted country needs the graphics chip once, to paint its pictures; without one, the plain painted look */
+    if (k === 'painted' && !(LR.looks && LR.looks.painted && LR.looks.painted.start())) k = 'storybook';
     if (!LR.looks || !LR.looks[k]) k = Object.keys(LR.looks || {})[0];
     A = LR.art = LR.looks[k];
     document.body.classList.toggle('storybook', k === 'storybook');
+    document.body.classList.toggle('painted', k === 'painted');
   }
   const $ = id => document.getElementById(id);
   const cv = $('world'), ctx = cv.getContext('2d'), ui = $('ui');
@@ -196,6 +199,7 @@
   function handleEvents() {
     while (evAt < run.ev.length) {
       const e = run.ev[evAt++], P = LR.points(run);
+      if (A.onEvent) A.onEvent(e, run, P, view, anim);
       if (e.k === 'tooth') { SND.tooth(); continue; }
       if (e.k === 'skytooth') { SND.skytooth(); A.burst('dot', run.x, run.y, 6, { col: '#bfefff', speed: 3, g: 0, life: 0.6 }); continue; }
       if (e.k === 'swing') { SND.swing(); A.swing = run.t; continue; }
@@ -247,6 +251,7 @@
   let wasGrounded = true;
   function landingFx(prevVy) {
     if (run.grounded && !wasGrounded && prevVy < -4) {
+      if (A.onLand) A.onLand(run, prevVy, view, anim);
       SND.thud(-prevVy); view.shake = Math.max(view.shake, Math.min(0.7, -prevVy * 0.04));
       A.burst('dust', run.x, run.y - run.r, 6 + Math.min(16, -prevVy), { col: '#c8b89a', speed: 2 - prevVy * 0.2, g: 0, life: 0.9, dir: Math.PI / 2, spread: 3 });
     }
@@ -385,17 +390,17 @@
     if (SAVE.banned) body = '<div class="card note"><h3>Not allowed</h3><p>' + esc(SAVE.banned) + '</p></div>';
     else if (!D.tamed.young && !D.rides) body = '<div class="card welcome"><h2>Every rider starts with a wild one</h2>' +
       '<p>A young Lútut has come down in Beuhk Downs. Creep up on it, leap on its back and hold on until it gives in. Then it is yours to ride.</p>' +
-      '<canvas id="heroPic" width="300" height="200"></canvas><div class="row center"><button class="btn primary big" data-tame="young" type="button">🦇 Tame your first Lútut</button></div>' +
+      '<canvas id="heroPic" width="600" height="400"></canvas><div class="row center"><button class="btn primary big" data-tame="young" type="button">🦇 Tame your first Lútut</button></div>' +
       '<p class="muted small">The taming is in 3D. Lean with ◀ ▶ (← →), grab with Space (on a controller: the left stick and ✕).</p></div>';
     else if (tab === 'ride') {
       body = '<div class="card hero"><div class="grow"><div class="muted small">Riding out over</div><div class="pname">' + esc(S.name) + '</div>' +
         '<div class="muted">' + esc(S.blurb) + '</div><div class="row">' + medalDots(S.id) + '<span class="muted small">best ' + fmt(D.best[S.id] || 0) + ' m</span></div>' +
         '<div class="row"><span class="chip">' + esc(K.name) + '</span><span class="chip">🍖 ' + st.gullet + '</span><span class="chip">💎 ' + st.cracks + ' cracks</span></div></div>' +
-        '<div class="ride"><canvas id="heroPic" width="300" height="200"></canvas>' + (D.tamed[D.pick] ? '<button class="btn primary big" id="rideBtn" type="button">▶ Ride out</button>' : '<button class="btn primary big" data-tame="' + D.pick + '" type="button">🦇 Tame it first</button>') + '</div></div>' +
+        '<div class="ride"><canvas id="heroPic" width="600" height="400"></canvas>' + (D.tamed[D.pick] ? '<button class="btn primary big" id="rideBtn" type="button">▶ Ride out</button>' : '<button class="btn primary big" data-tame="' + D.pick + '" type="button">🦇 Tame it first</button>') + '</div></div>' +
         missionsCard(S.id) +
         '<h2>Regions</h2><div class="grid">' + LR.STAGES.map(s => {
           const open = D.stages[s.id], on = s.id === D.stage;
-          return '<div class="card stage' + (on ? ' on' : '') + (open ? '' : ' locked') + '" style="--a:' + s.sky[0] + ';--b:' + s.ground + '">' +
+          return '<div class="card stage' + (on ? ' on' : '') + (open ? '' : ' locked') + '" style="--a:' + s.sky[0] + ';--b:' + s.ground + '">' + (A.thumb ? '<canvas class="vista" data-stage="' + s.id + '" width="480" height="240"></canvas>' : '') +
             '<div class="sname">' + esc(s.name) + '</div><div class="small muted">' + esc(s.blurb) + '</div>' +
             '<div class="row">' + medalDots(s.id) + (open ? '<span class="small muted">best ' + fmt(D.best[s.id] || 0) + ' m</span>' : '') + '</div>' +
             '<div class="row">' + (open ? (on ? '<span class="chip ok">Chosen</span>' : '<button class="btn small" data-stage="' + s.id + '" type="button">Choose</button>')
@@ -416,7 +421,7 @@
         '<h2>Your Lútut</h2><div class="grid three">' + LR.KIND_ORDER.map(id => {
         const k = LR.KINDS[id], own = !!D.kinds[id], on = id === D.pick, s = LR.stats(id, D.kinds[id]);
         const bar = (n, v, mx) => '<div class="bar"><span>' + n + '</span><div><i style="width:' + Math.min(100, v / mx * 100) + '%"></i></div></div>';
-        return '<div class="card kind' + (on ? ' on' : '') + '"><canvas class="pic" data-kind="' + id + '" width="300" height="200"></canvas>' +
+        return '<div class="card kind' + (on ? ' on' : '') + '"><canvas class="pic" data-kind="' + id + '" width="600" height="400"></canvas>' +
           '<div class="sname">' + esc(k.name) + '</div><div class="small muted">' + esc(k.desc) + '</div><div class="bars">' +
           bar('Power', s.power / Math.pow(s.mass, 0.3), 1.9) + bar('Glide', s.lift / s.drag, 2) + bar('Gullet', s.gullet, 320) + bar('Tail', s.cracks + s.tailHit / 10, 9) + bar('Head', 13 / s.smashV, 2.2) + '</div>' +
           '<div class="row">' + (own && !D.tamed[id] ? '<button class="btn small primary" data-tame="' + id + '" type="button">🦇 Tame it</button>' : own ? (on ? '<span class="chip ok">Riding this one</span>' : '<button class="btn small" data-pick="' + id + '" type="button">Ride this one</button>')
@@ -468,8 +473,9 @@
       '<div class="tabs">' + [['ride', 'Ride'], ['lutut', 'Lútut & upgrades'], ['ascend', '✨ Ascend'], ['feats', 'Feats & records'], ['help', 'How to ride']].map(t => '<button class="tab' + (tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '" type="button">' + t[1] + '</button>').join('') + '</div>' +
       body + '<p class="muted small center">' + who + ' · <button class="linkbtn" id="sndToggle" type="button">' + (D.sound ? '🔊 sound on' : '🔇 sound off') + '</button></p>' +
       '<p class="copyright">© 2026 Isaac Flake. All Rights Reserved.</p></div>';
-    const hp = $('heroPic'); if (hp) A.portrait(hp, D.pick, 1.1);
-    ui.querySelectorAll('canvas.pic').forEach(c => A.portrait(c, c.dataset.kind, 1.1));
+    const hp = $('heroPic'); if (hp) A.portrait(hp, D.pick, D.stage);
+    ui.querySelectorAll('canvas.pic').forEach(c => A.portrait(c, c.dataset.kind, D.stage));
+    if (A.thumb) ui.querySelectorAll('canvas.vista').forEach((c, i) => setTimeout(() => { if (c.isConnected) A.thumb(c, c.dataset.stage); }, 30 + i * 40));
     const rb = $('rideBtn'); if (rb) rb.onclick = startRide;
     $('sndToggle').onclick = () => { D.sound = !D.sound; save(); roost(); };
   }
@@ -551,7 +557,7 @@
     D = d;
     if (!D.kinds[D.pick]) D.pick = 'young';
     if (!D.stages[D.stage]) D.stage = 'downs';
-    setLook('storybook');
+    setLook('painted');
     setQuality(Q);
     if (D.rides > 0) for (const k in D.kinds) if (D.tamed[k] == null) D.tamed[k] = true;
     /* saves from before riders, missions and the Ascent */
